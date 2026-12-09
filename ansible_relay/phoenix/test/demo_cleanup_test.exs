@@ -7,7 +7,7 @@ defmodule AnsibleRelay.DemoCleanupTest do
   use ExUnit.Case, async: false
   import Ecto.Query
   alias AnsibleRelay.{HostedCustody, HostedContentStore, Repo, V3Seeder}
-  alias AnsibleRelay.Db.{HostedAccount, HostedContent, ForumHostBoard}
+  alias AnsibleRelay.Db.{HostedAccount, HostedContent, ForumHostBoard, Op}
   alias AnsibleRelay.ForumHost.Store
   alias AnsibleRelay.Repo.Migrations.RemoveLaunchDemoContent
 
@@ -51,6 +51,7 @@ defmodule AnsibleRelay.DemoCleanupTest do
         }
       })
 
+    legacy = legacy_op!(%{"boardId" => board.hosted_board_id, "content" => "Legacy content"})
     account_count = Repo.aggregate(HostedAccount, :count)
 
     Ecto.Adapters.SQL.query!(Repo, """
@@ -65,6 +66,7 @@ defmodule AnsibleRelay.DemoCleanupTest do
     assert Repo.aggregate(HostedAccount, :count) == account_count
     assert HostedContentStore.get("thread", post.entity_id).payload["content"] == "Keep me"
     assert Repo.get(ForumHostBoard, board.hosted_board_id)
+    assert Repo.get!(Op, legacy.id).payload == legacy.payload
     refute Repo.exists?(from(c in HostedContent, where: like(c.entity_id, "thr_v3_seed_%")))
 
     assert Ecto.Adapters.SQL.query!(
@@ -97,6 +99,25 @@ defmodule AnsibleRelay.DemoCleanupTest do
              from(c in HostedContent, where: like(c.entity_id, "thr_v3_seed_%")),
              :count
            ) == 6
+  end
+
+  test "protects legacy base64 replies to demo threads", %{demo: demo} do
+    legacy_op!(%{"threadId" => "thr_v3_seed_open-square", "content" => "Real legacy reply"})
+    assert_raise Postgrex.Error, ~r/demo_cleanup_contains_non_demo_activity/, fn -> cleanup!() end
+    assert Repo.get(ForumHostBoard, hd(demo.boards).board_id)
+  end
+
+  defp legacy_op!(payload) do
+    Repo.insert!(%Op{
+      op_id: "legacy-cleanup-check",
+      author_did: "did:plc:legacy-cleanup-author",
+      entity_type: "comment",
+      entity_id: "legacy-cleanup-comment",
+      op_type: "create",
+      payload: payload |> Jason.encode!() |> Base.encode64(),
+      signature: "legacy-fixture-signature",
+      received_at: DateTime.utc_now()
+    })
   end
 
   defp cleanup! do

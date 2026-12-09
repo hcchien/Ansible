@@ -16,6 +16,15 @@ defmodule AnsibleRelay.Repo.Migrations.RemoveLaunchDemoContent do
     [
       "LOCK TABLE hosted_contents, ops, read_feed_items, forum_host_boards IN SHARE ROW EXCLUSIVE MODE",
       """
+      CREATE FUNCTION pg_temp.elix_demo_payload(raw text) RETURNS jsonb AS $$
+      BEGIN
+        RETURN raw::jsonb;
+      EXCEPTION WHEN invalid_text_representation THEN
+        RETURN convert_from(decode(raw, 'base64'), 'UTF8')::jsonb;
+      END;
+      $$ LANGUAGE plpgsql
+      """,
+      """
       CREATE TEMP TABLE elix_demo_entities ON COMMIT DROP AS
       SELECT DISTINCT author_did, entity_type, entity_id FROM (
         SELECT author_did, entity_type, entity_id FROM hosted_contents
@@ -47,8 +56,8 @@ defmodule AnsibleRelay.Repo.Migrations.RemoveLaunchDemoContent do
             SELECT author_did, entity_type, entity_id, board_id, thread_id FROM hosted_contents
             UNION ALL SELECT author_did, entity_type, entity_id, board_id, thread_id FROM read_feed_items
             UNION ALL SELECT author_did, entity_type, entity_id,
-              COALESCE(payload::jsonb->>'boardId', payload::jsonb->>'board_id'),
-              COALESCE(payload::jsonb->>'threadId', payload::jsonb->>'thread_id') FROM ops
+              COALESCE(pg_temp.elix_demo_payload(payload)->>'boardId', pg_temp.elix_demo_payload(payload)->>'board_id'),
+              COALESCE(pg_temp.elix_demo_payload(payload)->>'threadId', pg_temp.elix_demo_payload(payload)->>'thread_id') FROM ops
           ) c WHERE (c.board_id IN (SELECT hosted_board_id FROM elix_demo_boards)
             OR c.thread_id IN (SELECT entity_id FROM elix_demo_entities))
             AND NOT EXISTS (SELECT 1 FROM elix_demo_entities d
@@ -79,7 +88,8 @@ defmodule AnsibleRelay.Repo.Migrations.RemoveLaunchDemoContent do
       DELETE FROM forum_host_accepted_intents WHERE intent_id IN (#{intent_ids})
         AND author_did IN (SELECT did FROM hosted_accounts WHERE handle = 'elix_plaza_host')
       """,
-      "DROP TABLE elix_demo_entities, elix_demo_boards"
+      "DROP TABLE elix_demo_entities, elix_demo_boards",
+      "DROP FUNCTION pg_temp.elix_demo_payload(text)"
     ]
   end
 end
