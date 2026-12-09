@@ -66,7 +66,6 @@ defmodule AnsibleRelay.Repo.Migrations.RemoveLaunchDemoContent do
           OR EXISTS (SELECT 1 FROM forum_host_deliberations WHERE hosted_board_id IN (SELECT hosted_board_id FROM elix_demo_boards))
           OR EXISTS (SELECT 1 FROM forum_host_poll_votes WHERE hosted_board_id IN (SELECT hosted_board_id FROM elix_demo_boards))
           OR EXISTS (SELECT 1 FROM forum_host_announcements WHERE hosted_board_id IN (SELECT hosted_board_id FROM elix_demo_boards))
-          OR EXISTS (SELECT 1 FROM forum_host_reports WHERE board_id IN (SELECT hosted_board_id FROM elix_demo_boards))
           OR EXISTS (SELECT 1 FROM forum_host_moderation_actions WHERE board_id IN (SELECT hosted_board_id FROM elix_demo_boards))
         THEN RAISE EXCEPTION 'demo_cleanup_contains_non_demo_activity'; END IF;
       END $$
@@ -83,6 +82,8 @@ defmodule AnsibleRelay.Repo.Migrations.RemoveLaunchDemoContent do
       DELETE FROM ops c USING elix_demo_entities d
       WHERE c.author_did = d.author_did AND c.entity_type = d.entity_type AND c.entity_id = d.entity_id
       """,
+      # Reports deliberately have no board FK: preserve historical reports verbatim
+      # even when an empty default board is removed. They are not content to delete.
       "DELETE FROM forum_host_boards WHERE hosted_board_id IN (SELECT hosted_board_id FROM elix_demo_boards)",
       """
       DELETE FROM forum_host_accepted_intents WHERE intent_id IN (#{intent_ids})
