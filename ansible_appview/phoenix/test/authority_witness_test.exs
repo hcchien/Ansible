@@ -231,6 +231,19 @@ defmodule AnsibleAppview.AuthorityWitnessTest do
              Witness.checkpoint(c.did, [c.initial, recovery])
   end
 
+  test "dual-signed rotation replaces an independently observed pending recovery", c do
+    assert {:ok, _} = Witness.checkpoint(c.did, [c.initial])
+    recovery = Map.put(c.rotated, "reason", "recovery")
+    body = AnchorEncoding.canonical_body(recovery)
+    recovery = Map.merge(recovery, %{
+      "sig" => sign(c.next_private, body),
+      "recovery_proof" => sign(c.private, body)
+    })
+    assert {:error, :recovery_observation_pending} = Witness.checkpoint(c.did, [c.initial, recovery])
+    assert {:ok, _} = Witness.checkpoint(c.did, [c.initial, c.rotated])
+    assert {:error, :authority_rollback_or_fork} = Witness.checkpoint(c.did, [c.initial, recovery])
+  end
+
   test "multiple recoveries cannot borrow a prior recovery observation clock", c do
     {:ok, _} = Witness.checkpoint(c.did, [c.initial])
     recovery = Map.put(c.rotated, "reason", "recovery")

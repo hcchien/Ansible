@@ -28,7 +28,8 @@ defmodule AnsibleRelay.Identity.AttestationStore do
       presented_at: DateTime.utc_now()
     })
     |> Repo.insert(
-      on_conflict: {:replace, [:credential_type, :reputation_tier, :vc, :presented_at, :updated_at]},
+      on_conflict:
+        {:replace, [:credential_type, :reputation_tier, :vc, :presented_at, :updated_at]},
       conflict_target: :did
     )
     |> case do

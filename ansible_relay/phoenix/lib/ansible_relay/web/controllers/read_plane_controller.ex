@@ -1,0 +1,130 @@
+defmodule AnsibleRelay.Web.Controllers.ReadPlaneController do
+  @moduledoc """
+  Unified Read Plane HTTP controller mounted directly on the single V3 Elix
+  Core API (Phoenix Modular Monolith).
+
+  Replaces the standalone `ansible_appview` service and its HTTP Delta Poller
+  with zero-lag in-process projections while keeping the exact AppView JSON
+  contract for Web and Native Thin Clients.
+  """
+
+  import Plug.Conn
+
+  alias AnsibleRelay.HostedCustody
+  alias AnsibleRelay.ReadModel.Queries
+  alias AnsibleRelay.Web.Plugs.VerifyHostedSession
+
+  # GET /api/v1/explore?cursor=&limit=&sort=chronological|human_weighted&min_trust_tier=0|1|2
+  def explore(conn, params) do
+    send_json(conn, 200, Queries.explore(query_opts(params)))
+  end
+
+  # GET /api/v1/home?reader=did:...&cursor=&limit=&sort=&min_trust_tier=
+  def home(conn, params) do
+    reader = resolve_reader_did(conn, params)
+
+    if is_binary(reader) and reader != "" do
+      send_json(conn, 200, Queries.home(reader, query_opts(params)))
+    else
+      # Unauthenticated/guest home falls back gracefully to public explore.
+      send_json(conn, 200, Queries.explore(query_opts(params)))
+    end
+  end
+
+  # POST /api/v1/timeline  body: {dids: [...], cursor?, limit?, sort?, min_trust_tier?}
+  def timeline(conn, params) do
+    dids = params["dids"]
+
+    if is_list(dids) do
+      clean_dids = Enum.filter(dids, &is_binary/1)
+      send_json(conn, 200, Queries.for_authors(clean_dids, query_opts(params)))
+    else
+      send_json(conn, 422, %{error: "dids_required"})
+    end
+  end
+
+  # GET /api/v1/board-feed?board_id=&cursor=&limit=&sort=&min_trust_tier=
+  def board_feed(conn, params) do
+    board_id = params["board_id"]
+
+    if is_binary(board_id) and board_id != "" do
+      send_json(conn, 200, Queries.board_feed(board_id, query_opts(params)))
+    else
+      send_json(conn, 422, %{error: "board_id_required"})
+    end
+  end
+
+  # GET /api/v1/thread/:thread_id?cursor=&limit=&min_trust_tier=
+  def thread_feed(conn, %{"thread_id" => thread_id} = params) do
+    if is_binary(thread_id) and thread_id != "" do
+      send_json(conn, 200, Queries.thread_feed(thread_id, query_opts(params)))
+    else
+      send_json(conn, 422, %{error: "thread_id_required"})
+    end
+  end
+
+  # GET /api/v1/search?q=&limit=
+  def search(conn, params) do
+    q = params["q"] || ""
+    limit = parse_int(params["limit"]) || 20
+    send_json(conn, 200, Queries.search(q, limit))
+  end
+
+  # GET /api/v1/boards/:board_id/audit-log?limit=
+  def board_audit_log(conn, %{"board_id" => board_id} = params) do
+    limit = parse_int(params["limit"]) || 50
+    send_json(conn, 200, Queries.board_audit_log(board_id, limit))
+  end
+
+  defp resolve_reader_did(conn, params) do
+    case VerifyHostedSession.extract_token(conn) do
+      {:ok, token} ->
+        case HostedCustody.get_session(token) do
+          {:ok, %{account: account}} -> account.did
+          _ -> params["reader"]
+        end
+
+      _ ->
+        params["reader"]
+    end
+  end
+
+  defp query_opts(params) do
+    sort =
+      case params["sort"] do
+        "human_weighted" -> "human_weighted"
+        _ -> "chronological"
+      end
+
+    min_tier =
+      case parse_int(params["min_trust_tier"]) do
+        t when t in [0, 1, 2] -> t
+        _ -> 0
+      end
+
+    [
+      cursor: parse_int(params["cursor"]),
+      limit: parse_int(params["limit"]) || 50,
+      sort: sort,
+      min_trust_tier: min_tier
+    ]
+  end
+
+  defp parse_int(nil), do: nil
+  defp parse_int(v) when is_integer(v), do: v
+
+  defp parse_int(v) when is_binary(v) do
+    case Integer.parse(v) do
+      {n, _} -> n
+      :error -> nil
+    end
+  end
+
+  defp parse_int(_), do: nil
+
+  defp send_json(conn, status, body) do
+    conn
+    |> put_resp_content_type("application/json")
+    |> send_resp(status, Jason.encode!(body))
+  end
+end

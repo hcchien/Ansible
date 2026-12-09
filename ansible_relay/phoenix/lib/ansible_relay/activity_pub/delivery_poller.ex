@@ -122,6 +122,10 @@ defmodule AnsibleRelay.ActivityPub.DeliveryPoller do
   end
 
   defp http_timeout_ms do
-    Application.get_env(:ansible_relay, :activity_pub_delivery_http_timeout_ms, @default_http_timeout_ms)
+    Application.get_env(
+      :ansible_relay,
+      :activity_pub_delivery_http_timeout_ms,
+      @default_http_timeout_ms
+    )
   end
 end

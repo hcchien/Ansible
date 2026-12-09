@@ -6,7 +6,7 @@ class Reactions extends Table {
   TextColumn get targetType => text()(); // 'thread' or 'post'
   TextColumn get targetId => text()();
   TextColumn get reactionType =>
-      text()(); // 'happy', 'sad', 'thumbsUp', 'angry'
+      text()(); // 'happy', 'sad', 'thumbsUp', 'angry', 'heart'
   DateTimeColumn get createdAt => dateTime()();
 
   @override

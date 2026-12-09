@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ansible_store/ansible_store.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../config/app_environment.dart';
@@ -11,14 +12,15 @@ import '../theme/ansible_design.dart';
 import '../widgets/elix_focus_route.dart';
 import 'web_session_approval_screen.dart';
 
-typedef RecoveryQrScannerBuilder =
-    Widget Function(
-      BuildContext context,
-      ValueChanged<BarcodeCapture> onDetect,
-    );
+typedef RecoveryQrScannerBuilder = Widget Function(
+  BuildContext context,
+  ValueChanged<BarcodeCapture> onDetect,
+);
 
-typedef RecoveryWebSessionApprovalRouteBuilder =
-    Widget Function(BuildContext context, WebSessionApprovalLink link);
+typedef RecoveryWebSessionApprovalRouteBuilder = Widget Function(
+  BuildContext context,
+  WebSessionApprovalLink link,
+);
 
 /// OLD-device half of approve-from-other-device recovery: scan the new
 /// device's QR, show the user WHAT they are approving (whose identity, the
@@ -163,6 +165,7 @@ class _RecoveryApproveScannerScreenState
 
   Future<void> _confirmAndApprove(dynamic anchor) async {
     final fingerprint = _fingerprint(anchor.identityKey as String);
+    final immediate = anchor.reason == AnchorReason.rotation;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -181,13 +184,15 @@ class _RecoveryApproveScannerScreenState
           children: [
             Text(
               context.uiCopy(
-                zh:
-                    '這會讓一台新裝置在 72 小時寬限期後接管你的身分'
-                    '（${anchor.handle}）。只在你自己正在復原時核可。',
-                en:
-                    'A new device will take over your identity '
-                    '(${anchor.handle}) after the 72h grace window. Approve '
-                    'only if YOU are recovering right now.',
+                zh: immediate
+                    ? '這會立即將身分金鑰輪替到新裝置（${anchor.handle}）。確認金鑰指紋與新裝置相同後才核准。'
+                    : '這會讓一台新裝置在 72 小時寬限期後接管你的身分'
+                          '（${anchor.handle}）。只在你自己正在復原時核可。',
+                en: immediate
+                    ? 'This immediately rotates the identity key to the new device (${anchor.handle}). Confirm the fingerprint matches before approving.'
+                    : 'A new device will take over your identity '
+                          '(${anchor.handle}) after the 72h grace window. Approve '
+                          'only if YOU are recovering right now.',
               ),
               style: const TextStyle(
                 fontFamily: AnsibleDesign.serif,
@@ -227,10 +232,11 @@ class _RecoveryApproveScannerScreenState
     if (confirmed != true || !mounted) return;
 
     final doneMessage = context.uiCopy(
-      zh: '已送出核可。寬限期後新裝置生效；期間其他裝置可否決。',
-      en:
-          'Approval submitted. The new device activates after the grace '
-          'window; other devices can veto until then.',
+      zh: immediate ? '新裝置的身分金鑰已啟用。' : '已送出核可。寬限期後新裝置生效；期間其他裝置可否決。',
+      en: immediate
+          ? 'The new device identity key is active.'
+          : 'Approval submitted. The new device activates after the grace '
+                'window; other devices can veto until then.',
     );
     final staleMessage = context.uiCopy(
       zh: '這個請求已過期，請在新裝置上重新產生 QR',
@@ -245,9 +251,20 @@ class _RecoveryApproveScannerScreenState
       await _service.approve(localDid: widget.localDid, anchor: anchor);
       if (!mounted) return;
       Navigator.of(context).pop();
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(SnackBar(content: Text(doneMessage)));
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(doneMessage)));
+    } on RotationObserverPendingException {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(
+            context.uiCopy(
+              zh: 'Relay 已接受輪替，AppView 尚未確認；請保留新裝置請求並稍後檢查。',
+              en: 'Relay accepted the rotation, but AppView has not confirmed it. Keep the new device request and check again later.',
+            ),
+          ),
+        ),
+      );
     } on RecoveryApprovalException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -259,9 +276,8 @@ class _RecoveryApproveScannerScreenState
       );
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(SnackBar(content: Text(failedMessage)));
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(failedMessage)));
     }
   }
 
@@ -296,9 +312,8 @@ class _RecoveryApproveScannerScreenState
                     zh: '掃描新裝置畫面上的復原 QR，或網頁登入 QR',
                     en: 'Scan a device recovery QR or web login QR',
                   ),
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(color: Colors.white),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: Colors.white),
                 ),
               ),
             ),

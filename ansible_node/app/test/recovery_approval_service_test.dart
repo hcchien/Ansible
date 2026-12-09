@@ -2,12 +2,15 @@ import 'dart:convert';
 
 import 'package:ansible_store/ansible_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'package:ansible_node/services/identity_anchor_service.dart';
 import 'package:ansible_node/services/recovery_approval_service.dart';
 import 'package:ansible_node/services/relay_anchor_client.dart';
+import 'package:ansible_node/services/canonical_identity_store.dart';
+import 'package:ansible_node/services/authority_witness_client.dart';
 
 /// In-memory device key store for the approving (old) device.
 class _MemoryDeviceKeyStore implements DeviceKeyStore {
@@ -23,6 +26,16 @@ class _MemoryDeviceKeyStore implements DeviceKeyStore {
 
   @override
   Future<void> clear() async => stored = null;
+}
+
+class _FailingWitness extends AuthorityWitnessClient {
+  @override
+  Future<void> checkpointFromRelay({
+    required String relayBaseUrl,
+    required String did,
+    IdentityAnchor? expectedAnchor,
+    String? expectedPublicKeyHex,
+  }) async => throw StateError('observer unavailable');
 }
 
 void main() {
@@ -119,6 +132,167 @@ void main() {
   setUp(seedActiveAnchor);
 
   test(
+    'accepted rotation distinguishes pending observer confirmation',
+    () async {
+      final client = RelayAnchorClient(
+        baseUrl: 'http://relay.test',
+        authorityWitness: _FailingWitness(),
+        client: MockClient((request) async {
+          final anchor = IdentityAnchor.fromMap(
+            (jsonDecode(request.body) as Map).cast<String, dynamic>(),
+          );
+          return http.Response(
+            jsonEncode({'state': 'active', 'anchor_cid': anchor.computeCid()}),
+            200,
+          );
+        }),
+      );
+      await expectLater(
+        client.submitAnchor(activeAnchor, safeRotation: true),
+        throwsArgumentError,
+      );
+      final rotation = IdentityAnchor.fromMap({
+        ...activeAnchor.toCanonicalMap(),
+        'reason': 'rotation',
+      });
+      await expectLater(
+        client.submitAnchor(rotation, safeRotation: true),
+        throwsA(isA<RotationObserverPendingException>()),
+      );
+    },
+  );
+
+  test('rotation is refused when relay lacks safe pending cleanup', () async {
+    final client = MockClient((_) async => http.Response('{}', 404));
+    await expectLater(
+      service(
+        client,
+      ).buildRequest(did: did, handle: handle, reason: AnchorReason.rotation),
+      throwsA(
+        isA<RecoveryApprovalException>().having(
+          (e) => e.reason,
+          'reason',
+          'relay_rotation_not_supported',
+        ),
+      ),
+    );
+  });
+
+  test(
+    'staged rotation survives reopening and rejects a different hardware key',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final storage = const FlutterSecureStorage();
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('/rotation/capabilities')) {
+          return http.Response('{"supersedes_pending_recovery":true}', 200);
+        }
+        return http.Response(jsonEncode(activeAnchor.toCanonicalMap()), 200);
+      });
+      String? localKey;
+      final svc = RecoveryApprovalService(
+        relayClient: RelayAnchorClient(
+          baseUrl: 'http://relay.test',
+          client: client,
+        ),
+        replacementIdentityKey: InMemoryIdentityKey('dd' * 32),
+        signerStorage: storage,
+        localHardwarePublicKey: () async => localKey,
+      );
+      final request = (await svc.buildRequest(
+        did: did,
+        handle: handle,
+        reason: AnchorReason.rotation,
+      ))!;
+      await svc.stageRotation(request);
+      localKey = request.anchor.identityKey;
+      final restored = (await svc.loadStagedRotation())!;
+      expect(restored.anchor.computeCid(), request.anchor.computeCid());
+      expect(restored.deviceKey.deviceId, request.deviceKey.deviceId);
+      localKey = 'wrong';
+      await expectLater(
+        svc.loadStagedRotation(),
+        throwsA(isA<RecoveryApprovalException>()),
+      );
+    },
+  );
+
+  test('activating replacement configures the signer and preserves canonical identity', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final identityStore = InMemoryCanonicalIdentityStore();
+    final keys = _MemoryDeviceKeyStore(null);
+    final storage = const FlutterSecureStorage();
+    final svc = RecoveryApprovalService(
+      relayClient: RelayAnchorClient(
+        baseUrl: 'http://relay.test',
+        client: relay(),
+      ),
+      replacementIdentityKey: InMemoryIdentityKey('dd' * 32),
+      identityStore: identityStore,
+      deviceKeyStore: keys,
+      signerStorage: storage,
+    );
+    final req = (await svc.buildRequest(did: did, handle: handle))!;
+    await svc.installApprovedRequest(req);
+    expect((await identityStore.load())!.did, did);
+    expect(
+      await storage.read(key: 'ansible_identity_signing_algorithm'),
+      req.anchor.identityKeyAlgorithm,
+    );
+    expect(
+      await storage.read(key: 'ansible_passkeys_public_key'),
+      req.anchor.identityKey,
+    );
+    expect((await keys.load())!.deviceId, req.deviceKey.deviceId);
+  });
+
+  test('immediate rotation is signed by both identity keys', () async {
+    Map<String, Object?>? submitted;
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/rotation/capabilities')) {
+        return http.Response('{"supersedes_pending_recovery":true}', 200);
+      }
+      if (request.method == 'GET') {
+        return http.Response(jsonEncode(activeAnchor.toCanonicalMap()), 200);
+      }
+      expect(request.url.path, '/api/v1/identity/rotation/safe');
+      submitted = (jsonDecode(request.body) as Map).cast<String, Object?>();
+      final anchor = IdentityAnchor.fromMap(submitted!);
+      return http.Response(
+        jsonEncode({'state': 'active', 'anchor_cid': anchor.computeCid()}),
+        200,
+      );
+    });
+    final newDevice = service(client);
+    final request = (await newDevice.buildRequest(
+      did: did,
+      handle: handle,
+      reason: AnchorReason.rotation,
+    ))!;
+    final parsed = RecoveryApprovalService.parseRequest(request.toQrPayload())!;
+    expect(parsed.reason, AnchorReason.rotation);
+    final result = await service(client).approve(localDid: did, anchor: parsed);
+    expect(result.state, AnchorState.active);
+    final body = utf8.encode(parsed.canonicalBodyJson());
+    expect(
+      await Ed25519Keys.verify(
+        publicKeyHex: parsed.identityKey,
+        message: body,
+        sigHex: submitted!['sig'] as String,
+      ),
+      isTrue,
+    );
+    expect(
+      await Ed25519Keys.verify(
+        publicKeyHex: activeAnchor.identityKey,
+        message: body,
+        sigHex: submitted!['device_sig'] as String,
+      ),
+      isTrue,
+    );
+  });
+
+  test(
     'full round trip: build → QR → parse → approve submits a valid proof',
     () async {
       final submissions = <Map<String, Object?>>[];
@@ -166,9 +340,8 @@ void main() {
 
   test('refuses a request for someone else\'s identity', () async {
     final client = relay();
-    final request = await service(
-      client,
-    ).buildRequest(did: did, handle: handle);
+    final request = await service(client)
+        .buildRequest(did: did, handle: handle);
     final oldDevice = service(client, approverKey: oldDeviceKey);
 
     await expectLater(
@@ -187,9 +360,8 @@ void main() {
     'refuses a stale request that does not chain onto the active anchor',
     () async {
       final client = relay();
-      final request = await service(
-        client,
-      ).buildRequest(did: did, handle: handle);
+      final request = await service(client)
+          .buildRequest(did: did, handle: handle);
 
       final stale = IdentityAnchor.fromMap({
         ...request!.anchor.toCanonicalMap(),
@@ -215,9 +387,8 @@ void main() {
     () async {
       final submissions = <Map<String, Object?>>[];
       final client = relay(submissions: submissions);
-      final request = await service(
-        client,
-      ).buildRequest(did: did, handle: handle);
+      final request = await service(client)
+          .buildRequest(did: did, handle: handle);
 
       final oldDevice = service(client); // no legacy device private key
       final result = await oldDevice.approve(

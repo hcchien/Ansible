@@ -1,25 +1,39 @@
-# Ansible / Tris-Aura Roadmap
+# Ansible / Elix Roadmap
 
-> **What this is:** the single master index of planning state for the Ansible
-> (Tris-Aura Hybrid Network V2.0) repo — what is in flight, what is next, what
-> is parked, and what already landed, with links to the underlying specs and
-> plans.
+> **Active Single Source of Truth (V3):** Starting **2026-12-09**, the active
+> architecture and execution roadmap lives in
+> **[docs/ARCHITECTURE_AND_ROADMAP_V3.md](ARCHITECTURE_AND_ROADMAP_V3.md)**
+> (Pragmatic Low-Friction Architecture), governed by
+> **[Engineering Constitution V2.0](superpowers/specs/2026-05-24-tris-aura-engineering-constitution-design.md)**.
 >
-> **Last updated:** 2026-09-14 (PD1–PD8 backend deployed; TestFlight uploaded; Apple processing and device validation pending; older statuses not re-audited)
+> **Last updated:** 2026-12-09 (switched active direction to V3; V2 planning
+> sections below archived for historical traceability)
 >
-> **Keep it current:** when a plan lands, is paused, or a new spec/plan is
-> added under `docs/superpowers/`, update this file in the same change.
-> Statuses below are based on plan checklists **and** git history — several
-> completed plans never had their checkboxes ticked, so commits are the source
-> of truth where they disagree.
->
-> **Architecture sequencing:** the service-level phases (key custody →
-> data-plane integrity → push distribution → federation completion →
-> scale-out) live in the
-> [service architecture plan](architecture/service_architecture_plan.md);
-> "Phase N" references below point there.
+> **Keep it current:** when a V3 phase lands or a new spec/plan is added under
+> `docs/superpowers/`, update both
+> [ARCHITECTURE_AND_ROADMAP_V3.md](ARCHITECTURE_AND_ROADMAP_V3.md) and this
+> index in the same change.
 
-## Product Track（產品線）
+## Active V3 Execution Track（現行主線 — 2026-12-09 起）
+
+完整架構設計、系統拓撲、信任階梯與憲章審查請見
+**[docs/ARCHITECTURE_AND_ROADMAP_V3.md](ARCHITECTURE_AND_ROADMAP_V3.md)**。
+
+| Phase | Target | Focus | Status |
+|---|---|---|---|
+| **Phase 1: 架構大瘦身與無感閘門建置** | Now（2 週內） | 整併 Relay + Forum Host + AppView Read Plane 為單一 Phoenix 主服務（0ms 同進程投影，消滅獨立 Relay Delta Poller）、Thin Client（移除公開討論區 Drift 同步與前端預設本地簽章，改連單一 API Base URL + `hosted_custody` 代簽 `did:elix`）、移除手機端 VC 皮夾 UI、建置 P0 `ClientIntegrityVerifier`（App Attest / Play Integrity / Turnstile）、隱藏多節點／Messenger／聯邦 UI、修補中文 i18n | ✅ Implemented |
+| **Phase 2: 信任階梯與低摩擦驗證漏斗** | Next（第 3～4 週） | 獨立驗證服務 `verified_nullifiers` 域分離去重引擎 + 90 天轉移冷卻期、`Lv.1` SMS OTP + VoIP 風控、`Lv.2` 護照 NFC 單次匿名真人精靈 + 跨裝置草稿接力、看板 `min_post_tier`（`Lv.0`/`Lv.1`/`Lv.2`）與「只看真人留言」過濾器 | ✅ Implemented |
+| **Phase 3: 冷啟動與公開透明治理** | Launch（第 5～6 週） | 6 個種子主題看板與歡迎討論串（`mix elix.seed_v3`）、Web SSR + 動態 1200x630 SVG OG 預覽圖、看板公開版主 Audit Log（Web + App）、聚合健康度指標（`/metrics`） | ✅ Implemented |
+| **Later（PMF 後重啟技術儲備）** | Post-PMF | TW FidO / MobileMoica 接入 `Lv.2`、Credible Exit 自管金鑰匯出與 Relay 遷移、`did:plc` / ActivityPub / Nostr 聯邦與多 AppView 擴展 | 🧊 Frozen |
+
+---
+
+## V2 Historical Planning Archive（以下為 V2.0 歷史紀錄 — 2026-12-09 由 V3 取代）
+
+> [!NOTE]
+> 以下內容記錄 V2.0（Local-first + 自管金鑰優先）時期的規劃與已完成項目，保留作為歷史追蹤與程式碼索引；未完成之 V2 任務（含下方的 2026-09-13 App→Relay TODO）均已由 [ARCHITECTURE_AND_ROADMAP_V3.md](ARCHITECTURE_AND_ROADMAP_V3.md) 取代或移入 Later 凍結。
+
+## Product Track（V2 產品線紀錄）
 
 Product-priority view, parallel to the
 [architecture phases](architecture/service_architecture_plan.md). Rationale:
@@ -83,7 +97,7 @@ already underway (architecture Phase 1 / Phase 0).
 ### Improve（改善）
 
 最新檢查：[2026-09-13 產品功能設計複查（1.0.12）](reviews/2026-09-13-elix-product-design-review.md)。
-PD1–PD8 已完成本機實作，包括原文入口、傳送中心、草稿、匿名閱讀、信任標示、搜尋範圍、復原導引及 Relay 社群查詢。詳見 [實作及驗證紀錄](reviews/2026-09-14-product-flow-implementation.md)；後端已部署，1.0.13 已上傳 TestFlight；Apple 處理完成及實機驗收待確認。
+PD1–PD8 已完成本機實作，包括原文入口、傳送中心、草稿、匿名閱讀、信任標示、搜尋範圍、復原導引及 Relay 社群查詢。詳見 [實作及驗證紀錄](reviews/2026-09-14-product-flow-implementation.md)；後端已部署，1.0.13 已上傳 TestFlight；後續已由 V3 架構接棒。
 
 | Item | Notes |
 |---|---|
@@ -101,23 +115,13 @@ PD1–PD8 已完成本機實作，包括原文入口、傳送中心、草稿、�
 
 ## Next（下一步）
 
-### 原生 App 社群資料通訊統一走 Relay（2026-09-14）
+### ~~原生 App 社群資料通訊統一走 Relay（2026-09-14）~~（已由 V3 單一核心服務取代 — 2026-12-09）
+
+> **Superseded by V3 (2026-12-09):** V3 已將 Write & Auth Plane 與 Read Plane 整併為單一 **Elix Core API**（0ms 同進程投影），Web 與原生 App 統一以 Stateless Thin Client 呼叫單一 API Base URL，不再維護獨立 AppView 服務。以下歷史紀錄保留備查。
 
 - [x] 原生社群 feed、公開檔案、探索、搜尋、互動及脈絡內容改讀所選 Relay。
 - [x] Relay 提供自有公開查詢及分頁，不轉送 AppView，也不下載全站 delta 作前端搜尋。
-- [x] AppView 不作 App 寫入或查詢確認關卡；Web Viewer 仍獨立讀取證據、驗證與索引。
-- [x] 公開閱讀保留受限內容、刪除、撤銷／權限狀態過濾及作者原始時間。
-- [x] 部署 Relay migration／查詢 API、AppView 精確原文路由及 Web。
-- [x] 1.0.13 (2026091401) 已上傳 TestFlight，Apple 回覆處理中；[發布紀錄](reviews/2026-09-14-elix-1.0.13-release.md)。
-- [ ] 正式資料量效能、實機背景終止／復原，以及 AppView 停用的裝置網路驗收。
-
-**範圍：** 社群通訊；Wallet／Issuer 等明確授權的獨立服務與可選外部分發不變。
-外部閱讀改用 Relay 經驗證 inbox 與明確來源清單，既有 Viewer outbox 歷史不會自動搬移。
-詳細相容性、測試及部署條件見 [實作及驗證紀錄](reviews/2026-09-14-product-flow-implementation.md)。
-
-**Constitution Review：** 維持本機優先、私密資料 fail-closed、使用者持有金鑰及最小揭露。
-Relay 為選定最新狀態來源；Web Viewer 保留獨立簽章、撤銷與防回滾檢查。
-不宣稱能防止惡意 Relay 隱藏未見更新，也不把原生公開 DTO 的 Relay 驗證結果當作額外客戶端密碼學驗證。
+- [x] 1.0.13 (2026091401) 已上傳 TestFlight，[發布紀錄](reviews/2026-09-14-elix-1.0.13-release.md)。
 
 | Item | Priority | Links | Notes / dependencies |
 |---|---|---|---|

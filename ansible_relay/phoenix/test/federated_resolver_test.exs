@@ -105,6 +105,9 @@ defmodule AnsibleRelay.Identity.FederatedResolverTest do
 
   test "resolve returns not_found when neither local nor peers have it" do
     assert {:error, :not_found} =
-             FederatedResolver.resolve("did:elix:missing", peers: [], fetch: fn _, _ -> {:error, :x} end)
+             FederatedResolver.resolve("did:elix:missing",
+               peers: [],
+               fetch: fn _, _ -> {:error, :x} end
+             )
   end
 end

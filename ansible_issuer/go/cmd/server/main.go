@@ -24,6 +24,7 @@ import (
 	"github.com/trisaura/ansible_issuer/internal/commitment"
 	"github.com/trisaura/ansible_issuer/internal/hostedapi"
 	"github.com/trisaura/ansible_issuer/internal/hostedissuer"
+	"github.com/trisaura/ansible_issuer/internal/nullifier"
 	"github.com/trisaura/ansible_issuer/internal/oid4vci"
 	"github.com/trisaura/ansible_issuer/internal/otp"
 	"github.com/trisaura/ansible_issuer/internal/pgstore"
@@ -137,6 +138,16 @@ func main() {
 		log.Println("passport challenge/replay protection enabled; issuance disabled until PASSPORT_VERIFIER_URL is configured")
 	}
 	handler.ConfigurePassport(passportConfig)
+	var naturalPersonCardChallenges api.NaturalPersonCardChallengeStore = api.NewMemoryNaturalPersonCardChallengeStore()
+	if pgPool != nil {
+		naturalPersonCardChallenges = api.NewPostgresNaturalPersonCardChallengeStore(pgPool)
+	}
+	configureNaturalPersonCard(handler, cfg.IssuerURL, naturalPersonCardChallenges)
+	var derivedChallenges api.DerivedChallengeStore = api.NewMemoryDerivedChallengeStore()
+	if pgPool != nil {
+		derivedChallenges = api.NewPostgresDerivedChallengeStore(pgPool)
+	}
+	configureDerivedCredential(handler, cfg.IssuerURL, derivedChallenges)
 	if adminToken := os.Getenv("ISSUER_ADMIN_TOKEN"); adminToken != "" {
 		handler.ConfigureAdmin(adminToken)
 		log.Println("credential revocation endpoint enabled (bearer-token guarded)")
@@ -145,6 +156,7 @@ func main() {
 	}
 	handler.Register(mux)
 	configureHostedIssuer(mux, pgPool)
+	configureV3VerificationEngine(mux, peppers, pgPool, mockMode)
 
 	// Bound every phase of a connection's lifetime so a slow or idle client
 	// cannot pin a connection (slowloris). ReadHeaderTimeout is the key
@@ -180,6 +192,105 @@ func main() {
 		log.Fatal(err)
 	}
 	<-idleClosed
+}
+
+func configureNaturalPersonCard(
+	handler *api.Handler,
+	issuerURL string,
+	challenges api.NaturalPersonCardChallengeStore,
+) {
+	config := api.NaturalPersonCardConfig{
+		Challenges:          challenges,
+		IssuerURL:           issuerURL,
+		CircuitVersion:      strings.TrimSpace(os.Getenv("NATURAL_PERSON_CARD_CIRCUIT_VERSION")),
+		VerificationKeyHash: strings.TrimSpace(os.Getenv("NATURAL_PERSON_CARD_VERIFICATION_KEY_HASH")),
+		RevocationRoot:      strings.TrimSpace(os.Getenv("NATURAL_PERSON_CARD_REVOCATION_ROOT")),
+		RevocationMaxAge:    time.Duration(envInt("NATURAL_PERSON_CARD_REVOCATION_MAX_AGE_SECONDS", 86400)) * time.Second,
+	}
+	verifierURL := strings.TrimSpace(os.Getenv("NATURAL_PERSON_CARD_VERIFIER_URL"))
+	resolverURL := strings.TrimSpace(os.Getenv("NATURAL_PERSON_CARD_DID_RESOLVER_URL"))
+	if verifierURL == "" {
+		handler.ConfigureNaturalPersonCard(config)
+		log.Println("natural-person-card NFC ZK issuance disabled: NATURAL_PERSON_CARD_VERIFIER_URL is not configured")
+		return
+	}
+	missing := make([]string, 0, 4)
+	if resolverURL == "" {
+		missing = append(missing, "NATURAL_PERSON_CARD_DID_RESOLVER_URL")
+	}
+	if config.CircuitVersion == "" {
+		missing = append(missing, "NATURAL_PERSON_CARD_CIRCUIT_VERSION")
+	}
+	if config.VerificationKeyHash == "" {
+		missing = append(missing, "NATURAL_PERSON_CARD_VERIFICATION_KEY_HASH")
+	}
+	if config.RevocationRoot == "" {
+		missing = append(missing, "NATURAL_PERSON_CARD_REVOCATION_ROOT")
+	}
+	if len(missing) != 0 {
+		log.Fatalf("natural-person-card verifier configuration missing: %s", strings.Join(missing, ", "))
+	}
+	verifier, err := api.NewHTTPNaturalPersonCardProofVerifier(
+		verifierURL,
+		strings.TrimSpace(os.Getenv("NATURAL_PERSON_CARD_VERIFIER_AUDIENCE")),
+		nil,
+	)
+	if err != nil {
+		log.Fatalf("natural-person-card verifier init: %v", err)
+	}
+	didControl, err := api.NewHTTPPassportDIDControlVerifier(resolverURL, nil)
+	if err != nil {
+		log.Fatalf("natural-person-card DID control init: %v", err)
+	}
+	config.Verifier = verifier
+	config.DIDControlVerifier = didControl
+	handler.ConfigureNaturalPersonCard(config)
+	log.Println("natural-person-card NFC ZK challenge, DID control, revocation binding, and verifier enabled")
+}
+
+func configureDerivedCredential(handler *api.Handler, issuerURL string, challenges api.DerivedChallengeStore) {
+	config := api.DerivedCredentialConfig{Challenges: challenges, IssuerURL: issuerURL}
+	trustPath := strings.TrimSpace(os.Getenv("MYDATA_TRUST_ANCHORS_PEM"))
+	crlPaths := splitCSV(os.Getenv("MYDATA_CRL_FILES"))
+	resolverURL := strings.TrimSpace(os.Getenv("DERIVED_DID_RESOLVER_URL"))
+	if resolverURL == "" {
+		resolverURL = strings.TrimSpace(os.Getenv("PASSPORT_DID_RESOLVER_URL"))
+	}
+	if trustPath == "" || len(crlPaths) == 0 || resolverURL == "" {
+		handler.ConfigureDerivedCredential(config)
+		log.Println("MyData derived evidence disabled: configure MYDATA_TRUST_ANCHORS_PEM, MYDATA_CRL_FILES, and DERIVED_DID_RESOLVER_URL")
+		return
+	}
+	trustPEM, err := os.ReadFile(filepath.Clean(trustPath))
+	if err != nil {
+		log.Fatalf("MyData trust anchors: %v", err)
+	}
+	roots := x509.NewCertPool()
+	if !roots.AppendCertsFromPEM(trustPEM) {
+		log.Fatal("MyData trust anchors: PEM bundle contains no certificates")
+	}
+	crls := make([][]byte, 0, len(crlPaths))
+	for _, crlPath := range crlPaths {
+		value, err := os.ReadFile(filepath.Clean(crlPath))
+		if err != nil {
+			log.Fatalf("MyData CRL %q: %v", crlPath, err)
+		}
+		crls = append(crls, value)
+	}
+	statusChecker, err := api.NewCRLSetCertificateStatusChecker(crls)
+	if err != nil {
+		log.Fatalf("MyData certificate status checker: %v", err)
+	}
+	config.EnvelopeVerifier, err = api.NewGovernmentMyDataEnvelopeVerifier(roots, statusChecker)
+	if err != nil {
+		log.Fatalf("MyData envelope verifier: %v", err)
+	}
+	config.DIDControlVerifier, err = api.NewHTTPPassportDIDControlVerifier(resolverURL, nil)
+	if err != nil {
+		log.Fatalf("MyData DID control verifier: %v", err)
+	}
+	handler.ConfigureDerivedCredential(config)
+	log.Println("MyData government envelope verifier and bounded evidence session enabled")
 }
 
 func configureHostedIssuer(mux *http.ServeMux, pool *pgxpool.Pool) {
@@ -679,6 +790,27 @@ func missingEnv(keys []string) []string {
 		}
 	}
 	return missing
+}
+
+func configureV3VerificationEngine(mux *http.ServeMux, peppers commitment.Set, pgPool *pgxpool.Pool, mockMode bool) {
+	var store nullifier.Store = nullifier.NewMemoryStore()
+	if pgPool != nil {
+		store = nullifier.NewPostgresStore(pgPool)
+	}
+	engine := nullifier.NewEngine(peppers, store)
+	carrierPolicy := nullifier.DefaultCarrierPolicy{
+		BlockedPrefixes: splitCSV(os.Getenv("SMS_BLOCKED_VOIP_PREFIXES")),
+	}
+	smsSvc := nullifier.NewSMSService(engine, carrierPolicy, nil, mockMode)
+	passportSvc := nullifier.NewPassportService(engine, nil)
+
+	serviceToken := os.Getenv("VERIFICATION_SERVICE_TOKEN")
+	if serviceToken == "" && mockMode {
+		serviceToken = "dev-verification-service-token"
+	}
+	adminToken := os.Getenv("ISSUER_ADMIN_TOKEN")
+	h := nullifier.NewHandler(engine, smsSvc, passportSvc, serviceToken, adminToken)
+	h.Register(mux)
 }
 
 func splitCSV(value string) []string {

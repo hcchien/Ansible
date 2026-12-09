@@ -136,6 +136,7 @@ class AppSyncService {
         const SharedPreferencesFediversePreferencesStore(),
     CanonicalIdentityStore canonicalIdentityStore =
         const SecureCanonicalIdentityStore(),
+    bool thinClientMode = false,
   }) : _remoteNodeRepo = remoteNodeRepo,
        _followRepository = followRepository,
        _contactRepository = contactRepository,
@@ -170,7 +171,10 @@ class AppSyncService {
        _authorizeBoardWrite = authorizeBoardWrite,
        _selfBackfillState = selfBackfillState,
        _fediversePreferencesStore = fediversePreferencesStore,
-       _canonicalIdentityStore = canonicalIdentityStore;
+       _canonicalIdentityStore = canonicalIdentityStore,
+       _thinClientMode = thinClientMode;
+
+  final bool _thinClientMode;
 
   final RemoteNodeRepository _remoteNodeRepo;
   final FollowRepository? _followRepository;
@@ -406,6 +410,13 @@ class AppSyncService {
     bool pushLocal = true,
     bool allowBoardProofs = true,
   }) async {
+    // V3 Thin Client freezes local Drift/SQLite delta sync & OpsQueue dispatch.
+    if (_thinClientMode) {
+      return const AppSyncResult(
+        pulledActivities: 0,
+        publishSummary: PublicPublishSummary(publicItems: 0),
+      );
+    }
     final reputationErrors = <String>[];
     final capabilities = <String, String>{};
     var opsSummary = const OpsDispatchSummary();
@@ -874,6 +885,9 @@ class AppSyncService {
     bool allowBoardProofs = true,
     Map<String, String> syncCapabilities = const {},
   }) async {
+    if (_thinClientMode) {
+      return const RelayPullSummary(pulledActivities: 0);
+    }
     final nodes = await _remoteNodeRepo.list();
     var pulledActivities = 0;
     final pullErrors = <String>[];

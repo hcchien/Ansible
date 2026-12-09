@@ -6,9 +6,8 @@ void main() {
   test(
     'ansible_did has Android plugin files when declared as Android plugin',
     () {
-      final pubspec = File(
-        '../../ansible_core/did/pubspec.yaml',
-      ).readAsStringSync();
+      final pubspec = File('../../ansible_core/did/pubspec.yaml')
+          .readAsStringSync();
 
       expect(pubspec, contains('android:'));
       expect(Directory('../../ansible_core/did/android').existsSync(), isTrue);
@@ -17,9 +16,8 @@ void main() {
         isTrue,
       );
       expect(
-        File(
-          '../../ansible_core/did/android/src/main/AndroidManifest.xml',
-        ).existsSync(),
+        File('../../ansible_core/did/android/src/main/AndroidManifest.xml')
+            .existsSync(),
         isTrue,
       );
       expect(
@@ -32,17 +30,15 @@ void main() {
   );
 
   test('android app uses the registered Google Play identity', () {
-    final manifest = File(
-      'android/app/src/main/AndroidManifest.xml',
-    ).readAsStringSync();
+    final manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync();
     final gradle = File('android/app/build.gradle.kts').readAsStringSync();
-    final strings = File(
-      'android/app/src/main/res/values/strings.xml',
-    ).readAsStringSync();
+    final strings = File('android/app/src/main/res/values/strings.xml')
+        .readAsStringSync();
 
     expect(manifest, contains('android:label="@string/app_name"'));
     expect(gradle, contains('applicationId = "com.reviz.elix"'));
-    expect(strings, contains('<string name="app_name">Elix</string>'));
+    expect(strings, contains('<string name="app_name">Elixus</string>'));
   });
 
   test('android release build requires a production signing key', () {

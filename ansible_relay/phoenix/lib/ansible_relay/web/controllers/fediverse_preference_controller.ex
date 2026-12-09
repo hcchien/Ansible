@@ -118,9 +118,11 @@ defmodule AnsibleRelay.Web.Controllers.FediversePreferenceController do
   defp account(did) do
     case DidAccountCache.get(did) do
       {:ok, %{handle: actor, reputation_tier: tier}}
-      when is_binary(actor) and actor != "" -> {:ok, actor, tier}
+      when is_binary(actor) and actor != "" ->
+        {:ok, actor, tier}
 
-      _ -> {:error, :account_unavailable}
+      _ ->
+        {:error, :account_unavailable}
     end
   end
 

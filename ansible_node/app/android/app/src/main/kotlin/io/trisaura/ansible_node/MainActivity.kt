@@ -22,17 +22,97 @@ class MainActivity : FlutterFragmentActivity() {
     private val passportNfcReader by lazy { AndroidPassportNfcReader(this) }
     private val zkPassportProver by lazy { AndroidZkPassportProver() }
     private val zkPassportInputRuntime by lazy { AndroidZkPassportInputRuntime(this) }
+    private val myDataDownloader by lazy { AndroidMyDataDownloader(this) }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Disposable sample persona. This channel never opens AndroidKeyStore
+        // or receives an alias for a real account.
+        var demoKey: java.security.KeyPair? = null
+        var demoSession: String? = null
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "elix/demo_identity")
+            .setMethodCallHandler { call, result ->
+                try {
+                    val session = requireNotNull(call.argument<String>("session"))
+                    when (call.method) {
+                        "open" -> {
+                            if (demoSession != session) {
+                                demoKey = KeyPairGenerator.getInstance("EC").apply {
+                                    initialize(java.security.spec.ECGenParameterSpec("secp256r1"))
+                                }.generateKeyPair()
+                                demoSession = session
+                            }
+                            val point = (requireNotNull(demoKey).public as java.security.interfaces.ECPublicKey).w
+                            val bytes = byteArrayOf(4) + unsigned32(point.affineX) + unsigned32(point.affineY)
+                            result.success(bytes.joinToString("") { "%02x".format(it) })
+                        }
+                        "sign" -> {
+                            check(session == demoSession)
+                            val signature = Signature.getInstance("SHA256withECDSA").run {
+                                initSign(requireNotNull(demoKey).private)
+                                update(requireNotNull(call.argument<ByteArray>("message")))
+                                sign()
+                            }
+                            result.success(signature.joinToString("") { "%02x".format(it) })
+                        }
+                        "close" -> {
+                            if (session == demoSession) {
+                                demoSession = null
+                                demoKey = null
+                            }
+                            result.success(null)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (error: Exception) {
+                    result.error("demo_identity_failed", error.javaClass.simpleName, null)
+                }
+            }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "io.trisaura.ansible_node/client_integrity"
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "isSupported" -> {
+                    result.success(isPlayIntegrityAvailable())
+                }
+                "requestIntegrityToken" -> {
+                    val nonce = call.argument<String>("nonce")
+                    if (nonce.isNullOrBlank()) {
+                        result.error("play_integrity_invalid_arguments", "Missing nonce.", null)
+                        return@setMethodCallHandler
+                    }
+                    requestPlayIntegrityToken(nonce, result)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "elix/mydata_download"
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "isAvailable" -> result.success(myDataDownloader.isAvailable())
+                "startDownload" -> myDataDownloader.start(call.arguments as? Map<*, *>, result)
+                "cleanup" -> {
+                    val sessionId = call.argument<String>("session_id")
+                    if (sessionId == null) result.error("invalid_arguments", "Missing session.", null)
+                    else {
+                        myDataDownloader.cleanup(sessionId)
+                        result.success(null)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "ansible_node/backup_policy"
         ).setMethodCallHandler { call, result ->
             when (call.method) {
-                "prepareRemoteMirrorDirectory" -> {
+                "prepareRemoteMirrorDirectory", "prepareProtectedNoBackupDirectory" -> {
                     val name = call.argument<String>("name")
-                    if (name.isNullOrBlank()) {
+                    if (name.isNullOrBlank() || !name.matches(Regex("^[A-Za-z0-9_-]{1,64}$"))) {
                         result.error(
                             "invalid_arguments",
                             "Missing no-backup directory name",
@@ -316,6 +396,86 @@ class MainActivity : FlutterFragmentActivity() {
             }
         } catch (_: Exception) {
             false
+        }
+    }
+
+    private fun isPlayIntegrityAvailable(): Boolean {
+        return try {
+            Class.forName("com.google.android.play.core.integrity.IntegrityManagerFactory")
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun requestPlayIntegrityToken(nonce: String, result: MethodChannel.Result) {
+        try {
+            val factoryClass = Class.forName("com.google.android.play.core.integrity.IntegrityManagerFactory")
+            val createMethod = factoryClass.getMethod("create", android.content.Context::class.java)
+            val manager = createMethod.invoke(null, applicationContext)
+
+            val reqClass = Class.forName("com.google.android.play.core.integrity.IntegrityTokenRequest")
+            val builder = reqClass.getMethod("builder").invoke(null)
+            builder.javaClass.getMethod("setNonce", String::class.java).invoke(builder, nonce)
+            val request = builder.javaClass.getMethod("build").invoke(builder)
+
+            val task = manager.javaClass
+                .getMethod("requestIntegrityToken", reqClass)
+                .invoke(manager, request)
+
+            val onSuccessClass = Class.forName("com.google.android.gms.tasks.OnSuccessListener")
+            val onFailureClass = Class.forName("com.google.android.gms.tasks.OnFailureListener")
+
+            val successProxy = java.lang.reflect.Proxy.newProxyInstance(
+                classLoader,
+                arrayOf(onSuccessClass)
+            ) { _, method, args ->
+                if (method.name == "onSuccess") {
+                    val response = args?.firstOrNull()
+                    val token = response?.javaClass?.getMethod("token")?.invoke(response) as? String
+                    if (!token.isNullOrBlank()) {
+                        result.success(
+                            mapOf(
+                                "platform" to "android_play_integrity",
+                                "integrity_token" to token
+                            )
+                        )
+                    } else {
+                        result.error("play_integrity_empty_response", "Empty integrity token.", null)
+                    }
+                }
+                null
+            }
+
+            val failureProxy = java.lang.reflect.Proxy.newProxyInstance(
+                classLoader,
+                arrayOf(onFailureClass)
+            ) { _, method, args ->
+                if (method.name == "onFailure") {
+                    val err = args?.firstOrNull() as? Exception
+                    result.error(
+                        "play_integrity_request_failed",
+                        err?.message ?: "Play Integrity token request failed.",
+                        null
+                    )
+                }
+                null
+            }
+
+            task.javaClass.getMethod("addOnSuccessListener", onSuccessClass).invoke(task, successProxy)
+            task.javaClass.getMethod("addOnFailureListener", onFailureClass).invoke(task, failureProxy)
+        } catch (_: ClassNotFoundException) {
+            result.error(
+                "play_integrity_unavailable",
+                "Google Play Integrity SDK is unavailable on this build/device.",
+                null
+            )
+        } catch (error: Exception) {
+            result.error(
+                "play_integrity_request_failed",
+                error.message ?: error.javaClass.simpleName,
+                null
+            )
         }
     }
 

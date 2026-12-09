@@ -70,6 +70,7 @@ defmodule AnsibleRelay.ActivityPubDeliveryTest do
     end
 
     intent = accepted_intent()
+
     assert [%{remote_inbox: "https://remote.example/inbox", status: "pending"}] =
              DeliveryQueue.list_for_publication(intent.publication_id)
   end
@@ -137,7 +138,9 @@ defmodule AnsibleRelay.ActivityPubDeliveryTest do
 
     final =
       Enum.reduce(1..3, now, fn _i, clock ->
-        {:ok, _} = DeliveryQueue.deliver_pending(fn _a, _p -> {:ok, 503} end, now: clock, max_attempts: 3)
+        {:ok, _} =
+          DeliveryQueue.deliver_pending(fn _a, _p -> {:ok, 503} end, now: clock, max_attempts: 3)
+
         [row] = DeliveryQueue.list_for_publication(intent.publication_id)
         if row.next_retry_at, do: DateTime.add(row.next_retry_at, 1, :second), else: clock
       end)

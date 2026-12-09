@@ -88,7 +88,9 @@ defmodule AnsibleRelay.IdentityCacheTest do
   end
 
   test "public_key_hex returns nil for unknown DID" do
-    assert AnsibleRelay.IdentityCache.public_key_hex("did:key:z6MkMissing_#{System.unique_integer()}") == nil
+    assert AnsibleRelay.IdentityCache.public_key_hex(
+             "did:key:z6MkMissing_#{System.unique_integer()}"
+           ) == nil
   end
 
   test "issue_challenge returns a nonce and expiry for a DID" do
@@ -105,6 +107,7 @@ defmodule AnsibleRelay.IdentityCacheTest do
     {:ok, entry} = AnsibleRelay.IdentityCache.issue_challenge(did)
 
     assert :ok = AnsibleRelay.IdentityCache.consume_challenge(did, entry.challenge)
+
     assert {:error, :invalid_challenge} =
              AnsibleRelay.IdentityCache.consume_challenge(did, entry.challenge)
   end

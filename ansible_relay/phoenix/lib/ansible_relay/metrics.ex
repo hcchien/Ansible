@@ -73,12 +73,29 @@ defmodule AnsibleRelay.Metrics do
     "elix_registered_dids" => {:gauge, "Registered DID accounts on this relay."},
     "elix_active_authors" =>
       {:gauge, "Distinct authors with ≥1 op in the window (aggregate only)."},
-    "elix_active_boards" =>
-      {:gauge, "Distinct boards with thread/post activity in the window."},
+    "elix_active_boards" => {:gauge, "Distinct boards with thread/post activity in the window."},
     "elix_new_authors" =>
       {:gauge, "Authors whose first op landed inside the window (activation)."},
     "elix_returning_authors" =>
-      {:gauge, "Window-active authors whose first op predates it (retention)."}
+      {:gauge, "Window-active authors whose first op predates it (retention)."},
+    # V3 Phase 1 — P0 Client Integrity Gate & hosted_custody server-signed ops.
+    "relay_client_integrity_checks_total" =>
+      {:counter, "P0 client integrity verification checks by platform, outcome, and reason_code."},
+    "relay_hosted_ops_total" =>
+      {:counter, "Accepted V3 hosted_custody server-signed ops by entity and op type."},
+    # V3 Phase 3 — Aggregate launch conversion & verified-human retention metrics (zero PII).
+    "elix_v3_registrations_total" =>
+      {:counter, "V3 hosted_custody account registrations by client_type (web/ios/android)."},
+    "elix_v3_verifications_total" =>
+      {:counter, "V3 human verification attempts by tier, source, and outcome."},
+    "elix_v3_hosted_accounts" =>
+      {:gauge, "Total V3 hosted accounts by trust_tier (0/1/2)."},
+    "elix_v3_lv1_conversion_ratio" =>
+      {:gauge, "Fraction of V3 hosted accounts reaching Lv.1 or higher (0.0..1.0)."},
+    "elix_v3_lv2_conversion_ratio" =>
+      {:gauge, "Fraction of V3 hosted accounts reaching Lv.2 strong verification (0.0..1.0)."},
+    "elix_v3_verified_human_returning_authors" =>
+      {:gauge, "Aggregate count of Lv.1+/Lv.2 verified authors active in window whose first op predates it."}
   }
 
   # --- Public API ---

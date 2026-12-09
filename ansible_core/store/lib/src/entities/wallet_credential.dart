@@ -1,5 +1,7 @@
 enum WalletCredentialStatus {
   active,
+  unchecked,
+  stale,
   expired,
   revoked,
   suspended,

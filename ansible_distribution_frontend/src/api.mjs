@@ -10,3 +10,6 @@ export * from './moderation_model.mjs';
 export * from './session_lifecycle.mjs';
 export * from './state_model.mjs';
 export * from './page_routes.mjs';
+export * from './v3_client_integrity.mjs';
+export * from './v3_hosted_auth_client.mjs';
+export * from './v3_verification_client.mjs';

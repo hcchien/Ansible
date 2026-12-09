@@ -17,6 +17,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUp(() {
+    SharedPreferences.setMockInitialValues({'elix_board_swipe_shown': true});
+  });
+
   testWidgets('content-free APNS wake pulls the configured relay', (
     tester,
   ) async {
@@ -416,7 +420,10 @@ void main() {
   testWidgets('startup pull refresh runs when online with active relay', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({'elix-genesis-subscribed': true});
+    SharedPreferences.setMockInitialValues({
+      'elix-genesis-subscribed': true,
+      'elix_board_swipe_shown': true,
+    });
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(() => db.close());
     await _seedActiveRelay(db);
@@ -448,7 +455,7 @@ void main() {
   testWidgets('startup creates board subscriptions before history pull', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'elix_board_swipe_shown': true});
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(() => db.close());
     await _seedActiveRelay(db);
@@ -533,9 +540,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
-    final contact = await DriftContactRepository(
-      db,
-    ).contactForDid('did:plc:bob');
+    final contact = await DriftContactRepository(db)
+        .contactForDid('did:plc:bob');
     expect(contact!.label, 'Bob');
     expect(contact.handle, 'bob.elix.app');
   });
@@ -545,7 +551,7 @@ void main() {
     (tester) async {
       SharedPreferences.setMockInitialValues({
         'elix-genesis-subscribed': true,
-        'elix-swipe-coachmark-seen': true,
+        'elix_board_swipe_shown': true,
       });
       tester.view.physicalSize = const Size(390, 1400);
       tester.view.devicePixelRatio = 1;
@@ -691,7 +697,7 @@ void main() {
     (tester) async {
       SharedPreferences.setMockInitialValues({
         'elix-genesis-subscribed': true,
-        'elix-swipe-coachmark-seen': true,
+        'elix_board_swipe_shown': true,
       });
       tester.view.physicalSize = const Size(390, 1400);
       tester.view.devicePixelRatio = 1;
@@ -835,7 +841,7 @@ void main() {
   ) async {
     SharedPreferences.setMockInitialValues({
       'elix-genesis-subscribed': true,
-      'elix-swipe-coachmark-seen': true,
+      'elix_board_swipe_shown': true,
     });
     tester.view.physicalSize = const Size(390, 1000);
     tester.view.devicePixelRatio = 1;
@@ -903,10 +909,10 @@ void main() {
     final card = find.byKey(const Key('post_card_content-engagement'));
     expect(card, findsOneWidget);
     expect(
-      find.descendant(of: card, matching: find.text('1')),
-      findsNWidgets(2),
-      reason: 'Reaction and comment actions must both show their counts.',
+      find.descendant(of: card, matching: find.text('👍 1')),
+      findsOneWidget,
     );
+    expect(find.descendant(of: card, matching: find.text('1')), findsOneWidget);
 
     await _disposeWidgetTree(tester);
   });
@@ -916,7 +922,7 @@ void main() {
   ) async {
     SharedPreferences.setMockInitialValues({
       'elix-genesis-subscribed': true,
-      'elix-swipe-coachmark-seen': true,
+      'elix_board_swipe_shown': true,
     });
     tester.view.physicalSize = const Size(390, 1000);
     tester.view.devicePixelRatio = 1;
@@ -1001,10 +1007,10 @@ void main() {
     final card = find.byKey(const Key('post_card_thread-engagement'));
     expect(card, findsOneWidget);
     expect(
-      find.descendant(of: card, matching: find.text('1')),
-      findsNWidgets(2),
-      reason: 'Opening-post reactions and replies must both show on the card.',
+      find.descendant(of: card, matching: find.text('😄 1')),
+      findsOneWidget,
     );
+    expect(find.descendant(of: card, matching: find.text('1')), findsOneWidget);
 
     await _disposeWidgetTree(tester);
   });

@@ -8,7 +8,7 @@ void main() {
     const draft = BoardPolicyDraft(mode: BoardAudienceMode.public);
     final policy = draft.accessPolicy(systemIssuerDid: issuer);
 
-    expect(draft.postingPolicy, isEmpty);
+    expect(draft.postingPolicy, {'poll_creation': 'posters'});
     expect(policy['discovery'], 'public');
     expect(policy['read'], {'requirement': 'public'});
     expect(policy['post'], {'requirement': 'posting_policy'});
@@ -18,12 +18,13 @@ void main() {
   });
 
   test('verified-human intent uses only the reputation gate', () {
-    const draft = BoardPolicyDraft(
-      mode: BoardAudienceMode.verifiedHumanPost,
-    );
+    const draft = BoardPolicyDraft(mode: BoardAudienceMode.verifiedHumanPost);
     final policy = draft.accessPolicy(systemIssuerDid: issuer);
 
-    expect(draft.postingPolicy, {'min_post_tier': 'verified_human'});
+    expect(draft.postingPolicy, {
+      'min_post_tier': 'verified_human',
+      'poll_creation': 'posters',
+    });
     expect(policy['post'], {'requirement': 'posting_policy'});
     expect(policy['requirements'], isEmpty);
   });
@@ -39,7 +40,10 @@ void main() {
     expect(policy['post'], {'requirement': 'member'});
     expect(draft.contentVisibility, 'host_visible');
     expect(draft.federationMode, 'disabled');
-    expect(requirement['credential_type'], 'PoliticalPartyMembershipCredential');
+    expect(
+      requirement['credential_type'],
+      'PoliticalPartyMembershipCredential',
+    );
     expect(requirement['trusted_issuers'], [issuer]);
   });
 

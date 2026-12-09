@@ -1,0 +1,5 @@
+bash -n scripts/gcp/deploy.sh: PASS
+Isolated replacement gcloud executable; no network or deployment.
+Existing migration job update + service deploy arguments: APPVIEW_PUBLIC_ORIGIN=https://observer.example and START_INGEST=false verified.
+New migration job create + service deploy arguments: same settings verified.
+Both script executions exited 0 using synthetic-local-test project.

@@ -1,7 +1,8 @@
 # ansible_issuer (Go) — Credential Issuer
 
 Issues W3C Verifiable Credentials (Data Integrity `eddsa-jcs-2022`) for Tris-Aura:
-humanity credentials (passport NFC, TW provider, MobileMoica RP) and email
+humanity credentials (passport NFC, direct TP07 NFC/ZK, TW provider,
+MobileMoica RP) and email
 contactability credentials. Serves the issuer `did:web` document so external
 verifiers can resolve the signing key.
 
@@ -69,6 +70,38 @@ provider session stores → horizontally scalable). Otherwise file-backed
 for `TW_PROVIDER_*` and `MOBILEMOICA_*`. Note: `production` adapter mode fails
 closed until the real provider integration lands.
 
+**MyData government envelope evidence (fail-closed):**
+
+| Var | Purpose |
+|---|---|
+| `MYDATA_TRUST_ANCHORS_PEM` | Path to the operator-reviewed PEM trust-anchor bundle for MyData DP signing certificates. No system-wide trust fallback is used. |
+| `MYDATA_CRL_FILES` | Comma-separated paths to current PEM CRLs. A fresh, issuer-matched, signature-valid CRL is mandatory. |
+| `DERIVED_DID_RESOLVER_URL` | Relay base URL used only to resolve the holder DID key and verify the evidence-session signature. Falls back to `PASSPORT_DID_RESOLVER_URL` when set. |
+
+All three inputs are required before `/api/v1/vc/derived/challenges` and
+`/api/v1/vc/derived/evidence` become available. The evidence endpoint accepts
+only a complete, already-decrypted MyData DP ZIP containing
+`META-INFO/manifest.xml`, `manifest.sha256withrsa`, and `certificate.cer`.
+Ordinary personal-download ZIP/PDF files without that envelope are rejected.
+The uploaded ZIP is size/expansion bounded, verified in memory, zeroed after
+the request, and is not persisted or included in application logs.
+
+**Direct TP07 natural-person-card NFC/ZK (fail-closed):**
+
+| Var | Purpose |
+|---|---|
+| `NATURAL_PERSON_CARD_VERIFIER_URL` | Pinned private verifier runtime. Without it the routes return `503`. |
+| `NATURAL_PERSON_CARD_VERIFIER_AUDIENCE` | Optional workload-identity audience; defaults to the verifier URL. |
+| `NATURAL_PERSON_CARD_DID_RESOLVER_URL` | Relay base URL used only to resolve and verify the holder DID key. |
+| `NATURAL_PERSON_CARD_CIRCUIT_VERSION` | Audited TP07 circuit manifest version. |
+| `NATURAL_PERSON_CARD_VERIFICATION_KEY_HASH` | Pinned `sha256:` digest of the verification key. |
+| `NATURAL_PERSON_CARD_REVOCATION_ROOT` | Current anchored `sha256:` revocation root bound into the challenge/proof. |
+| `NATURAL_PERSON_CARD_REVOCATION_MAX_AGE_SECONDS` | Maximum verifier-confirmed revocation age (default 86400). |
+
+These routes never accept `national_id`, legal-name, certificate, card-signature,
+PIN, or APDU fields. MobileMoica remains a separate explicit-disclosure
+fallback; it is not invoked automatically.
+
 ## Endpoints
 
 - `GET /healthz` — liveness
@@ -76,6 +109,10 @@ closed until the real provider integration lands.
 - `GET /metrics` — Prometheus metrics (see below)
 - `GET /.well-known/did.json` — issuer DID document (Multikey)
 - `POST /api/v1/vc/*` — issuance flows (email, passport, TW, MobileMoica)
+- `POST /api/v1/vc/derived/challenges` — five-minute holder/evidence binding
+- `POST /api/v1/vc/derived/evidence` — one-attempt, holder-signed MyData envelope verification
+- `POST /api/v1/vc/natural-person-card/challenges` — DID/circuit/revocation-bound TP07 challenge
+- `POST /api/v1/vc/natural-person-card/issue` — strict proof-only TP07 issuance
 
 ## Metrics
 
@@ -86,7 +123,7 @@ dependency-free counter set (`internal/metrics`) held on the API handler;
 | Metric | Type | Labels | Source |
 |---|---|---|---|
 | `issuer_requests_total` | counter | `endpoint` | every wrapped HTTP endpoint |
-| `issuer_credentials_issued_total` | counter | `type` (`email`/`passport`/`mobilemoica_humanity`) | successful issuance |
+| `issuer_credentials_issued_total` | counter | `type` (`email`/`passport`/`mobilemoica_humanity`/`natural_person_card_zkp`) | successful issuance |
 | `issuer_errors_total` | counter | `endpoint` | handler responses with status ≥ 400 |
 
 ## Docker

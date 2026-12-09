@@ -140,7 +140,9 @@ class _BoardFormDialogState extends State<BoardFormDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (widget.requireForumHost) ...[
+              if (widget.requireForumHost &&
+                  (!AppEnvironment.useV3ThinClient ||
+                      widget.forumHosts.length > 1)) ...[
                 DropdownButtonFormField<String>(
                   initialValue: _selectedForumHostId,
                   items: widget.forumHosts
@@ -156,7 +158,7 @@ class _BoardFormDialogState extends State<BoardFormDialog> {
                   },
                   decoration: InputDecoration(
                     labelText: context.uiCopy(
-                      zh: 'Elix Relay',
+                      zh: '討論區主機',
                       en: 'Elix Relay',
                     ),
                   ),
@@ -165,7 +167,7 @@ class _BoardFormDialogState extends State<BoardFormDialog> {
                     if (_selectedForumHostId == null ||
                         _selectedForumHostId!.isEmpty) {
                       return context.uiCopy(
-                        zh: '請選擇 Elix Relay',
+                        zh: '請選擇討論區主機',
                         en: 'Select an Elix Relay',
                       );
                     }
@@ -308,24 +310,44 @@ class _BoardFormDialogState extends State<BoardFormDialog> {
                 DropdownButtonFormField<PollCreationRole>(
                   key: const Key('board_poll_creation_role'),
                   initialValue: _pollCreationRole,
-                  items: const [
+                  items: [
                     DropdownMenuItem(
                       value: PollCreationRole.posters,
-                      child: Text('可發言者都能建立投票'),
+                      child: Text(
+                        context.uiCopy(
+                          zh: '可發言者都能建立投票',
+                          en: 'Anyone who can post can create polls',
+                        ),
+                      ),
                     ),
                     DropdownMenuItem(
                       value: PollCreationRole.moderators,
-                      child: Text('僅版主能建立投票'),
+                      child: Text(
+                        context.uiCopy(
+                          zh: '僅版主能建立投票',
+                          en: 'Moderators only',
+                        ),
+                      ),
                     ),
                     DropdownMenuItem(
                       value: PollCreationRole.owners,
-                      child: Text('僅看板擁有者能建立投票'),
+                      child: Text(
+                        context.uiCopy(
+                          zh: '僅看板擁有者能建立投票',
+                          en: 'Board owners only',
+                        ),
+                      ),
                     ),
                   ],
                   onChanged: (value) => setState(
                     () => _pollCreationRole = value ?? PollCreationRole.posters,
                   ),
-                  decoration: const InputDecoration(labelText: '誰可以建立投票？'),
+                  decoration: InputDecoration(
+                    labelText: context.uiCopy(
+                      zh: '誰可以建立投票？',
+                      en: 'Who can create polls?',
+                    ),
+                  ),
                 ),
                 if (_memberCredentialPreset == 'custom') ...[
                   const SizedBox(height: 12),
@@ -787,11 +809,11 @@ class _BoardFormDialogState extends State<BoardFormDialog> {
   String _localizedPolicySummary(BuildContext context) {
     return switch (_audienceMode) {
       BoardAudienceMode.public => context.uiCopy(
-        zh: '所有人都能找到、閱讀與發文。內容公開，並允許 federation。',
+        zh: '所有人都能找到、閱讀與發文。內容公開，可跨站分享。',
         en: 'Everyone can discover, read, and post. Content is public and federation is enabled.',
       ),
       BoardAudienceMode.verifiedHumanPost => context.uiCopy(
-        zh: '所有人可閱讀；只有已驗證真人可發文。內容公開，並允許 federation。',
+        zh: '所有人可閱讀；只有已驗證真人可發文。內容公開，可跨站分享。',
         en: 'Everyone can read; posting requires verified-human status. Content is public and federation is enabled.',
       ),
       BoardAudienceMode.taiwanCitizenPost => context.uiCopy(
@@ -807,7 +829,7 @@ class _BoardFormDialogState extends State<BoardFormDialog> {
         en: 'Everyone can read; posting verifies only active organization membership.',
       ),
       BoardAudienceMode.memberRead => context.uiCopy(
-        zh: '只有有效組織會員能找到、閱讀與發文。Forum Host 可讀內容；公開搜尋與 federation 關閉。',
+        zh: '只有有效組織會員能找到、閱讀與發文。論壇主機可讀內容；公開搜尋與跨站聯邦關閉。',
         en: 'Only active organization members can discover, read, and post. The Forum Host can read content; public search and federation are disabled.',
       ),
       BoardAudienceMode.customPost => context.uiCopy(
@@ -815,7 +837,7 @@ class _BoardFormDialogState extends State<BoardFormDialog> {
         en: 'Everyone can read; posting requires the selected credential’s minimum claim.',
       ),
       BoardAudienceMode.customRead => context.uiCopy(
-        zh: '只有符合所選憑證條件者能找到、閱讀與發文；公開搜尋與 federation 關閉。',
+        zh: '只有符合所選憑證條件者能找到、閱讀與發文；公開搜尋與跨站聯邦關閉。',
         en: 'Only people satisfying the selected credential claim can discover, read, and post; public search and federation are disabled.',
       ),
     };

@@ -30,9 +30,9 @@ void main() {
 
     final signed = await service.signAndEnqueue(entry);
     final queued = await repo.listPending();
-    final payload =
-        jsonDecode(utf8.decode(base64Decode(entry.payload)))
-            as Map<String, dynamic>;
+    final payload = jsonDecode(
+      utf8.decode(base64Decode(entry.payload)),
+    ) as Map<String, dynamic>;
 
     expect(
       signed.signature,
@@ -112,6 +112,49 @@ void main() {
     expect(summary.rejectionReasons, [
       'op-1: RelayOpsException(422 invalid_value)',
     ]);
+  });
+
+  test(
+    'recovery key signatures remain retryable until relay accepts them',
+    () async {
+      final repo = InMemoryOpsQueueRepository();
+      await repo.enqueue(_entry());
+      var active = false;
+      final service = OpsDispatchService(
+        repository: repo,
+        pendingRecoveryCheck: (_) async => true,
+        relayClient: RelayOpsClient(
+          client: MockClient(
+            (_) async => active
+                ? http.Response('{"accepted":true,"log_id":1}', 202)
+                : http.Response('{"error":"invalid_signature"}', 401),
+          ),
+        ),
+      );
+      final waiting = await service.flushPending();
+      expect(waiting.retryReason, 'identity_recovery_pending');
+      expect((await repo.listAll()).single.status, 'blocked');
+      await repo.retryBlocked();
+      active = true;
+      expect((await service.flushPending()).sent, 1);
+      expect((await repo.listAll()).single.status, 'synced');
+    },
+  );
+
+  test('unrelated invalid signatures remain rejected', () async {
+    final repo = InMemoryOpsQueueRepository();
+    await repo.enqueue(_entry());
+    final service = OpsDispatchService(
+      repository: repo,
+      pendingRecoveryCheck: (_) async => false,
+      relayClient: RelayOpsClient(
+        client: MockClient(
+          (_) async => http.Response('{"error":"invalid_signature"}', 401),
+        ),
+      ),
+    );
+    await service.flushPending();
+    expect((await repo.listAll()).single.status, 'rejected');
   });
 
   test(

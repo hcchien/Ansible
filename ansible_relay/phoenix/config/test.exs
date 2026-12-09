@@ -21,6 +21,9 @@ config :ansible_relay, :allow_dev_zkp_proofs, true
 # policy tests override this to the production P-256-only setting.
 config :ansible_relay, :identity_write_algorithms, ["ed25519", "p256-sha256"]
 config :ansible_relay, :community_notes_rater_hmac_secret, "community-notes-test-secret"
+config :ansible_relay,
+       :hosted_custody_master_key,
+       "test-only-hosted-custody-master-key-must-be-at-least-32-bytes"
 
 # The OpStore firehose settle guard keys off transaction xids, but the Ecto SQL
 # sandbox wraps each statement in a savepoint (subtransaction), so an inserted

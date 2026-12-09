@@ -452,9 +452,7 @@ defmodule AnsibleRelay.Web.ReputationControllerTest do
   test "present does not downgrade a higher tier", %{issuer_priv: issuer_priv} do
     {pub_hex, priv_key} = holder_keypair()
 
-    DidAccountCache.put(@holder_did, pub_hex, "alice.elix.cool",
-      reputation_tier: "unique_human"
-    )
+    DidAccountCache.put(@holder_did, pub_hex, "alice.elix.cool", reputation_tier: "unique_human")
 
     vc = build_vc(@holder_did, issuer_priv)
     vp = build_vp(@holder_did, priv_key, [vc])

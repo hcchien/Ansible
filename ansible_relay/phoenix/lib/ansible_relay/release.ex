@@ -31,6 +31,18 @@ defmodule AnsibleRelay.Release do
     {:ok, _, _} = Ecto.Migrator.with_repo(repo, &Ecto.Migrator.run(&1, :down, to: version))
   end
 
+  @doc """
+  Idempotently seeds the V3 cold-start topic boards and welcome threads from a
+  compiled OTP release (`bin/ansible_relay eval "AnsibleRelay.Release.seed_v3()"`).
+  """
+  def seed_v3 do
+    load_app()
+    {:ok, _} = Application.ensure_all_started(:ansible_relay)
+    summary = AnsibleRelay.V3Seeder.seed!()
+    IO.puts("V3 seed complete: #{inspect(summary)}")
+    :ok
+  end
+
   defp repos do
     Application.fetch_env!(@app, :ecto_repos)
   end

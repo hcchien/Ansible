@@ -228,6 +228,9 @@ class AppViewTimelineClient {
                 m['authorDisplayName'] as String?,
             authorHandle:
                 m['author_handle'] as String? ?? m['authorHandle'] as String?,
+            authorReputationTier:
+                m['reputation_tier'] as String? ??
+                m['author_reputation_tier'] as String?,
             boardId: m['board_id'] as String?,
             threadId: m['thread_id'] as String?,
             visibility: m['visibility'] as String?,

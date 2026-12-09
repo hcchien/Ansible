@@ -245,15 +245,9 @@ defmodule AnsibleRelay.Web.Router do
     send_json(conn, 200, AnsibleRelay.PublicExternalReads.for_board(board_id, conn.query_params))
   end
 
-  # Native public reads are backed by this Relay, never a Viewer proxy.
-  get "/api/v1/explore" do
-    AnsibleRelay.Web.Controllers.PublicReadsController.show(conn, :explore, conn.query_params)
-  end
-
-  get "/api/v1/search" do
-    AnsibleRelay.Web.Controllers.PublicReadsController.show(conn, :search, conn.query_params)
-  end
-
+  # Native public profile & actor discovery reads backed by this Relay.
+  # (`/api/v1/explore`, `/api/v1/search`, `/api/v1/thread/:thread_id`, and
+  # `POST /api/v1/timeline` are served by the V3 Unified Read Plane below.)
   get "/api/v1/search/actors" do
     AnsibleRelay.Web.Controllers.PublicReadsController.show(conn, :actors, conn.query_params)
   end
@@ -270,24 +264,12 @@ defmodule AnsibleRelay.Web.Router do
     )
   end
 
-  get "/api/v1/thread/:id" do
-    AnsibleRelay.Web.Controllers.PublicReadsController.show(
-      conn,
-      :thread,
-      Map.put(conn.query_params, "id", id)
-    )
-  end
-
   get "/api/v1/content/:type/:id" do
     AnsibleRelay.Web.Controllers.PublicReadsController.show(
       conn,
       :content,
       Map.put(Map.put(conn.query_params, "id", id), "type", type)
     )
-  end
-
-  post "/api/v1/timeline" do
-    AnsibleRelay.Web.Controllers.PublicReadsController.show(conn, :timeline, conn.body_params)
   end
 
   # Phase 2 — Delta pull (cursor-based)
@@ -731,6 +713,105 @@ defmodule AnsibleRelay.Web.Router do
     AnsibleRelay.Web.Controllers.ReputationController.present_public_profile_credential(
       conn,
       conn.body_params
+    )
+  end
+
+  # V3 — P0 Client Integrity Gate & Low-Friction Hosted Custody API
+  post "/api/v1/integrity/challenges" do
+    AnsibleRelay.Web.Controllers.ClientIntegrityController.create_challenge(
+      conn,
+      conn.body_params
+    )
+  end
+
+  post "/api/v3/auth/register" do
+    AnsibleRelay.Web.Controllers.V3AuthController.register(conn, conn.body_params)
+  end
+
+  post "/api/v3/auth/login" do
+    AnsibleRelay.Web.Controllers.V3AuthController.login(conn, conn.body_params)
+  end
+
+  get "/api/v3/auth/me" do
+    AnsibleRelay.Web.Controllers.V3AuthController.me(conn, conn.query_params)
+  end
+
+  post "/api/v3/auth/logout" do
+    AnsibleRelay.Web.Controllers.V3AuthController.logout(conn, conn.body_params)
+  end
+
+  post "/api/v3/ops" do
+    AnsibleRelay.Web.Controllers.V3OpsController.create_op(conn, conn.body_params)
+  end
+
+  post "/api/v3/boards" do
+    AnsibleRelay.Web.Controllers.V3OpsController.create_board(conn, conn.body_params)
+  end
+
+  # V3 Phase 2 — Progressive Verification Funnel & Cross-Device QR Draft Handoff
+  post "/api/v3/verify/sms/start" do
+    AnsibleRelay.Web.Controllers.V3VerificationController.sms_start(conn, conn.body_params)
+  end
+
+  post "/api/v3/verify/sms/complete" do
+    AnsibleRelay.Web.Controllers.V3VerificationController.sms_complete(conn, conn.body_params)
+  end
+
+  post "/api/v3/verify/passport/complete" do
+    AnsibleRelay.Web.Controllers.V3VerificationController.passport_complete(conn, conn.body_params)
+  end
+
+  post "/api/v3/drafts/handoff" do
+    AnsibleRelay.Web.Controllers.V3VerificationController.create_draft_handoff(
+      conn,
+      conn.body_params
+    )
+  end
+
+  get "/api/v3/drafts/handoff/:handoff_id" do
+    AnsibleRelay.Web.Controllers.V3VerificationController.show_draft_handoff(conn, %{
+      "handoff_id" => handoff_id
+    })
+  end
+
+  delete "/api/v3/drafts/handoff/:handoff_id" do
+    AnsibleRelay.Web.Controllers.V3VerificationController.delete_draft_handoff(conn, %{
+      "handoff_id" => handoff_id
+    })
+  end
+
+  # V3 Unified Read Plane (Modular Monolith — replaces standalone AppView polling)
+  get "/api/v1/explore" do
+    AnsibleRelay.Web.Controllers.ReadPlaneController.explore(conn, conn.query_params)
+  end
+
+  get "/api/v1/home" do
+    AnsibleRelay.Web.Controllers.ReadPlaneController.home(conn, conn.query_params)
+  end
+
+  post "/api/v1/timeline" do
+    AnsibleRelay.Web.Controllers.ReadPlaneController.timeline(conn, conn.body_params)
+  end
+
+  get "/api/v1/board-feed" do
+    AnsibleRelay.Web.Controllers.ReadPlaneController.board_feed(conn, conn.query_params)
+  end
+
+  get "/api/v1/thread/:thread_id" do
+    AnsibleRelay.Web.Controllers.ReadPlaneController.thread_feed(
+      conn,
+      Map.put(conn.query_params, "thread_id", thread_id)
+    )
+  end
+
+  get "/api/v1/search" do
+    AnsibleRelay.Web.Controllers.ReadPlaneController.search(conn, conn.query_params)
+  end
+
+  get "/api/v1/boards/:board_id/audit-log" do
+    AnsibleRelay.Web.Controllers.ReadPlaneController.board_audit_log(
+      conn,
+      Map.put(conn.query_params, "board_id", board_id)
     )
   end
 

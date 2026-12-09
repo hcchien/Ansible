@@ -33,6 +33,16 @@ class TrisAuraCredential {
     'dg2',
     'sod',
     'faceImage',
+    'certificate',
+    'certificatePem',
+    'certificateChain',
+    'certificateSubject',
+    'cardSignature',
+    'subjectDN',
+    'pin',
+    'apdu',
+    'revocationRoot',
+    'verifierScopedNullifier',
   };
 
   final Map<String, Object?> json;

@@ -5,18 +5,26 @@ import 'package:flutter/services.dart';
 import '../l10n/subpage_l10n.dart';
 import '../l10n/app_l10n.dart';
 import '../services/external_url_launcher.dart';
+import '../services/mydata_vault.dart';
+import '../services/credential_payload_codec.dart';
 import '../services/oid4vp_presentation_service.dart';
 import '../services/oid4vci_wallet_client.dart';
+import '../services/twdiw_oid4vci_client.dart';
+import '../services/twdiw_wallet_client_factory.dart';
 import '../services/vc_issuer_client.dart';
 import '../services/platform_capabilities.dart';
 import '../services/public_profile_credential_preferences.dart';
+import '../services/wallet_holder_key_service.dart';
 import '../theme/ansible_design.dart';
 import '../widgets/ansible_screen_chrome.dart';
 import '../widgets/elix_focus_route.dart';
 import 'credential_issuance_wizard.dart';
 import 'credential_detail_screen.dart';
 import 'membership_credential_screen.dart';
+import 'mydata_vault_screen.dart';
 import 'sync_settings_screen.dart';
+import 'twdiw_credential_detail_screen.dart';
+import 'twdiw_credential_scanner_screen.dart';
 import 'wallet_verifier_scanner_screen.dart';
 
 class WalletScreen extends StatefulWidget {
@@ -28,6 +36,10 @@ class WalletScreen extends StatefulWidget {
     this.urlLauncher,
     this.oid4vpPresentationService,
     this.oid4vciWalletClient,
+    this.twdiwOid4vciClient,
+    this.twdiwScannerBuilder,
+    this.payloadCodec = const SecureCredentialPayloadCodec(),
+    this.twdiwHolderKeyFactory,
     this.verifierScannerBuilder,
     this.pollInterval = const Duration(seconds: 2),
     this.pollTimeout = const Duration(minutes: 2),
@@ -42,6 +54,10 @@ class WalletScreen extends StatefulWidget {
   final ExternalUrlLauncher? urlLauncher;
   final Oid4vpPresentationApprover? oid4vpPresentationService;
   final Oid4vciWalletClient? oid4vciWalletClient;
+  final TwdiwOid4vciClient? twdiwOid4vciClient;
+  final WidgetBuilder? twdiwScannerBuilder;
+  final SecureCredentialPayloadCodec payloadCodec;
+  final TwdiwHolderKeyFactory? twdiwHolderKeyFactory;
   final WidgetBuilder? verifierScannerBuilder;
   final Duration pollInterval;
   final Duration pollTimeout;
@@ -56,6 +72,7 @@ class WalletScreen extends StatefulWidget {
 class _WalletScreenState extends State<WalletScreen> {
   late Future<List<WalletCredential>> _credentials;
   late final PublicProfileCredentialPreferenceStore _profilePreferences;
+  late final TwdiwOid4vciClient? _twdiwClient;
   Set<String> _selectedProfileCredentials = const <String>{};
   var _showWizard = false;
 
@@ -65,6 +82,11 @@ class _WalletScreenState extends State<WalletScreen> {
   @override
   void initState() {
     super.initState();
+    _twdiwClient =
+        widget.twdiwOid4vciClient ??
+        (_capabilities.cameraScanner && _capabilities.hardwareIdentityKey
+            ? createProductionTwdiwWalletClient(widget.repository)
+            : null);
     _profilePreferences =
         widget.profileCredentialPreferences ??
         const SecurePublicProfileCredentialPreferenceStore();
@@ -120,6 +142,30 @@ class _WalletScreenState extends State<WalletScreen> {
       credentialId: credential.credentialId,
       selected: false,
     );
+    if (_isTwdiwCredential(credential)) {
+      try {
+        final encoded = await widget.repository.getEncryptedPayload(
+          credential.credentialId,
+        );
+        if (encoded != null) {
+          final payload = await widget.payloadCodec.decode(encoded);
+          final collectionId = payload['holder_key_collection_id'];
+          if (collectionId is String && collectionId.isNotEmpty) {
+            final key =
+                widget.twdiwHolderKeyFactory?.call(collectionId) ??
+                GovernmentCredentialHolderKeyService(
+                  collectionId: collectionId,
+                );
+            await key.delete();
+          }
+        }
+      } on Object {
+        // A missing protected payload must not prevent the user from deleting
+        // the remaining local Wallet row. A later key-residue sweep can remove
+        // an orphan whose random collection id is no longer recoverable.
+      }
+    }
+    await widget.payloadCodec.delete(credentialId: credential.credentialId);
     await widget.repository.deleteCredential(credential.credentialId);
     _selectedProfileCredentials = {..._selectedProfileCredentials}
       ..remove(credential.credentialId);
@@ -222,6 +268,74 @@ class _WalletScreenState extends State<WalletScreen> {
     );
   }
 
+  void _openTwdiwScanner() {
+    final client = _twdiwClient;
+    if (client == null) return;
+    Navigator.of(context).push(
+      elixFocusPageRoute<void>(
+        settings: const RouteSettings(
+          name: '/wallet/government-credential-scan',
+        ),
+        builder:
+            widget.twdiwScannerBuilder ??
+            (_) => TwdiwCredentialScannerScreen(
+              client: client,
+              onCredentialStored: _reload,
+            ),
+      ),
+    );
+  }
+
+  Future<void> _openMyDataVault() async {
+    try {
+      final vault = await MyDataVault.open();
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        elixFocusPageRoute<void>(
+          settings: const RouteSettings(name: '/wallet/mydata-vault'),
+          builder: (_) => MyDataVaultScreen(
+            vault: vault,
+            holderDid: widget.holderDid,
+            vcIssuerClient: widget.vcIssuerClient,
+          ),
+        ),
+      );
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.uiCopy(
+              zh: '無法開啟本機 MyData 資料保險箱。',
+              en: 'Could not open the local MyData vault.',
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
+  void _openCredential(WalletCredential credential) {
+    Navigator.of(context).push(
+      elixFocusPageRoute<void>(
+        settings: RouteSettings(
+          name: '/wallet/credentials/${credential.credentialId}',
+        ),
+        builder: (_) => _isTwdiwCredential(credential)
+            ? TwdiwCredentialDetailScreen(
+                credential: credential,
+                repository: widget.repository,
+                payloadCodec: widget.payloadCodec,
+              )
+            : CredentialDetailScreen(
+                credential: credential,
+                repository: widget.repository,
+                payloadCodec: widget.payloadCodec,
+              ),
+      ),
+    );
+  }
+
   Future<void> _handleCredentialStored() async {
     if (!mounted) return;
     setState(() => _showWizard = false);
@@ -292,6 +406,35 @@ class _WalletScreenState extends State<WalletScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                   ),
+                  if (_capabilities.cameraScanner && _twdiwClient != null) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      key: const Key('wallet_twdiw_credential'),
+                      onPressed: _openTwdiwScanner,
+                      icon: const Icon(
+                        Icons.account_balance_outlined,
+                        size: 18,
+                      ),
+                      label: Text(
+                        context.uiCopy(
+                          zh: '掃描並接收政府數位憑證',
+                          en: 'Scan a government credential',
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (_capabilities.platform == ElixPlatform.ios ||
+                      _capabilities.platform == ElixPlatform.android) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      key: const Key('wallet_mydata_vault'),
+                      onPressed: _openMyDataVault,
+                      icon: const Icon(Icons.inventory_2_outlined, size: 18),
+                      label: Text(
+                        context.uiCopy(zh: 'MyData 資料保險箱', en: 'MyData vault'),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     key: const Key('wallet_membership_credential'),
@@ -343,18 +486,7 @@ class _WalletScreenState extends State<WalletScreen> {
                         ? (selected) =>
                               _setProfileDisclosure(credential, selected)
                         : null,
-                    onOpen: () => Navigator.of(context).push(
-                      elixFocusPageRoute<void>(
-                        settings: RouteSettings(
-                          name:
-                              '/wallet/credentials/${credential.credentialId}',
-                        ),
-                        builder: (_) => CredentialDetailScreen(
-                          credential: credential,
-                          repository: widget.repository,
-                        ),
-                      ),
-                    ),
+                    onOpen: () => _openCredential(credential),
                     onDelete: () => _deleteCredential(credential),
                   ),
                   const SizedBox(height: 12),
@@ -811,27 +943,42 @@ class _CredentialTile extends StatelessWidget {
                   ],
                 ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Switch.adaptive(
-                    key: ValueKey(
-                      'profile_credential_${credential.credentialId}',
+              if (onProfileSelectionChanged != null || selectedForProfile)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Switch.adaptive(
+                      key: ValueKey(
+                        'profile_credential_${credential.credentialId}',
+                      ),
+                      value: selectedForProfile,
+                      onChanged: onProfileSelectionChanged,
                     ),
-                    value: selectedForProfile,
-                    onChanged: onProfileSelectionChanged,
-                  ),
-                  Text(
-                    selectedForProfile
-                        ? context.uiCopy(zh: '已放到個人檔案', en: 'Shown on profile')
-                        : context.uiCopy(zh: '放到個人檔案', en: 'Show on profile'),
+                    Text(
+                      selectedForProfile
+                          ? context.uiCopy(
+                              zh: '已放到個人檔案',
+                              en: 'Shown on profile',
+                            )
+                          : context.uiCopy(zh: '放到個人檔案', en: 'Show on profile'),
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: AnsibleDesign.inkMuted,
+                      ),
+                    ),
+                  ],
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    context.uiCopy(zh: '僅限本機', en: 'Local only'),
                     style: const TextStyle(
                       fontSize: 10.5,
                       color: AnsibleDesign.inkMuted,
                     ),
                   ),
-                ],
-              ),
+                ),
               PopupMenuButton<String>(
                 key: ValueKey('credential_actions_${credential.credentialId}'),
                 tooltip: context.uiCopy(zh: '憑證操作', en: 'Credential actions'),
@@ -891,6 +1038,8 @@ Color _statusColor(BuildContext context, WalletCredentialStatus status) {
   switch (status) {
     case WalletCredentialStatus.active:
       return dark ? AnsibleDesign.darkMoss : AnsibleDesign.moss;
+    case WalletCredentialStatus.unchecked:
+    case WalletCredentialStatus.stale:
     case WalletCredentialStatus.expired:
       return dark ? AnsibleDesign.darkHighlight : AnsibleDesign.lavender;
     case WalletCredentialStatus.revoked:
@@ -904,6 +1053,10 @@ String _statusLabel(WalletCredentialStatus status, SubpageL10n text) {
   switch (status) {
     case WalletCredentialStatus.active:
       return text.t('statusActive');
+    case WalletCredentialStatus.unchecked:
+      return text.t('statusUnchecked');
+    case WalletCredentialStatus.stale:
+      return text.t('statusStale');
     case WalletCredentialStatus.expired:
       return text.t('statusExpired');
     case WalletCredentialStatus.revoked:
@@ -921,6 +1074,9 @@ String _formatDate(DateTime value) {
   final day = utc.day.toString().padLeft(2, '0');
   return '${utc.year}-$month-$day';
 }
+
+bool _isTwdiwCredential(WalletCredential credential) =>
+    credential.credentialType.startsWith('TWDIWCredential:');
 
 String _credentialDisplayName(
   BuildContext context,

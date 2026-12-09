@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:ansible_did/ansible_did.dart';
 import 'package:ansible_node/services/messenger_crypto_bridge.dart';
 import 'package:ansible_node/services/messenger_device_service.dart';
@@ -5,6 +7,8 @@ import 'package:ansible_node/services/messenger_relay_client.dart';
 import 'package:ansible_node/services/messenger_sync_service.dart';
 import 'package:ansible_store/ansible_store.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show ExternalLibrary;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -16,11 +20,20 @@ void main() {
     // The messenger crypto runs through the real Rust bridge; skip when the
     // compiled native lib isn't available (e.g. CI without `cargo build`).
     // The crypto path is validated end-to-end on device.
-    try {
-      await RustLib.init();
-    } catch (e) {
-      markTestSkipped('Native ansible_rust_core library not available: $e');
-      return;
+    final macLibrary = File(
+      '../../ansible_rust_core/target/release/libansible_rust_core.dylib',
+    );
+    if (Platform.isMacOS && macLibrary.existsSync()) {
+      await RustLib.init(
+        externalLibrary: ExternalLibrary.open(macLibrary.absolute.path),
+      );
+    } else {
+      try {
+        await RustLib.init();
+      } catch (e) {
+        markTestSkipped('Native ansible_rust_core library not available: $e');
+        return;
+      }
     }
     final harness = MessengerE2eHarness.withInMemoryRelay();
     await harness.createIdentity('alice');
@@ -84,9 +97,8 @@ class MessengerE2eHarness {
     required String to,
     required String text,
   }) {
-    return _service(
-      from,
-    ).sendText(senderDid: _did(from), recipientDid: _did(to), text: text);
+    return _service(from)
+        .sendText(senderDid: _did(from), recipientDid: _did(to), text: text);
   }
 
   Future<void> pullAndDecrypt(String alias) {
@@ -94,9 +106,8 @@ class MessengerE2eHarness {
   }
 
   Future<List<String?>> messagesFor(String ownerAlias, String peerAlias) async {
-    final records = await _service(
-      ownerAlias,
-    ).messagesForConversation(_did(peerAlias));
+    final records = await _service(ownerAlias)
+        .messagesForConversation(_did(peerAlias));
     return records.map((message) => message.plaintext).toList(growable: false);
   }
 

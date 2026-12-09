@@ -20,7 +20,14 @@ defmodule AnsibleRelay.ProductPulse do
 
   import Ecto.Query
 
-  alias AnsibleRelay.{Db.DidAccount, Db.Op, Metrics, Repo}
+  alias AnsibleRelay.{
+    Db.DidAccount,
+    Db.HostedAccount,
+    Db.Op,
+    Db.ReadFeedItem,
+    Metrics,
+    Repo
+  }
 
   @windows [{"1d", 1}, {"7d", 7}, {"28d", 28}]
 
@@ -95,7 +102,50 @@ defmodule AnsibleRelay.ProductPulse do
       )
     )
 
+    sample_v3_health(week_ago)
+
     :ok
+  end
+
+  # V3 Phase 3 aggregate conversion & verified-human retention gauges (zero PII).
+  defp sample_v3_health(week_ago) do
+    lv0 = count(from(a in HostedAccount, where: a.trust_tier == 0))
+    lv1 = count(from(a in HostedAccount, where: a.trust_tier == 1))
+    lv2 = count(from(a in HostedAccount, where: a.trust_tier == 2))
+    total = lv0 + lv1 + lv2
+
+    Metrics.set("elix_v3_hosted_accounts", %{trust_tier: "0"}, lv0)
+    Metrics.set("elix_v3_hosted_accounts", %{trust_tier: "1"}, lv1)
+    Metrics.set("elix_v3_hosted_accounts", %{trust_tier: "2"}, lv2)
+
+    lv1_ratio = if total > 0, do: Float.round((lv1 + lv2) / total, 4), else: 0.0
+    lv2_ratio = if total > 0, do: Float.round(lv2 / total, 4), else: 0.0
+    Metrics.set("elix_v3_lv1_conversion_ratio", %{}, lv1_ratio)
+    Metrics.set("elix_v3_lv2_conversion_ratio", %{}, lv2_ratio)
+
+    human_first_posts =
+      from(f in ReadFeedItem,
+        where: f.deleted == false and f.trust_tier >= 1,
+        group_by: f.author_did,
+        select: %{author_did: f.author_did, first_at: min(f.created_at)}
+      )
+
+    recent_human_authors =
+      from(f in ReadFeedItem,
+        where: f.deleted == false and f.trust_tier >= 1 and f.created_at >= ^week_ago,
+        select: f.author_did,
+        distinct: true
+      )
+
+    Metrics.set(
+      "elix_v3_verified_human_returning_authors",
+      %{window: "7d"},
+      count(
+        from(h in subquery(human_first_posts),
+          where: h.first_at < ^week_ago and h.author_did in subquery(recent_human_authors)
+        )
+      )
+    )
   end
 
   defp count(query) do

@@ -1,9 +1,19 @@
 # Engineering Constitution Compliance Review
 
-> Date: 2026-05-24
+> Original Review Date: 2026-05-24 (against Constitution V1.0)
+> Latest Addendum: 2026-12-09 (aligned with Constitution V2.0 & V3 Pragmatic Low-Friction Architecture; see [ARCHITECTURE_AND_ROADMAP_V3.md](../../ARCHITECTURE_AND_ROADMAP_V3.md))
 > Scope reviewed: current specs, Wallet credential flows, Issuer VC issuance,
 > Relay reputation mapping, Forum Host discovery, publication/federation guards,
-> and key-storage hotspots.
+> key-storage hotspots, and V3 architecture transition requirements.
+
+> [!NOTE]
+> On 2026-12-09, the Engineering Constitution was formally amended to **V2.0**
+> ([2026-05-24-tris-aura-engineering-constitution-design.md](2026-05-24-tris-aura-engineering-constitution-design.md))
+> to authorize the V3 Pragmatic Low-Friction Architecture (`hosted_custody`,
+> stateless Thin Client public surfaces, P0 `ClientIntegrityVerifier`, and the
+> 3-tier `Lv.0`/`Lv.1`/`Lv.2` Nullifier verification ladder). See the
+> [2026-12-09 V3 Transition Addendum](#2026-12-09-addendum-constitution-v20--v3-transition)
+> at the bottom of this document for V3 compliance gates.
 
 ## Result
 
@@ -208,3 +218,54 @@ Known local blocker:
 
 - `go test -count=1 ./internal/api` still aborts on this machine with macOS
   dyld `missing LC_UUID load command`. The package compiles with `go test -c`.
+
+---
+
+## 2026-12-09 Addendum: Constitution V2.0 & V3 Transition
+
+Following the formal **Constitution V2.0** amendment (2026-12-09) and adoption
+of [docs/ARCHITECTURE_AND_ROADMAP_V3.md](../../ARCHITECTURE_AND_ROADMAP_V3.md),
+V1 gaps around desktop/mobile hardware key custody and multi-host local
+compliance persistence are no longer V3 launch blockers while `hosted_custody`
+and the single-plaza launch mode are active.
+
+In their place, V3 Phase 1–3 implementation MUST satisfy and verify the
+following **Constitution V2.0 compliance gates** before claiming full V3
+compliance:
+
+1. **Explicit Custody Labeling & Non-Downgrade (Base Rule 1):**
+   - `hosted_custody` accounts MUST be visibly labeled as managed/hosted
+     custody and MUST NOT claim `self_custody`.
+   - Existing V2 `self_custody` accounts MUST NOT be silently downgraded to
+     `hosted_custody`.
+   - Relay-signed ops MUST retain canonical `did:elix` and verifiable Op
+     structures so Credible Exit (content export and future key export /
+     self-custody takeover) remains intact.
+2. **Thin Client Private-Data Fail-Closed & Draft TTL (Base Rule 2):**
+   - Removing Drift/SQLite business sync applies strictly to public discussion
+     surfaces; frozen private content (private notes/boards, 1:1 E2E
+     messenger) MUST NOT be silently migrated to unencrypted server storage.
+   - Cross-device staged drafts (desktop draft → mobile QR NFC verification →
+     auto-publish) MUST disclose server staging clearly, enforce a bounded
+     TTL, and auto-delete upon publish or expiry.
+3. **Verification Service Isolation & Nullifier Hygiene (Base Rules 3 & 5):**
+   - `verified_nullifiers` MUST live inside the isolated Verification / Issuer
+     boundary with domain-separated keyed HMACs
+     (`HMAC-SHA256(Server_Pepper, "elix:nullifier:v1:<source>:" || Normalized_Unique_ID)`).
+   - Raw phone numbers, passport fields, MRZ, chip data, and TW FidO/MobileMoica
+     assertions MUST NEVER be persisted to DBs or leaked into Relay Ops,
+     AppView read models, or logs (memory-only burn-after-verify; local
+     ZKPassport proving preferred where available).
+   - `Lv.1` (VoIP-filtered SMS OTP) and `Lv.2` (Passport NFC / TW FidO) MUST
+     remain distinct tiers; Email OTP stays `Lv.0`.
+   - `Lv.2` account transfer MUST enforce the 90-day cooldown and atomically
+     downgrade the prior account to `Lv.0`.
+4. **Reason-Coded P0 Client Integrity Gate (Base Rule 4):**
+   - `ClientIntegrityVerifier` (App Attest / Play Integrity
+     `MEETS_DEVICE_INTEGRITY` / Turnstile) rejections MUST emit explicit reason
+     codes and preserve graceful lower-trust fallbacks for non-attestable
+     environments (e.g. Web).
+5. **Transparent Board Governance (Base Rules 6 & 7):**
+   - Boards MUST surface `min_post_tier` (`0`/`1`/`2`) before posting, provide
+     explicit chronological vs human-weighted feed ranking toggles, and expose
+     reason-coded public moderator Audit Logs.

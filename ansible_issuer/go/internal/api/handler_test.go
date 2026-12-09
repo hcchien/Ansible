@@ -2,13 +2,17 @@ package api_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,6 +31,39 @@ const (
 
 type fakePassportVerifier struct {
 	err error
+}
+
+type fakeDerivedEnvelopeVerifier struct {
+	want []byte
+	err  error
+}
+
+func (v fakeDerivedEnvelopeVerifier) VerifyMyDataEnvelope(_ context.Context, evidence []byte, _ string, _ time.Time) (api.MyDataEnvelopeResult, error) {
+	if v.err != nil {
+		return api.MyDataEnvelopeResult{}, v.err
+	}
+	if v.want != nil && !bytes.Equal(evidence, v.want) {
+		return api.MyDataEnvelopeResult{}, errors.New("unexpected evidence")
+	}
+	return api.MyDataEnvelopeResult{CertificateSHA256: strings.Repeat("b", 64), DataFileCount: 1}, nil
+}
+
+type fakeDerivedDIDControl struct{ err error }
+
+func (v fakeDerivedDIDControl) VerifyDIDSignature(_ string, payload []byte, signature string) error {
+	if v.err != nil || len(payload) == 0 || signature != "holder-signature" {
+		return errors.New("invalid signature")
+	}
+	return nil
+}
+
+func configureDerivedCredential(h *api.Handler, store api.DerivedChallengeStore, evidence []byte) {
+	h.ConfigureDerivedCredential(api.DerivedCredentialConfig{
+		Challenges:         store,
+		IssuerURL:          "https://issuer.elix.cool",
+		EnvelopeVerifier:   fakeDerivedEnvelopeVerifier{want: evidence},
+		DIDControlVerifier: fakeDerivedDIDControl{},
+	})
 }
 
 func (v fakePassportVerifier) VerifyPassportBinding(
@@ -131,6 +168,128 @@ func TestHealthzReturnsOK(t *testing.T) {
 	}
 	if bodyJSON(t, w)["status"] != "ok" {
 		t.Fatalf("unexpected body: %v", bodyJSON(t, w))
+	}
+}
+
+func TestDerivedChallengeBindsOneMinimalMyDataRequest(t *testing.T) {
+	h := newTestHandler(t)
+	store := api.NewMemoryDerivedChallengeStore()
+	configureDerivedCredential(h, store, nil)
+	sourceDigest := strings.Repeat("a", 64)
+	w := call(h, http.MethodPost, "/api/v1/vc/derived/challenges", map[string]any{
+		"holder_did": testDID, "source_kind": "mydata-household",
+		"source_digest": sourceDigest, "requested_claim": "ageOver18",
+		"purpose": "prove_age_over_18", "consent_version": "mydata-derived-v1",
+	})
+	if w.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", w.Code, w.Body)
+	}
+	body := bodyJSON(t, w)
+	if body["requested_claim"] != "ageOver18" || body["source_kind"] != "mydata-household" || body["audience"] != "https://issuer.elix.cool" {
+		t.Fatalf("unexpected challenge binding: %#v", body)
+	}
+	if _, exists := body["claim_value"]; exists {
+		t.Fatal("challenge must not contain an app-produced claim value")
+	}
+	challenge, err := store.GetDerivedChallenge(body["challenge_id"].(string), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if challenge.BindingHash == sourceDigest || challenge.NonceHash == body["nonce"] {
+		t.Fatal("store must retain only hashes of the source binding and nonce")
+	}
+	nonceHash := sha256.Sum256([]byte(body["nonce"].(string)))
+	if err := store.ConsumeDerivedChallenge(challenge.ID, testDID, hex.EncodeToString(nonceHash[:]), challenge.BindingHash, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.ConsumeDerivedChallenge(challenge.ID, testDID, hex.EncodeToString(nonceHash[:]), challenge.BindingHash, time.Now()); !errors.Is(err, api.ErrInvalidDerivedChallenge) {
+		t.Fatalf("expected replay rejection, got %v", err)
+	}
+}
+
+func TestDerivedChallengeRejectsUnsupportedOrBroadenedRequest(t *testing.T) {
+	h := newTestHandler(t)
+	configureDerivedCredential(h, api.NewMemoryDerivedChallengeStore(), nil)
+	for _, body := range []map[string]any{
+		{
+			"holder_did": testDID, "source_kind": "mydata-income",
+			"source_digest": strings.Repeat("a", 64), "requested_claim": "ageOver18",
+			"purpose": "prove_age_over_18", "consent_version": "mydata-derived-v1",
+		},
+		{
+			"holder_did": testDID, "source_kind": "mydata-household",
+			"source_digest": strings.Repeat("a", 64), "requested_claim": "ageOver18",
+			"purpose": "prove_humanity", "consent_version": "mydata-derived-v1",
+		},
+		{
+			"holder_did": testDID, "source_kind": "mydata-household",
+			"source_digest": "not-a-digest", "requested_claim": "ageOver18",
+			"purpose": "prove_age_over_18", "consent_version": "mydata-derived-v1",
+		},
+		{
+			"holder_did": testDID, "source_kind": "mydata-household",
+			"source_digest": strings.Repeat("a", 64), "requested_claim": "ageOver18",
+			"purpose": "prove_age_over_18", "consent_version": "mydata-derived-v1",
+			"national_id": "A123456789",
+		},
+	} {
+		w := call(h, http.MethodPost, "/api/v1/vc/derived/challenges", body)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400, got %d: %s", w.Code, w.Body)
+		}
+	}
+}
+
+func TestDerivedEvidenceUsesOneHolderSignedBoundedSession(t *testing.T) {
+	evidence := []byte("official-envelope-bytes")
+	digest := sha256.Sum256(evidence)
+	sourceDigest := hex.EncodeToString(digest[:])
+	h := newTestHandler(t)
+	store := api.NewMemoryDerivedChallengeStore()
+	configureDerivedCredential(h, store, evidence)
+	challengeResponse := call(h, http.MethodPost, "/api/v1/vc/derived/challenges", map[string]any{
+		"holder_did": testDID, "source_kind": "mydata-household",
+		"source_digest": sourceDigest, "requested_claim": "ageOver18",
+		"purpose": "prove_age_over_18", "consent_version": "mydata-derived-v1",
+	})
+	if challengeResponse.Code != http.StatusCreated {
+		t.Fatalf("challenge: %d %s", challengeResponse.Code, challengeResponse.Body)
+	}
+	challenge := bodyJSON(t, challengeResponse)
+
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/vc/derived/evidence", bytes.NewReader(evidence))
+	request.Header.Set("Content-Type", "application/vnd.elix.mydata-evidence+zip")
+	request.Header.Set("X-Elix-Challenge-ID", challenge["challenge_id"].(string))
+	request.Header.Set("X-Elix-Challenge-Nonce", challenge["nonce"].(string))
+	request.Header.Set("X-Elix-Holder-DID", testDID)
+	request.Header.Set("X-Elix-Audience", "https://issuer.elix.cool")
+	request.Header.Set("X-Elix-Source-Kind", "mydata-household")
+	request.Header.Set("X-Elix-Source-Digest", sourceDigest)
+	request.Header.Set("X-Elix-Requested-Claim", "ageOver18")
+	request.Header.Set("X-Elix-Purpose", "prove_age_over_18")
+	request.Header.Set("X-Elix-Consent-Version", "mydata-derived-v1")
+	request.Header.Set("X-Elix-Holder-Signature", "holder-signature")
+	mux := http.NewServeMux()
+	h.Register(mux)
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("evidence: %d %s", response.Code, response.Body)
+	}
+	body := bodyJSON(t, response)
+	if body["status"] != "verified" || body["source_digest"] != sourceDigest || body["certificate_sha256"] != strings.Repeat("b", 64) {
+		t.Fatalf("unexpected receipt: %#v", body)
+	}
+	if _, exists := body["evidence"]; exists {
+		t.Fatal("receipt must not echo raw evidence")
+	}
+
+	replay := httptest.NewRecorder()
+	replayRequest := request.Clone(context.Background())
+	replayRequest.Body = io.NopCloser(bytes.NewReader(evidence))
+	mux.ServeHTTP(replay, replayRequest)
+	if replay.Code != http.StatusUnauthorized {
+		t.Fatalf("expected replay rejection, got %d: %s", replay.Code, replay.Body)
 	}
 }
 

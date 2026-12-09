@@ -23,6 +23,7 @@ export 'src/identity_key.dart';
 export 'src/did_document.dart';
 export 'src/passkeys_manager.dart';
 export 'src/did_plc_manager.dart';
+export 'src/jwk_jcs_did.dart';
 // Generated flutter_rust_bridge API (RustLib + free functions + data types)
 // plus the RustLibCompat extension that preserves the historical
 // `RustLib.instance.apiX(...)` call style.

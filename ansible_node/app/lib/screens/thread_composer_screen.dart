@@ -514,7 +514,7 @@ class _TopBar extends StatelessWidget {
           const Spacer(),
           Text(
             context.uiCopy(
-              zh: isPoll ? '新投票 · NEW POLL' : '新討論 · NEW DISCUSSION',
+              zh: isPoll ? '新投票' : '新討論',
               en: isPoll ? 'NEW POLL' : 'NEW DISCUSSION',
             ),
             style: const TextStyle(

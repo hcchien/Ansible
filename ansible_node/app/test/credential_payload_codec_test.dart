@@ -29,6 +29,19 @@ void main() {
     },
   );
 
+  test('deletes the protected payload for a removed credential', () async {
+    final storage = const FlutterSecureStorage();
+    final codec = SecureCredentialPayloadCodec(secureStorage: storage);
+    final envelope = await codec.seal(
+      credentialId: 'vc-delete',
+      payloadJson: '{"id":"vc-delete"}',
+    );
+
+    await codec.delete(credentialId: 'vc-delete');
+
+    await expectLater(codec.decode(envelope.encodedPayload), throwsStateError);
+  });
+
   test(
     'continues to decode legacy plain-json payloads for migration',
     () async {

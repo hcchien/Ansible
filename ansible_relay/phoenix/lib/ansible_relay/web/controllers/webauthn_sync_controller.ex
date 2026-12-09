@@ -120,7 +120,7 @@ defmodule AnsibleRelay.Web.Controllers.WebauthnSyncController do
 
   defp send_error(conn, {:error, reason})
        when reason in [:invalid_scope, :invalid_challenge, :expired_challenge],
-      do: send_json(conn, 401, %{error: to_string(reason)})
+       do: send_json(conn, 401, %{error: to_string(reason)})
 
   defp send_error(conn, {:error, :unknown_credential}),
     do: send_json(conn, 404, %{error: "unknown_credential"})

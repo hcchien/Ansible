@@ -12,6 +12,12 @@ import {
   renderMetaTags,
   resolveOrigin,
 } from './src/og_meta.mjs';
+import {
+  buildDynamicOgImageUrl,
+  injectSsrPreview,
+  parseOgImagePath,
+  renderDynamicOgSvg,
+} from './src/og_image.mjs';
 import { renderLegalPage } from './src/legal_pages.mjs';
 
 const DEFAULT_PORT = 5173;
@@ -57,6 +63,11 @@ function createMetrics() {
     frontend_upstream_errors_total: {
       help: 'Upstream relay calls that failed, by reason.',
       label: 'reason',
+      values: new Map(),
+    },
+    frontend_web_visitor_views_total: {
+      help: 'Aggregate public Web visitor page views by kind (for zero-PII registration funnel ratio).',
+      label: 'kind',
       values: new Map(),
     },
   };
@@ -342,12 +353,21 @@ async function handleRequest(request, response, context) {
     return;
   }
 
+  // V3 Phase 3 — Dynamic Open Graph SVG preview images for Threads / LINE / PTT.
+  const ogImagePath = parseOgImagePath(url.pathname);
+  if (ogImagePath && ['GET', 'HEAD'].includes(request.method ?? 'GET')) {
+    metrics.inc('frontend_requests_total', 'og_image');
+    await serveDynamicOgImage(response, ogImagePath, context);
+    return;
+  }
+
   // Outbound sharing loop (PM review finding #2): board/thread pages are served
   // with per-page Open Graph + Twitter Card meta tags so a pasted link renders
   // a rich preview in LINE / Threads / Messenger and pulls visitors back in.
   const sharePath = parseSharePath(url.pathname);
   if (sharePath && ['GET', 'HEAD'].includes(request.method ?? 'GET')) {
     metrics.inc('frontend_requests_total', 'share');
+    metrics.inc('frontend_web_visitor_views_total', sharePath.kind);
     await serveSharePage(request, response, sharePath, context);
     return;
   }
@@ -379,8 +399,14 @@ async function serveSharePage(request, response, sharePath, context) {
       : Promise.resolve(null),
   ]);
   const metadata = buildPageMetadata(sharePath, { boards, origin, threadPreview });
-  const headTags = renderMetaTags(metadata);
-  const document = injectMetaTags(html, headTags);
+  const dynamicImage = buildDynamicOgImageUrl(sharePath, origin);
+  const enrichedMetadata = dynamicImage ? { ...metadata, image: dynamicImage } : metadata;
+  const headTags = renderMetaTags(enrichedMetadata);
+  const document = injectSsrPreview(injectMetaTags(html, headTags), {
+    title: enrichedMetadata.title,
+    description: enrichedMetadata.description,
+    boardId: sharePath.boardId,
+  });
   const body = Buffer.from(document, 'utf8');
 
   response.writeHead(200, {
@@ -390,6 +416,43 @@ async function serveSharePage(request, response, sharePath, context) {
     'cache-control': 'no-store',
   });
   response.end(request.method === 'HEAD' ? undefined : body);
+}
+
+async function serveDynamicOgImage(response, descriptor, context) {
+  const { relayBaseUrl } = context;
+  const [boards, threadPreview] = await Promise.all([
+    fetchPublicBoards(relayBaseUrl),
+    descriptor.kind === 'thread'
+      ? fetchThreadPreview(relayBaseUrl, descriptor.threadId)
+      : Promise.resolve(null),
+  ]);
+  const board = (boards ?? []).find(
+    (b) => b?.id === descriptor.boardId || b?.slug === descriptor.boardId,
+  );
+  const boardTitle = board?.title || descriptor.boardId;
+  const title =
+    descriptor.kind === 'thread' && threadPreview?.title
+      ? threadPreview.title
+      : boardTitle;
+  const subtitle =
+    descriptor.kind === 'thread'
+      ? (threadPreview?.excerpt || board?.description || '')
+      : (board?.description || '');
+
+  const svg = renderDynamicOgSvg({
+    title,
+    subtitle,
+    boardLabel: boardTitle,
+  });
+  const body = Buffer.from(svg, 'utf8');
+
+  response.writeHead(200, {
+    ...SECURITY_HEADERS,
+    'content-type': 'image/svg+xml; charset=utf-8',
+    'content-length': body.length,
+    'cache-control': 'public, max-age=300',
+  });
+  response.end(body);
 }
 
 // Fetches the relay's public boards list (same endpoint the SPA uses) for

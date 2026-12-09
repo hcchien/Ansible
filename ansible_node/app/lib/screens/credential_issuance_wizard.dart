@@ -19,9 +19,11 @@ import '../services/vc_issuer_client.dart';
 import '../services/zkpassport_srs_service.dart';
 import '../theme/ansible_design.dart';
 import 'mobilemoica_rp_credential_screen.dart';
+import 'natural_person_card_credential_panel.dart';
 
 enum CredentialIssuanceFlow {
   twProvider,
+  naturalPersonCardNfc,
   passportNfc,
   androidPassportNfcReaderTest,
   emailOtp,
@@ -123,6 +125,22 @@ class _CredentialIssuanceWizardState extends State<CredentialIssuanceWizard> {
                       runSpacing: 12,
                       alignment: WrapAlignment.center,
                       children: [
+                        if (AppEnvironment.enableNaturalPersonCardZkp &&
+                            (_capabilities.platform == ElixPlatform.ios ||
+                                _capabilities.platform == ElixPlatform.android))
+                          _FlowOptionButton(
+                            icon: Icons.nfc,
+                            label: context.uiCopy(
+                              zh: '自然人憑證 NFC',
+                              en: 'Natural-person card NFC',
+                            ),
+                            selected:
+                                _selectedFlow ==
+                                CredentialIssuanceFlow.naturalPersonCardNfc,
+                            onTap: () => _select(
+                              CredentialIssuanceFlow.naturalPersonCardNfc,
+                            ),
+                          ),
                         if (_capabilities.mobileMoica)
                           _FlowOptionButton(
                             icon: Icons.badge_outlined,
@@ -221,6 +239,15 @@ class _CredentialIssuanceWizardState extends State<CredentialIssuanceWizard> {
 
   Widget _buildSelectedPanel() {
     switch (_selectedFlow) {
+      case CredentialIssuanceFlow.naturalPersonCardNfc:
+        return NaturalPersonCardCredentialPanel(
+          key: const ValueKey('natural-person-card-zkp-panel'),
+          holderDid: widget.holderDid,
+          issuerClient: widget.vcIssuerClient,
+          holderSigner: widget.passportIssueSigner,
+          walletRepository: widget.walletRepository,
+          onCredentialStored: widget.onCredentialStored,
+        );
       case CredentialIssuanceFlow.twProvider:
         return MobileMoicaRPCredentialPanel(
           key: const ValueKey('mobilemoica-rp-panel'),

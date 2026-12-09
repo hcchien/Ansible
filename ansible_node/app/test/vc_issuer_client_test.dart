@@ -1,11 +1,130 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:ansible_node/services/mydata_derived_credential_request_service.dart';
 import 'package:ansible_node/services/vc_issuer_client.dart';
+import 'package:ansible_vc/ansible_vc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  group('VcIssuerClient MyData derived challenge', () {
+    test(
+      'posts only bounded request metadata and parses the binding',
+      () async {
+        final client = VcIssuerClient(
+          baseUrl: 'https://issuer.elix.cool',
+          client: MockClient((request) async {
+            expect(request.url.path, '/api/v1/vc/derived/challenges');
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            expect(body.keys.toSet(), {
+              'holder_did',
+              'source_kind',
+              'source_digest',
+              'requested_claim',
+              'purpose',
+              'consent_version',
+            });
+            expect(body['requested_claim'], 'ageOver18');
+            expect(body.containsKey('claim_value'), isFalse);
+            expect(body.containsKey('raw_document'), isFalse);
+            return http.Response(
+              jsonEncode({
+                'challenge_id': 'challenge-1',
+                'nonce': '0123456789abcdef0123456789abcdef',
+                'holder_did': body['holder_did'],
+                'audience': 'https://issuer.elix.cool',
+                'expires_at': '2026-08-31T12:05:00Z',
+                'source_kind': body['source_kind'],
+                'source_digest': body['source_digest'],
+                'requested_claim': body['requested_claim'],
+                'purpose': body['purpose'],
+                'consent_version': body['consent_version'],
+              }),
+              201,
+            );
+          }),
+        );
+
+        final challenge = await client.requestMyDataDerivedChallenge(
+          holderDid: 'did:plc:holder1234567890',
+          sourceKind: 'mydata-household',
+          sourceDigest: 'a' * 64,
+          requestedClaim: MinimalDerivedClaim.ageOver18,
+          purpose: 'prove_age_over_18',
+          consentVersion: 'mydata-derived-v1',
+        );
+
+        expect(challenge, isA<MyDataDerivedChallenge>());
+        expect(challenge.requestedClaim, MinimalDerivedClaim.ageOver18);
+        expect(challenge.sourceDigest, 'a' * 64);
+      },
+    );
+
+    test('streams the original in a holder-bound evidence request', () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'elix-evidence-client-',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final bytes = utf8.encode('official-envelope');
+      final original = File('${directory.path}/evidence.zip')
+        ..writeAsBytesSync(bytes);
+      final challenge = MyDataDerivedChallenge(
+        challengeId: 'challenge-1',
+        nonce: 'nonce-1',
+        holderDid: 'did:plc:holder1234567890',
+        audience: Uri.parse('https://issuer.elix.cool'),
+        expiresAt: DateTime.utc(2026, 8, 31, 12, 5),
+        sourceKind: 'mydata-household',
+        sourceDigest: 'a' * 64,
+        requestedClaim: MinimalDerivedClaim.ageOver18,
+        purpose: 'prove_age_over_18',
+        consentVersion: 'mydata-derived-v1',
+      );
+      final client = VcIssuerClient(
+        baseUrl: 'https://issuer.elix.cool',
+        client: MockClient((request) async {
+          expect(request.url.path, '/api/v1/vc/derived/evidence');
+          expect(
+            request.headers['content-type'],
+            'application/vnd.elix.mydata-evidence+zip',
+          );
+          expect(request.headers['x-elix-holder-did'], challenge.holderDid);
+          expect(
+            request.headers['x-elix-holder-signature'],
+            'holder-signature',
+          );
+          expect(request.bodyBytes, bytes);
+          expect(request.body, isNot(contains('holder_did')));
+          return http.Response(
+            jsonEncode({
+              'session_id': challenge.challengeId,
+              'status': 'verified',
+              'source_digest': challenge.sourceDigest,
+              'verified_at': '2026-08-31T12:00:00Z',
+              'certificate_sha256': 'b' * 64,
+              'data_file_count': 1,
+            }),
+            200,
+          );
+        }),
+      );
+
+      final receipt = await client.submitMyDataEvidence(
+        authorization: MyDataEvidenceAuthorization(
+          holderDid: challenge.holderDid,
+          challenge: challenge,
+        ),
+        holderSignature: 'holder-signature',
+        original: original,
+      );
+
+      expect(receipt.status, 'verified');
+      expect(receipt.sessionId, challenge.challengeId);
+    });
+  });
+
   group('VcIssuerClient.requestEmailVerification', () {
     test('posts did and email to /api/v1/vc/request', () async {
       final client = VcIssuerClient(

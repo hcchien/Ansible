@@ -22,6 +22,7 @@ import '../services/relay_anchor_client.dart';
 import '../services/relay_reputation_presentation_service.dart';
 import '../services/secure_device_key_store.dart';
 import '../services/user_presence_verifier.dart';
+import '../services/v3_session_store.dart';
 import '../theme/ansible_design.dart';
 import '../theme/elix_screen_style.dart';
 import '../widgets/ansible_screen_chrome.dart';
@@ -82,7 +83,15 @@ class SettingsHomeScreen extends StatelessWidget {
     this.embedded = false,
     this.showLocalAiAccess,
     this.platformCapabilities,
+    this.v3ThinClientMode = false,
+    this.v3Account,
   });
+
+  /// When true, applies V3 Phase 1 UI simplification: hides VC Wallet,
+  /// multi-Relay/Sync, 1:1 Messenger Inbox, and ActivityPub/Nostr federation
+  /// settings, surfacing explicit `hosted_custody` + `trust_tier` status.
+  final bool v3ThinClientMode;
+  final V3AccountState? v3Account;
 
   /// When true the screen is the bottom-nav 我 tab (not a pushed route), so it
   /// drops the "Done" close button — the nav switches destinations.
@@ -171,7 +180,9 @@ class SettingsHomeScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
             child: AnsibleSectionCard(
-              label: 'LOCAL CUSTODY · PASSKEY SIGNED',
+              label: v3ThinClientMode
+                  ? 'HOSTED CUSTODY · V3 THIN CLIENT'
+                  : 'LOCAL CUSTODY · PASSKEY SIGNED',
               accent: accent,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -202,7 +213,14 @@ class SettingsHomeScreen extends StatelessWidget {
                           children: [
                             Flexible(
                               child: Text(
-                                text.localIdentity,
+                                v3ThinClientMode
+                                    ? (v3Account != null
+                                        ? '@${v3Account!.handle}'
+                                        : context.uiCopy(
+                                            zh: '官方託管帳號',
+                                            en: 'Hosted Account',
+                                          ))
+                                    : text.localIdentity,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontFamily: AnsibleDesign.serif,
@@ -213,12 +231,16 @@ class SettingsHomeScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            const ElixSignedPill(kind: 'PK'),
+                            ElixSignedPill(
+                              kind: v3ThinClientMode ? 'V3' : 'PK',
+                            ),
                           ],
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'SIGNED · PASSKEY',
+                          v3ThinClientMode
+                              ? 'ELIX CORE API · SERVER-SIGNED'
+                              : 'SIGNED · PASSKEY',
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontFamily: AnsibleDesign.mono,
@@ -289,88 +311,111 @@ class SettingsHomeScreen extends StatelessWidget {
             ),
           _SettingsSection(
             label: text.identityAndDevice,
-            children: [
-              FutureBuilder<List<WalletCredential>>(
-                future: DriftWalletRepository(db).listCredentials(),
-                builder: (context, snapshot) {
-                  final count = snapshot.data?.length ?? 0;
-                  return AnsibleSettingsRow(
-                    glyph: '◎',
-                    label: text.wallet,
-                    en: 'WALLET',
-                    sub: text.walletSubtitle(count),
-                    value: count == 0 ? text.empty : '$count',
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => WalletScreen(
-                            holderDid: did,
-                            repository: DriftWalletRepository(db),
-                            db: db,
+            children: v3ThinClientMode
+                ? [
+                    AnsibleSettingsRow(
+                      key: const Key('settings_v3_trust_tier_row'),
+                      glyph: '◎',
+                      label: context.uiCopy(zh: '真人信任等級', en: 'Trust Tier'),
+                      en: 'TRUST TIER',
+                      sub: (v3Account?.trustTier ?? V3TrustTier.lv0Guest).label(),
+                      value: 'Lv.${(v3Account?.trustTier ?? V3TrustTier.lv0Guest).level}',
+                    ),
+                    AnsibleSettingsRow(
+                      key: const Key('settings_v3_custody_row'),
+                      glyph: '⇄',
+                      label: context.uiCopy(zh: '金鑰託管狀態', en: 'Key Custody'),
+                      en: 'HOSTED CUSTODY',
+                      sub: context.uiCopy(
+                        zh: '官方託管代簽 did:elix（保留未來匯出金鑰與文章之退出權）',
+                        en: 'Server-assisted did:elix signing (Credible Exit preserved)',
+                      ),
+                      value: v3Account?.custodyClass ?? 'hosted_custody',
+                      last: true,
+                    ),
+                  ]
+                : [
+                    FutureBuilder<List<WalletCredential>>(
+                      future: DriftWalletRepository(db).listCredentials(),
+                      builder: (context, snapshot) {
+                        final count = snapshot.data?.length ?? 0;
+                        return AnsibleSettingsRow(
+                          glyph: '◎',
+                          label: text.wallet,
+                          en: 'WALLET',
+                          sub: text.walletSubtitle(count),
+                          value: count == 0 ? text.empty : '$count',
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => WalletScreen(
+                                  holderDid: did,
+                                  repository: DriftWalletRepository(db),
+                                  db: db,
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                    AnsibleSettingsRow(
+                      glyph: '↔',
+                      label: text.sync,
+                      en: 'SYNC',
+                      sub: text.syncSubtitle,
+                      value: text.configured,
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => SyncSettingsScreen(db: db, localDid: did),
                           ),
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
-              AnsibleSettingsRow(
-                glyph: '↔',
-                label: text.sync,
-                en: 'SYNC',
-                sub: text.syncSubtitle,
-                value: text.configured,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => SyncSettingsScreen(db: db, localDid: did),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
-              AnsibleSettingsRow(
-                glyph: '□',
-                label: text.accessAudit,
-                en: 'ADMIN',
-                sub: text.accessAuditSubtitle,
-                value: text.noSuspiciousAccess,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const CredentialAdminScreen(),
+                    AnsibleSettingsRow(
+                      glyph: '□',
+                      label: text.accessAudit,
+                      en: 'ADMIN',
+                      sub: text.accessAuditSubtitle,
+                      value: text.noSuspiciousAccess,
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const CredentialAdminScreen(),
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
-              _IssuerToolsFold(did: did, capabilities: _capabilities),
-              _IdentityCustodyRow(did: did, capabilities: _capabilities),
-              _IdentityMigrationRow(
-                db: db,
-                did: did,
-                onMigrated: onIdentityMigrated,
-              ),
-              AnsibleSettingsRow(
-                key: const Key('settings_identity_security_row'),
-                glyph: '⇄',
-                label: context.uiCopy(
-                  zh: '裝置與帳號復原',
-                  en: 'Devices and account recovery',
-                ),
-                en: 'RECOVERY',
-                sub: context.uiCopy(
-                  zh: '新增、撤銷、恢復碼與安全紀錄',
-                  en: 'Approve, revoke, recovery codes, and audit',
-                ),
-                last: true,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => IdentitySecurityScreen(db: db, did: did),
+                    _IssuerToolsFold(did: did, capabilities: _capabilities),
+                    _IdentityCustodyRow(did: did, capabilities: _capabilities),
+                    _IdentityMigrationRow(
+                      db: db,
+                      did: did,
+                      onMigrated: onIdentityMigrated,
                     ),
-                  );
-                },
-              ),
-            ],
+                    AnsibleSettingsRow(
+                      key: const Key('settings_identity_security_row'),
+                      glyph: '⇄',
+                      label: context.uiCopy(
+                        zh: '裝置與帳號復原',
+                        en: 'Devices and account recovery',
+                      ),
+                      en: 'RECOVERY',
+                      sub: context.uiCopy(
+                        zh: '新增、撤銷、恢復碼與安全紀錄',
+                        en: 'Approve, revoke, recovery codes, and audit',
+                      ),
+                      last: true,
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => IdentitySecurityScreen(db: db, did: did),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
           ),
           _SettingsSection(
             label: text.interfaceAndLanguage,
@@ -394,18 +439,19 @@ class SettingsHomeScreen extends StatelessWidget {
           _SettingsSection(
             label: text.daily,
             children: [
-              AnsibleSettingsRow(
-                glyph: '◐',
-                label: text.inbox,
-                en: 'INBOX',
-                sub: text.inboxSubtitle,
-                value: '0',
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const InboxScreen()),
-                  );
-                },
-              ),
+              if (!v3ThinClientMode)
+                AnsibleSettingsRow(
+                  glyph: '◐',
+                  label: text.inbox,
+                  en: 'INBOX',
+                  sub: text.inboxSubtitle,
+                  value: '0',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const InboxScreen()),
+                    );
+                  },
+                ),
               _NotificationSettingsRow(
                 text: text,
                 db: db,
@@ -460,34 +506,38 @@ class SettingsHomeScreen extends StatelessWidget {
           _SettingsSection(
             label: text.boundaries,
             children: [
-              _RecoveryReadinessRow(
-                text: text,
-                did: did,
-                store: recoveryReadinessStore,
-                identityPrivateKeyProvider: identityPrivateKeyProvider,
-              ),
-              _RecoverAccountRow(
-                db: db,
-                did: did,
-                recoveryReadinessStore: recoveryReadinessStore,
-                onOpenRecoveryWizard: onOpenRecoveryWizard,
-              ),
+              if (!v3ThinClientMode)
+                _RecoveryReadinessRow(
+                  text: text,
+                  did: did,
+                  store: recoveryReadinessStore,
+                  identityPrivateKeyProvider: identityPrivateKeyProvider,
+                ),
+              if (!v3ThinClientMode)
+                _RecoverAccountRow(
+                  db: db,
+                  did: did,
+                  recoveryReadinessStore: recoveryReadinessStore,
+                  onOpenRecoveryWizard: onOpenRecoveryWizard,
+                ),
               _BlockedListSettingsRow(
                 db: db,
                 did: did,
                 blockedAuthorStore: blockedAuthorStore,
                 text: text,
-                last: false,
+                last: v3ThinClientMode,
               ),
-              _FediversePublishingSettingsRow(
-                db: db,
-                did: did,
-                controller: fediversePreferencesController,
-              ),
-              _ExternalContentSettingsRow(
-                controller: externalContentPreferencesController,
-                last: true,
-              ),
+              if (!v3ThinClientMode)
+                _FediversePublishingSettingsRow(
+                  db: db,
+                  did: did,
+                  controller: fediversePreferencesController,
+                ),
+              if (!v3ThinClientMode)
+                _ExternalContentSettingsRow(
+                  controller: externalContentPreferencesController,
+                  last: true,
+                ),
             ],
           ),
           _SettingsSection(
@@ -507,12 +557,14 @@ class SettingsHomeScreen extends StatelessWidget {
               AnsibleSettingsRow(glyph: '?', label: text.manual, en: 'MANUAL'),
             ],
           ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(22, 20, 22, 32),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 20, 22, 32),
             child: Text(
-              'ANSIBLE · v0.7.2 · LOCAL-FIRST',
+              v3ThinClientMode
+                  ? 'ELIX · V3 · THIN CLIENT'
+                  : 'ANSIBLE · v0.7.2 · LOCAL-FIRST',
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontFamily: AnsibleDesign.mono,
                 fontSize: 11,
                 letterSpacing: 1.2,

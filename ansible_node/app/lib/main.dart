@@ -29,6 +29,7 @@ import 'screens/posts_view_screen.dart';
 import 'screens/recovery_wizard_screen.dart'; // Restore-from-backup recovery
 import 'screens/threads_list_screen.dart';
 import 'screens/terms_acceptance_screen.dart';
+import 'screens/v3_thin_client_shell.dart';
 import 'screens/web_session_approval_screen.dart';
 import 'services/identity_anchor_service.dart';
 import 'services/recovery_readiness_store.dart';
@@ -103,6 +104,18 @@ Future<void> _bootstrap() async {
       const Duration(seconds: 5),
       onTimeout: () {},
     );
+
+    // V3 Phase 1 Thin Client mode: skip Rust FFI & Drift SQLite business sync
+    // completely and boot directly into the stateless AppView/Relay shell.
+    if (AppEnvironment.useV3ThinClient) {
+      await _runBootstrapStage(
+        'Loading appearance',
+        themeController.load,
+        timeout: const Duration(seconds: 10),
+      );
+      runApp(const V3ThinClientApp());
+      return;
+    }
 
     AppEnvironment.validateRuntimeReadiness(
       isReleaseBuild: kReleaseMode,

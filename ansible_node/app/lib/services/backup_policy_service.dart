@@ -27,6 +27,24 @@ class BackupPolicyService {
   final Future<Directory> Function() _applicationSupportDirectory;
   final bool useNativeNoBackupDirectory;
 
+  Future<Directory> prepareProtectedNoBackupDirectory(String name) async {
+    if (!RegExp(r'^[A-Za-z0-9_-]{1,64}$').hasMatch(name)) {
+      throw ArgumentError.value(
+        name,
+        'name',
+        'Invalid protected directory name.',
+      );
+    }
+    final nativePath = await channel.invokeMethod<String>(
+      'prepareProtectedNoBackupDirectory',
+      {'name': name},
+    );
+    if (nativePath == null || nativePath.isEmpty) {
+      throw StateError('Platform did not return a protected directory.');
+    }
+    return Directory(nativePath);
+  }
+
   Future<BackupPolicyPaths> prepareStorage() async {
     final canonical = await _applicationSupportDirectory();
     await canonical.create(recursive: true);

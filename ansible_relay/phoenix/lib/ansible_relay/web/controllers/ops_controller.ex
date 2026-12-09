@@ -101,6 +101,10 @@ defmodule AnsibleRelay.Web.Controllers.OpsController do
             op_type: op.op_type
           })
 
+          # Synchronous in-process projection into the unified V3 Read Plane
+          # (0ms Read-Your-Own-Writes; eliminates standalone AppView polling).
+          AnsibleRelay.ReadModel.Projector.project_op(op, log_id)
+
           # Fire-and-forget (async cast): wake scheduling can never affect
           # the ingest response.
           AnsibleRelay.Push.WakeScheduler.op_accepted(op)

@@ -14,6 +14,7 @@ class AppViewTimelineItem {
   final String? canonicalAuthorDid;
   final String? authorDisplayName;
   final String? authorHandle;
+  final String? authorReputationTier;
   final String? boardId;
   final String? threadId;
   final String? visibility;
@@ -31,6 +32,7 @@ class AppViewTimelineItem {
     this.canonicalAuthorDid,
     this.authorDisplayName,
     this.authorHandle,
+    this.authorReputationTier,
     this.boardId,
     this.threadId,
     this.visibility,

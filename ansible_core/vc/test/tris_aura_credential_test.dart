@@ -102,6 +102,37 @@ void main() {
       }
     });
 
+    test('rejects natural-person-card witness and proof outputs', () {
+      for (final prohibited in [
+        'certificate',
+        'certificateChain',
+        'cardSignature',
+        'subjectDN',
+        'pin',
+        'apdu',
+        'revocationRoot',
+        'verifierScopedNullifier',
+      ]) {
+        final json = Map<String, Object?>.from(humanityFixture);
+        json['credentialSubject'] = {
+          ...humanityFixture['credentialSubject']! as Map<String, Object?>,
+          prohibited: 'must-not-enter-a-vc',
+        };
+
+        expect(
+          () => TrisAuraCredential.fromJson(json),
+          throwsA(
+            isA<TrisAuraCredentialException>().having(
+              (error) => error.code,
+              'code',
+              'prohibited_claim',
+            ),
+          ),
+          reason: 'credentialSubject must reject $prohibited',
+        );
+      }
+    });
+
     test('expired credential fails verification result', () {
       final credential = TrisAuraCredential.fromJson(expiredHumanityFixture);
       final verifier = VcVerifier(

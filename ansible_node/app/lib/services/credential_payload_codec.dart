@@ -47,6 +47,10 @@ class SecureCredentialPayloadCodec {
     );
   }
 
+  Future<void> delete({required String credentialId}) {
+    return _secureStorage.delete(key: _storageKey(credentialId));
+  }
+
   Future<String> _payloadJson(String encodedPayload) async {
     if (!encodedPayload.startsWith(_referencePrefix)) {
       return encodedPayload;

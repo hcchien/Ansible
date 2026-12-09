@@ -12,6 +12,11 @@ abstract interface class HolderBindingKey {
   });
 }
 
+abstract interface class DisposableHolderBindingKey
+    implements HolderBindingKey {
+  Future<void> delete();
+}
+
 class WalletHolderKeyService implements HolderBindingKey {
   WalletHolderKeyService({HardwarePurposeKey? key})
     : _key = key ?? HardwarePurposeKey(HardwareKeyPurpose.walletHolderBinding);
@@ -72,6 +77,44 @@ class BoardHolderKeyService implements HolderBindingKey {
     );
   }
 
+  Future<void> delete() => _key.delete();
+}
+
+/// A fresh, unlinkable hardware-backed holder key for one government card.
+///
+/// [collectionId] is random and is persisted only inside that card's encrypted
+/// payload. It must never be derived from a credential type or identity claim.
+class GovernmentCredentialHolderKeyService
+    implements DisposableHolderBindingKey {
+  GovernmentCredentialHolderKeyService({
+    required String collectionId,
+    HardwareScopedPurposeKey? key,
+  }) : _key =
+           key ??
+           HardwareScopedPurposeKey(
+             HardwareKeyPurpose.governmentCredentialHolderBinding,
+             context: collectionId,
+           );
+
+  final HardwareScopedPurposeKey _key;
+
+  @override
+  Future<IdentityPublicKey> ensureKey() async =>
+      await _key.load() ?? await _key.generate();
+
+  @override
+  Future<IdentitySignature> sign(
+    List<int> message, {
+    bool reuseAuthenticationContext = false,
+  }) async {
+    await ensureKey();
+    return _key.sign(
+      message,
+      reuseAuthenticationContext: reuseAuthenticationContext,
+    );
+  }
+
+  @override
   Future<void> delete() => _key.delete();
 }
 

@@ -88,4 +88,34 @@ config :ansible_relay, :abuse_detector, %{
 # trust a public test-vector key.
 config :ansible_relay, :trusted_vc_issuers, []
 
+# V3 Phase 1 — hosted_custody master key & P0 ClientIntegrityVerifier defaults.
+# Production overrides both in runtime.exs and fails closed if secrets are unset.
+config :ansible_relay,
+       :hosted_custody_master_key,
+       "dev-only-hosted-custody-master-key-change-in-production-32b"
+
+config :ansible_relay, :client_integrity,
+  enabled: true,
+  allow_dev_bypass: false,
+  challenge_ttl_seconds: 300,
+  ios_app_attest: [
+    app_id: nil,
+    root_ca_der: nil,
+    allow_dev_environment: false
+  ],
+  android_play_integrity: [
+    package_name: nil,
+    allowed_cert_digests: [],
+    access_token: nil
+  ],
+  web_turnstile: [
+    secret_key: nil,
+    allowed_hostnames: []
+  ]
+
+# V3 Phase 2 — Isolated Verification & Nullifier Service boundary (Go Issuer).
+config :ansible_relay, :verification_service,
+  base_url: "http://localhost:4002",
+  service_token: "dev-verification-service-token"
+
 import_config "#{config_env()}.exs"

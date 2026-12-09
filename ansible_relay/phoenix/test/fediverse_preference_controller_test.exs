@@ -119,6 +119,7 @@ defmodule AnsibleRelay.Web.FediversePreferenceControllerTest do
 
     assert first.status == 200
     preference = FediversePreferences.get_by_actor(handle)
+
     refute FediversePreferences.allowed_remote?(
              preference,
              "https://sub.bad.example/users/bob",

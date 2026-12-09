@@ -3,8 +3,12 @@ import 'package:ansible_store/ansible_store.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({'elix_board_swipe_shown': true});
+  });
   testWidgets('first AI action opens setup then returns to original action', (
     tester,
   ) async {

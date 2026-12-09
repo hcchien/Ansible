@@ -61,6 +61,24 @@ func (v *HTTPPassportDIDControlVerifier) VerifyPassportIssue(auth PassportIssueA
 	return verifyPassportHolderSignature(publicKey, algorithm, payload, signature)
 }
 
+// VerifyDIDSignature verifies an arbitrary, domain-separated authorization
+// payload against the DID's currently registered identity key. It does not ask
+// Relay to authorize the operation; Relay is used only for key discovery.
+func (v *HTTPPassportDIDControlVerifier) VerifyDIDSignature(did string, payload []byte, signatureHex string) error {
+	if !reDID.MatchString(did) || len(payload) == 0 || signatureHex == "" {
+		return errDerivedDIDControl
+	}
+	publicKey, algorithm, err := v.resolveVerificationKey(did)
+	if err != nil {
+		return errDerivedDIDControl
+	}
+	signature, err := hex.DecodeString(signatureHex)
+	if err != nil || verifyPassportHolderSignature(publicKey, algorithm, payload, signature) != nil {
+		return errDerivedDIDControl
+	}
+	return nil
+}
+
 // resolveVerificationKey first uses a self-signed V1 anchor. Newer hardware
 // identities do not create that legacy object: their public key and handle are
 // registered through the V2 flow. For the V2 path we independently recompute
@@ -224,3 +242,4 @@ func deriveInitialDID(handle, publicKeyHex, custodyClass, algorithm string) stri
 }
 
 var _ PassportDIDControlVerifier = (*HTTPPassportDIDControlVerifier)(nil)
+var _ DerivedDIDControlVerifier = (*HTTPPassportDIDControlVerifier)(nil)

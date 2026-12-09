@@ -1,0 +1,40 @@
+// Android build settings for the three versions listed in settings.gradle.kts.
+// Their source, manifests and resources stay in each plugin's own projectDir.
+plugins {
+    id 'com.android.library'
+}
+
+def namespaces = [
+    device_info_plus: 'dev.fluttercommunity.plus.device_info',
+    package_info_plus: 'dev.fluttercommunity.plus.packageinfo',
+    share_plus: 'dev.fluttercommunity.plus.share',
+]
+group = namespaces[project.name]
+version = '1.0-SNAPSHOT'
+
+android {
+    namespace = namespaces[project.name]
+    compileSdk = flutter.compileSdkVersion
+    defaultConfig {
+        minSdk = 19
+        testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    lint {
+        disable 'InvalidPackage'
+        if (project.name == 'device_info_plus') {
+            disable 'MissingPermission'
+        }
+    }
+}
+
+// Built-in Kotlin defaults its JVM target to Android's targetCompatibility.
+if (project.name == 'share_plus') {
+    dependencies {
+        implementation 'androidx.core:core-ktx:1.16.0'
+        implementation 'androidx.annotation:annotation:1.9.1'
+    }
+}

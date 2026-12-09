@@ -21,10 +21,16 @@ export function resolveFrontendRuntimeConfig({
     ? locationUrl.origin
     : relayOrigin;
 
+  const turnstileSiteKey =
+    typeof globalThis.__ELIX_RUNTIME_CONFIG__?.turnstileSiteKey === 'string'
+      ? globalThis.__ELIX_RUNTIME_CONFIG__.turnstileSiteKey.trim()
+      : '';
+
   return {
     relayBaseUrl,
     relayOrigin,
     webOrigin: locationUrl.origin,
+    turnstileSiteKey,
     locale: resolveLocale(
       locationUrl.searchParams.get('lang') ?? storage?.getItem?.(LOCALE_KEY) ?? navigatorLike?.language ?? DEFAULT_LOCALE,
     ),

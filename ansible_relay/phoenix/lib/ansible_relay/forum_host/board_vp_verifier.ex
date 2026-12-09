@@ -186,7 +186,8 @@ defmodule AnsibleRelay.ForumHost.BoardVpVerifier do
          forum_host_id,
          board_id
        )
-       when is_binary(forum_host_id) and forum_host_id != "" and is_binary(board_id) and board_id != "",
+       when is_binary(forum_host_id) and forum_host_id != "" and is_binary(board_id) and
+              board_id != "",
        do: :ok
 
   defp validate_board_binding(%{"credentialSubject" => subject}, _forum_host_id, _board_id)

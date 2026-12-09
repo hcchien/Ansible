@@ -53,4 +53,3 @@ defmodule AnsibleRelay.Db.FediversePreference do
     |> unique_constraint(:actor)
   end
 end
-

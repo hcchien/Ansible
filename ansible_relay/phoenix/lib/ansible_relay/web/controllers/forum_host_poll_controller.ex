@@ -42,11 +42,17 @@ defmodule AnsibleRelay.Web.Controllers.ForumHostPollController do
          {:ok, result} <- Polls.cast_vote(board, poll_id, option_id, author_did) do
       send_json(conn, 201, %{vote: %{accepted: true}, poll: result})
     else
-      nil -> send_json(conn, 404, %{error: "board_not_found"})
-      false -> send_json(conn, 422, %{error: "invalid_poll_vote"})
+      nil ->
+        send_json(conn, 404, %{error: "board_not_found"})
+
+      false ->
+        send_json(conn, 422, %{error: "invalid_poll_vote"})
+
       {:error, reason} when reason in [:invalid_signature, :missing_signature, :unknown_did] ->
         send_json(conn, 401, %{error: "invalid_signature"})
-      {:error, reason} -> send_error(conn, reason)
+
+      {:error, reason} ->
+        send_error(conn, reason)
     end
   end
 

@@ -41,7 +41,10 @@ defmodule AnsibleRelay.Identity.HandleVerifier do
   # Bare hostname: letters/digits/hyphens dot-separated, at least one dot,
   # no scheme/path/port — rejects URL smuggling into the resolvers.
   defp validate_handle(handle) when is_binary(handle) do
-    if Regex.match?(~r/\A[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?)+\z/i, handle) do
+    if Regex.match?(
+         ~r/\A[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?)+\z/i,
+         handle
+       ) do
       :ok
     else
       {:error, :invalid_handle}

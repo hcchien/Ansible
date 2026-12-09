@@ -21,11 +21,15 @@ import '../../widgets/reaction_bar.dart';
 import '../../widgets/report_dialog.dart';
 import '../posts_view_screen.dart';
 
-typedef PostShareSheet =
-    Future<void> Function(String text, {Rect? sharePositionOrigin});
+typedef PostShareSheet = Future<void> Function(
+  String text, {
+  Rect? sharePositionOrigin,
+});
 
 Future<void> _defaultPostShareSheet(String text, {Rect? sharePositionOrigin}) =>
-    Share.share(text, sharePositionOrigin: sharePositionOrigin);
+    SharePlus.instance.share(
+      ShareParams(text: text, sharePositionOrigin: sharePositionOrigin),
+    );
 
 /// A thread's first stored post is its OP; only subsequent posts are replies.
 int replyCountForPosts(Iterable<Post> posts) {
@@ -374,9 +378,8 @@ class _PostCardState extends State<PostCard> {
         ? widget.data.content
         : widget.data.title;
     if (widget.data.openableThread) {
-      final projection = await DriftHostedBoardRepository(
-        widget.db,
-      ).getProjectionByLocalBoardId(widget.data.thread.boardId);
+      final projection = await DriftHostedBoardRepository(widget.db)
+          .getProjectionByLocalBoardId(widget.data.thread.boardId);
       final publicUrl = projection == null
           ? null
           : ElixContentLink.threadUrl(

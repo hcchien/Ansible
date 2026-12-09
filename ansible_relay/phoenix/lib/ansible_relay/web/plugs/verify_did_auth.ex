@@ -30,8 +30,13 @@ defmodule AnsibleRelay.Web.Plugs.VerifyDidAuth do
     else
       conn
       |> put_resp_content_type("application/json")
-      |> send_resp(401, Jason.encode!(%{error: "unverified_did",
-           message: "DID not anchored. Complete Phase 1 identity anchoring first."}))
+      |> send_resp(
+        401,
+        Jason.encode!(%{
+          error: "unverified_did",
+          message: "DID not anchored. Complete Phase 1 identity anchoring first."
+        })
+      )
       |> halt()
     end
   end

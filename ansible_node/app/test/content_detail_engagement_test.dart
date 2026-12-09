@@ -17,6 +17,75 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   testWidgets(
+    'deleted local comments stay hidden when AppView has stale data',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(() async {
+        await tester.runAsync(db.close);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        await db.close();
+      });
+      final now = DateTime.utc(2026, 10, 31);
+      final posts = DriftPostRepository(db);
+      await posts.create(
+        Post(
+          id: 'deleted-comment',
+          threadId: 'content',
+          boardId: '',
+          authorId: 'did:elix:me',
+          content: 'Deleted local comment',
+          createdAt: now,
+          updatedAt: now,
+          lastEditAt: now,
+        ),
+      );
+      await posts.delete('deleted-comment');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ContentDetailScreen(
+            db: db,
+            localDid: 'did:elix:me',
+            contentId: 'content',
+            authorDid: 'did:elix:author',
+            body: 'Body',
+            opsDispatchService: OpsDispatchService(
+              repository: DriftOpsQueueRepository(db),
+            ),
+            onFlushPendingOps: () async {},
+            appViewBaseUrl: '',
+            threadFetcher: ({required threadId}) async => AppViewTimelinePage(
+              items: [
+                AppViewTimelineItem(
+                  entityType: 'comment',
+                  entityId: 'deleted-comment',
+                  authorDid: 'did:elix:me',
+                  payload: {'content': 'Stale remote comment'},
+                ),
+                AppViewTimelineItem(
+                  entityType: 'comment',
+                  entityId: 'visible-comment',
+                  authorDid: 'did:elix:other',
+                  payload: {'content': 'Visible comment'},
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      expect(find.text('Deleted local comment'), findsNothing);
+      expect(find.text('Stale remote comment'), findsNothing);
+      expect(find.text('Visible comment'), findsOneWidget);
+      await tester.runAsync(db.close);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    },
+  );
+  testWidgets(
     'detail merges AppView engagement with local rows using canonical DIDs',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
@@ -147,6 +216,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(splashFactory: NoSplash.splashFactory),
         home: ContentDetailScreen(
           db: db,
           localDid: 'did:elix:local',

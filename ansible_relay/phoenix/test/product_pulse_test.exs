@@ -35,8 +35,21 @@ defmodule AnsibleRelay.ProductPulseTest do
     now = DateTime.utc_now()
     days = fn n -> DateTime.add(now, -n * 86_400, :second) end
 
-    Repo.insert!(%DidAccount{did: "did:elix:old", public_key_hex: "aa", handle: "old.x", registered_at: DateTime.utc_now(), expires_at: DateTime.add(DateTime.utc_now(), 86_400 * 365, :second)})
-    Repo.insert!(%DidAccount{did: "did:elix:new", public_key_hex: "bb", handle: "new.x", registered_at: DateTime.utc_now(), expires_at: DateTime.add(DateTime.utc_now(), 86_400 * 365, :second)})
+    Repo.insert!(%DidAccount{
+      did: "did:elix:old",
+      public_key_hex: "aa",
+      handle: "old.x",
+      registered_at: DateTime.utc_now(),
+      expires_at: DateTime.add(DateTime.utc_now(), 86_400 * 365, :second)
+    })
+
+    Repo.insert!(%DidAccount{
+      did: "did:elix:new",
+      public_key_hex: "bb",
+      handle: "new.x",
+      registered_at: DateTime.utc_now(),
+      expires_at: DateTime.add(DateTime.utc_now(), 86_400 * 365, :second)
+    })
 
     # "old" first posted a month ago and again yesterday → returning.
     insert_op("did:elix:old", days.(30), board: "board-a")

@@ -32,3 +32,8 @@ rfc6979 = ">=0.5.0-rc.0, <=0.5.0-rc.5"
 [profile.release]
 strip = "symbols"
 lto = true
+
+# rustc loads this proc macro on the build host. Stripping its Mach-O symbols
+# produces a misaligned LINKEDIT string pool on macOS.
+[profile.release.package.rquickjs-macro]
+strip = "none"

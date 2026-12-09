@@ -230,6 +230,45 @@ func EnsureSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			expires_at timestamptz NOT NULL, consumed_at timestamptz
 		)`,
 		`CREATE INDEX IF NOT EXISTS passport_challenges_expiry ON passport_challenges (expires_at)`,
+		`CREATE TABLE IF NOT EXISTS natural_person_card_challenges (
+			id                    text PRIMARY KEY,
+			did                   text NOT NULL,
+			nonce_hash            text NOT NULL UNIQUE,
+			issuer                text NOT NULL,
+			scope                 text NOT NULL,
+			circuit_version       text NOT NULL,
+			verification_key_hash text NOT NULL,
+			revocation_root       text NOT NULL,
+			expires_at            timestamptz NOT NULL,
+			consumed_at           timestamptz
+		)`,
+		`CREATE INDEX IF NOT EXISTS natural_person_card_challenges_expiry
+			ON natural_person_card_challenges (expires_at)`,
+		`CREATE TABLE IF NOT EXISTS derived_credential_challenges (
+			id text PRIMARY KEY, did text NOT NULL, nonce_hash text NOT NULL UNIQUE,
+			binding_hash text NOT NULL, issuer text NOT NULL,
+			expires_at timestamptz NOT NULL, consumed_at timestamptz
+		)`,
+		`CREATE INDEX IF NOT EXISTS derived_credential_challenges_expiry
+			ON derived_credential_challenges (expires_at)`,
+		// V3 Phase 2 — Isolated Nullifier Deduplication Engine (Constitution V2.0
+		// Base Rules 3 & 5). Stores ONLY domain-separated keyed HMAC hashes;
+		// zero raw phone numbers, passport numbers, or legal identity fields.
+		`CREATE TABLE IF NOT EXISTS verified_nullifiers (
+			nullifier_hash      text PRIMARY KEY,
+			source              text NOT NULL,
+			tier                int  NOT NULL,
+			account_id          text NOT NULL,
+			bound_at            timestamptz NOT NULL,
+			cooldown_until      timestamptz NOT NULL,
+			status              text NOT NULL DEFAULT 'active',
+			previous_account_id text,
+			updated_at          timestamptz NOT NULL DEFAULT now(),
+			CHECK (tier IN (1, 2)),
+			CHECK (status IN ('active', 'transferred', 'revoked', 'suspended'))
+		)`,
+		`CREATE INDEX IF NOT EXISTS verified_nullifiers_account_status
+			ON verified_nullifiers (account_id, status)`,
 	}
 
 	// Serialize schema creation across concurrent callers: `IF NOT EXISTS`

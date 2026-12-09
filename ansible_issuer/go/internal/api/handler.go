@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -34,6 +35,7 @@ var (
 	reNationalID           = regexp.MustCompile(`^[A-Z][0-9]{9}$`)
 	rePersonhoodHash       = regexp.MustCompile(`^[A-Za-z0-9:_-]{16,128}$`)
 	reTWPersonBindingInput = regexp.MustCompile(`^0x[0-9a-f]{64}$`)
+	reSourceDigest         = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
 // Handler wires all VC HTTP endpoints.
@@ -67,6 +69,24 @@ type Handler struct {
 	passportChallenges PassportChallengeStore
 	passportIssuerURL  string
 
+	derivedChallenges       DerivedChallengeStore
+	derivedIssuerURL        string
+	derivedEnvelopeVerifier MyDataEnvelopeVerifier
+	derivedDIDControl       DerivedDIDControlVerifier
+
+	desktopCertificateVerifier   DesktopCertificateVerifier
+	desktopCertificateChallenges DesktopCertificateChallengeStore
+	desktopCertificateIssuerURL  string
+
+	naturalPersonCardVerifier         NaturalPersonCardProofVerifier
+	naturalPersonCardDIDControl       NaturalPersonCardDIDControlVerifier
+	naturalPersonCardChallenges       NaturalPersonCardChallengeStore
+	naturalPersonCardIssuerURL        string
+	naturalPersonCardCircuitVersion   string
+	naturalPersonCardVerificationKey  string
+	naturalPersonCardRevocationRoot   string
+	naturalPersonCardRevocationMaxAge time.Duration
+
 	metrics *metrics.Registry
 }
 
@@ -86,6 +106,19 @@ type MobileMoicaRPConfig struct {
 	Approval  provider.MobileMoicaApprovalConfig
 	ReturnURL string
 	TTL       time.Duration
+}
+
+type DesktopCertificateConfig struct {
+	Verifier   DesktopCertificateVerifier
+	Challenges DesktopCertificateChallengeStore
+	IssuerURL  string
+}
+
+type DerivedCredentialConfig struct {
+	Challenges         DerivedChallengeStore
+	IssuerURL          string
+	EnvelopeVerifier   MyDataEnvelopeVerifier
+	DIDControlVerifier DerivedDIDControlVerifier
 }
 
 func NewHandler(
@@ -123,6 +156,16 @@ func (h *Handler) Metrics() *metrics.Registry {
 // baseline); /metrics serves the Prometheus exposition and is intentionally
 // unwrapped so scrapes do not inflate the request series.
 func (h *Handler) Register(mux *http.ServeMux) {
+	if h.issuer != nil && h.issuer.SupportsDemoMembership() {
+		mux.HandleFunc("GET /api/v1/demo/sample-membership", func(w http.ResponseWriter, r *http.Request) {
+			card, err := h.issuer.DemoMembership()
+			if err != nil {
+				writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "sample_credential_unavailable"})
+				return
+			}
+			writeJSON(w, http.StatusOK, card)
+		})
+	}
 	mux.HandleFunc("GET /healthz", h.healthz)
 	mux.HandleFunc("GET /readyz", h.readyz)
 	mux.HandleFunc("GET /metrics", h.metrics.Handler())
@@ -140,6 +183,12 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/vc/mobilemoica/issue", h.instrument("vc_mobilemoica_issue", h.mobileMoicaIssue))
 	mux.HandleFunc("POST /api/v1/vc/passport/issue", h.instrument("vc_passport_issue", h.passportIssue))
 	mux.HandleFunc("POST /api/v1/vc/passport/challenges", h.instrument("vc_passport_challenge", h.passportChallenge))
+	mux.HandleFunc("POST /api/v1/vc/derived/challenges", h.instrument("vc_derived_challenge", h.derivedCredentialChallenge))
+	mux.HandleFunc("POST /api/v1/vc/derived/evidence", h.instrument("vc_derived_evidence", h.derivedCredentialEvidence))
+	mux.HandleFunc("POST /api/v1/vc/desktop-certificate/challenges", h.instrument("vc_desktop_certificate_challenge", h.desktopCertificateChallenge))
+	mux.HandleFunc("POST /api/v1/vc/desktop-certificate/attestations", h.instrument("vc_desktop_certificate_attestation", h.desktopCertificateAttestation))
+	mux.HandleFunc("POST /api/v1/vc/natural-person-card/challenges", h.instrument("vc_natural_person_card_challenge", h.naturalPersonCardChallenge))
+	mux.HandleFunc("POST /api/v1/vc/natural-person-card/issue", h.instrument("vc_natural_person_card_issue", h.naturalPersonCardIssue))
 }
 
 // instrument wraps a handler with request counting and error counting (4xx/5xx)
@@ -213,6 +262,140 @@ func (h *Handler) ConfigurePassport(config PassportConfig) {
 	h.passportDIDControl = config.DIDControlVerifier
 	h.passportChallenges = config.Challenges
 	h.passportIssuerURL = strings.TrimRight(config.IssuerURL, "/")
+}
+
+func (h *Handler) ConfigureDerivedCredential(config DerivedCredentialConfig) {
+	h.derivedChallenges = config.Challenges
+	h.derivedIssuerURL = strings.TrimRight(config.IssuerURL, "/")
+	h.derivedEnvelopeVerifier = config.EnvelopeVerifier
+	h.derivedDIDControl = config.DIDControlVerifier
+}
+
+func (h *Handler) derivedCredentialChallenge(w http.ResponseWriter, r *http.Request) {
+	if !h.derivedCredentialConfigured() {
+		writeError(w, http.StatusServiceUnavailable, "derived_challenge_unconfigured")
+		return
+	}
+	var body struct {
+		HolderDID      string `json:"holder_did"`
+		SourceKind     string `json:"source_kind"`
+		SourceDigest   string `json:"source_digest"`
+		RequestedClaim string `json:"requested_claim"`
+		Purpose        string `json:"purpose"`
+		ConsentVersion string `json:"consent_version"`
+	}
+	if !decodeStrictJSON(w, r, &body) || !validateDID(w, body.HolderDID) {
+		return
+	}
+	allowedPurpose := map[string]string{
+		"ageOver18":           "prove_age_over_18",
+		"nationalityVerified": "prove_nationality",
+	}[body.RequestedClaim]
+	if body.SourceKind != "mydata-household" ||
+		!reSourceDigest.MatchString(body.SourceDigest) ||
+		allowedPurpose == "" || body.Purpose != allowedPurpose ||
+		body.ConsentVersion != "mydata-derived-v1" {
+		writeError(w, http.StatusBadRequest, "unsupported_derived_request")
+		return
+	}
+	bindingHash, err := derivedChallengeBindingHash(
+		body.HolderDID, body.SourceKind, body.SourceDigest,
+		body.RequestedClaim, body.Purpose, body.ConsentVersion,
+	)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "derived_challenge_error")
+		return
+	}
+	challenge, nonce, err := newDerivedChallenge(body.HolderDID, h.derivedIssuerURL, bindingHash, h.now())
+	if err != nil || h.derivedChallenges.PutDerivedChallenge(challenge) != nil {
+		writeError(w, http.StatusInternalServerError, "derived_challenge_error")
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"challenge_id": challenge.ID, "nonce": nonce,
+		"holder_did": body.HolderDID, "audience": challenge.Issuer,
+		"expires_at":  challenge.ExpiresAt.UTC().Format(time.RFC3339),
+		"source_kind": body.SourceKind, "source_digest": body.SourceDigest,
+		"requested_claim": body.RequestedClaim, "purpose": body.Purpose,
+		"consent_version": body.ConsentVersion,
+	})
+}
+
+func (h *Handler) ConfigureDesktopCertificate(config DesktopCertificateConfig) {
+	h.desktopCertificateVerifier = config.Verifier
+	h.desktopCertificateChallenges = config.Challenges
+	h.desktopCertificateIssuerURL = strings.TrimRight(config.IssuerURL, "/")
+}
+
+func (h *Handler) desktopCertificateChallenge(w http.ResponseWriter, r *http.Request) {
+	if h.desktopCertificateVerifier == nil || h.desktopCertificateChallenges == nil || h.desktopCertificateIssuerURL == "" {
+		writeError(w, http.StatusServiceUnavailable, "desktop_certificate_unconfigured")
+		return
+	}
+	var body struct {
+		DID string `json:"did"`
+	}
+	if !decodeJSON(w, r, &body) || !validateDID(w, body.DID) {
+		return
+	}
+	challenge, nonce, err := newDesktopCertificateChallenge(body.DID, h.desktopCertificateIssuerURL, h.now())
+	if err != nil || h.desktopCertificateChallenges.PutDesktopCertificateChallenge(challenge) != nil {
+		writeError(w, http.StatusInternalServerError, "desktop_certificate_challenge_error")
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"challenge_id": challenge.ID, "nonce": nonce, "issuer": challenge.Issuer, "scope": challenge.Scope, "expires_at": challenge.ExpiresAt.UTC().Format(time.RFC3339)})
+}
+
+func (h *Handler) desktopCertificateAttestation(w http.ResponseWriter, r *http.Request) {
+	if h.desktopCertificateVerifier == nil || h.desktopCertificateChallenges == nil || h.desktopCertificateIssuerURL == "" {
+		writeError(w, http.StatusServiceUnavailable, "desktop_certificate_unconfigured")
+		return
+	}
+	var body struct {
+		DID         string `json:"did"`
+		ChallengeID string `json:"challenge_id"`
+		Nonce       string `json:"nonce"`
+		Attestation string `json:"attestation"`
+	}
+	if !decodeJSON(w, r, &body) || !validateDID(w, body.DID) || !validateRequired(w, body.ChallengeID) || !validateRequired(w, body.Nonce) || !validateRequired(w, body.Attestation) {
+		return
+	}
+	challenge, err := h.desktopCertificateChallenges.GetDesktopCertificateChallenge(body.ChallengeID, h.now())
+	if err != nil || challenge.DID != body.DID || challenge.NonceHash != hashDesktopCertificateNonce(body.Nonce) {
+		writeError(w, http.StatusUnauthorized, "invalid_desktop_certificate_challenge")
+		return
+	}
+	result, err := h.desktopCertificateVerifier.VerifyDesktopCertificate(DesktopCertificateAttestation{DID: body.DID, ChallengeID: challenge.ID, Nonce: body.Nonce, Issuer: challenge.Issuer, Scope: challenge.Scope, Attestation: body.Attestation})
+	if err != nil || result.NationalIDBindingInput == "" {
+		writeError(w, http.StatusUnauthorized, "invalid_desktop_certificate_attestation")
+		return
+	}
+	if err := h.desktopCertificateChallenges.ConsumeDesktopCertificateChallenge(challenge.ID, body.DID, hashDesktopCertificateNonce(body.Nonce), h.now()); err != nil {
+		writeError(w, http.StatusUnauthorized, "invalid_desktop_certificate_challenge")
+		return
+	}
+	// This exact domain is shared with the verified Mobile Moica / TW national
+	// ID ceremony. It is deliberately not a certificate-serial commitment.
+	commitments := h.peppers.ComputeAll(result.NationalIDBindingInput, vc.PersonhoodBindingTWNationalIDContext)
+	if err := h.issuer.CheckDuplicate(commitments); err != nil {
+		if errors.Is(err, vc.ErrDuplicateActiveCredential) {
+			writeError(w, http.StatusConflict, "duplicate_active_credential")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "issuance_error")
+		return
+	}
+	credential, err := h.issuer.Issue(body.DID, []string{commitments[0]})
+	if err != nil {
+		if errors.Is(err, vc.ErrDuplicateActiveCredential) {
+			writeError(w, http.StatusConflict, "duplicate_active_credential")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "issuance_error")
+		return
+	}
+	h.metrics.IncCredentialIssued("desktop_certificate")
+	writeJSON(w, http.StatusOK, map[string]any{"vc": credential})
 }
 
 func (h *Handler) passportChallenge(w http.ResponseWriter, r *http.Request) {
@@ -802,6 +985,20 @@ func (h *Handler) incrementAuditCounter(event string) {
 
 func decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json")
+		return false
+	}
+	return true
+}
+
+func decodeStrictJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(v); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json")
+		return false
+	}
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		writeError(w, http.StatusBadRequest, "invalid_json")
 		return false
 	}

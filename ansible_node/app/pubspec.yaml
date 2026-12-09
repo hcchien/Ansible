@@ -19,7 +19,9 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 1.0.16+2026100401
 
 environment:
-  sdk: ^3.10.0
+  # Keep release binaries protected against the compromised eMudhra CA.
+  sdk: ^3.13.7
+  flutter: '>=3.47.8'
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -36,7 +38,7 @@ dependencies:
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.2
+  cupertino_icons: ^2.0.0
   ansible_store:
     path: ../../ansible_core/store
   ansible_domain:
@@ -54,7 +56,7 @@ dependencies:
   # Bundles the native sqlite3 .so per ABI into the Android APK (and
   # the dylib on iOS is the system one). Without it drift's NativeDatabase
   # crashes at first DB open on Android: libsqlite3.so not found.
-  sqlite3_flutter_libs: ^0.5.0
+  sqlite3_flutter_libs: ^0.6.0+eol
   http: ^1.1.0
   crypto: ^3.0.7
   local_auth: ^2.2.0
@@ -63,10 +65,10 @@ dependencies:
   path: ^1.9.0
   path_provider: ^2.1.5
   # App version + build number for the About screen (store submission).
-  package_info_plus: ^8.3.0
+  package_info_plus: ^9.0.1
   url_launcher: ^6.3.2
-  app_links: ^6.4.0
-  share_plus: ^10.0.0
+  app_links: ^7.2.2
+  share_plus: ^12.0.2
   mobile_scanner: ^7.0.0
   qr_flutter: ^4.1.0
   intl: any
@@ -74,7 +76,8 @@ dependencies:
   cryptography: ^2.9.0
 
 dev_dependencies:
-  xml: ^6.6.1
+  xml: ^7.1.0
+  flutter_rust_bridge: 2.7.0
   flutter_test:
     sdk: flutter
 

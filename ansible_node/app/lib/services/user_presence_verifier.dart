@@ -18,7 +18,7 @@ class LocalDeviceUserPresenceVerifier implements UserPresenceVerifier {
     try {
       if (!await _localAuthentication.isDeviceSupported()) return false;
       final hasBiometrics = await _localAuthentication.canCheckBiometrics;
-      return _localAuthentication.authenticate(
+      return await _localAuthentication.authenticate(
         localizedReason: reason,
         options: AuthenticationOptions(
           // A device with enrolled biometrics must not fall through to a

@@ -21,7 +21,11 @@ class _FakeApprovalService extends RecoveryApprovalService {
   Future<RecoveryApprovalRequest?> buildRequest({
     required String did,
     required String handle,
+    AnchorReason reason = AnchorReason.recovery,
   }) async => request;
+
+  @override
+  Future<RecoveryApprovalRequest?> loadStagedRotation() async => null;
 
   @override
   Future<PendingAnchor?> pendingFor(String did) async => null;
@@ -64,27 +68,31 @@ void errorMessageTests() {
     expect(find.textContaining('找不到這個 handle'), findsOneWidget);
   });
 
-  testWidgets('unreachable relay shows a connection error, not handle-not-found',
-      (tester) async {
-    await _pumpBuildStep(
-      tester,
-      handleResolver: (_) async =>
-          throw const SocketException('Connection refused'),
-    );
-    expect(find.textContaining('連不到伺服器'), findsOneWidget);
-    expect(find.textContaining('找不到這個 handle'), findsNothing);
-  });
+  testWidgets(
+    'unreachable relay shows a connection error, not handle-not-found',
+    (tester) async {
+      await _pumpBuildStep(
+        tester,
+        handleResolver: (_) async =>
+            throw const SocketException('Connection refused'),
+      );
+      expect(find.textContaining('連不到伺服器'), findsOneWidget);
+      expect(find.textContaining('找不到這個 handle'), findsNothing);
+    },
+  );
 
-  testWidgets('resolved handle with no active anchor explains the legacy case',
-      (tester) async {
-    await _pumpBuildStep(
-      tester,
-      handleResolver: (_) async => 'did:plc:fpgqc2vajbhtqwwwo5ue5xozmu',
-      request: null, // buildRequest returns null → no anchor on the relay
-    );
-    expect(find.textContaining('還沒有身分 anchor'), findsOneWidget);
-    expect(find.textContaining('找不到這個 handle'), findsNothing);
-  });
+  testWidgets(
+    'resolved handle with no active anchor explains the legacy case',
+    (tester) async {
+      await _pumpBuildStep(
+        tester,
+        handleResolver: (_) async => 'did:plc:fpgqc2vajbhtqwwwo5ue5xozmu',
+        request: null, // buildRequest returns null → no anchor on the relay
+      );
+      expect(find.textContaining('還沒有身分 anchor'), findsOneWidget);
+      expect(find.textContaining('找不到這個 handle'), findsNothing);
+    },
+  );
 }
 
 void main() {

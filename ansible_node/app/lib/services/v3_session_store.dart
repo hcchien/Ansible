@@ -1,0 +1,216 @@
+import 'dart:convert';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+/// V3 progressive trust tiers matching Relay `trust_tier` (0 / 1 / 2) and
+/// Constitution V2.0 Base Rule 5.
+enum V3TrustTier {
+  lv0Guest(0, 'basic'),
+  lv1SmsHuman(1, 'sms_verified'),
+  lv2StrongHuman(2, 'verified_human');
+
+  const V3TrustTier(this.level, this.reputationTier);
+
+  final int level;
+  final String reputationTier;
+
+  static V3TrustTier fromLevel(int? level) {
+    switch (level) {
+      case 2:
+        return V3TrustTier.lv2StrongHuman;
+      case 1:
+        return V3TrustTier.lv1SmsHuman;
+      default:
+        return V3TrustTier.lv0Guest;
+    }
+  }
+
+  static V3TrustTier fromReputationTier(String? tier) {
+    switch (tier) {
+      case 'verified_human':
+      case 'unique_human':
+        return V3TrustTier.lv2StrongHuman;
+      case 'sms_verified':
+      case 'humanity_limited':
+        return V3TrustTier.lv1SmsHuman;
+      default:
+        return V3TrustTier.lv0Guest;
+    }
+  }
+
+  String label({bool zh = true}) {
+    switch (this) {
+      case V3TrustTier.lv0Guest:
+        return zh ? 'Lv.0 一般訪客' : 'Lv.0 Guest';
+      case V3TrustTier.lv1SmsHuman:
+        return zh ? 'Lv.1 基礎真人（門號驗證）' : 'Lv.1 Verified Human (SMS)';
+      case V3TrustTier.lv2StrongHuman:
+        return zh ? 'Lv.2 強驗證真人（證件去重）' : 'Lv.2 High-Assurance Human';
+    }
+  }
+
+  bool meets(int requiredLevel) => level >= requiredLevel;
+}
+
+/// Lightweight account summary cached only alongside the session token.
+/// Never stores VC wallet blobs, private keys, or business data.
+class V3AccountState {
+  const V3AccountState({
+    required this.did,
+    required this.handle,
+    required this.custodyClass,
+    required this.trustTier,
+    this.reputationTier = 'basic',
+    this.exported = false,
+  });
+
+  final String did;
+  final String handle;
+  final String custodyClass;
+  final V3TrustTier trustTier;
+  final String reputationTier;
+  final bool exported;
+
+  bool get isHostedCustody => custodyClass == 'hosted_custody';
+
+  factory V3AccountState.fromJson(Map<String, dynamic> json) {
+    final tierInt = json['trust_tier'] is int ? json['trust_tier'] as int : null;
+    final rep = json['reputation_tier'] as String? ?? 'basic';
+    return V3AccountState(
+      did: json['did'] as String? ?? '',
+      handle: json['handle'] as String? ?? '',
+      custodyClass: json['custody_class'] as String? ?? 'hosted_custody',
+      trustTier: tierInt != null
+          ? V3TrustTier.fromLevel(tierInt)
+          : V3TrustTier.fromReputationTier(rep),
+      reputationTier: rep,
+      exported: json['exported'] as bool? ?? false,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'did': did,
+        'handle': handle,
+        'custody_class': custodyClass,
+        'trust_tier': trustTier.level,
+        'reputation_tier': reputationTier,
+        'exported': exported,
+      };
+}
+
+/// Active native V3 Thin-Client session stored in Keychain / Keystore.
+class V3SessionState {
+  const V3SessionState({
+    required this.sessionId,
+    required this.sessionToken,
+    required this.account,
+    this.integrityPlatform = 'unknown',
+    this.expiresAt,
+  });
+
+  final String sessionId;
+  final String sessionToken;
+  final V3AccountState account;
+  final String integrityPlatform;
+  final DateTime? expiresAt;
+
+  bool get isExpired {
+    final exp = expiresAt;
+    if (exp == null) return false;
+    return DateTime.now().toUtc().isAfter(exp);
+  }
+
+  factory V3SessionState.fromJson(Map<String, dynamic> json) {
+    return V3SessionState(
+      sessionId: json['session_id'] as String? ?? '',
+      sessionToken: json['session_token'] as String? ?? '',
+      account: V3AccountState.fromJson(
+        Map<String, dynamic>.from(json['account'] as Map? ?? const {}),
+      ),
+      integrityPlatform: json['integrity_platform'] as String? ?? 'unknown',
+      expiresAt: json['expires_at'] is String
+          ? DateTime.tryParse(json['expires_at'] as String)
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'session_id': sessionId,
+        'session_token': sessionToken,
+        'account': account.toJson(),
+        'integrity_platform': integrityPlatform,
+        if (expiresAt != null) 'expires_at': expiresAt!.toUtc().toIso8601String(),
+      };
+}
+
+abstract class V3SecureKeyValueStore {
+  Future<String?> read(String key);
+  Future<void> write(String key, String value);
+  Future<void> delete(String key);
+}
+
+class FlutterSecureV3Store implements V3SecureKeyValueStore {
+  const FlutterSecureV3Store([this._storage = const FlutterSecureStorage()]);
+
+  final FlutterSecureStorage _storage;
+
+  @override
+  Future<String?> read(String key) => _storage.read(key: key);
+
+  @override
+  Future<void> write(String key, String value) =>
+      _storage.write(key: key, value: value);
+
+  @override
+  Future<void> delete(String key) => _storage.delete(key: key);
+}
+
+class InMemoryV3Store implements V3SecureKeyValueStore {
+  final Map<String, String> _values = {};
+
+  @override
+  Future<String?> read(String key) async => _values[key];
+
+  @override
+  Future<void> write(String key, String value) async => _values[key] = value;
+
+  @override
+  Future<void> delete(String key) async => _values.remove(key);
+}
+
+/// Persists ONLY the V3 session token + lightweight account summary in
+/// Keychain/Keystore. Zero local business database, zero VC wallet files.
+class V3SessionStore {
+  V3SessionStore({V3SecureKeyValueStore? storage})
+      : _storage = storage ?? const FlutterSecureV3Store();
+
+  static const _sessionKey = 'elix_v3_hosted_session_v1';
+  final V3SecureKeyValueStore _storage;
+
+  Future<V3SessionState?> load() async {
+    final raw = await _storage.read(_sessionKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      final session = V3SessionState.fromJson(
+        Map<String, dynamic>.from(decoded),
+      );
+      if (session.sessionToken.isEmpty || session.isExpired) {
+        await clear();
+        return null;
+      }
+      return session;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> save(V3SessionState session) async {
+    await _storage.write(_sessionKey, jsonEncode(session.toJson()));
+  }
+
+  Future<void> clear() async {
+    await _storage.delete(_sessionKey);
+  }
+}

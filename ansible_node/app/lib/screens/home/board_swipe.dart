@@ -6,7 +6,9 @@ import '../../theme/elix_screen_style.dart';
 import 'home_types.dart';
 
 double boardPageValue(PageController controller, double fallback) {
-  if (!controller.hasClients) return fallback;
+  // During route transitions or hot restart two PageViews can temporarily
+  // share the controller. Its position/page getters require exactly one.
+  if (controller.positions.length != 1) return fallback;
   final position = controller.position;
   if (!position.hasContentDimensions) return fallback;
   return controller.page ?? fallback;

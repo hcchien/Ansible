@@ -4,6 +4,7 @@ import 'package:ansible_node/screens/posts_view_screen.dart';
 import 'package:ansible_node/services/forum_host_client.dart';
 import 'package:ansible_node/widgets/report_dialog.dart';
 import 'package:ansible_store/ansible_store.dart';
+import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -242,7 +243,12 @@ void main() {
     late Thread thread;
 
     setUp(() async {
-      db = AppDatabase(NativeDatabase.memory());
+      db = AppDatabase(
+        DatabaseConnection(
+          NativeDatabase.memory(),
+          closeStreamsSynchronously: true,
+        ),
+      );
       await DriftBoardRepository(db).create(
         Board(
           id: 'board-1',
@@ -345,6 +351,8 @@ void main() {
       expect(intent.signature, 'facadefeed');
       // Confirmation snackbar.
       expect(find.text('已送出檢舉，將由板務依板規處理'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
 
     testWidgets('thread report targets the thread itself', (tester) async {

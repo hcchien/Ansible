@@ -19,6 +19,7 @@ defmodule AnsibleRelay.ActivityPub.Actor do
 
   def document(actor, base_url) do
     id = actor_url(actor, base_url)
+
     public_key_pem =
       Application.get_env(:ansible_relay, :activity_pub_public_key_pem)
 

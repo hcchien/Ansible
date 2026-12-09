@@ -333,6 +333,53 @@ if config_env() == :prod do
       config :ansible_relay, :abuse_limiter_adapter, AnsibleRelay.AbuseDetector.Redis
   end
 
+  # V3 Phase 1 — hosted_custody AES-256-GCM master key (fail-closed if enabled
+  # or unset in prod; must be >= 32 bytes).
+  case System.get_env("HOSTED_CUSTODY_MASTER_KEY") do
+    key when is_binary(key) and byte_size(key) >= 32 ->
+      config :ansible_relay, :hosted_custody_master_key, key
+
+    nil ->
+      config :ansible_relay, :hosted_custody_master_key, nil
+
+    _ ->
+      raise "HOSTED_CUSTODY_MASTER_KEY must contain at least 32 bytes"
+  end
+
+  # V3 Phase 1 — P0 ClientIntegrityVerifier production settings.
+  # allow_dev_bypass is hard-forced to false in prod.
+  app_attest_root_ca_der =
+    case System.get_env("APPLE_APP_ATTEST_ROOT_CA_DER_B64") do
+      nil -> nil
+      "" -> nil
+      b64 -> Base.decode64!(String.trim(b64))
+    end
+
+  config :ansible_relay, :client_integrity,
+    enabled: env_bool.("CLIENT_INTEGRITY_ENABLED", true),
+    allow_dev_bypass: false,
+    challenge_ttl_seconds: env_int.("CLIENT_INTEGRITY_CHALLENGE_TTL_SECONDS", 300),
+    ios_app_attest: [
+      app_id: System.get_env("APPLE_APP_ATTEST_APP_ID"),
+      root_ca_der: app_attest_root_ca_der,
+      allow_dev_environment: false
+    ],
+    android_play_integrity: [
+      package_name: System.get_env("ANDROID_PLAY_INTEGRITY_PACKAGE"),
+      allowed_cert_digests:
+        split_csv.(System.get_env("ANDROID_PLAY_INTEGRITY_CERT_DIGESTS", "")),
+      access_token: System.get_env("ANDROID_PLAY_INTEGRITY_ACCESS_TOKEN")
+    ],
+    web_turnstile: [
+      secret_key: System.get_env("CLOUDFLARE_TURNSTILE_SECRET_KEY"),
+      allowed_hostnames:
+        split_csv.(System.get_env("CLOUDFLARE_TURNSTILE_ALLOWED_HOSTNAMES", ""))
+    ]
+
+  config :ansible_relay, :verification_service,
+    base_url: System.get_env("VERIFICATION_SERVICE_URL"),
+    service_token: System.get_env("VERIFICATION_SERVICE_TOKEN")
+
   # Multi-node Erlang clustering (e.g. GKE). Set LIBCLUSTER_HOSTS to a
   # comma-separated list of full node names to connect via epmd. Unset = single
   # node (Cloud Run scales statelessly over shared PostgreSQL).

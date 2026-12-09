@@ -1,41 +1,41 @@
 # Join Development
 
-Welcome. This guide is the starting point for contributors to Elix / Tris-Aura.
-It explains how to choose a first task, find the right service, and make a
-change without weakening the project's local-first and minimal-disclosure
+Welcome. This guide is the starting point for contributors to Elix / Tris-Aura
+(**V3 — Pragmatic Low-Friction Architecture**). It explains how to choose a
+first task, find the right service, and make a change without weakening the
+project's privacy, minimal-disclosure, anti-Sybil, and Credible Exit
 guarantees.
 
 ## Start Here
 
-1. Read the root [README](../README.md) for the product and service map.
-2. Follow [Developer Onboarding](getting-started-dev.md) to install toolchains,
-   generate bindings, and run the app plus Relay locally.
+1. Read the root [README](../README.md) and
+   **[ARCHITECTURE_AND_ROADMAP_V3.md](ARCHITECTURE_AND_ROADMAP_V3.md)** (the V3
+   Single Source of Truth) for the product and service map.
+2. Follow [Developer Onboarding](getting-started-dev.md) to install toolchains
+   and run the services locally.
 3. Read the component README before changing its code.
-4. Check [ROADMAP](ROADMAP.md) and the relevant architecture document before
-   choosing work that spans services.
+4. Check [ROADMAP](ROADMAP.md) before choosing work that spans services.
 
 For a small first contribution, prefer a focused test, documentation correction,
 accessibility/localization improvement, or a bug confined to one component.
 Avoid combining a UI change, protocol change, and data migration in the same
 first patch.
 
-## Service Map
+## Service Map (V3)
 
 | Area | Start directory | Use it for |
 |---|---|---|
-| App and Wallet | `ansible_node/app` | Flutter UI, local-first flows, credential presentation consent |
-| Domain and storage | `ansible_core/` | Shared Dart domain rules and Drift SQLite storage |
-| Cryptographic core | `ansible_rust_core/` | DID, signing, FFI-backed protocol primitives |
-| Relay / Forum Host | `ansible_relay/phoenix` | Signed ops, discovery, hosted boards, reputation, web sessions |
-| AppView | `ansible_appview/phoenix` | Read-model projections, feeds, discovery/search |
-| Credential Issuer | `ansible_issuer/go` | VC issuance, provider integrations, credential status/revocation |
-| Passport proof verifier | `ansible_zkpassport_verifier` | Pinned ZKPassport proof verification only; it never issues credentials |
-| Web frontend | `ansible_distribution_frontend` | Public Forum Host views and app-approved web sessions |
+| Web First frontend | `ansible_distribution_frontend` | SSR/SPA public views, OG previews, Turnstile auth, progressive Lv.1/Lv.2 verification funnel, cross-device QR handoff |
+| Native App (Thin Client) | `ansible_node/app` | Flutter iOS/Android client transitioning in V3 Phase 1 to stateless AppView reads, Relay JSON writes, and App Attest / Play Integrity |
+| Elix Core API (Modular Monolith — Write, Auth & Read Plane) | `ansible_relay/phoenix` | Single Phoenix service unifying `ClientIntegrityVerifier`, `hosted_custody` server-signed `did:elix` ops, `min_post_tier` (`0`/`1`/`2`), moderation & public Audit Logs, AND zero-lag Read Plane (`/api/v1/explore`, `/api/v1/home`, `/api/v1/board-feed`, `/api/v1/thread/:id`, `/api/v1/search`) |
+| Standalone AppView (Archived / Later) | `ansible_appview/phoenix` | Consolidated into `ansible_relay/phoenix` in V3; retained only for post-PMF multi-AppView scale-out |
+| Verification & Nullifier Service | `ansible_issuer/go` | Isolated verification boundary: VoIP-filtered SMS OTP (`Lv.1`), Passport NFC / future TW FidO (`Lv.2`), domain-separated `verified_nullifiers`, 90-day transfer cooldown |
+| Passport proof verifier | `ansible_zkpassport_verifier` | Pinned ZKPassport proof verification only; never issues credentials or stores raw passport fields |
+| Shared Dart / Rust core (V3 Phase 1 cleanup / Later) | `ansible_core/`, `ansible_rust_core/` | V2 local Drift sync & VC wallet UI are being frozen/removed for public surfaces in V3 Phase 1; `did:elix` primitives remain for protocol conformance & Later self-custody |
 
-The architecture overview is in
-[full_system_architecture.html](architecture/full_system_architecture.html) and
-the service evolution plan is in
-[service_architecture_plan.md](architecture/service_architecture_plan.md).
+The active V3 architecture and roadmap live in
+[ARCHITECTURE_AND_ROADMAP_V3.md](ARCHITECTURE_AND_ROADMAP_V3.md) (superseding
+the V2-era [service_architecture_plan.md](architecture/service_architecture_plan.md)).
 
 ## Pick Work Safely
 
@@ -44,21 +44,24 @@ that owns the behaviour. Keep the change in that boundary unless the task is
 explicitly cross-service.
 
 Changes involving any of the following require the constitution gate before
-implementation: identity, Wallet, credentials, storage, sync, verification,
-federation, moderation, ranking, community governance, Relay, Forum Host,
-Issuer, or AppView.
+implementation: identity, custody, storage, sync, verification, nullifiers,
+client integrity, federation, moderation, ranking, community governance, Relay,
+Forum Host, Issuer, or AppView.
 
 Read both documents and include a `Constitution Review` section in a new or
 changed spec/plan:
 
-- [Engineering Constitution](superpowers/specs/2026-05-24-tris-aura-engineering-constitution-design.md)
+- [Engineering Constitution V2.0](superpowers/specs/2026-05-24-tris-aura-engineering-constitution-design.md)
 - [Current Compliance Review](superpowers/specs/2026-05-24-engineering-constitution-compliance-review.md)
 
-The important default is simple: raw legal identity, passport/chip data,
-provider assertions, biometrics, private keys, and private content must not
-enter public credentials, Relay/AppView payloads, normal logs, or federation.
-When unsure, stop at the boundary and ask for a design decision rather than
-adding a fallback.
+The core V3 constitutional defaults are simple: raw legal identity, phone
+numbers, passport/chip data, provider assertions, biometrics, user-held private
+keys, and private content must NEVER be persisted in databases or enter Relay /
+AppView payloads, normal logs, or federation. `hosted_custody` must be
+explicitly labeled, existing V2 `self_custody` accounts must never be silently
+downgraded, and `verified_nullifiers` must stay domain-separated and isolated
+inside the Verification Service boundary. When unsure, stop at the boundary and
+ask for a design decision rather than adding a fallback.
 
 ## Local Development Loop
 

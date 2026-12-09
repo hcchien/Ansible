@@ -1,6 +1,6 @@
 # Taiwan Digital Identity VC Wallet Plan
 
-> Status: Historical TW-provider plan; Passport NFC addendum current as of 2026-07-30
+> Status: TW-provider plan; Passport NFC addendum and desktop natural-person-certificate addendum current as of 2026-08-06
 > Owners: identity, wallet, relay, security
 > Last updated: 2026-07-30
 
@@ -12,6 +12,12 @@ optional proofing path when formal integration is available. Passport NFC is
 also an optional high-assurance path, implemented as an embedded, on-device
 ZKPassport proof flow. Neither method is required to create or use a basic
 account.
+
+Desktop Wallets on macOS may additionally prove present possession of a Taiwan
+natural person certificate through a native, arm64 PC/SC bridge. This is a
+separate source-specific ceremony, not a replacement for the mobile TW provider
+flow. The bridge signs an Issuer-created, single-use challenge; it never issues
+VCs and never becomes a source of authority for Relay or Wallet trust tiers.
 
 The Passport NFC direction supersedes this document's former statement that
 ePassport NFC / MRZ / BAC / PACE were not used. Its authoritative design is
@@ -129,7 +135,75 @@ Rules:
 - The issued VC contains a separate random credential ID and does not expose the
   commitment.
 - If future selective disclosure or ZK tooling is adopted, replace this with a
-  privacy-preserving nullifier.
+privacy-preserving nullifier.
+
+### Desktop Natural-Person-Certificate Addendum
+
+The desktop ceremony is available only when the platform has an explicitly
+supported native bridge. The first supported target is macOS on Apple Silicon.
+It must not use HiPKILocalServer or require Rosetta. Windows support may reuse
+the same protocol with its own native bridge. iOS and Android retain the mobile
+TW provider path; PKCS#11 libraries are not treated as a mobile integration.
+
+```text
+Desktop Wallet              Issuer                 macOS native bridge/card
+      |                       |                              |
+      |-- POST certificate/challenges {DID} ----------------->|
+      |<-- challenge ID, nonce, audience, expiry -------------|
+      |-- sign canonical ceremony message ------------------->|
+      |<-- certificate chain + card signature ----------------|
+      |-- POST certificate/attestations ---------------------->|
+      |                       |-- validate chain, policy,
+      |                       |   revocation and signature -->|
+      |<-- minimal VC or an explicit failure -----------------|
+```
+
+The native bridge may use a reviewed, arm64-compatible PKCS#11 implementation
+behind a small stable interface, but no third-party PKCS#11 module is trusted
+as an identity verifier by itself. Before adopting any such module, its exact
+version, supply-chain provenance, cryptographic interoperability, licence, and
+smart-card coverage must pass review. In particular, an ambiguous upstream
+licence must be resolved before bundling or modifying that code.
+
+The Issuer verifies the certificate chain against pinned, current Taiwanese
+trust anchors and certificate policy; validates validity and revocation with
+bounded timeouts; and verifies a signature over a canonical message binding the
+holder DID, challenge ID, nonce, Issuer audience, scope, and expiry. Any missing
+or unpinned trust anchor, stale/unknown revocation result, malformed certificate
+chain, failed signature, expired/consumed challenge, or DID mismatch fails
+closed.
+
+Natural-person certificates expose only the final four digits of the national
+ID in their public certificate format. Therefore certificate serial number,
+subject DN, public key, and last-four-digit check value MUST NOT be used as the
+cross-method duplicate key. Production issuance additionally requires an
+approved MOICA Identity Confirmation Service (ICS) integration that establishes
+the full national-ID binding within the Issuer's private boundary. The verifier
+uses the resulting canonical binding input with the existing
+`tw_national_id_v1` domain-separated commitment, so Mobile Moica and desktop
+certificate ceremonies collide for the same person. If ICS is unavailable,
+unapproved, returns an unknown result, or cannot establish that binding, the
+desktop ceremony fails closed and issues no high-assurance VC.
+
+The bridge sends only the certificate material and ceremony signature required
+to the Issuer over TLS. It must neither log nor persist PINs, private-key
+material, raw government identity fields, certificate serials, or APDU traces.
+The Issuer extracts the minimum issuer-scoped duplicate-binding input inside its
+private boundary, derives a domain-separated commitment, and discards raw
+government fields before session/VC storage. The resulting VC is identical in
+shape to the equivalent mobile proofing VC and contains no certificate serial,
+legal name, national ID, or commitment.
+
+#### Constitution Review
+
+This addendum is governed by the Engineering Constitution's identity autonomy,
+data autonomy, minimal-disclosure verification, and Sybil-resistance rules.
+It complies only if certificate use remains optional, card PIN and private key
+stay local, the Issuer alone issues VCs, raw legal identity never becomes a VC,
+relay payload, normal verifier presentation, or log field, and duplicate
+prevention uses a private, domain-separated non-reversible commitment. The
+current compliance review's hardware-key and external-host gaps remain open and
+are not changed by this ceremony.
 
 ## 4. Product Flows
 

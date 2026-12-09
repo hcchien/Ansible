@@ -1,23 +1,66 @@
-# Tris-Aura Engineering Constitution
+# Tris-Aura / Elix Engineering Constitution
 
 > Status: Product and engineering base rules
-> Date: 2026-05-24
-> Scope: Wallet, Issuer, Relay, Forum Host, AppView, federation adapters, and
-> future identity or moderation features
+> Version: 2.0 (Amended 2026-12-09 for V3 Pragmatic Low-Friction Architecture; original V1.0 dated 2026-05-24)
+> Scope: Clients (Web SSR/SPA, Native App), Relay, Forum Host, AppView,
+> Verification & Nullifier Service (Issuer), Wallet (frozen/opt-in), federation
+> adapters, and future identity or moderation features
 
 ## Purpose
 
 This constitution is the highest product and engineering constraint for
-Tris-Aura. Feature specs, APIs, data models, storage decisions, moderation
-systems, and federation adapters must be evaluated against these rules before
-implementation.
+Tris-Aura / Elix. Feature specs, APIs, data models, storage decisions,
+moderation systems, and federation adapters must be evaluated against these
+rules before implementation.
 
-Tris-Aura is not a fully anonymous system and is not a real-name social
-network. The product goal is self-sovereign identity and user-controlled data
-with enough integrity controls to resist spam, coordinated manipulation, and
-Sybil attacks. The system may verify that an account represents a unique human,
-but it must not learn or expose who that person is unless the user explicitly
+Tris-Aura / Elix is not a fully anonymous system and is not a real-name social
+network. The product goal is a high-trust, low-friction public discussion
+network with portable identity (`did:elix`), credible exit, and strong
+integrity controls against AI bots, spam, coordinated manipulation, and Sybil
+attacks. The system may verify that an account represents a unique human, but
+it must not retain or expose who that person is unless the user explicitly
 chooses to disclose that information.
+
+## Amendment History
+
+### V2.0 (2026-12-09 — V3 Pragmatic Low-Friction Architecture Amendment)
+
+To resolve cold-start onboarding friction, client-side sync failures, and
+wallet mental-model overhead while preserving privacy, anti-Sybil guarantees,
+and Credible Exit, V2.0 formally amends V1.0 in five scoped areas:
+
+1. **Identity Custody (Base Rule 1):** Authorizes explicit `hosted_custody`
+   (server-assisted custody and Relay-signed `did:elix` ops over authenticated
+   sessions) as the default low-friction custody class alongside `self_custody`
+   (hardware-backed or reduced-trust user-held keys). Existing `self_custody`
+   accounts MUST NOT be silently downgraded, custody mode MUST be disclosed,
+   and all data structures MUST preserve `did:elix` portability and a Credible
+   Exit path (content export and future key export / self-custody takeover).
+2. **Thin Client & Public Discussion Surfaces (Base Rule 2):** Authorizes a
+   stateless Thin Client architecture (direct AppView reads and Relay JSON API
+   writes without local Drift/SQLite business-data sync) for public discussion
+   surfaces, plus explicitly disclosed, short-lived (TTL-bounded) server-staged
+   drafts for cross-device verification handoff. Private content (private
+   notes, private boards, 1:1 E2E messaging) remains fail-closed and MUST NOT
+   be silently migrated to unencrypted server storage.
+3. **Verification & Nullifier Boundary (Base Rules 3 & 5):** Authorizes an
+   isolated Verification & Nullifier Service that may verify human/document
+   proofs either via local ZK proofs (preferred where available) or ephemeral
+   in-memory verification (burn-after-verify in RAM, zero persistent raw PII,
+   zero logging), storing only keyed, domain-separated, non-reversible
+   nullifiers in `verified_nullifiers`. Formalizes the 3-tier progressive trust
+   ladder (`Lv.0` guest/basic, `Lv.1` carrier/SMS OTP nullifier, `Lv.2`
+   Passport NFC / TW FidO high-assurance nullifier with a 90-day account
+   transfer cooldown).
+4. **Client Integrity Gates (Base Rule 4):** Authorizes P0 hardware/platform
+   attestation and bot gates (Apple App Attest, Google Play Integrity
+   `MEETS_DEVICE_INTEGRITY`, Cloudflare Turnstile) on session issuance and
+   sensitive actions, with reason-coded enforcement and lower-trust fallbacks.
+5. **Single Official Plaza Launch (Base Rules 6 & 7):** Permits focusing early
+   UX on a single official plaza (hiding multi-Relay/Host pickers, federation
+   settings, and 1:1 messenger until post-PMF) while keeping board-level
+   `min_post_tier`, transparent ranking toggles, public moderator Audit Logs,
+   and portable exit semantics.
 
 ## Normative Terms
 
@@ -25,18 +68,20 @@ chooses to disclose that information.
 - `SHOULD` and `SHOULD NOT` are expected defaults. A deviation requires a
   documented product, security, or legal reason.
 - `MAY` means the behavior is allowed but not required.
-- `First-party systems` means Tris-Aura-operated Wallet, Issuer, Relay, Forum
-  Host, AppView, and first-party federation adapters.
+- `First-party systems` means Tris-Aura / Elix-operated Web and Native clients,
+  Verification & Nullifier Service (Issuer), Relay, Forum Host, AppView,
+  Wallet (when active), and first-party federation adapters.
 - `External hosts` means third-party federation hosts, relays, app views, or
-  community servers that interoperate with Tris-Aura.
+  community servers that interoperate with Tris-Aura / Elix.
 
 ## Scope And Compliance
 
 First-party systems MUST fully comply with this constitution.
 
 External hosts are not required to fully comply to interoperate, but their
-compliance level MUST be visible when their behavior affects user trust,
-distribution, ranking, access control, moderation, or identity verification.
+compliance level MUST be visible whenever their content or behavior is surfaced
+to users and affects trust, distribution, ranking, access control, moderation,
+or identity verification.
 
 Compliance levels:
 
@@ -47,9 +92,10 @@ Compliance levels:
 - `unknown`: the host's behavior has not been evaluated.
 - `non_compliant`: the host is known to violate one or more hard rules.
 
-The Wallet and AppView SHOULD let users, communities, and first-party defaults
-use compliance level when deciding whether to display, recommend, rank, sync,
-or trust content from an external host.
+When external hosts are enabled, Clients and AppView SHOULD let users,
+communities, and first-party defaults use compliance level when deciding
+whether to display, recommend, rank, sync, or trust content from an external
+host.
 
 ## Conflict Priority
 
@@ -57,15 +103,16 @@ When rules conflict, first-party systems MUST resolve the conflict in this
 order:
 
 1. Minimize irreversible identity harm.
-2. Preserve data autonomy and explicit consent.
-3. Preserve system integrity against spam, coordinated manipulation, and Sybil
-   attacks.
+2. Preserve data autonomy, explicit consent, and credible exit.
+3. Preserve system integrity against spam, AI bots, coordinated manipulation,
+   and Sybil attacks.
 4. Preserve community governance with transparency and exit.
 5. Minimize censorship and global platform-level rules.
 
-System integrity MAY justify additional verification, rate limits, proof of
-work, labels, or temporary restrictions. It MUST NOT justify collecting raw
-legal identity, publishing private data, or silently weakening user control.
+System integrity MAY justify hardware/client attestation, additional
+verification, rate limits, proof of work, labels, or temporary restrictions. It
+MUST NOT justify persistently collecting raw legal identity, publishing private
+data, or silently weakening user control.
 
 ## Exception Model
 
@@ -82,50 +129,82 @@ systems. It MUST leave an audit trail. Affected users or communities SHOULD be
 notified when notification does not create additional legal or safety risk.
 
 Raw passport numbers, national ID numbers, legal names, birth dates, addresses,
-provider assertions, biometric material, and private keys MUST NOT become
-available through a default break-glass path. Access to raw legal identity
-requires explicit user disclosure or a specific legal process.
+phone numbers, provider assertions, biometric material, and user-held private
+keys MUST NOT become available through a default break-glass path. Access to
+raw legal identity requires explicit user disclosure or a specific legal
+process.
 
-## Base Rule 1: Identity Autonomy
+## Base Rule 1: Identity Autonomy And Credible Exit
 
-Users MUST control their primary identity keys, credentials, and account
-portability wherever the product claims self-custody.
+First-party systems MUST make identity custody and identity strength explicit,
+and MUST preserve portable `did:elix` identity semantics and a Credible Exit
+path even when offering low-friction hosted accounts.
+
+Authorized custody classes:
+
+- `hosted_custody` (Server-assisted / Reduced-Trust Hosted Mode): permitted as
+  the default onboarding path in V3. The user authenticates via Passkey, Email,
+  or OAuth (`httpOnly` session cookie on Web; Keychain/Keystore session token
+  on Native App), and the first-party Relay signs canonical `did:elix` ops on
+  the user's behalf.
+- `self_custody` (Hardware-backed or explicitly labeled reduced-trust
+  user-held keys): users control their primary signing keys directly without
+  operator signing authority.
 
 First-party systems MUST:
 
+- make both custody class (`hosted_custody` vs `self_custody` /
+  `reduced_trust`) and trust tier (`Lv.0`, `Lv.1`, `Lv.2`, or external host)
+  explicit wherever custody or trust matters,
 - keep user-held signing keys in platform secure hardware or an explicitly
-  reduced-trust mode,
-- separate user identity from any single Relay, Issuer, Forum Host, or AppView,
-- support identity migration or recovery without making the operator the sole
-  authority over the user,
-- make identity strength explicit, such as basic passkey, self-custody DID,
-  verified human, or external hosted account.
+  labeled reduced-trust mode whenever `self_custody` is claimed,
+- maintain canonical `did:elix` identifiers and verifiable Op data structures
+  in `hosted_custody` so accounts and content remain structurally portable,
+- provide a Credible Exit roadmap/contract allowing users to export their
+  public posts/data and, as self-custody unlocks, take over or rotate their
+  `did:elix` signing authority to self-custody or another Relay,
+- support recovery or rotation for `self_custody` accounts without making the
+  operator the sole authority over the user.
 
 First-party systems MUST NOT:
 
 - require raw legal identity as the default account creation path,
-- make a Relay, Issuer, or Forum Host the only authority that can prove the
-  user's continued identity,
-- silently downgrade from self-custody to hosted custody.
+- claim an account is `self_custody` when a Relay holds or can sign with its
+  key,
+- silently downgrade an existing `self_custody` account to `hosted_custody`,
+- trap user-authored public content in a non-exportable proprietary format that
+  breaks `did:elix` portability.
 
-## Base Rule 2: Data Autonomy
+## Base Rule 2: Data Autonomy And Thin-Client Public Surfaces
 
-User data MUST remain local or user-controlled unless the user chooses a
-specific publication, sync, backup, presentation, or federation path.
+Public discussion surfaces MAY operate on a stateless Thin Client model (Web
+SSR/SPA and lightweight Native App reading directly from AppView APIs and
+writing user-initiated public actions to Relay APIs without local Drift/SQLite
+business-data replication).
+
+Private or restricted user data MUST remain local or user-controlled unless the
+user explicitly chooses a specific publication, sync, backup, presentation, or
+handoff path.
 
 First-party systems MUST:
 
-- fail closed for private content,
-- treat federation and relay sync as explicit distribution paths,
+- fail closed for private content (if private notes, private boards, or 1:1 E2E
+  messaging are frozen or disabled in a release, existing local private data
+  MUST NOT be silently migrated to unencrypted server storage),
+- clearly distinguish public publication actions from local/unpublished state,
 - encrypt private or restricted data before it leaves the user's trusted
   boundary,
+- if cross-device draft handoff (e.g. desktop draft staged while completing
+  mobile verification) uses server-side staging, disclose this clearly to the
+  user, keep staging strictly scoped and short-lived (bounded TTL), and delete
+  staged drafts automatically upon publish or expiry,
 - show users which claims or content will be presented to a verifier or
   published externally,
 - retain only data needed for the declared purpose.
 
 First-party systems MUST NOT:
 
-- treat unlisted or federated content as private,
+- treat unlisted, staged, or federated content as private,
 - send private content to relays, external hosts, analytics, logs, crash
   reports, or AI services without explicit user intent and a matching privacy
   boundary,
@@ -133,42 +212,67 @@ First-party systems MUST NOT:
 
 ## Base Rule 3: Minimal-Disclosure Verification
 
-Verification MUST reveal only the minimum claim needed for the decision being
-made.
+Verification MUST reveal and persist only the minimum claim needed for the
+decision being made.
 
 First-party systems MAY verify:
 
-- human verification status,
-- uniqueness of a high-assurance personhood binding,
+- client/device integrity (App Attest, Play Integrity, Turnstile),
+- carrier-level phone contactability / uniqueness (`Lv.1` SMS OTP),
+- high-assurance human uniqueness (`Lv.2` Passport NFC, TW FidO / MobileMoica),
 - nationality or jurisdiction when a community explicitly needs it,
 - credential validity, expiry, issuer, holder binding, and revocation status.
 
-First-party systems MUST NOT put raw legal identity into public credentials,
-relay payloads, forum posts, logs, or external federation payloads by default.
-This includes passport number, national ID number, legal name, birth date,
-address, phone number, certificate serial, raw MRZ, passport chip data,
+First-party systems MUST NOT store raw legal identity in persistent databases
+or put raw legal identity into public credentials, Relay payloads, AppView read
+models, forum posts, logs, analytics, or external federation payloads by
+default. This includes passport number, national ID number, legal name, birth
+date, address, phone number, certificate serial, raw MRZ, passport chip data,
 provider assertions, and biometric images.
 
-Opaque commitments or nullifiers used for duplicate prevention MUST be keyed,
-domain-separated, non-reversible, and stored only where required for duplicate
-enforcement. They MUST NOT be included in the issued VC subject or presented to
-ordinary verifiers.
+Verification boundary requirements:
+
+- Local proving (such as on-device Passport NFC + ZKPassport proving) SHOULD be
+  preferred whenever practical so raw document fields never leave the device.
+- Where a verification path performs server-side validation (such as SMS OTP,
+  TW FidO / MobileMoica RP callbacks, or ephemeral Passport NFC signature
+  verification), raw inputs MUST stay strictly inside the isolated Verification
+  & Nullifier Service boundary, be processed in memory only ("burn after
+  verify"), never be written to disk or logs, and never cross into Relay or
+  AppView payloads.
+- Opaque commitments or nullifiers used for duplicate prevention MUST be keyed,
+  domain-separated (for example
+  `HMAC-SHA256(Server_Pepper, "elix:nullifier:v1:<source>:" || Normalized_Unique_ID)`),
+  non-reversible, and stored only in the isolated `verified_nullifiers` store
+  required for duplicate enforcement. They MUST NOT be included in public
+  profiles, Relay Ops, AppView tables, issued VC subjects, or ordinary verifier
+  presentations.
 
 ## Base Rule 4: Botnet And Coordinated-Manipulation Resistance
 
-The system MUST reduce the influence of cheap accounts, automation, spam, and
-coordinated manipulation without requiring real-name public identity.
+The system MUST reduce the influence of AI bots, cheap accounts, automation,
+spam, and coordinated manipulation without requiring real-name public identity.
 
 First-party systems MUST:
 
-- apply stricter limits to lower-trust identities,
-- make trust tier upgrades depend on verifiable evidence,
-- keep rate limits, suspensions, ranking penalties, and labels reason-coded,
+- enforce a P0 Client Integrity Gate (`ClientIntegrityVerifier` using Apple App
+  Attest, Google Play Integrity `MEETS_DEVICE_INTEGRITY`, and Web Cloudflare
+  Turnstile) on session issuance and sensitive actions (registration/login,
+  phone binding, document verification, board creation),
+- apply stricter posting/action limits to lower-trust identities (`Lv.0` vs
+  `Lv.1` vs `Lv.2`),
+- make trust tier upgrades depend on verifiable cryptographic or operational
+  evidence,
+- keep integrity rejections, rate limits, suspensions, ranking penalties, and
+  labels explicitly reason-coded,
 - make temporary restrictions time-bound when possible,
 - preserve enough audit information to explain enforcement decisions.
 
 First-party systems SHOULD:
 
+- provide a graceful, explicitly labeled lower-trust path (such as Web +
+  Turnstile or `Lv.0` read/limited access) rather than silently banning users
+  on non-attestable environments,
 - prefer friction, ranking, rate limits, and community controls before global
   content removal,
 - separate spam or manipulation signals from political, social, or cultural
@@ -178,31 +282,51 @@ First-party systems MUST NOT:
 
 - assign higher trust tiers without verified cryptographic or operational
   evidence,
-- use hidden real-name identity as a general anti-abuse shortcut.
+- use hidden real-name identity or opaque client-side software fingerprinting
+  as a general anti-abuse shortcut.
 
-## Base Rule 5: Sybil Resistance
+## Base Rule 5: Sybil Resistance And Progressive Trust Ladder
 
 High-assurance privileges MAY require one active personhood binding per real
-person. The duplicate-prevention mechanism MUST preserve legal-identity privacy.
+person, and medium-assurance discussion surfaces MAY require one active carrier
+binding per phone number. All duplicate-prevention mechanisms MUST preserve
+legal-identity and contact privacy.
+
+Progressive trust tiers:
+
+- `Lv.0` (Guest / Basic Account — Passkey / Email / OAuth): full public read
+  access, likes/follows, and posting in open (`min_post_tier = 0`) boards.
+  Email OTP alone MUST NOT be treated as a Sybil-resistant personhood proof.
+- `Lv.1` (Basic Verified Human — VoIP-filtered SMS OTP Nullifier): enforces one
+  active account per carrier mobile number via domain-separated nullifier.
+  Unlocks standard verified-human boards (`min_post_tier = 1`). MUST be
+  explicitly distinguished from legal-document personhood (`Lv.2`).
+- `Lv.2` (High-Assurance Verified Human — Passport NFC / TW FidO / MobileMoica
+  Nullifier): enforces one active account per real person/document via
+  domain-separated nullifier. Unlocks high-sensitivity boards
+  (`min_post_tier = 2`), board creation, governance polls, and the verified
+  human badge.
 
 First-party systems MUST:
 
-- use irreversible personhood commitments, nullifiers, or equivalent
-  privacy-preserving duplicate keys for high-assurance paths,
-- block a new high-assurance binding when any active commitment already belongs
-  to another active credential or account,
-- keep low-assurance paths available when legal-identity verification is not
-  required by the product surface,
-- define what happens when a credential is expired, revoked, suspended, or
-  replaced.
+- use keyed, domain-separated, irreversible nullifiers for both `Lv.1` and
+  `Lv.2` duplicate prevention inside the isolated Verification Service boundary,
+- block a new binding when an active nullifier already belongs to another
+  active account, unless an explicit transfer/replacement policy is satisfied,
+- keep lower-assurance paths (`Lv.0` reading and open participation) available
+  when higher verification is not required by the board or product surface,
+- define explicit lifecycle rules for expiry, revocation, suspension, and
+  account transfer (for example, `Lv.2` document transfer requires a 90-day
+  cooldown and automatically downgrades the previous account to `Lv.0`).
 
 First-party systems MUST NOT:
 
-- use raw passport numbers, national ID numbers, legal names, or provider
-  subjects as duplicate keys,
-- expose personhood commitments in public credentials or normal verifier
-  presentations,
-- make high-assurance verification mandatory for ordinary private use.
+- use raw phone numbers, passport numbers, national ID numbers, legal names, or
+  provider subjects as duplicate keys,
+- expose nullifiers in public profiles, Relay Ops, AppView models, public
+  credentials, or normal verifier presentations,
+- require `Lv.1` or `Lv.2` verification merely to browse public boards or
+  threads.
 
 ## Base Rule 6: Healthy Community Discussion
 
@@ -211,37 +335,49 @@ not maximum engagement at any cost.
 
 First-party systems SHOULD:
 
-- let Forum Hosts define board-level rules, posting permissions, moderation
-  policy, and trust requirements,
-- support user and community filters,
-- make provenance, trust tier, and moderation state visible enough for
-  participants to understand the discussion context,
+- let boards / Forum Hosts define board-level rules, posting permissions
+  (`min_post_tier`: `Lv.0` / `Lv.1` / `Lv.2`), and moderation policy,
+- support user and community filters (such as "verified humans only" reply
+  filtering),
+- offer transparent feed ranking controls (explicit chronological vs
+  human-weighted ranking toggle),
+- make trust tier (`Lv.0`/`Lv.1`/`Lv.2`), custody class when relevant, and
+  moderation state visible enough for participants to understand discussion
+  context,
 - design ranking and distribution to reduce spam and manipulation.
 
-Forum Host governance MUST be transparent and escapable:
+Forum Host / board governance MUST be transparent and escapable:
 
-- users SHOULD be able to leave, mute, block, migrate, or choose another host,
-- host rules SHOULD be discoverable before posting,
-- moderation actions SHOULD be reason-coded and visible to affected users unless
-  visibility creates a safety or legal risk.
+- users SHOULD be able to leave, mute, block, export their data, and (as
+  federation/self-custody unlocks) migrate or choose another host,
+- board rules and required `min_post_tier` SHOULD be discoverable before
+  posting,
+- moderation actions (removals, locks, bans) MUST be reason-coded and recorded
+  in a public board Audit Log unless disclosure creates an immediate safety or
+  legal risk.
 
 ## Base Rule 7: Minimal Censorship And Minimal Global Rules
 
-System-level rules MUST be limited to security, spam, Sybil resistance,
-coordinated manipulation, privacy violations, legal obligations, and high-risk
-harm boundaries.
+System-level rules MUST be limited to security, spam, bot/automation defense,
+Sybil resistance, coordinated manipulation, privacy violations, legal
+obligations, and high-risk harm boundaries.
+
+During cold-start launch, first-party clients MAY default to a single official
+plaza (hiding multi-Relay/Host pickers, external federation toggles, and 1:1
+messenger) to focus early community liquidity, provided that portable data
+structures (`did:elix` and verifiable Ops) and Credible Exit are preserved.
 
 First-party systems MUST:
 
-- keep value judgments and community norms as close to the Forum Host,
-  community, or user filter layer as practical,
-- distinguish host-level moderation from system-level enforcement,
-- preserve user exit and interoperability wherever possible.
+- keep value judgments and community norms as close to the board, community, or
+  user filter layer as practical,
+- distinguish board-level moderation from system-level enforcement,
+- preserve user exit and future interoperability wherever possible.
 
 First-party systems MUST NOT:
 
-- present a Forum Host's local moderation decision as a universal truth about a
-  user or content item,
+- present a single board's or host's local moderation decision as a universal
+  truth about a user or content item,
 - silently suppress content across the whole network without a reason-coded
   system-level basis,
 - rely on opaque global ranking or moderation rules that cannot be explained at
@@ -251,36 +387,48 @@ First-party systems MUST NOT:
 
 Every new feature spec and implementation that touches identity, storage,
 sync, verification, federation, moderation, ranking, or community governance
-MUST answer these questions:
+MUST answer these questions in a `Constitution Review` section:
 
-1. What user-controlled identity or credential is involved?
-2. What data leaves the local device, and did the user choose that path?
+1. What identity custody class (`hosted_custody` vs `self_custody`) and trust
+   tier (`Lv.0`/`Lv.1`/`Lv.2`) are involved, and is custody/strength explicit?
+2. What data leaves the local device, and is it public publication, disclosed
+   short-lived staging, or private data (which must fail closed / be
+   encrypted)?
 3. What is the minimum claim needed for the decision?
-4. Are raw legal identity fields, provider assertions, private keys, or
-   biometric data excluded from credentials, logs, relay payloads, and
-   federation payloads?
-5. Does the feature change trust tier, ranking, rate limits, access, or
-   moderation state? If so, is the reason code explicit?
-6. Does the feature create a personhood binding or duplicate-prevention key?
-   If so, is it keyed, domain-separated, non-reversible, and hidden from normal
-   verifiers?
-7. Can users exit, revoke, delete, rotate, migrate, or choose a lower-trust path
-   where appropriate?
-8. If the feature depends on an external host, is that host's compliance level
+4. Are raw legal identity fields, phone numbers, provider assertions, raw
+   passport/chip data, private keys, or biometric data excluded from persistent
+   DBs, Relay payloads, AppView read models, logs, and federation payloads?
+5. Does the feature change client-integrity checks, trust tier, ranking, rate
+   limits, access, or moderation state? If so, are reason codes and audit trails
+   explicit?
+6. Does the feature create a duplicate-prevention nullifier? If so, is it
+   keyed, domain-separated, non-reversible, isolated in the Verification
+   Service boundary, and backed by clear transfer/revocation rules?
+7. Can users browse/exit without lock-in (lower-trust read/open paths, data
+   export, Credible Exit)?
+8. If the feature surfaces an external host, is that host's compliance level
    represented or discoverable?
 
-## Current Engineering Implications
+## Current Engineering Implications (V3 / Constitution V2.0)
 
-- Passport NFC and TW provider verification must remain optional high-assurance
-  paths, not account creation requirements.
-- `national_id_hash` and `passport_number_hash` may be stored by the Issuer as
-  duplicate-prevention keys, but must not appear in the issued VC subject or
-  ordinary verifier presentations.
-- Email OTP may verify contactability but must not be treated as a personhood
-  or Sybil-resistance proof.
-- Relay and Forum Host code should treat verified-human status as a trust tier
-  input, not as permission to access legal identity.
-- Federation adapters must preserve local-first visibility semantics and must
-  not distribute private content.
-- External Forum Hosts and relays need a compliance-level model before their
-  behavior affects first-party ranking, recommendation, or trust decisions.
+- Reading public discussions MUST remain zero-login (Web First SSR, no login
+  wall).
+- `hosted_custody` (server-signed `did:elix`) is the default V3 onboarding path
+  for new accounts; custody mode MUST be disclosed clearly, existing V2
+  `self_custody` accounts MUST NOT be silently downgraded, and Credible Exit
+  (content export + future key takeover) MUST remain architecturally preserved.
+- Removing Drift/SQLite business sync applies to public discussion surfaces;
+  private notes/boards/1:1 messenger remain frozen/local and fail-closed.
+- `ClientIntegrityVerifier` (App Attest / Play Integrity / Turnstile) runs on
+  session issuance and sensitive actions with explicit reason codes and
+  non-attestable fallbacks.
+- `verified_nullifiers` MUST live inside the isolated Verification & Nullifier
+  Service boundary with domain-separated keyed HMACs. Raw phone numbers and raw
+  passport/TW FidO document fields MUST NEVER be persisted or leaked to Relay,
+  AppView, or logs; where Passport NFC local ZK proving is already available,
+  keeping raw chip data on-device remains preferred over server-side raw
+  validation.
+- `Lv.1` (SMS OTP) and `Lv.2` (Passport NFC / TW FidO) are distinct tiers;
+  Email OTP alone remains `Lv.0` and MUST NOT be treated as verified human.
+- Every board MUST expose `min_post_tier` (`0`/`1`/`2`) up front and publish a
+  reason-coded moderator Audit Log.

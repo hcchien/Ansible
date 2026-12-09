@@ -1,6 +1,26 @@
-# Service Architecture Plan v1.0
+# Service Architecture Plan v1.0 (Superseded by V3)
 
-> Status: Active plan
+> **Status: Superseded (2026-12-09)** — Replaced by
+> **[docs/ARCHITECTURE_AND_ROADMAP_V3.md](../ARCHITECTURE_AND_ROADMAP_V3.md)**
+> (Pragmatic Low-Friction Architecture) under
+> **[Engineering Constitution V2.0](../superpowers/specs/2026-05-24-tris-aura-engineering-constitution-design.md)**.
+>
+> **What changed in V3:** Clients move from local-first Drift/SQLite sync +
+> client-side signing to stateless Thin Clients (Web SSR/SPA + lightweight
+> Native App) reading directly from AppView (Read Plane) and writing JSON API
+> requests to Relay (Write & Auth, `hosted_custody` server-signed `did:elix`),
+> gated by P0 `ClientIntegrityVerifier` (App Attest / Play Integrity /
+> Turnstile) and an isolated Verification & Nullifier Service (`Lv.0`/`Lv.1`/
+> `Lv.2`). Multi-relay/federation and self-custody key export move to **Later**
+> (post-PMF).
+>
+> The original v1.0 document below (dated 2026-06-12) is preserved as
+> historical reference for existing backend modules and Passport NFC verifier
+> boundaries.
+
+---
+
+> Original Status: Active plan (V2 era)
 > Date: 2026-06-12
 > Scope: relay, appview, issuer, distribution frontend, app sync/identity
 > boundary — how the current MVP services evolve into the launch and

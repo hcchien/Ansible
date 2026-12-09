@@ -255,6 +255,7 @@ enum HardwareKeyPurpose {
   identity('elix.identity.v1'),
   walletHolderBinding('elix.wallet.holder-binding.v1'),
   boardHolderBinding('elix.wallet.board-holder-binding.v1'),
+  governmentCredentialHolderBinding('elix.wallet.government-holder-binding.v1'),
   issuerRootAdministration('elix.issuer.root-admin.v1'),
   boardDeviceAuthorization('elix.board.device-auth.v1'),
   boardContentKeyAgreement('elix.board.content-ecdh.v1');

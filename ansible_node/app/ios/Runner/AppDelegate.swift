@@ -1,4 +1,5 @@
 import Flutter
+import DeviceCheck
 import NaturalLanguage
 import CryptoKit
 import LocalAuthentication
@@ -6,9 +7,10 @@ import CoreNFC
 import NFCPassportReader
 import Security
 import UIKit
+import WebKit
 
 @main
-@objc class AppDelegate: FlutterAppDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   /// Pending Flutter results waiting for an APNS device token (see
   /// registerPushTokenChannel). Completed by the register-success/-failure
   /// callbacks below; APNS wakes are content-free (`{"hint":"sync"}`), so no
@@ -24,44 +26,221 @@ import UIKit
   // Exists only for the duration of one explicit sync. It is never persisted
   // and is passed only to Secure Enclave key loading for nonce-bound proofs.
   private var syncAuthenticationContext: LAContext?
+  private var myDataDownloadController: MyDataNativeDownloadController?
+  private var myDataScratchFiles: [String: URL] = [:]
 
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    GeneratedPluginRegistrant.register(with: self)
-    registerBackupPolicyChannel()
-    registerEmbeddingChannel()
-    registerPushTokenChannel()
-    registerHardwareIdentityKeyChannel()
-    registerPassportNfcChannel()
-    registerZKPassportProverChannel()
-    registerPassportMRZChannel()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
-  private func registerPassportMRZChannel() {
-    guard let controller = window?.rootViewController as? FlutterViewController else { return }
-    let scanner = PassportMRZScanner(presenter: controller)
-    passportMRZScanner = scanner
+  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let messenger = engineBridge.applicationRegistrar.messenger()
+    registerBackupPolicyChannel(messenger: messenger)
+    registerEmbeddingChannel(messenger: messenger)
+    registerPushTokenChannel(messenger: messenger)
+    registerHardwareIdentityKeyChannel(messenger: messenger)
+    registerPassportNfcChannel(messenger: messenger)
+    registerZKPassportProverChannel(messenger: messenger)
+    registerPassportMRZChannel(messenger: messenger)
+    registerMyDataDownloadChannel(messenger: messenger)
+    registerClientIntegrityChannel(messenger: messenger)
+  }
+
+  /// V3 Phase 1 — P0 Apple App Attest bridge (`io.trisaura.ansible_node/client_integrity`).
+  private func registerClientIntegrityChannel(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(
-      name: "elix/passport_mrz",
-      binaryMessenger: controller.binaryMessenger
+      name: "io.trisaura.ansible_node/client_integrity",
+      binaryMessenger: messenger
     )
     channel.setMethodCallHandler { call, result in
+      if #available(iOS 14.0, *) {
+        let service = DCAppAttestService.shared
+        switch call.method {
+        case "isSupported":
+          result(service.isSupported)
+        case "attestKey":
+          guard service.isSupported else {
+            result(FlutterError(
+              code: "app_attest_unsupported",
+              message: "Apple App Attest is not supported on this device.",
+              details: nil
+            ))
+            return
+          }
+          guard let args = call.arguments as? [String: Any],
+                let nonce = args["challenge_nonce"] as? String,
+                !nonce.isEmpty else {
+            result(FlutterError(
+              code: "app_attest_invalid_arguments",
+              message: "Missing challenge_nonce.",
+              details: nil
+            ))
+            return
+          }
+          service.generateKey { keyId, keyError in
+            if let keyError {
+              result(FlutterError(
+                code: "app_attest_key_generation_failed",
+                message: keyError.localizedDescription,
+                details: nil
+              ))
+              return
+            }
+            guard let keyId else {
+              result(FlutterError(
+                code: "app_attest_key_generation_failed",
+                message: "Empty App Attest key ID.",
+                details: nil
+              ))
+              return
+            }
+            let clientDataHash = Data(SHA256.hash(data: Data(nonce.utf8)))
+            service.attestKey(keyId, clientDataHash: clientDataHash) { attestation, attestError in
+              if let attestError {
+                result(FlutterError(
+                  code: "app_attest_failed",
+                  message: attestError.localizedDescription,
+                  details: nil
+                ))
+                return
+              }
+              guard let attestation else {
+                result(FlutterError(
+                  code: "app_attest_empty_response",
+                  message: "Empty attestation object.",
+                  details: nil
+                ))
+                return
+              }
+              result([
+                "platform": "ios_app_attest",
+                "key_id": keyId,
+                "attestation_object": attestation.base64EncodedString(),
+              ])
+            }
+          }
+        default:
+          result(FlutterMethodNotImplemented)
+        }
+      } else {
+        if call.method == "isSupported" {
+          result(false)
+        } else {
+          result(FlutterError(
+            code: "app_attest_unsupported",
+            message: "iOS 14+ is required for Apple App Attest.",
+            details: nil
+          ))
+        }
+      }
+    }
+  }
+
+  // The scene owns its window; it is not available during engine setup.
+  private var activeFlutterViewController: FlutterViewController? {
+    UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .filter { $0.activationState == .foregroundActive }
+      .flatMap { $0.windows }
+      .first { $0.isKeyWindow }?.rootViewController as? FlutterViewController
+  }
+
+  private func registerMyDataDownloadChannel(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "elix/mydata_download",
+      binaryMessenger: messenger
+    )
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self else {
+        result(FlutterError(code: "unavailable", message: "MyData is unavailable.", details: nil))
+        return
+      }
+      switch call.method {
+      case "isAvailable":
+        result(true)
+      case "cleanup":
+        guard let args = call.arguments as? [String: Any],
+              let sessionID = args["session_id"] as? String else {
+          result(FlutterError(code: "invalid_arguments", message: "Missing session.", details: nil))
+          return
+        }
+        if let url = self.myDataScratchFiles.removeValue(forKey: sessionID) {
+          try? FileManager.default.removeItem(at: url)
+        }
+        result(nil)
+      case "startDownload":
+        guard self.myDataDownloadController == nil,
+              let presenter = self.activeFlutterViewController,
+              let args = call.arguments as? [String: Any],
+              let documentID = args["document_id"] as? String,
+              let itemPath = args["item_path"] as? String,
+              MyDataNativeDownloadController.allowedDocuments[documentID] == itemPath else {
+          result(FlutterError(code: "invalid_arguments", message: "Unsupported MyData document.", details: nil))
+          return
+        }
+        do {
+          let download = try MyDataNativeDownloadController(
+            documentID: documentID,
+            itemPath: itemPath
+          ) { [weak self] outcome in
+            guard let self else { return }
+            self.myDataDownloadController = nil
+            switch outcome {
+            case .success(let completed):
+              if let completed {
+                self.myDataScratchFiles[completed.sessionID] = completed.fileURL
+                result([
+                  "session_id": completed.sessionID,
+                  "document_id": documentID,
+                  "file_path": completed.fileURL.path,
+                  "source_origin": "https://mydata.nat.gov.tw",
+                ])
+              } else {
+                result(nil)
+              }
+            case .failure:
+              result(FlutterError(code: "mydata_download_failed", message: "The MyData download did not complete.", details: nil))
+            }
+          }
+          self.myDataDownloadController = download
+          presenter.present(UINavigationController(rootViewController: download), animated: true)
+        } catch {
+          result(FlutterError(code: "mydata_download_failed", message: "Could not prepare protected download storage.", details: nil))
+        }
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  private func registerPassportMRZChannel(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "elix/passport_mrz",
+      binaryMessenger: messenger
+    )
+    channel.setMethodCallHandler { [weak self] call, result in
       guard call.method == "scan" else {
         result(FlutterMethodNotImplemented)
         return
       }
+      guard let self, let presenter = self.activeFlutterViewController else {
+        result(FlutterError(code: "unavailable", message: "No active window is available.", details: nil))
+        return
+      }
+      let scanner = self.passportMRZScanner ?? PassportMRZScanner(presenter: presenter)
+      self.passportMRZScanner = scanner
       scanner.scan(result: result)
     }
   }
 
-  private func registerZKPassportProverChannel() {
-    guard let controller = window?.rootViewController as? FlutterViewController else { return }
+  private func registerZKPassportProverChannel(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(
       name: "elix/zkpassport_prover",
-      binaryMessenger: controller.binaryMessenger
+      binaryMessenger: messenger
     )
     channel.setMethodCallHandler { call, result in
       guard let args = call.arguments as? [String: Any] else {
@@ -148,11 +327,10 @@ import UIKit
     }
   }
 
-  private func registerPassportNfcChannel() {
-    guard let controller = window?.rootViewController as? FlutterViewController else { return }
+  private func registerPassportNfcChannel(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(
       name: "elix/passport_nfc",
-      binaryMessenger: controller.binaryMessenger
+      binaryMessenger: messenger
     )
     channel.setMethodCallHandler { call, result in
       switch call.method {
@@ -279,11 +457,10 @@ import UIKit
     return ("passport_nfc_interrupted", "The passport NFC session was interrupted. Keep the passport against the phone and try again.")
   }
 
-  private func registerHardwareIdentityKeyChannel() {
-    guard let controller = window?.rootViewController as? FlutterViewController else { return }
+  private func registerHardwareIdentityKeyChannel(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(
       name: "elix/hardware_identity_key",
-      binaryMessenger: controller.binaryMessenger
+      binaryMessenger: messenger
     )
     channel.setMethodCallHandler { call, result in
       // These calls deliberately have no key alias. Keep them ahead of the
@@ -571,13 +748,10 @@ import UIKit
   // alert permission — because the relay pushes `apns-push-type: background`
   // with no visible content; the app composes local notifications itself.
 
-  private func registerPushTokenChannel() {
-    guard let controller = window?.rootViewController as? FlutterViewController else {
-      return
-    }
+  private func registerPushTokenChannel(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(
       name: "elix/push_token",
-      binaryMessenger: controller.binaryMessenger
+      binaryMessenger: messenger
     )
     pushTokenChannel = channel
     channel.setMethodCallHandler { [weak self] call, result in
@@ -649,13 +823,10 @@ import UIKit
     }
   }
 
-  private func registerEmbeddingChannel() {
-    guard let controller = window?.rootViewController as? FlutterViewController else {
-      return
-    }
+  private func registerEmbeddingChannel(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(
       name: "ansible_node/embedding",
-      binaryMessenger: controller.binaryMessenger
+      binaryMessenger: messenger
     )
     channel.setMethodCallHandler { call, result in
       guard call.method == "embed" else {
@@ -694,20 +865,20 @@ import UIKit
     }
   }
 
-  private func registerBackupPolicyChannel() {
-    guard let controller = window?.rootViewController as? FlutterViewController else {
-      return
-    }
-    let channel = FlutterMethodChannel(name: "ansible_node/backup_policy", binaryMessenger: controller.binaryMessenger)
+  private func registerBackupPolicyChannel(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "ansible_node/backup_policy", binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
-      guard call.method == "prepareRemoteMirrorDirectory" else {
+      guard call.method == "prepareRemoteMirrorDirectory" ||
+              call.method == "prepareProtectedNoBackupDirectory" else {
         result(FlutterMethodNotImplemented)
         return
       }
       guard
         let args = call.arguments as? [String: Any],
         let name = args["name"] as? String,
-        !name.isEmpty
+        !name.isEmpty,
+        name.count <= 64,
+        name.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil
       else {
         result(FlutterError(code: "invalid_arguments", message: "Missing no-backup directory name", details: nil))
         return
@@ -725,11 +896,235 @@ import UIKit
         var resourceValues = URLResourceValues()
         resourceValues.isExcludedFromBackup = true
         try directory.setResourceValues(resourceValues)
+        if call.method == "prepareProtectedNoBackupDirectory" {
+          try FileManager.default.setAttributes(
+            [.protectionKey: FileProtectionType.completeUnlessOpen],
+            ofItemAtPath: directory.path
+          )
+        }
         result(directory.path)
       } catch {
         result(FlutterError(code: "backup_policy_failed", message: error.localizedDescription, details: nil))
       }
     }
+  }
+}
+
+private struct MyDataNativeCompletedDownload {
+  let sessionID: String
+  let fileURL: URL
+}
+
+private final class MyDataNativeDownloadController: UIViewController,
+  WKNavigationDelegate, WKDownloadDelegate, WKUIDelegate {
+  private static let maximumBytes: Int64 = 25 * 1024 * 1024
+  static let allowedDocuments = [
+    "mydata-income": "personal/detail/API.syWqjr4flJ",
+    "mydata-labor-insurance": "personal/detail/API.UZQkKbsOpz",
+    "mydata-health-insurance": "personal/detail/API.zH584wn59r",
+    "mydata-nhi-premium": "personal/detail/API.1qIr0nM0BT",
+    "mydata-tax-cert": "personal/detail/API.TeV2Md7SIx",
+    "mydata-labor-pension": "personal/detail/API.yqkllwwTYl",
+    "mydata-land": "personal/detail/API.KvvyRZSc5K",
+    "mydata-household": "personal/detail/API.UDauDOLyZg",
+  ]
+
+  private let documentID: String
+  private let itemPath: String
+  private let scratchDirectory: URL
+  private let completion: (Result<MyDataNativeCompletedDownload?, Error>) -> Void
+  private var destination: URL?
+  private var completed = false
+  private lazy var webView: WKWebView = {
+    let value = WKWebView(frame: .zero)
+    value.navigationDelegate = self
+    value.uiDelegate = self
+    value.allowsBackForwardNavigationGestures = true
+    return value
+  }()
+
+  init(
+    documentID: String,
+    itemPath: String,
+    completion: @escaping (Result<MyDataNativeCompletedDownload?, Error>) -> Void
+  ) throws {
+    self.documentID = documentID
+    self.itemPath = itemPath
+    self.completion = completion
+    let support = try FileManager.default.url(
+      for: .applicationSupportDirectory,
+      in: .userDomainMask,
+      appropriateFor: nil,
+      create: true
+    )
+    scratchDirectory = support.appendingPathComponent("MyDataDownloadScratch", isDirectory: true)
+    super.init(nibName: nil, bundle: nil)
+    try? FileManager.default.removeItem(at: scratchDirectory)
+    try FileManager.default.createDirectory(at: scratchDirectory, withIntermediateDirectories: true)
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    var mutable = scratchDirectory
+    try mutable.setResourceValues(values)
+    try FileManager.default.setAttributes(
+      [.protectionKey: FileProtectionType.completeUnlessOpen],
+      ofItemAtPath: scratchDirectory.path
+    )
+  }
+
+  required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+  override func loadView() { view = webView }
+
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    title = "MyData"
+    navigationItem.leftBarButtonItem = UIBarButtonItem(
+      barButtonSystemItem: .close,
+      target: self,
+      action: #selector(cancel)
+    )
+    guard let url = URL(string: "https://mydata.nat.gov.tw/\(itemPath)") else {
+      finish(.failure(URLError(.badURL)))
+      return
+    }
+    var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData)
+    request.setValue("no-cache, no-store", forHTTPHeaderField: "Cache-Control")
+    webView.load(request)
+  }
+
+  deinit {
+    if !completed { try? FileManager.default.removeItem(at: scratchDirectory) }
+  }
+
+  @objc private func cancel() {
+    try? FileManager.default.removeItem(at: scratchDirectory)
+    finish(.success(nil))
+  }
+
+  private func finish(_ outcome: Result<MyDataNativeCompletedDownload?, Error>) {
+    guard !completed else { return }
+    completed = true
+    switch outcome {
+    case .success(.some): break
+    case .success(.none), .failure:
+      try? FileManager.default.removeItem(at: scratchDirectory)
+    }
+    dismiss(animated: true) { self.completion(outcome) }
+  }
+
+  func webView(
+    _ webView: WKWebView,
+    decidePolicyFor navigationAction: WKNavigationAction,
+    decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+  ) {
+    guard let url = navigationAction.request.url else {
+      decisionHandler(.cancel)
+      return
+    }
+    if url.scheme?.lowercased() == "mobilemoica" {
+      UIApplication.shared.open(url)
+      decisionHandler(.cancel)
+      return
+    }
+    guard url.scheme?.lowercased() == "https" else {
+      decisionHandler(.cancel)
+      return
+    }
+    decisionHandler(navigationAction.shouldPerformDownload ? .download : .allow)
+  }
+
+  func webView(
+    _ webView: WKWebView,
+    decidePolicyFor navigationResponse: WKNavigationResponse,
+    decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
+  ) {
+    guard let response = navigationResponse.response as? HTTPURLResponse else {
+      decisionHandler(.cancel)
+      return
+    }
+    let disposition = response.value(forHTTPHeaderField: "Content-Disposition")?.lowercased() ?? ""
+    decisionHandler(disposition.contains("attachment") ? .download : .allow)
+  }
+
+  func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+    download.delegate = self
+  }
+
+  func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+    download.delegate = self
+  }
+
+  func download(
+    _ download: WKDownload,
+    decideDestinationUsing response: URLResponse,
+    suggestedFilename: String
+  ) async -> URL? {
+    guard response.url?.scheme?.lowercased() == "https",
+          response.url?.host?.lowercased() == "mydata.nat.gov.tw",
+          response.url?.port == nil || response.url?.port == 443,
+          response.expectedContentLength <= 0 || response.expectedContentLength <= Self.maximumBytes else {
+      return nil
+    }
+    let file = scratchDirectory.appendingPathComponent("\(UUID().uuidString).download")
+    destination = file
+    return file
+  }
+
+  func downloadDidFinish(_ download: WKDownload) {
+    guard let destination,
+          let attributes = try? FileManager.default.attributesOfItem(atPath: destination.path),
+          let size = attributes[.size] as? NSNumber,
+          size.int64Value > 0,
+          size.int64Value <= Self.maximumBytes else {
+      finish(.failure(URLError(.cannotCreateFile)))
+      return
+    }
+    let sessionID = UUID().uuidString
+    finish(.success(MyDataNativeCompletedDownload(sessionID: sessionID, fileURL: destination)))
+  }
+
+  func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+    try? FileManager.default.removeItem(at: scratchDirectory)
+    finish(.failure(error))
+  }
+
+  func webView(
+    _ webView: WKWebView,
+    runJavaScriptAlertPanelWithMessage message: String,
+    initiatedByFrame frame: WKFrameInfo,
+    completionHandler: @escaping () -> Void
+  ) {
+    let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+    alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
+    present(alert, animated: true)
+  }
+
+  func webView(
+    _ webView: WKWebView,
+    runJavaScriptConfirmPanelWithMessage message: String,
+    initiatedByFrame frame: WKFrameInfo,
+    completionHandler: @escaping (Bool) -> Void
+  ) {
+    let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+    alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(false) })
+    alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
+    present(alert, animated: true)
+  }
+
+  func webView(
+    _ webView: WKWebView,
+    runJavaScriptTextInputPanelWithPrompt prompt: String,
+    defaultText: String?,
+    initiatedByFrame frame: WKFrameInfo,
+    completionHandler: @escaping (String?) -> Void
+  ) {
+    let alert = UIAlertController(title: nil, message: prompt, preferredStyle: .alert)
+    alert.addTextField { $0.text = defaultText }
+    alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(nil) })
+    alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak alert] _ in
+      completionHandler(alert?.textFields?.first?.text)
+    })
+    present(alert, animated: true)
   }
 }
 

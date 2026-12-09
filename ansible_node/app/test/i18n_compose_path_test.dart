@@ -1,15 +1,18 @@
 import 'package:ansible_node/screens/post_composer_screen.dart';
 import 'package:ansible_node/screens/posts_view_screen.dart';
 import 'package:ansible_store/ansible_store.dart';
+import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // Regression coverage for UX review finding #1: the core compose/read path
 // must not leak hardcoded English. Widget tests assert zh-Hant copy because
 // the test locale falls back to zh-Hant (uiCopy returns zh when no
 // AppLocalizations is installed).
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   group('PostComposerScreen zh-Hant copy', () {
     testWidgets('new reply composer renders Chinese title and buttons', (
       tester,
@@ -40,7 +43,12 @@ void main() {
     testWidgets('opening post renders when repository has no replies', (
       tester,
     ) async {
-      final db = AppDatabase(NativeDatabase.memory());
+      final db = AppDatabase(
+        DatabaseConnection(
+          NativeDatabase.memory(),
+          closeStreamsSynchronously: true,
+        ),
+      );
       addTearDown(() => db.close());
       final now = DateTime.now().toUtc();
       final thread = Thread(
@@ -76,12 +84,19 @@ void main() {
 
       expect(find.text('這是原 PO 的內容'), findsOneWidget);
       expect(find.text('還沒有貼文'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
 
     testWidgets('legacy thread without post row renders its original title', (
       tester,
     ) async {
-      final db = AppDatabase(NativeDatabase.memory());
+      final db = AppDatabase(
+        DatabaseConnection(
+          NativeDatabase.memory(),
+          closeStreamsSynchronously: true,
+        ),
+      );
       addTearDown(() => db.close());
 
       final now = DateTime.now().toUtc();

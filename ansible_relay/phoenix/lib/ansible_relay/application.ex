@@ -16,6 +16,7 @@ defmodule AnsibleRelay.Application do
           AnsibleRelay.IdentityCache,
           AnsibleRelay.DidAccountCache,
           AnsibleRelay.WebSessionStore,
+          AnsibleRelay.ClientIntegrity.ChallengeStore,
           AnsibleRelay.MessengerStore,
           AnsibleRelay.AbuseDetector,
           AnsibleRelay.ForumHost.ReportRateLimiter,

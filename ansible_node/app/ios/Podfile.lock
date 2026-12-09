@@ -7,16 +7,12 @@ PODS:
   - NFCPassportReader (2.3.1):
     - OpenSSL-Universal (= 3.3.3001)
   - OpenSSL-Universal (3.3.3001)
-  - passkeys_darwin (0.0.1):
-    - Flutter
-    - FlutterMacOS
 
 DEPENDENCIES:
   - ansible_did (from `.symlinks/plugins/ansible_did/ios`)
   - Flutter (from `Flutter`)
   - flutter_secure_storage (from `.symlinks/plugins/flutter_secure_storage/ios`)
   - NFCPassportReader (from `https://github.com/AndyQ/NFCPassportReader.git`, tag `2.3.1`)
-  - passkeys_darwin (from `.symlinks/plugins/passkeys_darwin/darwin`)
 
 SPEC REPOS:
   trunk:
@@ -32,8 +28,6 @@ EXTERNAL SOURCES:
   NFCPassportReader:
     :git: https://github.com/AndyQ/NFCPassportReader.git
     :tag: 2.3.1
-  passkeys_darwin:
-    :path: ".symlinks/plugins/passkeys_darwin/darwin"
 
 CHECKOUT OPTIONS:
   NFCPassportReader:
@@ -42,11 +36,10 @@ CHECKOUT OPTIONS:
 
 SPEC CHECKSUMS:
   ansible_did: 045b140f1db6dd41a34be778a5a22fade18ae9a2
-  Flutter: cabc95a1d2626b1b06e7179b784ebcf0c0cde467
+  Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
   flutter_secure_storage: 1ed9476fba7e7a782b22888f956cce43e2c62f13
   NFCPassportReader: 8f69841f3436d36b2191d3b5905598bff7d19b36
   OpenSSL-Universal: 6082b0bf950e5636fe0d78def171184e2b3899c2
-  passkeys_darwin: 0a09d3b26cea8de1ec3bb8f8c7c159981f63bbc7
 
 PODFILE CHECKSUM: 26e8bc60a659b02e8c3f71ebc857788dda4203ae
 

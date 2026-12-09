@@ -6,28 +6,31 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"sync"
 	"time"
 )
 
 const (
-	credentialType                  = "TrisAuraHumanityCredential"
-	nationalityCredentialType       = "NationalityCredential"
-	ageOver18CredentialType         = "AgeOver18Credential"
-	emailCredentialType             = "EmailCredential"
-	assuranceLevel                  = "tw_natural_person_certificate"
-	assuranceMethod                 = "tw_fido_or_moica"
-	emailAssuranceLevel             = "email_contact"
-	emailAssuranceMethod            = "email_otp"
-	passportAssuranceLevel          = "passport_document"
-	passportAssuranceMethod         = "passport_nfc"
-	mobileMoicaAssuranceMethod      = "mobilemoica_rp_explicit_disclosure"
-	mobileMoicaDisclosureModel      = "explicit_rp"
-	humanAssuranceVerified          = "verified"
-	uniquenessAssuranceStrong       = "strong"
-	methodClassGovernmentDocument  = "government_document"
-	methodClassGovernmentEID       = "government_eid"
-	jurisdiction                    = "TW"
-	defaultTTLDays                  = 90
+	credentialType                   = "TrisAuraHumanityCredential"
+	nationalityCredentialType        = "NationalityCredential"
+	ageOver18CredentialType          = "AgeOver18Credential"
+	emailCredentialType              = "EmailCredential"
+	assuranceLevel                   = "tw_natural_person_certificate"
+	assuranceMethod                  = "tw_fido_or_moica"
+	emailAssuranceLevel              = "email_contact"
+	emailAssuranceMethod             = "email_otp"
+	passportAssuranceLevel           = "passport_document"
+	passportAssuranceMethod          = "passport_nfc"
+	mobileMoicaAssuranceMethod       = "mobilemoica_rp_explicit_disclosure"
+	mobileMoicaDisclosureModel       = "explicit_rp"
+	naturalPersonCardAssuranceMethod = "natural_person_card_nfc_zkp"
+	naturalPersonCardDisclosureModel = "zero_knowledge"
+	humanAssuranceVerified           = "verified"
+	uniquenessAssuranceStrong        = "strong"
+	methodClassGovernmentDocument    = "government_document"
+	methodClassGovernmentEID         = "government_eid"
+	jurisdiction                     = "TW"
+	defaultTTLDays                   = 90
 	// credentialStatusType names the issuer's status-endpoint check. The status
 	// URL in each credential's credentialStatus resolves via
 	// GET /api/v1/vc/status/{id}, which returns the live lifecycle state.
@@ -44,12 +47,15 @@ type Config struct {
 
 // Issuer builds, signs, and tracks Tris-Aura credentials.
 type Issuer struct {
-	issuerDID string
-	issuerURL string
-	signer    Signer
-	pubKey    ed25519.PublicKey
-	ttlDays   int
-	store     CredentialStore
+	demoMu      sync.Mutex
+	demoCard    map[string]any
+	demoExpires time.Time
+	issuerDID   string
+	issuerURL   string
+	signer      Signer
+	pubKey      ed25519.PublicKey
+	ttlDays     int
+	store       CredentialStore
 }
 
 func NewIssuer(cfg Config, store CredentialStore) (*Issuer, error) {
@@ -246,6 +252,36 @@ func (iss *Issuer) IssueMobileMoicaRP(holderDID string, commitments []string) (m
 			AssuranceMethod:         mobileMoicaAssuranceMethod,
 			Jurisdiction:            jurisdiction,
 			DisclosureModel:         mobileMoicaDisclosureModel,
+		},
+		primary,
+		primary,
+		"",
+	)
+}
+
+// IssueNaturalPersonCardZKP builds a minimal humanity credential after the
+// caller has verified a device-local TP07 proof. The proof, certificate,
+// national ID and card signature are not credential claims.
+func (iss *Issuer) IssueNaturalPersonCardZKP(holderDID string, commitments []string) (map[string]any, error) {
+	primary := primaryCommitment(commitments)
+	if primary == "" {
+		return nil, ErrMissingPersonhoodCommitment
+	}
+	if err := iss.store.CheckDuplicateAny(commitments); err != nil {
+		return nil, err
+	}
+	return iss.issue(
+		credentialType,
+		CredentialSubject{
+			ID:                      holderDID,
+			HumanVerified:           true,
+			HumanAssurance:          humanAssuranceVerified,
+			UniquenessAssurance:     uniquenessAssuranceStrong,
+			VerificationMethodClass: methodClassGovernmentEID,
+			AssuranceLevel:          assuranceLevel,
+			AssuranceMethod:         naturalPersonCardAssuranceMethod,
+			Jurisdiction:            jurisdiction,
+			DisclosureModel:         naturalPersonCardDisclosureModel,
 		},
 		primary,
 		primary,

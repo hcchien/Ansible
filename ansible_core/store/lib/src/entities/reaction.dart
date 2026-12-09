@@ -1,14 +1,6 @@
-enum ReactionType {
-  happy,
-  sad,
-  thumbsUp,
-  angry,
-}
+enum ReactionType { happy, sad, thumbsUp, angry, heart }
 
-enum TargetType {
-  thread,
-  post,
-}
+enum TargetType { thread, post }
 
 class Reaction {
   final String id;
@@ -47,9 +39,13 @@ class Reaction {
     return Reaction(
       id: json['id'] as String,
       userId: userId,
-      targetType: TargetType.values.firstWhere((e) => e.name == json['targetType']),
+      targetType: TargetType.values.firstWhere(
+        (e) => e.name == json['targetType'],
+      ),
       targetId: json['targetId'] as String,
-      reactionType: ReactionType.values.firstWhere((e) => e.name == json['reactionType']),
+      reactionType: ReactionType.values.firstWhere(
+        (e) => e.name == json['reactionType'],
+      ),
       createdAt: DateTime.parse(json['createdAt'] as String),
     );
   }

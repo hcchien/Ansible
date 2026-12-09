@@ -1,8 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:ansible_vc/ansible_vc.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/app_environment.dart';
+import 'mydata_derived_credential_request_service.dart';
 
 /// HTTP client for the Tris-Aura Issuer Server (ansible_issuer).
 ///
@@ -116,6 +119,44 @@ class PassportIssuanceChallenge {
       );
 }
 
+class NaturalPersonCardIssuanceChallenge {
+  final String challengeId;
+  final String nonce;
+  final String did;
+  final Uri issuer;
+  final String scope;
+  final String circuitManifestVersion;
+  final String verificationKeyHash;
+  final String revocationRoot;
+  final DateTime expiresAt;
+
+  const NaturalPersonCardIssuanceChallenge({
+    required this.challengeId,
+    required this.nonce,
+    required this.did,
+    required this.issuer,
+    required this.scope,
+    required this.circuitManifestVersion,
+    required this.verificationKeyHash,
+    required this.revocationRoot,
+    required this.expiresAt,
+  });
+
+  factory NaturalPersonCardIssuanceChallenge.fromJson(
+    Map<String, dynamic> json,
+  ) => NaturalPersonCardIssuanceChallenge(
+    challengeId: json['challenge_id'] as String,
+    nonce: json['nonce'] as String,
+    did: json['did'] as String,
+    issuer: Uri.parse(json['issuer'] as String),
+    scope: json['scope'] as String,
+    circuitManifestVersion: json['circuit_manifest_version'] as String,
+    verificationKeyHash: json['verification_key_hash'] as String,
+    revocationRoot: json['revocation_root'] as String,
+    expiresAt: DateTime.parse(json['expires_at'] as String).toUtc(),
+  );
+}
+
 class VcIssuerException implements Exception {
   final int statusCode;
   final String error;
@@ -128,7 +169,8 @@ class VcIssuerException implements Exception {
 
 // ─── Client ──────────────────────────────────────────────────────────────────
 
-class VcIssuerClient {
+class VcIssuerClient
+    implements MyDataDerivedChallengeProvider, MyDataEvidenceProvider {
   final Uri _baseUri;
   final http.Client _client;
   final Duration timeout;
@@ -139,6 +181,15 @@ class VcIssuerClient {
     this.timeout = const Duration(seconds: 15),
   }) : _baseUri = Uri.parse(baseUrl ?? AppEnvironment.issuerBaseUrl),
        _client = client ?? http.Client();
+
+  @override
+  Uri get expectedDerivedAudience => expectedIssuerOrigin;
+
+  Uri get expectedIssuerOrigin => Uri(
+    scheme: _baseUri.scheme,
+    host: _baseUri.host,
+    port: _baseUri.hasPort ? _baseUri.port : null,
+  );
 
   /// POST /api/v1/vc/request
   ///
@@ -268,6 +319,104 @@ class VcIssuerClient {
       'did': did,
     });
     return PassportIssuanceChallenge.fromJson(body);
+  }
+
+  Future<NaturalPersonCardIssuanceChallenge> requestNaturalPersonCardChallenge({
+    required String did,
+  }) async {
+    final body = await _postJson('/api/v1/vc/natural-person-card/challenges', {
+      'did': did,
+    });
+    return NaturalPersonCardIssuanceChallenge.fromJson(body);
+  }
+
+  Future<Map<String, dynamic>> issueNaturalPersonCardCredential({
+    required String did,
+    required String challengeId,
+    required String challengeNonce,
+    required Map<String, Object?> proofEnvelope,
+    required String zkpCircuitVersion,
+    required String verificationKeyHash,
+    required String revocationRoot,
+    required String holderSignature,
+  }) async {
+    final body = await _postJson('/api/v1/vc/natural-person-card/issue', {
+      'did': did,
+      'challenge_id': challengeId,
+      'challenge_nonce': challengeNonce,
+      'zkp_proof': proofEnvelope,
+      'zkp_circuit_version': zkpCircuitVersion,
+      'verification_key_hash': verificationKeyHash,
+      'revocation_root': revocationRoot,
+      'holder_signature': holderSignature,
+    });
+    return Map<String, dynamic>.from(body['vc'] as Map);
+  }
+
+  @override
+  Future<MyDataDerivedChallenge> requestMyDataDerivedChallenge({
+    required String holderDid,
+    required String sourceKind,
+    required String sourceDigest,
+    required MinimalDerivedClaim requestedClaim,
+    required String purpose,
+    required String consentVersion,
+  }) async {
+    final body = await _postJson('/api/v1/vc/derived/challenges', {
+      'holder_did': holderDid,
+      'source_kind': sourceKind,
+      'source_digest': sourceDigest,
+      'requested_claim': requestedClaim.name,
+      'purpose': purpose,
+      'consent_version': consentVersion,
+    });
+    return MyDataDerivedChallenge.fromJson(body);
+  }
+
+  @override
+  Future<MyDataEvidenceReceipt> submitMyDataEvidence({
+    required MyDataEvidenceAuthorization authorization,
+    required String holderSignature,
+    required File original,
+  }) async {
+    final request =
+        http.StreamedRequest('POST', _endpoint('/api/v1/vc/derived/evidence'))
+          ..followRedirects = false
+          ..headers.addAll({
+            'content-type': 'application/vnd.elix.mydata-evidence+zip',
+            'x-elix-challenge-id': authorization.challenge.challengeId,
+            'x-elix-challenge-nonce': authorization.challenge.nonce,
+            'x-elix-holder-did': authorization.holderDid,
+            'x-elix-audience': authorization.challenge.audience.toString(),
+            'x-elix-source-kind': authorization.challenge.sourceKind,
+            'x-elix-source-digest': authorization.challenge.sourceDigest,
+            'x-elix-requested-claim':
+                authorization.challenge.requestedClaim.name,
+            'x-elix-purpose': authorization.challenge.purpose,
+            'x-elix-consent-version': authorization.challenge.consentVersion,
+            'x-elix-holder-signature': holderSignature,
+          })
+          ..contentLength = await original.length();
+    // Stream the original exactly once. It is never embedded in JSON or
+    // buffered as a second in-memory copy by the app.
+    final responseFuture = _client.send(request).timeout(timeout);
+    try {
+      await request.sink.addStream(original.openRead());
+    } finally {
+      await request.sink.close();
+    }
+    final streamedResponse = await responseFuture;
+    final response = await http.Response.fromStream(
+      streamedResponse,
+    ).timeout(timeout);
+    final decoded = _decodeObject(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw VcIssuerException(
+        statusCode: response.statusCode,
+        error: (decoded['error'] as String?) ?? 'unknown_error',
+      );
+    }
+    return MyDataEvidenceReceipt.fromJson(decoded);
   }
 
   // ─── Helpers ──────────────────────────────────────────────────────────────

@@ -12,6 +12,8 @@ export 'src/vp_builder.dart';
 
 // V2.0 — generic W3C VC / VP wallet flow
 export 'src/verifiable_credential.dart';
+export 'src/twdiw_credential.dart';
+export 'src/derived_credential_request.dart';
 
 // V2.0 — AT Protocol Lexicon
 export 'src/lexicon_record.dart';

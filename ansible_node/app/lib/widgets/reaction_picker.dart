@@ -1,5 +1,6 @@
 import 'package:ansible_store/ansible_store.dart';
 import 'package:flutter/material.dart';
+
 import '../l10n/app_l10n.dart';
 
 class ReactionPickerResult {
@@ -16,6 +17,7 @@ const _reactionEmoji = {
   ReactionType.happy: '😄',
   ReactionType.sad: '😢',
   ReactionType.angry: '😠',
+  ReactionType.heart: '❤️',
 };
 
 String reactionEmoji(ReactionType type) => _reactionEmoji[type]!;
@@ -67,4 +69,5 @@ String reactionLabel(BuildContext context, ReactionType type) => switch (type) {
   ReactionType.happy => context.uiCopy(zh: '開心', en: 'Happy'),
   ReactionType.sad => context.uiCopy(zh: '難過', en: 'Sad'),
   ReactionType.angry => context.uiCopy(zh: '生氣', en: 'Angry'),
+  ReactionType.heart => context.uiCopy(zh: '愛心', en: 'Love'),
 };

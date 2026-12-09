@@ -34,9 +34,15 @@ defmodule AnsibleRelay.FediversePreferences do
     platform_blocks = platform_blocked_domains()
 
     cond do
-      actor in preference.blocked_actors -> false
-      Enum.any?(domains, &domain_blocked?(&1, platform_blocks)) -> false
-      Enum.any?(domains, &domain_blocked?(&1, preference.blocked_domains)) -> false
+      actor in preference.blocked_actors ->
+        false
+
+      Enum.any?(domains, &domain_blocked?(&1, platform_blocks)) ->
+        false
+
+      Enum.any?(domains, &domain_blocked?(&1, preference.blocked_domains)) ->
+        false
+
       preference.domain_policy == "allowlist" ->
         domains != [] and Enum.all?(domains, &domain_allowed?(&1, preference.allowed_domains))
 
@@ -73,9 +79,7 @@ defmodule AnsibleRelay.FediversePreferences do
   def normalize_actors(_), do: []
 
   def delete_followers_for_actor(actor) do
-    Repo.delete_all(
-      from(f in AnsibleRelay.Db.ActivityPubFollower, where: f.actor == ^actor)
-    )
+    Repo.delete_all(from(f in AnsibleRelay.Db.ActivityPubFollower, where: f.actor == ^actor))
   end
 
   defp domain(nil), do: nil

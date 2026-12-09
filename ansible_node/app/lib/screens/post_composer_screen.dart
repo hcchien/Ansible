@@ -240,8 +240,8 @@ class _TopBar extends StatelessWidget {
           ),
           Text(
             isEdit
-                ? context.uiCopy(zh: '編輯貼文 · EDIT', en: 'EDIT POST')
-                : context.uiCopy(zh: '發表貼文 · REPLY', en: 'NEW POST'),
+                ? context.uiCopy(zh: '編輯貼文', en: 'EDIT POST')
+                : context.uiCopy(zh: '發表回覆', en: 'NEW POST'),
             style: const TextStyle(
               fontFamily: AnsibleDesign.mono,
               fontSize: 11,

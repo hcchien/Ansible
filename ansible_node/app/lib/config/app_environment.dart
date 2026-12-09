@@ -52,6 +52,35 @@ class AppEnvironment {
   static String socialRelayBaseUrl = defaultRelayBaseUrl;
   static const useRelayFeed = true;
 
+  /// V3 Pragmatic Low-Friction Thin Client mode (ARCHITECTURE_AND_ROADMAP_V3):
+  /// reads public timelines/boards/threads directly from Elix Core Read Plane
+  /// REST API and writes session-authenticated JSON ops (`hosted_custody`),
+  /// freezing Drift/SQLite Delta Sync and client-side Rust FFI signing.
+  static const useV3ThinClient = bool.fromEnvironment(
+    'ANSIBLE_V3_THIN_CLIENT',
+    defaultValue: true,
+  );
+
+  /// Base URL of the AppView / Read Plane service. In V3 Modular Monolith mode,
+  /// reads and writes share [defaultRelayBaseUrl] unless explicitly overridden.
+  static const appViewBaseUrl = String.fromEnvironment(
+    'ANSIBLE_APPVIEW_BASE_URL',
+    defaultValue: '',
+  );
+
+  static String get effectiveAppViewBaseUrl =>
+      appViewBaseUrl.isNotEmpty ? appViewBaseUrl : defaultRelayBaseUrl;
+
+  static const useAppViewFeed = bool.fromEnvironment(
+    'ANSIBLE_USE_APPVIEW_FEED',
+    defaultValue: false,
+  );
+
+  static const useAppViewHomeTimeline = bool.fromEnvironment(
+    'ANSIBLE_USE_APPVIEW_HOME_TIMELINE',
+    defaultValue: false,
+  );
+
   static const resetLocalIdentityOnStart = bool.fromEnvironment(
     'ANSIBLE_RESET_LOCAL_IDENTITY_ON_START',
     defaultValue: false,
@@ -88,14 +117,19 @@ class AppEnvironment {
     defaultValue: false,
   );
 
+  /// Exposes the direct TP07 NFC/ZK Wallet flow only after the reviewed native
+  /// card adapter, local prover, and Issuer verifier are deployed together.
+  static const enableNaturalPersonCardZkp = bool.fromEnvironment(
+    'ANSIBLE_ENABLE_NATURAL_PERSON_CARD_ZKP',
+    defaultValue: false,
+  );
+
   static const defaultHandleSuffix = String.fromEnvironment(
     'ANSIBLE_DEFAULT_HANDLE_SUFFIX',
     defaultValue: 'user',
   );
 
-  /// Enables the credential-free, read-only public-content entry point used
-  /// only in a Google Play review build. It never creates an identity or
-  /// authorizes writes; normal builds leave it hidden.
+  /// Also exposes the Android guest entry points on other test platforms.
   static const enableGooglePlayReviewAccess = bool.fromEnvironment(
     'ANSIBLE_GOOGLE_PLAY_REVIEW_ACCESS',
     defaultValue: false,

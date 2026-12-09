@@ -125,6 +125,7 @@ defmodule AnsibleRelay.ForumHost.PostingGate do
   def min_post_tier(%{} = policy) do
     case Map.get(policy, "min_post_tier") || Map.get(policy, :min_post_tier) do
       tier when is_binary(tier) -> tier
+      tier when tier in [0, 1, 2] -> ReputationTier.from_trust_tier(tier)
       _value -> nil
     end
   end

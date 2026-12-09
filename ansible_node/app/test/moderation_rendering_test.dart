@@ -2,9 +2,11 @@ import 'package:ansible_node/screens/posts_view_screen.dart';
 import 'package:ansible_node/screens/threads_list_screen.dart';
 import 'package:ansible_node/widgets/posting_gate_notice.dart';
 import 'package:ansible_store/ansible_store.dart';
+import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // Widget tests assert zh-Hant copy (test locale falls back to zh-Hant).
 void main() {
@@ -17,7 +19,13 @@ void main() {
   late Thread thread;
 
   setUp(() async {
-    db = AppDatabase(NativeDatabase.memory());
+    SharedPreferences.setMockInitialValues({});
+    db = AppDatabase(
+      DatabaseConnection(
+        NativeDatabase.memory(),
+        closeStreamsSynchronously: true,
+      ),
+    );
 
     await DriftBoardRepository(db).create(
       Board(
@@ -61,9 +69,8 @@ void main() {
   }
 
   Future<void> seedModeration(List<HostModerationState> entries) {
-    return DriftHostModerationStateRepository(
-      db,
-    ).replaceForBoard('board-1', entries);
+    return DriftHostModerationStateRepository(db)
+        .replaceForBoard('board-1', entries);
   }
 
   HostModerationState removedPost(String postId, {String reason = 'spam'}) {
@@ -106,8 +113,10 @@ void main() {
 
     await pumpPostsView(tester);
 
-    expect(find.byKey(const Key('removed_post_tombstone_post-1')),
-        findsOneWidget);
+    expect(
+      find.byKey(const Key('removed_post_tombstone_post-1')),
+      findsOneWidget,
+    );
     expect(find.text('此留言已被板務移除（垃圾訊息）'), findsOneWidget);
     // Content (and author identity) is hidden.
     expect(find.text('spammy text'), findsNothing);
@@ -124,11 +133,15 @@ void main() {
 
     // No tombstone for the author — content stays visible plus the
     // reason-coded removal notice (constitution-mandated visibility).
-    expect(find.byKey(const Key('removed_post_tombstone_post-1')),
-        findsNothing);
+    expect(
+      find.byKey(const Key('removed_post_tombstone_post-1')),
+      findsNothing,
+    );
     expect(find.text('my own words'), findsOneWidget);
-    expect(find.byKey(const Key('own_post_removal_notice_post-1')),
-        findsOneWidget);
+    expect(
+      find.byKey(const Key('own_post_removal_notice_post-1')),
+      findsOneWidget,
+    );
     expect(
       find.text('你的留言已被板務移除（騷擾或攻擊）。其他人看不到這則內容；你的本地副本不受影響。'),
       findsOneWidget,
@@ -148,6 +161,8 @@ void main() {
     expect(find.byKey(const Key('thread_locked_composer')), findsOneWidget);
     // The reply button is gone entirely.
     expect(find.text('發表貼文'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 
   testWidgets('a host lock wins over the posting tier gate', (tester) async {

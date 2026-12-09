@@ -9,13 +9,18 @@ Every command below is taken from the component READMEs, config files, and
 
 | Toolchain | Version | Used by | Source of truth |
 |---|---|---|---|
-| Flutter SDK | 3.38.3 (stable; CI pin), Dart SDK `^3.10.0` | `ansible_node/app`, `ansible_core/*` | `.github/workflows/flutter-ci.yml`, `ansible_node/app/pubspec.yaml` |
+| Flutter SDK | 3.47.8 (stable; CI pin), Dart SDK 3.13.7 or later | `ansible_node/app`, `ansible_core/*` | `.github/workflows/flutter-ci.yml`, `ansible_node/app/pubspec.yaml` |
 | Rust (rustup/cargo) | stable | `ansible_rust_core`, relay's `sig_verifier_nif` NIF | `setup_codegen.sh` |
 | flutter_rust_bridge_codegen | 2.7.0 preferred (2.4.0 fallback) | Dart↔Rust FFI codegen | `setup_codegen.sh` |
 | Elixir / Erlang | Elixir `~> 1.19`, OTP ≥ 27 | `ansible_relay/phoenix`, `ansible_appview/phoenix` | each `mix.exs`; Docker images pin 1.19.0 / OTP 27.2 |
 | Go | ≥ 1.25 | `ansible_issuer/go` | `go.mod` (`go 1.25.0`) |
 | Node | ≥ 22 (stdlib only, no npm deps) | `ansible_distribution_frontend` | frontend README; Docker `node:22-alpine` |
 | PostgreSQL | local server on `:5432` | relay, appview, issuer (optional) | `config/dev.exs` / `config/test.exs` |
+
+Flutter 3.47.8 and Dart 3.13.7 are the minimum versions for the eMudhra
+compromised CA fix. Rebuild and redistribute existing Android, Windows, and
+Linux app binaries after upgrading; an OS update alone cannot fix them. See
+the [Firebase security guidance](https://firebase.google.com/support/guides/compromised-emudhra-intermediate-ca).
 
 ```bash
 # Rust
