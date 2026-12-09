@@ -29,7 +29,9 @@ available. The migration snapshots hosted Op content, preserving original
 signatures, and installs a database guard against subsequent hosted Op inserts.
 The migration uses the matching environment's existing job and database secret.
 On failure, leave Core in maintenance and fix forward; do not restore an Op-only
-writer after cutover. Before returning traffic, the candidate revision must pass
+writer after cutover. For a later data-only cleanup that fully rolls back, a
+previously verified V3 revision can temporarily resume traffic while the cleanup
+is corrected; first confirm no partial database change occurred. Before returning traffic, the candidate revision must pass
 `/health` (direct content storage) and `/readyz` (database). Frontend deployment
 waits for a healthy direct-content Core. Other services also deploy a candidate
 before moving traffic. Issuer DID-document and frontend homepage candidates receive HTTP checks;
@@ -66,3 +68,25 @@ scripts/gcp/deploy.sh --project elix-498805 --environment dev frontend
 Do not run overlapping deployments of the same component/environment. The
 migration execution check rejects an already-running job but is not an atomic
 deployment lock. Review build completion and revision traffic after each release.
+
+## Demo data and browser language
+
+Production and development runtimes do not automatically create a General board.
+`ELIX_DEMO_SEED_ENABLED` defaults to false outside the test environment; the
+explicit V3 fixture seeder also refuses to run unless this flag is enabled.
+Enable it only for an intentionally disposable demo environment. Explicit
+`forum_host_seed_boards` application configuration remains supported.
+
+Migration `20261209000008` removes the six launch fixture threads and their six
+boards using the reserved author, exact entity IDs and board creation intent
+records, plus the untouched General default board. Accounts and qualifications
+are preserved. Historical moderation reports are retained verbatim even after
+their empty default board is removed. The migration aborts if non-demo content
+or other activity references a selected board or thread; do not bypass that guard by broadening deletions.
+The down migration does not recreate deleted fixtures. Take a database backup
+before deploying this migration.
+
+The web locale uses a supported `?lang` override, then a supported stored choice,
+then the browser's ordered `navigator.languages` preferences. The fallback is
+Traditional Chinese (`zh-Hant`). Initial HTML follows `?lang` or the weighted
+`Accept-Language` header, so its language attribute is no longer fixed to English.
