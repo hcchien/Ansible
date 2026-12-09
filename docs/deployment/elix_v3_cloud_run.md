@@ -32,7 +32,7 @@ On failure, leave Core in maintenance and fix forward; do not restore an Op-only
 writer after cutover. Before returning traffic, the candidate revision must pass
 `/health` (direct content storage) and `/readyz` (database). Frontend deployment
 waits for a healthy direct-content Core. Other services also deploy a candidate
-before moving traffic. Issuer and frontend candidates receive HTTP health checks;
+before moving traffic. Issuer DID-document and frontend homepage candidates receive HTTP checks;
 private verifier candidates rely on Cloud Run startup readiness and retain IAM.
 
 Core and issuer are capped at one instance while integrity challenges, OAuth

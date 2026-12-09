@@ -23,6 +23,8 @@ def target(project, environment, component, service='__AUTO__'):
 
 def probe(url, expected=None):
     with urllib.request.urlopen(url, timeout=15) as response:
+        if not expected:
+            return {"http_status": response.status}
         data = json.load(response)
     if expected and any(data.get(k) != v for k, v in expected.items()):
         raise ValueError('Unexpected health response')
@@ -112,14 +114,14 @@ def deploy(args):
     elif args.component == 'frontend':
         wait_for(env['core']['url']+'/health', {'status': 'ok', 'content_storage': 'direct'}, 2400)
         rollout(['--update-env-vars=RELAY_BASE_URL='+env['core']['url']+
-                 ',APPVIEW_URL='+env['core']['url']+',PUBLIC_RELAY_ORIGIN='+env['core']['public_origin']], '/healthz', {'ok': True})
+                 ',APPVIEW_URL='+env['core']['url']+',PUBLIC_RELAY_ORIGIN='+env['core']['public_origin']], '/')
     elif args.component == 'issuer':
         rollout(['--min-instances=1', '--max-instances=1', '--max=1',
                  '--add-cloudsql-instances='+manifest['cloud_sql_instance'],
                  '--update-secrets='+secrets,
                  '--update-env-vars=MOCK_MODE=false,ELIX_CORE_API_URL='+env['core']['url']+
                  ',PASSPORT_VERIFIER_URL='+env['verifier']['url']+
-                 ',PASSPORT_VERIFIER_AUDIENCE='+env['verifier']['url']], '/healthz')
+                 ',PASSPORT_VERIFIER_AUDIENCE='+env['verifier']['url']], '/.well-known/did.json')
     else:
         # Keep the existing private IAM policy, including the correct issuer invoker.
         rollout(['--min-instances=0', '--max-instances=3', '--memory=2Gi', '--cpu=2',
