@@ -34,7 +34,7 @@ steps:
 
   - id: deploy
     name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
-    entrypoint: python3
+    entrypoint: /usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3
     args:
       - scripts/gcp/v3_deploy.py
       - --project=$PROJECT_ID
