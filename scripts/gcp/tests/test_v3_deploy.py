@@ -18,6 +18,14 @@ class DeploymentBoundaryTests(unittest.TestCase):
             for component in ('core', 'frontend', 'issuer', 'verifier'):
                 self.assertLessEqual(len(tag) + len(env[component]['service']), 46)
 
+    def test_provenance_replaces_stale_build_and_commit_labels(self):
+        args = deploy.source_label_args('registry/core:build-123', 'a' * 40)
+        self.assertIn('gcb-build-id=build-123', args[0])
+        self.assertIn('commit-sha=' + 'a' * 40, args[0])
+        self.assertIn('--remove-labels=commit-sha', deploy.source_label_args('registry/core:build-123', ''))
+        with self.assertRaises(ValueError):
+            deploy.source_label_args('registry/core:build-123', 'invalid')
+
     def test_other_project_is_rejected(self):
         with self.assertRaises(ValueError):
             deploy.target('other', 'prod', 'core')

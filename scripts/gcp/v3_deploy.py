@@ -22,6 +22,15 @@ def target(project, environment, component, service='__AUTO__'):
     return manifest, env, selected
 
 
+def source_label_args(image, commit):
+    labels = 'managed-by=elix-v3,architecture=v3,gcb-build-id=' + image.rsplit(':', 1)[1]
+    if commit:
+        if len(commit) != 40 or any(c not in '0123456789abcdef' for c in commit):
+            raise ValueError('Source commit must be a full Git SHA')
+        return ['--labels=' + labels + ',commit-sha=' + commit]
+    return ['--labels=' + labels, '--remove-labels=commit-sha']
+
+
 def revision_tag(image):
     # Cloud Run limits service name + tag to 46 characters.
     return 'v-' + hashlib.sha256(image.encode()).hexdigest()[:12]
@@ -66,7 +75,7 @@ def deploy(args):
     name = selected['service']
     cloud('run', 'services', 'describe', name, output=True)  # Update only provisioned services.
     common = ['--image='+args.image, '--service-account='+selected['service_account'],
-              '--labels=managed-by=elix-v3,architecture=v3']
+              *source_label_args(args.image, args.commit)]
     secrets = ('VERIFICATION_SERVICE_TOKEN='+env['verification_secret']+':latest,'
                'VERIFICATION_EVENTS_TOKEN='+env['events_secret']+':latest')
 
@@ -143,4 +152,5 @@ if __name__ == '__main__':
     parser.add_argument('--component', choices=['core', 'frontend', 'issuer', 'verifier'], required=True)
     parser.add_argument('--service', default='__AUTO__')
     parser.add_argument('--image', required=True)
+    parser.add_argument('--commit', default='')
     deploy(parser.parse_args())
