@@ -610,17 +610,20 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
               separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (context, index) {
                 final board = _boards[index];
-                final policy = board['posting_policy'] as Map?;
-                final minTier = V3TrustTier.fromReputationTier(
-                  policy?['min_post_tier'] as String?,
-                );
+                final minTier = _effectiveBoardMinTier(board);
                 final boardId = board['hosted_board_id'] as String? ?? '';
                 final boardTitle =
                     board['title'] as String? ??
                     context.uiCopy(zh: '看板', en: 'Board');
+                final rawDescription = (board['description'] as String? ?? '').trim();
+                final gateSummary = _boardGateSummary(context, minTier);
+                final subtitleText = rawDescription.isNotEmpty
+                    ? '$rawDescription\n$gateSummary'
+                    : gateSummary;
                 return ListTile(
                   title: Text(boardTitle),
-                  subtitle: Text(board['description'] as String? ?? ''),
+                  subtitle: Text(subtitleText),
+                  isThreeLine: rawDescription.isNotEmpty,
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -648,6 +651,44 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
         ),
       ],
     );
+  }
+
+  static V3TrustTier _effectiveBoardMinTier(Map<String, dynamic> board) {
+    final policy = board['posting_policy'] as Map?;
+    final minPostTier = policy?['min_post_tier'] as String?;
+    if (minPostTier != null && minPostTier.isNotEmpty) {
+      return V3TrustTier.fromReputationTier(minPostTier);
+    }
+    // Map legacy V2 credential-gated boards (e.g. NationalityCredential) onto
+    // V3's Lv.2 Strong Verification Human tier without exposing VC jargon.
+    final accessPolicy = board['access_policy'] as Map?;
+    final postRule = accessPolicy?['post'] as Map?;
+    final requirement = postRule?['requirement'] as String?;
+    if (requirement != null &&
+        requirement.isNotEmpty &&
+        requirement != 'public' &&
+        requirement != 'posting_policy' &&
+        requirement != 'board_moderator') {
+      return V3TrustTier.lv2StrongHuman;
+    }
+    return V3TrustTier.lv0Guest;
+  }
+
+  static String _boardGateSummary(BuildContext context, V3TrustTier tier) {
+    return switch (tier) {
+      V3TrustTier.lv2StrongHuman => context.uiCopy(
+        zh: '強驗證真人專區（Lv.2）：需護照 NFC 匿名去重（不存個資），閱讀不受限制。',
+        en: 'Lv.2 Strong Human Board: passport NFC anonymous check to post; open to read.',
+      ),
+      V3TrustTier.lv1SmsHuman => context.uiCopy(
+        zh: '一般真人版（Lv.1）：需 20 秒簡訊匿名去重（不存門號），閱讀不受限制。',
+        en: 'Lv.1 Human Board: 20s SMS anonymous check to post; open to read.',
+      ),
+      V3TrustTier.lv0Guest => context.uiCopy(
+        zh: '完全開放看板（Lv.0）：零門檻閱讀，登入即可發言。',
+        en: 'Open Board (Lv.0): open to read, sign in to post.',
+      ),
+    };
   }
 
   Widget _buildAccountTab(BuildContext context, V3AccountState? account) {

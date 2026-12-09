@@ -1057,45 +1057,47 @@ function renderThreadContextRail(viewModel, board = {}) {
   `;
 }
 
-// The relay enforces posting gates at intent acceptance; this client-side
-// check makes both the legacy tier gate and Board Access Policy v1 credential
-// requirements discoverable before the user tries to write. Credential
-// presentation remains app-mediated: the browser never receives Wallet data.
+// V3 trust-ladder posting gate: maps both V3 `min_post_tier` (`sms_verified`,
+// `verified_human`) and legacy V2 board credential policies onto the clear
+// 3-tier human ladder (Lv.0 Open / Lv.1 SMS Human / Lv.2 Strong Human) without
+// exposing VC Wallet or raw credential claim jargon.
 function boardPostingGate(board, session) {
   const minPostTier = board?.postingPolicy?.minPostTier ?? null;
   const credential = board?.accessPolicy?.credentialRequirement ?? null;
   const credentialGated = Boolean(credential);
-  const tierGated = minPostTier === TRUST_TIERS.verifiedHuman;
-  const gated = tierGated || credentialGated;
+  const lv1Gated = minPostTier === TRUST_TIERS.smsVerified;
+  const lv2Gated = minPostTier === TRUST_TIERS.verifiedHuman || credentialGated;
+  const gated = lv1Gated || lv2Gated;
   const trustTier = session?.trustTier ?? TRUST_TIERS.anonymous;
+  const effectiveMinTier = lv2Gated
+    ? TRUST_TIERS.verifiedHuman
+    : lv1Gated
+      ? TRUST_TIERS.smsVerified
+      : minPostTier;
 
   return {
     gated,
-    kind: credentialGated ? 'credential' : 'tier',
-    requiredTier: minPostTier,
+    kind: credentialGated ? 'credential' : lv1Gated ? 'lv1' : 'tier',
+    tierLevel: lv2Gated ? 2 : lv1Gated ? 1 : 0,
+    requiredTier: effectiveMinTier,
     credential,
     description: credentialGated
-      ? t('board.credentialRequirement', {
-          credential: credential.credentialType || t('board.credentialFallback'),
-          claims: credentialClaimSummary(credential.claims),
-        })
-      : t('board.gateRequirement', { tier: trustTierLabel(minPostTier) }),
+      ? t('board.credentialRequirement')
+      : lv1Gated
+        ? t('board.lv1GateRequirement')
+        : t('board.gateRequirement', { tier: trustTierLabel(effectiveMinTier) }),
     blocked:
       Boolean(session?.authenticated) &&
-      (credentialGated || (tierGated && !meetsMinPostTier(trustTier, minPostTier))),
+      (credentialGated || (gated && !meetsMinPostTier(trustTier, effectiveMinTier))),
   };
 }
 
-function credentialClaimSummary(claims = []) {
-  const visible = claims
-    .filter((claim) => claim?.path && claim?.op === 'equals')
-    .map((claim) => `${claim.path} = ${String(claim.value)}`);
-  return visible.length ? visible.join(', ') : t('board.credentialClaimsFallback');
-}
-
 function renderGateBadge(gate = {}) {
-  const label =
-    gate.kind === 'credential' ? t('board.credentialGateBadge') : t('board.gateBadge');
+  const label = gate.tierLevel === 1
+    ? t('board.lv1GateBadge')
+    : gate.kind === 'credential'
+      ? t('board.credentialGateBadge')
+      : t('board.gateBadge');
   return `<span class="gate-badge">${escapeHtml(label)}</span>`;
 }
 

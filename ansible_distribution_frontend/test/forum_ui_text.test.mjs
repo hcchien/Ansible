@@ -12,7 +12,9 @@ import { ERROR_TYPES } from '../src/error_taxonomy.mjs';
 assert.equal(shortIdentity(null), '匿名');
 assert.equal(shortIdentity('did:plc:fixtureabcdef'), 'did:plc...abcdef');
 assert.equal(trustTierLabel('self_custody_did'), '自持有 DID');
-assert.equal(trustTierLabel('anonymous'), '匿名');
+assert.equal(trustTierLabel('anonymous'), '匿名訪客');
+assert.equal(trustTierLabel('sms_verified'), 'Lv.1 基礎真人（簡訊）');
+assert.equal(trustTierLabel('verified_human'), 'Lv.2 強驗證真人');
 assert.equal(formatScope('forum:post'), '發布討論串');
 assert.equal(formatScope('identity:display'), '顯示身分');
 assert.equal(formatExpiry('2026-05-12T01:00:00Z'), '2026-05-12 01:00 UTC');
@@ -34,7 +36,7 @@ assert.deepEqual(
   {
     tone: 'warning',
     title: '需要登入',
-    message: '這個動作需要額外的 forum 權限。',
+    message: '這個動作需要登入帳號權限。',
   },
 );
 
@@ -46,7 +48,7 @@ assert.deepEqual(
   {
     tone: 'warning',
     title: '需要真人驗證',
-    message: '這個板需要「已驗證真人」層級才能發文。請在 Elix app 完成驗證後再試一次。',
+    message: '這個看板需要「Lv.2 強驗證真人」資格才能發文；請先完成匿名真人驗證後再試一次。',
   },
 );
 
@@ -55,7 +57,7 @@ assert.deepEqual(
   {
     tone: 'warning',
     title: '需要真人驗證',
-    message: '這個板需要「已驗證真人」層級才能發文。請在 Elix app 完成驗證後再試一次。',
+    message: '這個看板需要「Lv.2 強驗證真人」資格才能發文；請先完成匿名真人驗證後再試一次。',
   },
 );
 
@@ -63,8 +65,8 @@ assert.deepEqual(
   describeError({ type: ERROR_TYPES.unauthenticated }),
   {
     tone: 'danger',
-    title: '工作階段不可用',
-    message: '請重新建立由 app 核准的瀏覽器工作階段。',
+    title: '工作階段已失效',
+    message: '目前登入狀態已過期，請重新登入後再繼續。',
   },
 );
 

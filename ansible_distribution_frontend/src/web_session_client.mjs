@@ -5,15 +5,24 @@ export const WEB_SESSION_TOKEN_KEY = 'trisaura.web_session_token';
 export const TRUST_TIERS = Object.freeze({
   anonymous: 'anonymous',
   basicWeb: 'basic_web',
+  smsVerified: 'sms_verified',
   webPasskey: 'web_passkey',
   selfCustodyDid: 'self_custody_did',
   verifiedHuman: 'verified_human',
 });
 
-// Board posting gates use the relay reputation-tier ordering: basic < verified_human.
+// V3 board posting gates use the 3-level trust ladder:
+// Lv.0 (basic) < Lv.1 (sms_verified) < Lv.2 (verified_human).
 // An absent or "basic" gate keeps the board open to every posting-capable session.
 export function meetsMinPostTier(trustTier, minPostTier) {
   if (!minPostTier || minPostTier === 'basic') return true;
+  if (minPostTier === TRUST_TIERS.smsVerified) {
+    return (
+      trustTier === TRUST_TIERS.smsVerified ||
+      trustTier === TRUST_TIERS.webPasskey ||
+      trustTier === TRUST_TIERS.verifiedHuman
+    );
+  }
   if (minPostTier === TRUST_TIERS.verifiedHuman) {
     return trustTier === TRUST_TIERS.verifiedHuman;
   }

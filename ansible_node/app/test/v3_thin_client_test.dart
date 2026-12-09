@@ -414,4 +414,58 @@ void main() {
     expect(find.text('ELIX · V3 · THIN CLIENT'), findsOneWidget);
     expect(find.text('ANSIBLE · v0.7.2 · LOCAL-FIRST'), findsNothing);
   });
+
+  testWidgets('V3ThinClientShell maps legacy NationalityCredential boards to Lv.2 human copy without VC jargon', (tester) async {
+    final mockHttp = MockClient((request) async {
+      if (request.url.path == '/api/v1/explore') {
+        return http.Response.bytes(
+          utf8.encode(jsonEncode({'items': [], 'next_cursor': null})),
+          200,
+          headers: const {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (request.url.path == '/api/v1/forum-host/boards') {
+        return http.Response.bytes(
+          utf8.encode(jsonEncode({
+            'boards': [
+              {
+                'hosted_board_id': '2026',
+                'title': '2026九合一大選',
+                'description': '地方選舉公共討論',
+                'posting_policy': {'min_trust_tier': 'self_custody_did'},
+                'access_policy': {
+                  'post': {'requirement': 'member'},
+                  'requirements': {
+                    'member': {'credential_type': 'NationalityCredential'},
+                  },
+                },
+              },
+            ],
+          })),
+          200,
+          headers: const {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response('{}', 200);
+    });
+
+    final service = V3ThinClientService(
+      relayClient: V3RelayClient(baseUrl: 'https://relay.elix.cool', client: mockHttp),
+      appViewClient: AppViewTimelineClient(baseUrl: 'https://relay.elix.cool', client: mockHttp),
+      forumHostClient: ForumHostClient(baseUrl: 'https://relay.elix.cool', client: mockHttp),
+      integrityService: ClientIntegrityService(adapter: _FakeIntegrityAdapter()),
+      sessionStore: V3SessionStore(storage: InMemoryV3Store()),
+      clientTypeOverride: 'ios',
+    );
+
+    await tester.pumpWidget(V3ThinClientApp(service: service));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.forum_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2026九合一大選'), findsOneWidget);
+    expect(find.byKey(const Key('v3_badge_lv2')), findsOneWidget);
+    expect(find.textContaining('NationalityCredential'), findsNothing);
+  });
 }

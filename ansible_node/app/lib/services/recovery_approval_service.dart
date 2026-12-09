@@ -1,8 +1,6 @@
 import 'dart:convert';
 
 import 'package:ansible_store/ansible_store.dart';
-import 'package:ansible_did/ansible_did.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'identity_anchor_service.dart';
 import 'canonical_identity_store.dart';
@@ -27,17 +25,12 @@ class RecoveryApprovalService {
     IdentityKey? approvalIdentityKey,
     IdentityKey? replacementIdentityKey,
     CanonicalIdentityStore? identityStore,
-    FlutterSecureStorage? signerStorage,
-    Future<String?> Function()? localHardwarePublicKey,
     DateTime Function()? now,
   }) : deviceKeyStore = deviceKeyStore ?? const SecureDeviceKeyStore(),
        approvalIdentityKey = approvalIdentityKey ?? const ActiveIdentityKey(),
        replacementIdentityKey =
            replacementIdentityKey ?? HardwareBackedIdentityKey(),
        identityStore = identityStore ?? const SecureCanonicalIdentityStore(),
-       signerStorage = signerStorage ?? const FlutterSecureStorage(),
-       localHardwarePublicKey =
-           localHardwarePublicKey ?? _loadHardwarePublicKey,
        now = now ?? (() => DateTime.now().toUtc());
 
   final RelayAnchorClient relayClient;
@@ -45,59 +38,10 @@ class RecoveryApprovalService {
   final IdentityKey approvalIdentityKey;
   final IdentityKey replacementIdentityKey;
   final CanonicalIdentityStore identityStore;
-  final FlutterSecureStorage signerStorage;
-  final Future<String?> Function() localHardwarePublicKey;
   final DateTime Function() now;
 
   static const qrType = 'elix.recovery.approve';
   static const qrVersion = 1;
-  static const _stagedRotationKey = 'elix_staged_identity_rotation_v1';
-
-  static Future<String?> _loadHardwarePublicKey() async =>
-      (await HardwareIdentityKey().load())?.publicKeyHex;
-
-  Future<void> stageRotation(RecoveryApprovalRequest request) async {
-    if (request.anchor.reason != AnchorReason.rotation) {
-      throw ArgumentError('Only rotations may be staged here.');
-    }
-    await signerStorage.write(
-      key: _stagedRotationKey,
-      value: jsonEncode({
-        'anchor': request.anchor.toCanonicalMap(),
-        'device_id': request.deviceKey.deviceId,
-        'device_public_key': request.deviceKey.publicKeyHex,
-        'device_private_key': request.deviceKey.privateKeyHex,
-      }),
-    );
-  }
-
-  Future<RecoveryApprovalRequest?> loadStagedRotation() async {
-    final encoded = await signerStorage.read(key: _stagedRotationKey);
-    if (encoded == null) return null;
-    final data = (jsonDecode(encoded) as Map).cast<String, dynamic>();
-    final anchor = IdentityAnchor.fromMap(
-      (data['anchor'] as Map).cast<String, dynamic>(),
-    );
-    if (anchor.reason != AnchorReason.rotation ||
-        await localHardwarePublicKey() != anchor.identityKey) {
-      throw const RecoveryApprovalException('staged_key_unavailable');
-    }
-    final device = DeviceKey.fromStored(
-      deviceId: data['device_id'] as String,
-      publicKeyHex: data['device_public_key'] as String,
-      privateKeyHex: data['device_private_key'] as String,
-    );
-    if (await Ed25519Keys.publicKeyHexFromSeed(device.privateKeyHex) !=
-            device.publicKeyHex ||
-        !anchor.devices.any(
-          (d) =>
-              d.deviceId == device.deviceId &&
-              d.deviceKey == device.publicKeyHex,
-        )) {
-      throw const RecoveryApprovalException('staged_device_key_invalid');
-    }
-    return RecoveryApprovalRequest(anchor: anchor, deviceKey: device);
-  }
 
   // ── New device side ────────────────────────────────────────────────────────
 
@@ -111,15 +55,7 @@ class RecoveryApprovalService {
   Future<RecoveryApprovalRequest?> buildRequest({
     required String did,
     required String handle,
-    AnchorReason reason = AnchorReason.recovery,
   }) async {
-    if (reason != AnchorReason.recovery && reason != AnchorReason.rotation) {
-      throw ArgumentError.value(reason, 'reason');
-    }
-    if (reason == AnchorReason.rotation &&
-        !await relayClient.supportsSafePendingRotation()) {
-      throw const RecoveryApprovalException('relay_rotation_not_supported');
-    }
     final previous = await relayClient.fetchActiveAnchor(did);
     if (previous == null) return null;
 
@@ -180,7 +116,7 @@ class RecoveryApprovalService {
       custodyClass: identityCustody,
       devices: approvedDevices,
       prevAnchorCid: previous.computeCid(),
-      reason: reason,
+      reason: AnchorReason.recovery,
       createdAt: enrolledAt,
       sig: '',
     );
@@ -198,7 +134,7 @@ class RecoveryApprovalService {
       custodyClass: identityCustody,
       devices: approvedDevices,
       prevAnchorCid: unsigned.prevAnchorCid,
-      reason: unsigned.reason,
+      reason: AnchorReason.recovery,
       createdAt: enrolledAt,
       sig: sig,
     );
@@ -223,42 +159,12 @@ class RecoveryApprovalService {
       ),
     );
     await deviceKeyStore.save(request.deviceKey);
-    await signerStorage.write(
-      key: 'ansible_identity_signing_algorithm',
-      value: request.anchor.identityKeyAlgorithm,
-    );
-    await signerStorage.write(
-      key: 'ansible_identity_custody',
-      value: request.anchor.custodyClass == CustodyClass.hardware
-          ? 'hardware'
-          : 'reduced_trust',
-    );
-    await signerStorage.write(
-      key: 'ansible_passkeys_did',
-      value: request.anchor.did,
-    );
-    await signerStorage.write(
-      key: 'ansible_passkeys_handle',
-      value: request.anchor.handle,
-    );
-    await signerStorage.write(
-      key: 'ansible_passkeys_public_key',
-      value: request.anchor.identityKey,
-    );
-    if (request.anchor.reason == AnchorReason.rotation) {
-      await signerStorage.delete(key: _stagedRotationKey);
-    }
   }
 
   /// True once the request's anchor is pending on the relay (the old device
   /// submitted it) — poll from the QR screen.
   Future<PendingAnchor?> pendingFor(String did) {
     return relayClient.fetchPendingAnchor(did);
-  }
-
-  Future<bool> isRotationActive(RecoveryApprovalRequest request) async {
-    final active = await relayClient.fetchActiveAnchor(request.anchor.did);
-    return active != null && active.computeCid() == request.anchor.computeCid();
   }
 
   // ── Old (approving) device side ────────────────────────────────────────────
@@ -276,10 +182,7 @@ class RecoveryApprovalService {
       final anchorMap = decoded['anchor'];
       if (anchorMap is! Map) return null;
       final anchor = IdentityAnchor.fromMap(anchorMap.cast<String, Object?>());
-      if (anchor.reason != AnchorReason.recovery &&
-          anchor.reason != AnchorReason.rotation) {
-        return null;
-      }
+      if (anchor.reason != AnchorReason.recovery) return null;
       return anchor;
     } catch (_) {
       return null;
@@ -309,30 +212,6 @@ class RecoveryApprovalService {
     if (anchor.prevAnchorCid != active.computeCid()) {
       // Stale or replayed request — it must chain onto the CURRENT anchor.
       throw const RecoveryApprovalException('stale_request');
-    }
-    if (anchor.reason == AnchorReason.rotation) {
-      if (!await relayClient.supportsSafePendingRotation()) {
-        throw const RecoveryApprovalException('relay_rotation_not_supported');
-      }
-      if (await approvalIdentityKey.publicKeyHex() != active.identityKey) {
-        throw const RecoveryApprovalException('different_identity_key');
-      }
-      final signature = await approvalIdentityKey.sign(
-        utf8.encode(anchor.canonicalBodyJson()),
-      );
-      final signed = IdentityAnchor.fromMap({
-        ...anchor.toCanonicalMap(),
-        'device_sig': signature,
-      });
-      final result = await relayClient.submitAnchor(signed, safeRotation: true);
-      if (result.state != AnchorState.active ||
-          result.anchorCid != anchor.computeCid()) {
-        throw const RecoveryApprovalException('rotation_not_active');
-      }
-      return result;
-    }
-    if (anchor.reason != AnchorReason.recovery) {
-      throw const RecoveryApprovalException('invalid_request');
     }
     final recoveryProof = await approvalIdentityKey.sign(
       utf8.encode(anchor.canonicalBodyJson()),

@@ -16,6 +16,7 @@ const SCOPE_LABEL_KEYS = Object.freeze({
 const TRUST_TIER_LABELS = Object.freeze({
   anonymous: 'trust.anonymous',
   basic_web: 'trust.basicWeb',
+  sms_verified: 'trust.smsVerified',
   web_passkey: 'trust.webPasskey',
   self_custody_did: 'trust.selfCustodyDid',
   verified_human: 'trust.verifiedHuman',

@@ -27,7 +27,7 @@ assert.match(root.innerHTML, /Local Forum Host/);
 assert.match(root.innerHTML, /匿名/);
 assert.match(root.innerHTML, /href="#\/login"/);
 assert.match(root.innerHTML, /class="cols social-home mobile-focus-home"/);
-assert.match(root.innerHTML, /RELAY · BOARD · #general/);
+assert.match(root.innerHTML, /ELIX · #general/);
 assert.match(root.innerHTML, /class="mobile-focus-stage"/);
 assert.match(root.innerHTML, /data-active-scene="personal"/);
 assert.match(root.innerHTML, /mobile-tabbar/);
@@ -108,7 +108,7 @@ await postRoot.listeners.get('click')({
   preventDefault() {},
 });
 assert.equal(submittedDraft, null);
-assert.match(postRoot.innerHTML, /確認即將簽署的發布內容/);
+assert.match(postRoot.innerHTML, /確認即將發布的討論串/);
 
 await postRoot.listeners.get('click')({
   target: createContainedActionElement(postRoot, 'confirm-thread-draft', {

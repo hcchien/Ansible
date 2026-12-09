@@ -106,7 +106,7 @@ assert.match(profileHtml, /class="cols profile-layout"/);
 assert.match(profileHtml, /Mira Lin/);
 assert.match(profileHtml, /@mira\.elix\.cool/);
 assert.match(profileHtml, /寫字，也聽別人說話。/);
-assert.match(profileHtml, /已驗證真人/);
+assert.match(profileHtml, /Lv\.2 強驗證真人/);
 assert.match(profileHtml, /只顯示對方主動發布/);
 assert.match(profileHtml, /#\/boards\/general\/threads\/thread-1/);
 assert.doesNotMatch(profileHtml, /國籍|18\+|passport|legal name/i);
@@ -123,7 +123,7 @@ assert.doesNotMatch(homeHtml, /class="feed-head"/);
 assert.doesNotMatch(homeHtml, /Elix 是重視身分的社群 App/);
 // The heading survives for assistive tech, just not on screen.
 assert.match(homeHtml, /<h1 id="feed-title" class="visually-hidden">/);
-assert.match(homeHtml, /RELAY · BOARD · #general/);
+assert.match(homeHtml, /ELIX · #general/);
 assert.match(homeHtml, /打開看板/);
 assert.match(homeHtml, /Note/);
 assert.match(homeHtml, /登入後可簽署發文/);
@@ -249,12 +249,12 @@ const belowTierHtml = renderPageBody(belowTierVm);
 assert.match(belowTierHtml, /class="gate-badge"/);
 assert.match(belowTierHtml, /class="card deliberation-list is-populated"/);
 assert.match(belowTierHtml, /怎麼產生第二個有本土意識的政黨/);
-assert.match(belowTierHtml, /真人驗證版/);
-assert.match(belowTierHtml, /這個板需要「已驗證真人」層級才能發文/);
+assert.match(belowTierHtml, /Lv\.2 強驗證真人版/);
+assert.match(belowTierHtml, /強驗證真人專區（Lv\.2）：需要「Lv\.2 強驗證真人」資格才能發文/);
 assert.match(belowTierHtml, /class="gate-blocked"/);
 assert.match(belowTierHtml, /<button class="primary-action" type="button" disabled>/);
-assert.match(belowTierHtml, /你目前的層級是「自持有 DID」/);
-assert.match(belowTierHtml, /請在 Elix app 完成真人驗證/);
+assert.match(belowTierHtml, /你目前的信任等級是「自持有 DID」/);
+assert.match(belowTierHtml, /請先完成對應等級的匿名真人驗證/);
 assert.doesNotMatch(belowTierHtml, /data-action="new-thread"/);
 assert.doesNotMatch(belowTierHtml, /data-action="new-deliberation"/);
 
@@ -278,7 +278,7 @@ const gatedDeliberationHtml = renderPageBody(buildAppViewModel({
 }));
 assert.match(gatedDeliberationHtml, /只有符合本板發言條件者可以參與/);
 assert.match(gatedDeliberationHtml, /<button class="btn" type="button" disabled>/);
-assert.match(gatedDeliberationHtml, /請在 Elix app 完成真人驗證/);
+assert.match(gatedDeliberationHtml, /請先完成對應等級的匿名真人驗證/);
 assert.doesNotMatch(gatedDeliberationHtml, /data-action="add-deliberation-statement"/);
 assert.doesNotMatch(gatedDeliberationHtml, /data-action="cast-deliberation-vote"/);
 
@@ -295,10 +295,10 @@ const verifiedHumanVm = buildAppViewModel({
 });
 const verifiedHumanHtml = renderPageBody(verifiedHumanVm);
 assert.match(verifiedHumanHtml, /class="gate-badge"/);
-assert.match(verifiedHumanHtml, /這個板需要「已驗證真人」層級才能發文/);
+assert.match(verifiedHumanHtml, /強驗證真人專區（Lv\.2）：需要「Lv\.2 強驗證真人」資格才能發文/);
 assert.match(verifiedHumanHtml, /data-action="new-thread"/);
 assert.doesNotMatch(verifiedHumanHtml, /class="gate-blocked"/);
-assert.doesNotMatch(verifiedHumanHtml, /請在 Elix app 完成真人驗證/);
+assert.doesNotMatch(verifiedHumanHtml, /請先完成對應等級的匿名真人驗證/);
 
 const anonymousGatedVm = buildAppViewModel({
   route: gatedRoute,
@@ -307,7 +307,7 @@ const anonymousGatedVm = buildAppViewModel({
 });
 const anonymousGatedHtml = renderPageBody(anonymousGatedVm);
 assert.match(anonymousGatedHtml, /class="gate-badge"/);
-assert.match(anonymousGatedHtml, /這個板需要「已驗證真人」層級才能發文/);
+assert.match(anonymousGatedHtml, /強驗證真人專區（Lv\.2）：需要「Lv\.2 強驗證真人」資格才能發文/);
 assert.match(anonymousGatedHtml, /登入後發文/);
 assert.doesNotMatch(anonymousGatedHtml, /class="gate-blocked"/);
 
@@ -326,7 +326,7 @@ const rejectedPostVm = buildAppViewModel({
 const rejectedPostHtml = renderPageBody(rejectedPostVm);
 assert.match(rejectedPostHtml, /class="info-banner is-warning"/);
 assert.match(rejectedPostHtml, /需要真人驗證/);
-assert.match(rejectedPostHtml, /這個板需要「已驗證真人」層級才能發文。請在 Elix app 完成驗證後再試一次。/);
+assert.match(rejectedPostHtml, /這個看板需要「Lv\.2 強驗證真人」資格才能發文；請先完成匿名真人驗證後再試一次。/);
 
 const gatedDirectoryVm = buildAppViewModel({
   route: { pageId: PAGE_IDS.boards, params: {} },
@@ -335,7 +335,7 @@ const gatedDirectoryVm = buildAppViewModel({
 });
 const gatedDirectoryHtml = renderPageBody(gatedDirectoryVm);
 assert.match(gatedDirectoryHtml, /class="gate-badge"/);
-assert.match(gatedDirectoryHtml, /真人驗證版/);
+assert.match(gatedDirectoryHtml, /Lv\.2 強驗證真人版/);
 
 const credentialBoard = normalizeHostedBoard({
   hosted_board_id: 'members',
@@ -380,10 +380,10 @@ const credentialBoardVm = buildAppViewModel({
   },
 });
 const credentialBoardHtml = renderPageBody(credentialBoardVm);
-assert.match(credentialBoardHtml, /需憑證/);
-assert.match(credentialBoardHtml, /MembershipCredential/);
-assert.match(credentialBoardHtml, /membership = member/);
-assert.match(credentialBoardHtml, /憑證內容不會進入瀏覽器/);
+assert.match(credentialBoardHtml, /Lv\.2 強驗證真人版/);
+assert.match(credentialBoardHtml, /強驗證真人專區（Lv\.2）/);
+assert.match(credentialBoardHtml, /不儲存個資/);
+assert.doesNotMatch(credentialBoardHtml, /MembershipCredential|NationalityCredential|membership = member|Wallet 憑證/);
 assert.match(credentialBoardHtml, /<button class="primary-action" type="button" disabled>/);
 assert.doesNotMatch(credentialBoardHtml, /data-action="new-thread"/);
 

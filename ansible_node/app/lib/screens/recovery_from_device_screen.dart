@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:ansible_store/ansible_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -53,9 +52,6 @@ class _RecoveryFromDeviceScreenState extends State<RecoveryFromDeviceScreen> {
   DateTime? _graceUntil;
   String? _error;
   Timer? _poll;
-  bool _polling = false;
-  bool _checkingStaged = true;
-  bool _stagedError = false;
 
   RecoveryApprovalService get _service =>
       widget.service ??
@@ -66,44 +62,13 @@ class _RecoveryFromDeviceScreenState extends State<RecoveryFromDeviceScreen> {
       );
 
   @override
-  void initState() {
-    super.initState();
-    unawaited(_restoreStagedRotation());
-  }
-
-  Future<void> _restoreStagedRotation() async {
-    try {
-      final request = await _service.loadStagedRotation();
-      if (!mounted) return;
-      setState(() {
-        _checkingStaged = false;
-        if (request != null) {
-          _did = request.anchor.did;
-          _request = request;
-        }
-      });
-      if (request != null) _startPolling();
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _checkingStaged = false;
-        _stagedError = true;
-        _error = context.uiCopy(
-          zh: '無法讀取先前的輪替請求或裝置金鑰；請保留 App 資料並檢查身分狀態。',
-          en: 'Could not read the previous rotation request or device key. Preserve the app data and check identity status.',
-        );
-      });
-    }
-  }
-
-  @override
   void dispose() {
     _poll?.cancel();
     _handleController.dispose();
     super.dispose();
   }
 
-  Future<void> _build({bool immediate = false}) async {
+  Future<void> _build() async {
     final handle = _handleController.text.trim();
     if (handle.isEmpty) return;
     setState(() {
@@ -113,15 +78,11 @@ class _RecoveryFromDeviceScreenState extends State<RecoveryFromDeviceScreen> {
     try {
       final resolve =
           widget.handleResolver ??
-          (h) =>
-              AtProtoClient(baseUrl: AppEnvironment.defaultRelayBaseUrl)
-                  .resolveHandle(h);
+          (h) => AtProtoClient(
+            baseUrl: AppEnvironment.defaultRelayBaseUrl,
+          ).resolveHandle(h);
       final did = await resolve(handle);
-      final request = await _service.buildRequest(
-        did: did,
-        handle: handle,
-        reason: immediate ? AnchorReason.rotation : AnchorReason.recovery,
-      );
+      final request = await _service.buildRequest(did: did, handle: handle);
       if (!mounted) return;
       if (request == null) {
         // Handle resolved, but the relay has no active anchor for this DID —
@@ -134,28 +95,12 @@ class _RecoveryFromDeviceScreenState extends State<RecoveryFromDeviceScreen> {
         });
         return;
       }
-      if (immediate) await _service.stageRotation(request);
-      if (!mounted) return;
       setState(() {
         _did = did;
         _request = request;
         _busy = false;
       });
       _startPolling();
-    } on RecoveryApprovalException catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = error.reason == 'relay_rotation_not_supported'
-            ? context.uiCopy(
-                zh: 'Relay 尚未支援安全的立即輪替，請等待伺服器更新。',
-                en: 'Relay does not yet support safe immediate rotation. Wait for the server update.',
-              )
-            : context.uiCopy(
-                zh: '無法準備身分輪替請求。',
-                en: 'Could not prepare the identity rotation.',
-              );
-      });
     } on AtProtoException catch (error) {
       if (!mounted) return;
       // A 404 handle_not_found is a genuine "no such handle"; any other status
@@ -206,37 +151,19 @@ class _RecoveryFromDeviceScreenState extends State<RecoveryFromDeviceScreen> {
   void _startPolling() {
     _poll?.cancel();
     _poll = Timer.periodic(const Duration(seconds: 3), (_) async {
-      if (_polling) return;
       final did = _did;
       final request = _request;
       if (did == null || request == null || _approved) return;
-      _polling = true;
-      try {
-        if (request.anchor.reason == AnchorReason.rotation) {
-          try {
-            if (!await _service.isRotationActive(request) || !mounted) return;
-            await _service.installApprovedRequest(request);
-            if (!mounted) return;
-            _poll?.cancel();
-            setState(() => _approved = true);
-          } catch (_) {
-            // The active anchor or observer may not yet be available; retry.
-          }
-          return;
-        }
-        final pending = await _service.pendingFor(did);
-        if (!mounted || pending == null) return;
-        if (pending.anchorCid == request.anchor.computeCid()) {
-          await _service.installApprovedRequest(request);
-          if (!mounted) return;
-          _poll?.cancel();
-          setState(() {
-            _approved = true;
-            _graceUntil = pending.graceUntil;
-          });
-        }
-      } finally {
-        _polling = false;
+      final pending = await _service.pendingFor(did);
+      if (!mounted || pending == null) return;
+      if (pending.anchorCid == request.anchor.computeCid()) {
+        _poll?.cancel();
+        await _service.installApprovedRequest(request);
+        if (!mounted) return;
+        setState(() {
+          _approved = true;
+          _graceUntil = pending.graceUntil;
+        });
       }
     });
   }
@@ -350,26 +277,11 @@ class _RecoveryFromDeviceScreenState extends State<RecoveryFromDeviceScreen> {
       const SizedBox(height: 16),
       FilledButton(
         key: const Key('recovery_from_device_build'),
-        onPressed: _busy || _checkingStaged || _stagedError
-            ? null
-            : () => _build(),
+        onPressed: _busy ? null : _build,
         child: Text(
           _busy
               ? context.uiCopy(zh: '準備中…', en: 'Preparing…')
               : context.uiCopy(zh: '產生核可 QR', en: 'Generate approval QR'),
-        ),
-      ),
-      const SizedBox(height: 8),
-      OutlinedButton(
-        key: const Key('rotation_from_device_build'),
-        onPressed: _busy || _checkingStaged || _stagedError
-            ? null
-            : () => _build(immediate: true),
-        child: Text(
-          context.uiCopy(
-            zh: '舊手機可用？產生立即輪替請求',
-            en: 'Old phone available? Request immediate rotation',
-          ),
         ),
       ),
       if (_error != null) ...[
@@ -385,7 +297,6 @@ class _RecoveryFromDeviceScreenState extends State<RecoveryFromDeviceScreen> {
 
   List<Widget> _buildQrStep() {
     final request = _request!;
-    final immediate = request.anchor.reason == AnchorReason.rotation;
     if (_approved) {
       return [
         const Icon(
@@ -408,15 +319,13 @@ class _RecoveryFromDeviceScreenState extends State<RecoveryFromDeviceScreen> {
         const SizedBox(height: 8),
         Text(
           context.uiCopy(
-            zh: immediate
-                ? '新身分金鑰已獲核准。這台裝置現在可以使用新金鑰。'
-                : '為了防止劫持，復原會有 72 小時的寬限期 — 期間你其他的裝置都'
-                      '可以否決。寬限期過後，這台裝置就能用你的身分發文。',
-            en: immediate
-                ? 'The new identity key is active on this device.'
-                : 'To resist hijacking, recovery waits out a 72-hour grace '
-                      'window during which your other devices can veto. After '
-                      'that, this device posts as you.',
+            zh:
+                '為了防止劫持，復原會有 72 小時的寬限期 — 期間你其他的裝置都'
+                '可以否決。寬限期過後，這台裝置就能用你的身分發文。',
+            en:
+                'To resist hijacking, recovery waits out a 72-hour grace '
+                'window during which your other devices can veto. After '
+                'that, this device posts as you.',
           ),
           textAlign: TextAlign.center,
           style: const TextStyle(
@@ -506,20 +415,19 @@ class _RecoveryFromDeviceScreenState extends State<RecoveryFromDeviceScreen> {
         ),
       ),
       const SizedBox(height: 4),
-      if (!immediate)
-        Center(
-          child: TextButton.icon(
-            key: const Key('use_recovery_code_button'),
-            onPressed: _busy ? null : _useRecoveryCode,
-            icon: const Icon(Icons.password_outlined, size: 16),
-            label: Text(
-              context.uiCopy(
-                zh: '舊裝置遺失？使用一次性恢復碼',
-                en: 'Old device lost? Use a recovery code',
-              ),
+      Center(
+        child: TextButton.icon(
+          key: const Key('use_recovery_code_button'),
+          onPressed: _busy ? null : _useRecoveryCode,
+          icon: const Icon(Icons.password_outlined, size: 16),
+          label: Text(
+            context.uiCopy(
+              zh: '舊裝置遺失？使用一次性恢復碼',
+              en: 'Old device lost? Use a recovery code',
             ),
           ),
         ),
+      ),
       if (_error != null)
         Padding(
           padding: const EdgeInsets.only(top: 8),

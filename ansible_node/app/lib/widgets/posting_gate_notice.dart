@@ -74,9 +74,9 @@ class PostingGateNotice extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             context.uiCopy(
-              zh: '完成真人驗證後即可在此發文，閱讀不受影響。',
+              zh: '完成匿名真人驗證後即可在此發文（不儲存真實姓名與證件號碼），閱讀不受影響。',
               en:
-                  'Complete identity verification to post here. '
+                  'Complete anonymous human verification to post here (no personal IDs stored). '
                   'Reading is not affected.',
             ),
             style: const TextStyle(

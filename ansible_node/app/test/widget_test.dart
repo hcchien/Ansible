@@ -177,6 +177,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('SETTINGS'), findsOneWidget);
+    final settingsScroll = find.descendant(
+      of: find.byType(SettingsHomeScreen),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Wallet'),
+      200,
+      scrollable: settingsScroll,
+    );
     expect(find.text('Wallet'), findsOneWidget);
     expect(
       find.descendant(
@@ -186,10 +195,6 @@ void main() {
       findsOneWidget,
     );
     final securityRow = find.byKey(const Key('settings_identity_security_row'));
-    final settingsScroll = find.descendant(
-      of: find.byType(SettingsHomeScreen),
-      matching: find.byType(Scrollable),
-    );
     await tester.scrollUntilVisible(
       securityRow,
       300,
