@@ -173,3 +173,9 @@ vite.config.ts.timestamp-*
 *.db-wal
 ansible_node/app/android/app/src/main/jniLibs/
 ansible_node/app/android/zkpassport-prover/target/
+
+# Local release deliverables, videos, pitch decks & macOS metadata (too large for GitHub)
+.DS_Store
+**/.DS_Store
+deliverables/
+.tmp_elix_*/

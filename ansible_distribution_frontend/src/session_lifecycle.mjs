@@ -2,6 +2,12 @@ import { DEFAULT_LOGIN_SCOPES } from './forum_login_app.mjs';
 import { normalizeFrontendError } from './error_taxonomy.mjs';
 import { trimTrailingSlash } from './relay_api_client.mjs';
 import {
+  fetchV3CurrentAccount,
+  loginV3HostedAccount,
+  logoutV3Session,
+  registerV3HostedAccount,
+} from './v3_hosted_auth_client.mjs';
+import {
   TRUST_TIERS,
   createWebSessionChallenge,
   fetchChallengeStatus,
@@ -42,7 +48,14 @@ export function createSessionLifecycle({
     fetchCurrentWebSession,
     revokeWebSession,
   },
+  v3AuthClient = null,
 }) {
+  const effectiveV3AuthClient = v3AuthClient ?? {
+    fetchV3CurrentAccount,
+    registerV3HostedAccount,
+    loginV3HostedAccount,
+    logoutV3Session,
+  };
   let state = {
     status: 'signed_out',
     challenge: null,
@@ -51,6 +64,22 @@ export function createSessionLifecycle({
   };
 
   async function restore() {
+    // 1. Try V3 cookie-backed hosted session first when using real/injected V3 auth.
+    if (v3AuthClient || webSessionClient.fetchCurrentWebSession === fetchCurrentWebSession) {
+      try {
+        const me = await effectiveV3AuthClient.fetchV3CurrentAccount({
+          relayBaseUrl,
+          fetchImpl,
+        });
+        const account = me?.account ?? me;
+        if (account?.did) {
+          return setSessionState(v3AccountToSession(account, scopes));
+        }
+      } catch {
+        // Fall through to legacy app-approved web session lookup.
+      }
+    }
+
     try {
       const session = await webSessionClient.fetchCurrentWebSession({
         relayBaseUrl,
@@ -66,6 +95,33 @@ export function createSessionLifecycle({
 
       return setErrorState(error);
     }
+  }
+
+  async function registerV3Hosted({ handle, authMethod = 'email', authSubject, turnstileToken, clientIntegrity }) {
+    const result = await effectiveV3AuthClient.registerV3HostedAccount({
+      relayBaseUrl,
+      handle,
+      authMethod,
+      authSubject,
+      turnstileToken,
+      clientIntegrity,
+      fetchImpl,
+    });
+    const account = result?.account ?? result;
+    return setSessionState(v3AccountToSession(account, scopes));
+  }
+
+  async function loginV3Hosted({ authMethod = 'email', authSubject, turnstileToken, clientIntegrity }) {
+    const result = await effectiveV3AuthClient.loginV3HostedAccount({
+      relayBaseUrl,
+      authMethod,
+      authSubject,
+      turnstileToken,
+      clientIntegrity,
+      fetchImpl,
+    });
+    const account = result?.account ?? result;
+    return setSessionState(v3AccountToSession(account, scopes));
   }
 
   async function startAppLogin() {
@@ -131,7 +187,11 @@ export function createSessionLifecycle({
   }
 
   async function revokeCurrentSession() {
-    await webSessionClient.revokeWebSession({ relayBaseUrl, storage, fetchImpl });
+    if (state.session?.auth_rail === 'v3_hosted') {
+      await effectiveV3AuthClient.logoutV3Session({ relayBaseUrl, fetchImpl });
+    } else {
+      await webSessionClient.revokeWebSession({ relayBaseUrl, storage, fetchImpl });
+    }
     return setPublicState('signed_out');
   }
 
@@ -181,10 +241,31 @@ export function createSessionLifecycle({
 
   return {
     restore,
+    registerV3Hosted,
+    loginV3Hosted,
     startAppLogin,
     pollLoginChallenge,
     revokeCurrentSession,
     getState,
+  };
+}
+
+function v3AccountToSession(account, scopes) {
+  const tierLevel = Number(account?.trust_tier ?? 0);
+  const trustTier = tierLevel >= 2
+    ? TRUST_TIERS.verifiedHuman
+    : tierLevel === 1
+      ? TRUST_TIERS.webPasskey
+      : TRUST_TIERS.basicWeb;
+  return {
+    subject_did: account?.did ?? null,
+    handle: account?.handle ?? null,
+    custody_class: account?.custody_class ?? 'hosted_custody',
+    trust_tier: trustTier,
+    v3_trust_tier: tierLevel,
+    auth_rail: 'v3_hosted',
+    scopes: Array.isArray(scopes) ? scopes : DEFAULT_LOGIN_SCOPES,
+    expires_at: account?.expires_at ?? null,
   };
 }
 

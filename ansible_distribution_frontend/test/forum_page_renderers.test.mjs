@@ -487,7 +487,8 @@ assert.match(englishSessionsHtml, /Done/);
 assert.match(englishSessionsHtml, /Local identity/);
 assert.match(englishSessionsHtml, /Identity and devices/);
 assert.match(englishSessionsHtml, /Interface and language/);
-assert.match(englishSessionsHtml, /Local-first/);
+assert.match(englishSessionsHtml, /Elix · V3 · Web Thin Client/);
+assert.doesNotMatch(englishSessionsHtml, /Local-first/);
 assert.match(englishSessionsHtml, /Not set/);
 assert.doesNotMatch(englishSessionsHtml, /完成|本機身分|身分與裝置|介面與語言|本地優先|未設/);
 

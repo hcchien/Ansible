@@ -1150,36 +1150,65 @@ function renderLogin(viewModel, loginState = {}) {
   const challenge = loginState.challenge ?? null;
   const requestedScopes = loginState.requestedScopes ?? [];
   const statusCopy = loginStatusCopy(status);
+  const v3Mode = loginState.v3Mode === 'login' ? 'login' : 'register';
+  const v3Submitting = Boolean(loginState.v3Submitting);
 
   return `
     ${renderError(viewModel.error)}
-    <section class="login-grid" aria-labelledby="login-title">
-      <div class="qr-block">
-        ${renderChallengePayloadPreview(challenge)}
-        <span class="label-mono">${escapeHtml(challenge ? t('login.scanWithApp') : t('login.appLogin'))}</span>
-        <span class="qr-hint">${escapeHtml(challenge ? t('login.qrHint') : t('login.createApprovalRequest'))}</span>
-      </div>
-      <div class="card login-page">
-        <p class="section-label">${escapeHtml(t('login.kicker'))}</p>
-        <h2 id="login-title">${escapeHtml(t('login.title'))}</h2>
-        <p>${escapeHtml(statusCopy.message)}</p>
+    <section class="card v3-web-login" aria-labelledby="v3-login-title">
+      <p class="section-label">${escapeHtml(t('login.v3.kicker'))}</p>
+      <h2 id="v3-login-title">${escapeHtml(v3Mode === 'register' ? t('login.v3.registerTitle') : t('login.v3.loginTitle'))}</h2>
+      <p>${escapeHtml(t('login.v3.body'))}</p>
+      <form class="v3-auth-form" data-v3-auth-form data-v3-auth-mode="${escapeAttribute(v3Mode)}">
         ${
-          challenge
-            ? `<button class="primary-action" type="button" data-action="poll-login">${escapeHtml(t('login.checkApproval'))}</button>`
-            : `<button class="primary-action" type="button" data-action="start-login">${escapeHtml(statusCopy.button)}</button>`
+          v3Mode === 'register'
+            ? `<label class="v3-auth-field">
+                <span>${escapeHtml(t('login.v3.handleLabel'))}</span>
+                <input name="handle" type="text" required minlength="2" maxlength="32" autocomplete="username" placeholder="${escapeAttribute(t('login.v3.handlePlaceholder'))}" />
+              </label>`
+            : ''
         }
-        ${challenge ? renderLoginChallengeDetails(challenge) : `<p class="scope-empty">${escapeHtml(t('login.noChallenge'))}</p>`}
-        <p class="section-label">${escapeHtml(t('login.requestedScopes'))}</p>
-        ${renderScopeChips(requestedScopes)}
-      </div>
+        <label class="v3-auth-field">
+          <span>${escapeHtml(t('login.v3.subjectLabel'))}</span>
+          <input name="auth_subject" type="email" required autocomplete="email" placeholder="${escapeAttribute(t('login.v3.subjectPlaceholder'))}" />
+        </label>
+        <div class="v3-auth-actions">
+          <button class="primary-action" type="submit"${v3Submitting ? ' disabled' : ''}>${escapeHtml(v3Mode === 'register' ? t('login.v3.registerButton') : t('login.v3.loginButton'))}</button>
+          <button class="secondary-action" type="button" data-action="toggle-v3-auth-mode">${escapeHtml(v3Mode === 'register' ? t('login.v3.switchToLogin') : t('login.v3.switchToRegister'))}</button>
+        </div>
+      </form>
     </section>
-    <aside class="info-banner">
-      <span class="icon"></span>
-      <div>
-        <strong>${escapeHtml(t('login.identityStaysTitle'))}</strong>
-        <span>${escapeHtml(t('login.identityStaysBody'))}</span>
-      </div>
-    </aside>
+
+    <details class="legacy-app-login"${challenge ? ' open' : ''}>
+      <summary>${escapeHtml(t('login.v3.appFallbackSummary'))}</summary>
+      <section class="login-grid" aria-labelledby="login-title">
+        <div class="qr-block">
+          ${renderChallengePayloadPreview(challenge)}
+          <span class="label-mono">${escapeHtml(challenge ? t('login.scanWithApp') : t('login.appLogin'))}</span>
+          <span class="qr-hint">${escapeHtml(challenge ? t('login.qrHint') : t('login.createApprovalRequest'))}</span>
+        </div>
+        <div class="card login-page">
+          <p class="section-label">${escapeHtml(t('login.kicker'))}</p>
+          <h2 id="login-title">${escapeHtml(t('login.title'))}</h2>
+          <p>${escapeHtml(statusCopy.message)}</p>
+          ${
+            challenge
+              ? `<button class="primary-action" type="button" data-action="poll-login">${escapeHtml(t('login.checkApproval'))}</button>`
+              : `<button class="primary-action" type="button" data-action="start-login">${escapeHtml(statusCopy.button)}</button>`
+          }
+          ${challenge ? renderLoginChallengeDetails(challenge) : `<p class="scope-empty">${escapeHtml(t('login.noChallenge'))}</p>`}
+          <p class="section-label">${escapeHtml(t('login.requestedScopes'))}</p>
+          ${renderScopeChips(requestedScopes)}
+        </div>
+      </section>
+      <aside class="info-banner">
+        <span class="icon"></span>
+        <div>
+          <strong>${escapeHtml(t('login.identityStaysTitle'))}</strong>
+          <span>${escapeHtml(t('login.identityStaysBody'))}</span>
+        </div>
+      </aside>
+    </details>
   `;
 }
 

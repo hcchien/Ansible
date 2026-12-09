@@ -62,6 +62,13 @@ export function createForumUiApp({
     try {
       if (action === 'start-login') {
         await startLogin();
+      } else if (action === 'toggle-v3-auth-mode') {
+        loginState = {
+          ...(loginState ?? {}),
+          v3Mode: loginState?.v3Mode === 'login' ? 'register' : 'login',
+        };
+        uiError = null;
+        render();
       } else if (action === 'poll-login') {
         await pollLoginOnce();
       } else if (action === 'revoke-session') {
@@ -133,11 +140,53 @@ export function createForumUiApp({
   };
 
   const handleSubmit = async (event) => {
-    if (!isWithinRoot(event.target, root) || !event.target?.matches?.('[data-public-search]')) return;
+    if (!isWithinRoot(event.target, root)) return;
+    if (event.target?.matches?.('[data-v3-auth-form]')) {
+      event.preventDefault();
+      await submitV3WebAuth(event.target);
+      return;
+    }
+    if (!event.target?.matches?.('[data-public-search]')) return;
     event.preventDefault();
     const query = String(event.target.querySelector('[name="q"]')?.value ?? '').trim().slice(0, 200);
     await navigate(`#/discover${query ? `?q=${encodeURIComponent(query)}` : ''}`);
   };
+
+  async function submitV3WebAuth(form) {
+    const mode = form?.dataset?.v3AuthMode === 'login' ? 'login' : 'register';
+    const handle = String(form?.querySelector?.('[name="handle"]')?.value ?? '').trim();
+    const authSubject = String(form?.querySelector?.('[name="auth_subject"]')?.value ?? '').trim();
+    const turnstileToken = String(
+      form?.querySelector?.('[name="cf-turnstile-response"]')?.value ?? '',
+    ).trim();
+    if (!authSubject) return;
+    loginState = { ...(loginState ?? {}), v3Mode: mode, v3Submitting: true };
+    uiError = null;
+    render();
+    try {
+      if (mode === 'register') {
+        await sessionLifecycle.registerV3Hosted({
+          handle,
+          authMethod: 'email',
+          authSubject,
+          ...(turnstileToken ? { turnstileToken } : { clientIntegrity: { platform: 'web_turnstile', token: 'web-direct' } }),
+        });
+      } else {
+        await sessionLifecycle.loginV3Hosted({
+          authMethod: 'email',
+          authSubject,
+          ...(turnstileToken ? { turnstileToken } : { clientIntegrity: { platform: 'web_turnstile', token: 'web-direct' } }),
+        });
+      }
+      loginState = null;
+      const target = storage?.getItem?.('elix.login.return_route');
+      storage?.removeItem?.('elix.login.return_route');
+      await navigate(typeof target === 'string' && target.startsWith('#/') && !target.startsWith('#/login') ? target : '#/');
+    } catch (error) {
+      loginState = { ...(loginState ?? {}), v3Mode: mode, v3Submitting: false };
+      renderUiError(error);
+    }
+  }
 
   const handleInput = (event) => {
     const element = event.target;
