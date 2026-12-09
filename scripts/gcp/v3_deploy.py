@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Deploy an existing Elix V3 service; retain identity keys and unrelated settings."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -19,6 +20,11 @@ def target(project, environment, component, service='__AUTO__'):
     if service not in ('__AUTO__', selected['service']):
         raise ValueError('Service does not match the selected environment/component')
     return manifest, env, selected
+
+
+def revision_tag(image):
+    # Cloud Run limits service name + tag to 46 characters.
+    return 'v-' + hashlib.sha256(image.encode()).hexdigest()[:12]
 
 
 def probe(url, expected=None):
@@ -65,7 +71,7 @@ def deploy(args):
                'VERIFICATION_EVENTS_TOKEN='+env['events_secret']+':latest')
 
     def rollout(extra, health_path=None, expected=None):
-        tag = 'check-' + args.image.rsplit(':', 1)[1][:16].lower()
+        tag = revision_tag(args.image)
         cloud('run', 'services', 'update', name, *common, *extra, '--no-traffic', '--tag='+tag)
         state = cloud('run', 'services', 'describe', name, output=True)
         revision = state['status']['latestReadyRevisionName']

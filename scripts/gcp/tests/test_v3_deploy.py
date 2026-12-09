@@ -10,6 +10,14 @@ class DeploymentBoundaryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             deploy.target('elix-498805', 'prod', 'verifier', 'ansible-zkpassport-verifier-dev')
 
+    def test_candidate_tags_fit_every_existing_service_name(self):
+        import json
+        manifest = json.loads(deploy.MANIFEST.read_text())
+        tag = deploy.revision_tag('registry/verifier:8670d818-ab99-445e-b986-468e729df4d0')
+        for env in manifest['environments'].values():
+            for component in ('core', 'frontend', 'issuer', 'verifier'):
+                self.assertLessEqual(len(tag) + len(env[component]['service']), 46)
+
     def test_other_project_is_rejected(self):
         with self.assertRaises(ValueError):
             deploy.target('other', 'prod', 'core')
