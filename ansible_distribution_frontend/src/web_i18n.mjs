@@ -1075,14 +1075,25 @@ export function getCurrentLocale() {
   return currentLocale;
 }
 
-export function resolveLocale(locale) {
-  const value = String(locale ?? '').replaceAll('_', '-').toLowerCase();
-  if (value === 'en' || value.startsWith('en-')) return 'en';
-  if (value === 'zh' || value.startsWith('zh-')) return 'zh-Hant';
-  for (const locale of SUPPORTED_LOCALES.slice(2)) {
-    if (value === locale || value.startsWith(`${locale}-`)) return locale;
+export function resolveLocale(preferences, fallback = DEFAULT_LOCALE) {
+  const candidates = (Array.isArray(preferences) ? preferences : [preferences])
+    .flatMap((value) => String(value ?? '').split(','))
+    .map((entry, index) => {
+      const [tag, ...parameters] = entry.trim().split(';');
+      const quality = parameters.find((value) => value.trim().startsWith('q='));
+      const q = quality === undefined ? 1 : Number(quality.trim().slice(2));
+      return { tag: tag.replaceAll('_', '-').toLowerCase(), q, index };
+    })
+    .filter(({ q }) => Number.isFinite(q) && q > 0 && q <= 1)
+    .sort((a, b) => b.q - a.q || a.index - b.index);
+
+  for (const { tag } of candidates) {
+    if (tag === 'zh' || tag.startsWith('zh-')) return 'zh-Hant';
+    for (const locale of SUPPORTED_LOCALES.filter((value) => value !== 'zh-Hant')) {
+      if (tag === locale || tag.startsWith(`${locale}-`)) return locale;
+    }
   }
-  return DEFAULT_LOCALE;
+  return fallback;
 }
 
 export function t(key, params = {}, locale = currentLocale) {

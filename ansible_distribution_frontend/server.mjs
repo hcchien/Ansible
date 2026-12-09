@@ -19,6 +19,7 @@ import {
   renderDynamicOgSvg,
 } from './src/og_image.mjs';
 import { renderLegalPage } from './src/legal_pages.mjs';
+import { resolveLocale } from './src/web_i18n.mjs';
 
 const DEFAULT_PORT = 5173;
 const DEFAULT_HOST = '127.0.0.1';
@@ -407,7 +408,7 @@ async function serveSharePage(request, response, sharePath, context) {
     description: enrichedMetadata.description,
     boardId: sharePath.boardId,
   });
-  const body = Buffer.from(document, 'utf8');
+  const body = Buffer.from(localizeHtmlDocument(document, request), 'utf8');
 
   response.writeHead(200, {
     ...SECURITY_HEADERS,
@@ -601,7 +602,28 @@ async function serveFrontendAsset(request, response, url, { rootDir }) {
     return;
   }
 
+  if (resolvedFilePath === resolve(rootDir, 'index.html')) {
+    const body = Buffer.from(localizeHtmlDocument(await readFile(resolvedFilePath, 'utf8'), request));
+    response.writeHead(200, {
+      ...SECURITY_HEADERS,
+      'content-type': 'text/html; charset=utf-8',
+      'content-length': body.length,
+      'cache-control': 'no-store',
+      vary: 'Accept-Language',
+    });
+    response.end(request.method === 'HEAD' ? undefined : body);
+    return;
+  }
   await streamFile(response, resolvedFilePath, request.method === 'HEAD');
+}
+
+function localizeHtmlDocument(html, request) {
+  const url = new URL(request.url, 'http://localhost');
+  const locale = resolveLocale(url.searchParams.get('lang'), null)
+    ?? resolveLocale(request.headers['accept-language']);
+  return html.replace(/<html\b[^>]*>/i, (tag) => /\blang=["'][^"']*["']/i.test(tag)
+    ? tag.replace(/\blang=["'][^"']*["']/i, `lang="${locale}"`)
+    : tag.replace(/>$/, ` lang="${locale}">`));
 }
 
 async function resolveStaticFile(filePath, rootDir, pathname) {

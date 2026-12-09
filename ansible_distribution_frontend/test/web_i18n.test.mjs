@@ -31,4 +31,8 @@ for (const locale of SUPPORTED_LOCALES) {
   assert.deepEqual(getTranslationKeys(locale), baselineKeys, `${locale} translation keys must match zh-Hant`);
 }
 
+assert.equal(resolveLocale(['pt-BR', 'zh-TW', 'en-US']), 'zh-Hant');
+assert.equal(resolveLocale('en-US;q=0.5,zh-TW;q=0.9'), 'zh-Hant');
+assert.equal(resolveLocale('en;q=0,zh-TW;q=0.8'), 'zh-Hant');
+assert.equal(resolveLocale('unknown', null), null);
 console.log('ok - web i18n');

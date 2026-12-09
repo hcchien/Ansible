@@ -1,9 +1,9 @@
 defmodule AnsibleRelay.V3Seeder do
   @moduledoc """
-  Idempotent V3 Phase 3 cold-start seeder: creates 6 launch topic boards with
+  Opt-in development/test fixture seeder: creates 6 launch topic boards with
   appropriate `min_post_tier` levels (`Lv.0`, `Lv.1`, `Lv.2`) and publishes
   initial welcome threads via a dedicated `hosted_custody` seed author so
-  visitors never encounter an empty plaza.
+  development demos can exercise populated views. Disabled by default outside tests.
   """
 
   alias AnsibleRelay.{HostedCustody, HostedContentStore, Repo}
@@ -76,6 +76,10 @@ defmodule AnsibleRelay.V3Seeder do
 
   @doc "Idempotently seeds the 6 V3 launch boards and their welcome threads."
   def seed! do
+    unless Application.get_env(:ansible_relay, :demo_seed_enabled, false) do
+      raise "Demo seeding is disabled. Use ELIX_DEMO_SEED_ENABLED=true only for explicit demo environments."
+    end
+
     account = ensure_seed_account!()
 
     results =

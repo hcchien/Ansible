@@ -31,9 +31,12 @@ export function resolveFrontendRuntimeConfig({
     relayOrigin,
     webOrigin: locationUrl.origin,
     turnstileSiteKey,
-    locale: resolveLocale(
-      locationUrl.searchParams.get('lang') ?? storage?.getItem?.(LOCALE_KEY) ?? navigatorLike?.language ?? DEFAULT_LOCALE,
-    ),
+    locale: resolveLocale(locationUrl.searchParams.get('lang'), null)
+      ?? resolveLocale(storage?.getItem?.(LOCALE_KEY), null)
+      ?? resolveLocale(
+        navigatorLike?.languages?.length ? navigatorLike.languages : navigatorLike?.language,
+        DEFAULT_LOCALE,
+      ),
   };
 }
 

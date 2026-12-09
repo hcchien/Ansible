@@ -100,6 +100,20 @@ assert.equal(
   'same-host HTTPS relay must be accepted',
 );
 
+const browserPreferences = resolveFrontendRuntimeConfig({
+  location: new URL('https://elix.cool/'), storage: createStorage(),
+  navigatorLike: { language: 'en-US', languages: ['zh-TW', 'en-US'] },
+});
+assert.equal(browserPreferences.locale, 'zh-Hant', 'website language preferences take precedence over browser UI language');
+assert.equal(resolveFrontendRuntimeConfig({
+  location: new URL('https://elix.cool/?lang=invalid'), storage: createStorage(),
+  navigatorLike: { languages: ['pt-BR', 'zh-TW', 'en-US'] },
+}).locale, 'zh-Hant');
+assert.equal(resolveFrontendRuntimeConfig({
+  location: new URL('https://elix.cool/?lang=en'), storage: createStorage(),
+  navigatorLike: { languages: ['zh-TW', 'en-US'] },
+}).locale, 'en', 'explicit language choices remain respected');
+
 console.log('ok - runtime config');
 
 function createStorage(entries = []) {

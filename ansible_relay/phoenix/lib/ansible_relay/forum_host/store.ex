@@ -372,7 +372,17 @@ defmodule AnsibleRelay.ForumHost.Store do
   end
 
   defp seed_boards do
-    Application.get_env(:ansible_relay, :forum_host_seed_boards, [
+    Application.get_env(:ansible_relay, :forum_host_seed_boards, default_seed_boards())
+  end
+
+  defp default_seed_boards do
+    if Application.get_env(:ansible_relay, :demo_seed_enabled, false),
+      do: demo_seed_boards(),
+      else: []
+  end
+
+  defp demo_seed_boards do
+    [
       %{
         "hosted_board_id" => "general",
         "slug" => "general",
@@ -384,7 +394,7 @@ defmodule AnsibleRelay.ForumHost.Store do
         "posting_policy" => posting_policy(),
         "moderation_policy" => moderation_policy()
       }
-    ])
+    ]
   end
 
   defp seed_announcements do

@@ -52,6 +52,13 @@ try {
   );
   assert.match(index.headers['content-type'], /text\/html/);
 
+  for (const path of ['/', '/index.html', '/boards/general']) {
+    const chinese = await request(`${baseUrl}${path}`, { headers: { 'accept-language': 'zh-TW,zh;q=0.9,en;q=0.7' } });
+    assert.match(chinese.body, /<html lang="zh-Hant">/);
+    const english = await request(`${baseUrl}${path}?lang=en`, { headers: { 'accept-language': 'zh-TW' } });
+    assert.match(english.body, /<html lang="en">/);
+  }
+
   const runtimeConfig = await request(`${baseUrl}/runtime-config.js`);
   assert.equal(runtimeConfig.status, 200);
   assert.match(runtimeConfig.headers['content-type'], /text\/javascript/);

@@ -21,6 +21,11 @@ split_csv = fn value ->
   |> Enum.reject(&(&1 == ""))
 end
 
+# Sample content is opt-in, never a production/read-request default.
+config :ansible_relay,
+       :demo_seed_enabled,
+       env_bool.("ELIX_DEMO_SEED_ENABLED", config_env() == :test)
+
 if config_env() == :prod do
   config :ansible_relay, :maintenance_mode, env_bool.("ELIX_MAINTENANCE_MODE", false)
   config :ansible_relay, :port, env_int.("PORT", 8080)
