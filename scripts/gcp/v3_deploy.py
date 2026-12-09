@@ -98,13 +98,14 @@ def deploy(args):
         # The first cutover freezes old HTTP writers before the adoption migration.
         # Repeat deployments also fail safely in maintenance if migration fails.
         maintenance_settings = [x + ',ELIX_MAINTENANCE_MODE=true' if x.startswith('--update-env-vars=') else x for x in settings]
-        cloud('run', 'services', 'update', name, *common, *maintenance_settings, '--no-traffic')
+        cloud('run', 'services', 'update', name, *common, *maintenance_settings, '--no-traffic', '--tag=v3-maint')
         state = cloud('run', 'services', 'describe', name, output=True)
         revision = state['status']['latestReadyRevisionName']
         if revision != state['status']['latestCreatedRevisionName']:
             raise RuntimeError('Maintenance revision failed to start')
         cloud('run', 'services', 'update-traffic', name, '--to-revisions='+revision+'=100')
         wait_for(selected['url']+'/health', {'status': 'maintenance'})
+        cloud('run', 'services', 'update-traffic', name, '--remove-tags=v3-maint')
         cloud('run', 'jobs', 'update', job, '--image='+args.image,
               '--service-account='+selected['service_account'], '--memory=1Gi',
               '--set-cloudsql-instances='+manifest['cloud_sql_instance'],
