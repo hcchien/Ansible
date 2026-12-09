@@ -20,7 +20,12 @@ defmodule AnsibleRelay.Web.Router do
 
   # Liveness: cheap, no I/O — safe for a fast TCP/startup probe.
   get "/health" do
-    send_json(conn, 200, %{status: "ok", relay: "ansible_relay", version: "0.1.0"})
+    send_json(conn, 200, %{
+      status: "ok",
+      relay: "ansible_relay",
+      version: "0.1.0",
+      content_storage: "direct"
+    })
   end
 
   # Readiness: cheap DB ping so a dead/exhausted pool reports unhealthy and the
@@ -717,6 +722,10 @@ defmodule AnsibleRelay.Web.Router do
   end
 
   # V3 — P0 Client Integrity Gate & Low-Friction Hosted Custody API
+  post "/api/v3/internal/verification/status" do
+    AnsibleRelay.Web.Controllers.VerificationStatusController.update(conn, conn.body_params)
+  end
+
   post "/api/v1/integrity/challenges" do
     AnsibleRelay.Web.Controllers.ClientIntegrityController.create_challenge(
       conn,
@@ -732,6 +741,30 @@ defmodule AnsibleRelay.Web.Router do
     AnsibleRelay.Web.Controllers.V3AuthController.login(conn, conn.body_params)
   end
 
+  post "/api/v3/auth/passkey/register/options" do
+    AnsibleRelay.Web.Controllers.V3AuthController.passkey_register_options(conn, conn.body_params)
+  end
+
+  post "/api/v3/auth/passkey/register/verify" do
+    AnsibleRelay.Web.Controllers.V3AuthController.passkey_register_verify(conn, conn.body_params)
+  end
+
+  post "/api/v3/auth/passkey/login/options" do
+    AnsibleRelay.Web.Controllers.V3AuthController.passkey_login_options(conn, conn.body_params)
+  end
+
+  post "/api/v3/auth/passkey/login/verify" do
+    AnsibleRelay.Web.Controllers.V3AuthController.passkey_login_verify(conn, conn.body_params)
+  end
+
+  post "/api/v3/auth/email/start" do
+    AnsibleRelay.Web.Controllers.V3AuthController.email_start(conn, conn.body_params)
+  end
+
+  post "/api/v3/auth/email/verify" do
+    AnsibleRelay.Web.Controllers.V3AuthController.email_verify(conn, conn.body_params)
+  end
+
   get "/api/v3/auth/me" do
     AnsibleRelay.Web.Controllers.V3AuthController.me(conn, conn.query_params)
   end
@@ -744,11 +777,53 @@ defmodule AnsibleRelay.Web.Router do
     AnsibleRelay.Web.Controllers.V3OpsController.create_op(conn, conn.body_params)
   end
 
+  post "/api/v3/content" do
+    AnsibleRelay.Web.Controllers.V3OpsController.create_content(conn, conn.body_params)
+  end
+
+  get "/api/v3/content/:entity_type/:entity_id" do
+    AnsibleRelay.Web.Controllers.V3OpsController.show_content(conn, %{
+      "entity_type" => entity_type,
+      "entity_id" => entity_id
+    })
+  end
+
+  patch "/api/v3/content/:entity_type/:entity_id" do
+    AnsibleRelay.Web.Controllers.V3OpsController.update_content(
+      conn,
+      Map.merge(conn.body_params, %{"entity_type" => entity_type, "entity_id" => entity_id})
+    )
+  end
+
+  delete "/api/v3/content/:entity_type/:entity_id" do
+    AnsibleRelay.Web.Controllers.V3OpsController.delete_content(
+      conn,
+      Map.merge(conn.body_params, %{"entity_type" => entity_type, "entity_id" => entity_id})
+    )
+  end
+
   post "/api/v3/boards" do
     AnsibleRelay.Web.Controllers.V3OpsController.create_board(conn, conn.body_params)
   end
 
-  # V3 Phase 2 — Progressive Verification Funnel & Cross-Device QR Draft Handoff
+  post "/api/v3/boards/:board_id/polls/:poll_id/votes" do
+    AnsibleRelay.Web.Controllers.ForumHostPollController.create_hosted(
+      conn,
+      board_id,
+      poll_id,
+      conn.body_params
+    )
+  end
+
+  # V3 Phase 2 / V3.1 — Progressive Verification Funnel (OAuth Lv.1 / SMS / Passport Lv.2) & QR Draft Handoff
+  post "/api/v3/verify/oauth/start" do
+    AnsibleRelay.Web.Controllers.V3VerificationController.oauth_start(conn, conn.body_params)
+  end
+
+  post "/api/v3/verify/oauth/complete" do
+    AnsibleRelay.Web.Controllers.V3VerificationController.oauth_complete(conn, conn.body_params)
+  end
+
   post "/api/v3/verify/sms/start" do
     AnsibleRelay.Web.Controllers.V3VerificationController.sms_start(conn, conn.body_params)
   end
@@ -757,8 +832,18 @@ defmodule AnsibleRelay.Web.Router do
     AnsibleRelay.Web.Controllers.V3VerificationController.sms_complete(conn, conn.body_params)
   end
 
+  post "/api/v3/verify/passport/challenge" do
+    AnsibleRelay.Web.Controllers.V3VerificationController.passport_challenge(
+      conn,
+      conn.body_params
+    )
+  end
+
   post "/api/v3/verify/passport/complete" do
-    AnsibleRelay.Web.Controllers.V3VerificationController.passport_complete(conn, conn.body_params)
+    AnsibleRelay.Web.Controllers.V3VerificationController.passport_complete(
+      conn,
+      conn.body_params
+    )
   end
 
   post "/api/v3/drafts/handoff" do

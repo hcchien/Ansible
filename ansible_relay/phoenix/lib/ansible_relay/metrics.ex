@@ -48,6 +48,8 @@ defmodule AnsibleRelay.Metrics do
   # even before the first event — making the metric discoverable and the later
   # phases' exit criteria queryable from day one.
   @metric_defs %{
+    "elix_hosted_content_writes_total" =>
+      {:counter, "Accepted direct V3 content writes by entity and action."},
     "relay_op_ingest_total" => {:counter, "Accepted op ingests by entity and op type."},
     "relay_op_table_rows" => {:gauge, "Current row count of the relay ops table."},
     "relay_delta_requests_total" => {:counter, "Delta-pull endpoint requests."},
@@ -88,14 +90,14 @@ defmodule AnsibleRelay.Metrics do
       {:counter, "V3 hosted_custody account registrations by client_type (web/ios/android)."},
     "elix_v3_verifications_total" =>
       {:counter, "V3 human verification attempts by tier, source, and outcome."},
-    "elix_v3_hosted_accounts" =>
-      {:gauge, "Total V3 hosted accounts by trust_tier (0/1/2)."},
+    "elix_v3_hosted_accounts" => {:gauge, "Total V3 hosted accounts by trust_tier (0/1/2)."},
     "elix_v3_lv1_conversion_ratio" =>
       {:gauge, "Fraction of V3 hosted accounts reaching Lv.1 or higher (0.0..1.0)."},
     "elix_v3_lv2_conversion_ratio" =>
       {:gauge, "Fraction of V3 hosted accounts reaching Lv.2 strong verification (0.0..1.0)."},
     "elix_v3_verified_human_returning_authors" =>
-      {:gauge, "Aggregate count of Lv.1+/Lv.2 verified authors active in window whose first op predates it."}
+      {:gauge,
+       "Aggregate count of Lv.1+/Lv.2 verified authors active in window whose first op predates it."}
   }
 
   # --- Public API ---

@@ -4,8 +4,10 @@ import { trimTrailingSlash } from './relay_api_client.mjs';
 import {
   fetchV3CurrentAccount,
   loginV3HostedAccount,
+  loginV3Passkey,
   logoutV3Session,
   registerV3HostedAccount,
+  registerV3Passkey,
 } from './v3_hosted_auth_client.mjs';
 import {
   TRUST_TIERS,
@@ -54,6 +56,8 @@ export function createSessionLifecycle({
     fetchV3CurrentAccount,
     registerV3HostedAccount,
     loginV3HostedAccount,
+    registerV3Passkey,
+    loginV3Passkey,
     logoutV3Session,
   };
   let state = {
@@ -119,6 +123,33 @@ export function createSessionLifecycle({
       turnstileToken,
       clientIntegrity,
       fetchImpl,
+    });
+    const account = result?.account ?? result;
+    return setSessionState(v3AccountToSession(account, scopes));
+  }
+
+  async function registerV3WithPasskey({ handle, label, turnstileToken, clientIntegrity, credentialsApi }) {
+    const result = await effectiveV3AuthClient.registerV3Passkey({
+      relayBaseUrl,
+      handle,
+      label,
+      turnstileToken,
+      clientIntegrity,
+      fetchImpl,
+      credentialsApi,
+    });
+    const account = result?.account ?? result;
+    return setSessionState(v3AccountToSession(account, scopes));
+  }
+
+  async function loginV3WithPasskey({ handle, turnstileToken, clientIntegrity, credentialsApi } = {}) {
+    const result = await effectiveV3AuthClient.loginV3Passkey({
+      relayBaseUrl,
+      handle,
+      turnstileToken,
+      clientIntegrity,
+      fetchImpl,
+      credentialsApi,
     });
     const account = result?.account ?? result;
     return setSessionState(v3AccountToSession(account, scopes));
@@ -243,6 +274,8 @@ export function createSessionLifecycle({
     restore,
     registerV3Hosted,
     loginV3Hosted,
+    registerV3WithPasskey,
+    loginV3WithPasskey,
     startAppLogin,
     pollLoginChallenge,
     revokeCurrentSession,
@@ -263,6 +296,7 @@ function v3AccountToSession(account, scopes) {
     custody_class: account?.custody_class ?? 'hosted_custody',
     trust_tier: trustTier,
     v3_trust_tier: tierLevel,
+    verified_attributes: Array.isArray(account?.verified_attributes) ? account.verified_attributes : [],
     auth_rail: 'v3_hosted',
     scopes: Array.isArray(scopes) ? scopes : DEFAULT_LOGIN_SCOPES,
     expires_at: account?.expires_at ?? null,
@@ -278,6 +312,7 @@ export function sessionViewModel(session) {
     authenticated: true,
     trustTier: tier,
     subjectDid: session.subject_did ?? null,
+    ...(session.auth_rail ? { authRail: session.auth_rail } : {}),
     ...(Array.isArray(session.identity_aliases ?? session.legacy_dids)
       ? { identityAliases: [...(session.identity_aliases ?? session.legacy_dids)] }
       : {}),

@@ -1,0 +1,23 @@
+{
+  "github": {
+    "name": "Ansible",
+    "owner": "hcchien",
+    "push": {
+      "branch": "^main$"
+    }
+  },
+  "includeBuildLogs": "INCLUDE_BUILD_LOGS_WITH_STATUS",
+  "name": "zkpassport-verifier-dev",
+  "serviceAccount": "projects/elix-498805/serviceAccounts/943588706060-compute@developer.gserviceaccount.com",
+  "filename": "ansible_zkpassport_verifier/cloudbuild.yaml",
+  "includedFiles": [
+    "ansible_zkpassport_verifier/**",
+    "scripts/gcp/**"
+  ],
+  "substitutions": {
+    "_ENVIRONMENT": "dev",
+    "_SERVICE_NAME": "ansible-zkpassport-verifier-dev"
+  },
+  "disabled": false,
+  "description": "Elix V3 verifier dev (test, build, deploy)"
+}

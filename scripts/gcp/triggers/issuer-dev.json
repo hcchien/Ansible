@@ -1,0 +1,23 @@
+{
+  "description": "Elix V3 issuer dev (test, build, deploy)",
+  "github": {
+    "name": "Ansible",
+    "owner": "hcchien",
+    "push": {
+      "branch": "^main$"
+    }
+  },
+  "includeBuildLogs": "INCLUDE_BUILD_LOGS_WITH_STATUS",
+  "name": "issuer-dev",
+  "serviceAccount": "projects/elix-498805/serviceAccounts/943588706060-compute@developer.gserviceaccount.com",
+  "filename": "ansible_issuer/go/cloudbuild.yaml",
+  "includedFiles": [
+    "ansible_issuer/go/**",
+    "scripts/gcp/**"
+  ],
+  "substitutions": {
+    "_ENVIRONMENT": "dev",
+    "_SERVICE_NAME": "issuer-dev"
+  },
+  "disabled": false
+}

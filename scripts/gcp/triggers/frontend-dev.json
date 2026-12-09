@@ -1,0 +1,24 @@
+{
+  "description": "Elix V3 frontend dev (test, build, deploy)",
+  "github": {
+    "name": "Ansible",
+    "owner": "hcchien",
+    "push": {
+      "branch": "^main$"
+    }
+  },
+  "name": "frontend-dev",
+  "serviceAccount": "projects/elix-498805/serviceAccounts/943588706060-compute@developer.gserviceaccount.com",
+  "filename": "ansible_distribution_frontend/cloudbuild.yaml",
+  "includedFiles": [
+    "ansible_distribution_frontend/**",
+    "scripts/gcp/**",
+    "contracts/identity-resolution/**",
+    "scripts/verify_identity_resolution_contract.mjs"
+  ],
+  "substitutions": {
+    "_ENVIRONMENT": "dev",
+    "_SERVICE_NAME": "ansible-web"
+  },
+  "disabled": false
+}

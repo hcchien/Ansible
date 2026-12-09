@@ -53,6 +53,11 @@ defmodule AnsibleRelay.Push.WakeScheduler do
     GenServer.cast(__MODULE__, {:op_accepted, op})
   end
 
+  @doc "Notifies readers after direct V3 content commits; no Op lookup or sync event is produced."
+  def publication_accepted(content, action) do
+    GenServer.cast(__MODULE__, {:publication_accepted, content, action})
+  end
+
   @doc "Cast a stored mailbox message. The recipient's opted-in devices get a wake."
   def mailbox_delivered(sender_did, recipient_did) do
     GenServer.cast(__MODULE__, {:mailbox_delivered, sender_did, recipient_did})
@@ -119,6 +124,27 @@ defmodule AnsibleRelay.Push.WakeScheduler do
     safely(fn -> handle_op(op) end)
     {:noreply, state}
   end
+
+  def handle_cast({:publication_accepted, content, "insert"}, state) do
+    safely(fn ->
+      alias AnsibleRelay.HostedContentStore
+
+      if content.entity_type in ["post", "comment"] do
+        schedule_mention_wakes(content.payload, content.author_did)
+
+        content
+        |> HostedContentStore.reply_recipients()
+        |> Enum.each(&schedule_wakes(&1, "reply"))
+      end
+
+      if content.entity_type == "follow" and content.entity_id != content.author_did,
+        do: schedule_wakes(content.entity_id, "follow")
+    end)
+
+    {:noreply, state}
+  end
+
+  def handle_cast({:publication_accepted, _content, _action}, state), do: {:noreply, state}
 
   def handle_cast({:mailbox_delivered, sender_did, recipient_did}, state) do
     safely(fn ->

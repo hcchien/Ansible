@@ -9,6 +9,29 @@ defmodule AnsibleRelay.VerificationClient do
   phone numbers, passport data, or `nullifier_hash`).
   """
 
+  def oauth_start(provider, account_id, redirect_uri, opts \\ []) do
+    post(
+      "/api/v3/verify/oauth/start",
+      %{provider: provider, account_id: account_id, redirect_uri: redirect_uri},
+      opts
+    )
+  end
+
+  def oauth_complete(provider, account_id, code, state, redirect_uri, allow_transfer, opts \\ []) do
+    post(
+      "/api/v3/verify/oauth/complete",
+      %{
+        provider: provider,
+        account_id: account_id,
+        code: code,
+        state: state,
+        redirect_uri: redirect_uri,
+        allow_transfer: allow_transfer
+      },
+      opts
+    )
+  end
+
   def sms_start(account_id, phone, opts \\ []) do
     post("/api/v3/verify/sms/start", %{account_id: account_id, phone: phone}, opts)
   end
@@ -24,6 +47,10 @@ defmodule AnsibleRelay.VerificationClient do
       },
       opts
     )
+  end
+
+  def passport_challenge(account_id, opts \\ []) do
+    post("/api/v3/verify/passport/challenge", %{account_id: account_id}, opts)
   end
 
   def passport_complete(account_id, proof_envelope, allow_transfer, opts \\ []) do

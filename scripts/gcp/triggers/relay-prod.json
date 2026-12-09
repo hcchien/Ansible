@@ -1,0 +1,24 @@
+{
+  "github": {
+    "name": "Ansible",
+    "owner": "hcchien",
+    "push": {
+      "branch": "^prod$"
+    }
+  },
+  "name": "relay-prod",
+  "serviceAccount": "projects/elix-498805/serviceAccounts/943588706060-compute@developer.gserviceaccount.com",
+  "filename": "ansible_relay/phoenix/cloudbuild.yaml",
+  "includedFiles": [
+    "ansible_relay/phoenix/**",
+    "scripts/gcp/**",
+    "contracts/identity-resolution/**",
+    "scripts/verify_identity_resolution_contract.mjs"
+  ],
+  "substitutions": {
+    "_ENVIRONMENT": "prod",
+    "_SERVICE_NAME": "ansible-relay-prod"
+  },
+  "disabled": false,
+  "description": "Elix V3 core prod (test, build, deploy)"
+}

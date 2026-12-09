@@ -37,6 +37,7 @@ config :ansible_relay, :snapshot_retention_days, :infinity
 config :ansible_relay, :allow_dev_identity_signatures, false
 config :ansible_relay, :allow_dev_publication_signatures, false
 config :ansible_relay, :allow_dev_zkp_proofs, false
+config :ansible_relay, :allow_unverified_hosted_auth, false
 config :ansible_relay, :activity_pub_delivery_enabled, false
 config :ansible_relay, :activity_pub_blocked_domains, []
 config :ansible_relay, :activity_pub_public_key_pem, nil

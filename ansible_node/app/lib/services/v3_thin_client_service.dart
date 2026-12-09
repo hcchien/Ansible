@@ -6,8 +6,10 @@ import 'package:flutter/foundation.dart';
 import 'app_view_timeline_client.dart';
 import 'client_integrity_service.dart';
 import 'forum_host_client.dart';
+import 'sync_capability_service.dart';
 import 'v3_relay_client.dart';
 import 'v3_session_store.dart';
+import 'v3_silent_wallet_store.dart';
 import 'v3_verification_client.dart';
 
 /// Stateless Thin-Client orchestrator for Ansible / Elix V3 Phase 1.
@@ -18,7 +20,7 @@ import 'v3_verification_client.dart';
 ///     business storage or Delta Sync.
 ///   * **Write & Auth Plane:** Authenticates via P0 `ClientIntegrityService`
 ///     (App Attest / Play Integrity) + Keychain/Keystore session token, and
-///     submits plain JSON ops to Relay (`POST /api/v3/ops`) where Relay signs
+///     submits current content to Core (`POST /api/v3/content`) where Core signs
 ///     canonical `did:elix` ops (`hosted_custody`) — ZERO Rust FFI signing.
 ///   * **No VC Wallet:** Reads account `trust_tier` (`0` / `1` / `2`) directly
 ///     from `/api/v3/auth/me`.
@@ -30,12 +32,16 @@ class V3ThinClientService extends ChangeNotifier {
     required this.sessionStore,
     ForumHostClient? forumHostClient,
     V3VerificationClient? verificationClient,
+    WebAuthnPlatform? webAuthnPlatform,
+    V3SilentWalletStore? silentWalletStore,
     String? clientTypeOverride,
   }) : _forumHostClient =
            forumHostClient ?? ForumHostClient(baseUrl: relayClient.baseUrl),
        verificationClient =
            verificationClient ??
            V3VerificationClient(baseUrl: relayClient.baseUrl),
+       _webAuthnPlatform = webAuthnPlatform ?? NativeWebAuthnPlatform(),
+       silentWalletStore = silentWalletStore ?? V3SilentWalletStore(),
        _clientTypeOverride = clientTypeOverride;
 
   final V3RelayClient relayClient;
@@ -44,6 +50,8 @@ class V3ThinClientService extends ChangeNotifier {
   final V3SessionStore sessionStore;
   final ForumHostClient _forumHostClient;
   final V3VerificationClient verificationClient;
+  final WebAuthnPlatform _webAuthnPlatform;
+  final V3SilentWalletStore silentWalletStore;
   final String? _clientTypeOverride;
 
   V3SessionState? _session;
@@ -51,7 +59,8 @@ class V3ThinClientService extends ChangeNotifier {
   V3SessionState? get session => _session;
   V3AccountState? get account => _session?.account;
   bool get isAuthenticated => _session != null && !_session!.isExpired;
-  V3TrustTier get trustTier => _session?.account.trustTier ?? V3TrustTier.lv0Guest;
+  V3TrustTier get trustTier =>
+      _session?.account.trustTier ?? V3TrustTier.lv0Guest;
 
   String get _clientType {
     if (_clientTypeOverride != null) return _clientTypeOverride;
@@ -152,6 +161,66 @@ class V3ThinClientService extends ChangeNotifier {
     return loggedIn;
   }
 
+  /// Registers a new V3 account using OS Passkey (FaceID / TouchID / Hybrid QR).
+  Future<V3SessionState> registerWithPasskey({
+    required String handle,
+    String label = 'Mobile Passkey',
+  }) async {
+    final options = await relayClient.passkeyRegisterOptions(handle: handle);
+    final challengeId = options['challenge_id'] as String? ?? '';
+    final publicKey = Map<String, dynamic>.from(
+      options['publicKey'] as Map? ?? const {},
+    );
+    final credential = await _webAuthnPlatform.register(publicKey);
+    final proof = await integrityService.obtainProof(
+      action: 'auth_register',
+      fetchChallenge: (platform, action) => relayClient.issueIntegrityChallenge(
+        platform: platform,
+        action: action,
+      ),
+    );
+
+    final created = await relayClient.passkeyRegisterVerify(
+      challengeId: challengeId,
+      credential: credential,
+      clientType: _clientType,
+      integrity: proof,
+      label: label,
+    );
+    _session = created;
+    await sessionStore.save(created);
+    notifyListeners();
+    return created;
+  }
+
+  /// Signs in using OS Passkey (FaceID / TouchID / discoverable Hybrid QR).
+  Future<V3SessionState> loginWithPasskey({String? handle}) async {
+    final options = await relayClient.passkeyLoginOptions(handle: handle);
+    final challengeId = options['challenge_id'] as String? ?? '';
+    final publicKey = Map<String, dynamic>.from(
+      options['publicKey'] as Map? ?? const {},
+    );
+    final credential = await _webAuthnPlatform.authenticate(publicKey);
+    final proof = await integrityService.obtainProof(
+      action: 'auth_login',
+      fetchChallenge: (platform, action) => relayClient.issueIntegrityChallenge(
+        platform: platform,
+        action: action,
+      ),
+    );
+
+    final loggedIn = await relayClient.passkeyLoginVerify(
+      challengeId: challengeId,
+      credential: credential,
+      clientType: _clientType,
+      integrity: proof,
+    );
+    _session = loggedIn;
+    await sessionStore.save(loggedIn);
+    notifyListeners();
+    return loggedIn;
+  }
+
   Future<void> logout() async {
     final current = _session;
     if (current != null) {
@@ -161,6 +230,7 @@ class V3ThinClientService extends ChangeNotifier {
     }
     _session = null;
     await sessionStore.clear();
+    await silentWalletStore.clear();
     notifyListeners();
   }
 
@@ -207,18 +277,18 @@ class V3ThinClientService extends ChangeNotifier {
 
   // --- Write Plane (Relay V3 Server-Signed JSON API) ---
 
-  Future<V3OpReceipt> createThread({
+  Future<V3ContentReceipt> createThread({
     required String boardId,
     required String title,
     required String content,
     String? threadId,
   }) {
     final token = _requireSessionToken();
-    return relayClient.submitOp(
+    return relayClient.writeContent(
       sessionToken: token,
       entityType: 'thread',
       entityId: threadId,
-      opType: 'insert',
+      action: 'insert',
       payload: {
         'boardId': boardId,
         'title': title,
@@ -228,18 +298,18 @@ class V3ThinClientService extends ChangeNotifier {
     );
   }
 
-  Future<V3OpReceipt> createReply({
+  Future<V3ContentReceipt> createReply({
     required String boardId,
     required String threadId,
     required String content,
     String? postId,
   }) {
     final token = _requireSessionToken();
-    return relayClient.submitOp(
+    return relayClient.writeContent(
       sessionToken: token,
       entityType: 'post',
       entityId: postId,
-      opType: 'insert',
+      action: 'insert',
       payload: {
         'boardId': boardId,
         'threadId': threadId,
@@ -274,7 +344,49 @@ class V3ThinClientService extends ChangeNotifier {
     );
   }
 
-  // --- Phase 2: Progressive Trust Verification & Cross-Device Draft Handoff ---
+  // --- Phase 2 / V3.1: Progressive Trust Verification & Silent Wallet ---
+
+  Future<V3OAuthStartResult> startOAuthVerification({
+    required String provider,
+    required String redirectUri,
+  }) async {
+    final token = _requireSessionToken();
+    final proof = await integrityService.obtainProof(
+      action: 'bind_oauth',
+      fetchChallenge: (platform, action) => relayClient.issueIntegrityChallenge(
+        platform: platform,
+        action: action,
+      ),
+    );
+    return verificationClient.startOAuthVerification(
+      sessionToken: token,
+      provider: provider,
+      redirectUri: redirectUri,
+      integrity: proof,
+    );
+  }
+
+  Future<V3VerificationResult> completeOAuthVerification({
+    required String provider,
+    required String code,
+    required String state,
+    String? redirectUri,
+    bool allowTransfer = false,
+    String? handoffId,
+  }) async {
+    final token = _requireSessionToken();
+    final res = await verificationClient.completeOAuthVerification(
+      sessionToken: token,
+      provider: provider,
+      code: code,
+      state: state,
+      redirectUri: redirectUri,
+      allowTransfer: allowTransfer,
+      handoffId: handoffId,
+    );
+    await _updateCachedAccount(res.account);
+    return res;
+  }
 
   Future<V3SmsStartResult> startSmsVerification({required String phone}) async {
     final token = _requireSessionToken();
@@ -310,6 +422,11 @@ class V3ThinClientService extends ChangeNotifier {
     return res;
   }
 
+  Future<V3PassportChallenge> requestPassportChallenge() {
+    final token = _requireSessionToken();
+    return verificationClient.requestPassportChallenge(sessionToken: token);
+  }
+
   Future<V3VerificationResult> completePassportVerification({
     required Map<String, dynamic> proofEnvelope,
     bool allowTransfer = false,
@@ -330,9 +447,19 @@ class V3ThinClientService extends ChangeNotifier {
       allowTransfer: allowTransfer,
       handoffId: handoffId,
     );
+    // Silently store minimal-disclosure W3C VCs in the device's Silent Wallet
+    // for Credible Exit / external verifier portability without surfacing VC UX.
+    if (res.silentCredentials.isNotEmpty) {
+      await silentWalletStore.saveCredentials(res.silentCredentials);
+    }
     await _updateCachedAccount(res.account);
     return res;
   }
+
+  Future<List<Map<String, dynamic>>> loadSilentCredentials() =>
+      silentWalletStore.loadAll();
+
+  Future<String> exportSilentWalletJson() => silentWalletStore.exportJson();
 
   Future<V3DraftHandoff> createDraftHandoff({
     required String boardId,

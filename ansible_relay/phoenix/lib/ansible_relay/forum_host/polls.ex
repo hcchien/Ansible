@@ -32,7 +32,7 @@ defmodule AnsibleRelay.ForumHost.Polls do
   end
 
   defp poll_for(board, poll_id) when is_binary(poll_id) and poll_id != "" do
-    with %{payload: payload} <- OpStore.create_op("thread", poll_id),
+    with %{payload: payload} <- poll_content(poll_id),
          {:ok, %{} = thread} <- decode_payload(payload),
          true <- belongs_to_board?(thread["boardId"] || thread["board_id"], board),
          %{} = poll <- thread["poll"],
@@ -44,6 +44,14 @@ defmodule AnsibleRelay.ForumHost.Polls do
   end
 
   defp poll_for(_, _), do: {:error, :poll_not_found}
+
+  defp poll_content(id) do
+    case AnsibleRelay.HostedContentStore.get("thread", id) do
+      nil -> OpStore.create_op("thread", id)
+      %{deleted: true} -> nil
+      row -> row
+    end
+  end
 
   # Thread ops preserve the App's local composite board ID
   # (`<forum-host-node-id>_<canonical-board-id>`). Resolve it through the same
@@ -58,6 +66,8 @@ defmodule AnsibleRelay.ForumHost.Polls do
   end
 
   defp belongs_to_board?(_, _), do: false
+
+  defp decode_payload(payload) when is_map(payload), do: {:ok, payload}
 
   defp decode_payload(payload) do
     case Base.decode64(payload) do

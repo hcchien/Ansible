@@ -12,9 +12,11 @@ import {
   fetchV3Explore,
   fetchV3Thread,
   loginV3HostedAccount,
+  loginV3Passkey,
   logoutV3Session,
   meetsV3BoardTier,
   registerV3HostedAccount,
+  registerV3Passkey,
   submitV3HostedOp,
 } from '../src/api.mjs';
 
@@ -89,9 +91,9 @@ function makeMockFetch(responder) {
     if (url.endsWith('/api/v3/auth/me')) {
       return { status: 200, json: { account: { did: 'did:elix:zabc', trust_tier: 1 } } };
     }
-    if (url.endsWith('/api/v3/ops')) {
+    if (url.endsWith('/api/v3/content')) {
       assert.equal(body.entity_type, 'thread');
-      return { status: 202, json: { accepted: true, op_id: 'op_1', log_id: 42 } };
+      return { status: 201, json: { accepted: true, publication_id: 'pub_1', sequence: 42 } };
     }
     if (url.endsWith('/api/v3/boards')) {
       assert.equal(body.min_post_tier, 1);
@@ -209,4 +211,112 @@ function makeMockFetch(responder) {
   assert.equal(audit.actions[0].action, 'lock_thread');
 }
 
-console.log('ok - V3 hosted auth, Turnstile integrity, and server-signed ops web client');
+{
+  const { fetchImpl } = makeMockFetch(({ url, body }) => {
+    if (url.endsWith('/api/v3/auth/passkey/register/options')) {
+      assert.equal(body.handle, 'pk_alice');
+      return {
+        status: 200,
+        json: {
+          challenge_id: 'v3pk_reg_1',
+          publicKey: {
+            challenge: 'YWJjZGVmZ2hpamtsbW5vcA',
+            rp: { id: 'elix.cool', name: 'Elix' },
+            user: { id: 'dXNlcl8x', name: 'pk_alice', displayName: 'pk_alice' },
+            pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+            authenticatorSelection: { residentKey: 'preferred', userVerification: 'preferred' },
+          },
+        },
+      };
+    }
+    if (url.endsWith('/api/v3/auth/passkey/register/verify')) {
+      assert.equal(body.challenge_id, 'v3pk_reg_1');
+      assert.equal(body.client_type, 'web');
+      assert.deepEqual(body.credential.response.transports, ['hybrid', 'internal']);
+      return {
+        status: 201,
+        json: {
+          account: { did: 'did:elix:zpk1', handle: 'pk_alice', custody_class: 'hosted_custody', trust_tier: 0 },
+          session: { session_id: 'sess-pk-1' },
+        },
+      };
+    }
+    if (url.endsWith('/api/v3/auth/passkey/login/options')) {
+      assert.deepEqual(body, {});
+      return {
+        status: 200,
+        json: {
+          challenge_id: 'v3pk_login_1',
+          publicKey: {
+            challenge: 'bG9naW5fY2hhbGxlbmdl',
+            rpId: 'elix.cool',
+            allowCredentials: [],
+          },
+        },
+      };
+    }
+    if (url.endsWith('/api/v3/auth/passkey/login/verify')) {
+      assert.equal(body.challenge_id, 'v3pk_login_1');
+      assert.ok(body.credential.response.signature);
+      return {
+        status: 200,
+        json: {
+          account: { did: 'did:elix:zpk1', handle: 'pk_alice', custody_class: 'hosted_custody', trust_tier: 0 },
+          session: { session_id: 'sess-pk-2' },
+        },
+      };
+    }
+    return { status: 404, json: { error: 'not_found' } };
+  });
+
+  const mockCredentials = {
+    async create({ publicKey }) {
+      assert.ok(publicKey.challenge instanceof Uint8Array);
+      assert.ok(publicKey.user.id instanceof Uint8Array);
+      assert.equal('authenticatorAttachment' in publicKey.authenticatorSelection, false);
+      return {
+        id: 'Y3JlZF8x',
+        rawId: new Uint8Array([1, 2, 3, 4]).buffer,
+        type: 'public-key',
+        response: {
+          attestationObject: new Uint8Array([5, 6]).buffer,
+          clientDataJSON: new Uint8Array([7, 8]).buffer,
+          getTransports: () => ['hybrid', 'internal'],
+        },
+      };
+    },
+    async get({ publicKey }) {
+      assert.ok(publicKey.challenge instanceof Uint8Array);
+      assert.deepEqual(publicKey.allowCredentials, []);
+      return {
+        id: 'Y3JlZF8x',
+        rawId: new Uint8Array([1, 2, 3, 4]).buffer,
+        type: 'public-key',
+        response: {
+          authenticatorData: new Uint8Array([9, 10]).buffer,
+          clientDataJSON: new Uint8Array([11, 12]).buffer,
+          signature: new Uint8Array([13, 14]).buffer,
+        },
+      };
+    },
+  };
+
+  const reg = await registerV3Passkey({
+    relayBaseUrl: 'https://relay.elix.cool',
+    handle: 'pk_alice',
+    turnstileToken: 'turnstile-tok',
+    fetchImpl,
+    credentialsApi: mockCredentials,
+  });
+  assert.equal(reg.account.did, 'did:elix:zpk1');
+
+  const login = await loginV3Passkey({
+    relayBaseUrl: 'https://relay.elix.cool',
+    turnstileToken: 'turnstile-tok',
+    fetchImpl,
+    credentialsApi: mockCredentials,
+  });
+  assert.equal(login.account.handle, 'pk_alice');
+}
+
+console.log('ok - V3 hosted auth, Passkey (FaceID/Hybrid QR), Turnstile integrity, and server-signed ops web client');

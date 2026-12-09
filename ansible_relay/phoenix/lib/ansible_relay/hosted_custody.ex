@@ -21,6 +21,7 @@ defmodule AnsibleRelay.HostedCustody do
     DidAccountCache,
     DidElix,
     IdentityCache,
+    HostedQualifications,
     Repo,
     ReputationTier
   }
@@ -74,6 +75,7 @@ defmodule AnsibleRelay.HostedCustody do
 
       case %HostedAccount{} |> HostedAccount.changeset(account_attrs) |> Repo.insert() do
         {:ok, %HostedAccount{} = account} ->
+          account = HostedQualifications.effective(account)
           anchor_hosted_identity(account)
           {:ok, account}
 
@@ -100,6 +102,7 @@ defmodule AnsibleRelay.HostedCustody do
              auth_subject_hash: subject_hash
            ) do
         %HostedAccount{} = account ->
+          account = HostedQualifications.effective(account)
           anchor_hosted_identity(account)
           {:ok, account}
 
@@ -154,6 +157,7 @@ defmodule AnsibleRelay.HostedCustody do
 
     case Repo.one(query) do
       {session, account} ->
+        account = HostedQualifications.effective(account)
         anchor_hosted_identity(account)
         {:ok, %{session: session, account: account, session_id: short_session_id(token_hash)}}
 
@@ -183,24 +187,22 @@ defmodule AnsibleRelay.HostedCustody do
   def revoke_session(_), do: {:error, :not_found}
 
   @doc """
-  Updates the `trust_tier` (`0`/`1`/`2`) for a hosted account and synchronizes
-  its `DidAccountCache` reputation tier immediately.
+  Trusted internal compatibility setter for explicit full qualification replacement.
+  Verification callbacks use source-specific grants instead. Login never calls
+  this function and never changes qualification lifetime.
   """
-  def set_trust_tier(did, tier) when is_binary(did) and tier in [0, 1, 2] do
-    case Repo.get_by(HostedAccount, did: did) do
-      nil ->
-        {:error, :not_found}
+  def set_trust_tier(did, tier, opts \\ []) when is_binary(did) and tier in [0, 1, 2] do
+    if tier == 0 do
+      HostedQualifications.clear(did)
+    else
+      attrs = if tier == 2, do: Keyword.get(opts, :verified_attributes, []), else: []
 
-      %HostedAccount{} = account ->
-        case account |> HostedAccount.changeset(%{trust_tier: tier}) |> Repo.update() do
-          {:ok, updated} ->
-            anchor_hosted_identity(updated)
-            AnsibleRelay.ReadModel.Projector.sync_author_tier(did, tier)
-            {:ok, updated}
-
-          error ->
-            error
-        end
+      HostedQualifications.grant(
+        did,
+        "legacy",
+        tier,
+        Keyword.put(opts, :verified_attributes, attrs)
+      )
     end
   end
 
@@ -212,6 +214,17 @@ defmodule AnsibleRelay.HostedCustody do
   or private key absent).
   """
   def sign_op(%HostedAccount{} = account, op_params) when is_map(op_params) do
+    sign_message(account, canonical_op_signing_payload(op_params))
+  end
+
+  @doc "Signs the domain-separated current publication document, without constructing an Op."
+  def sign_publication(%HostedAccount{} = account, %{"type" => "elix.publication.v1"} = document) do
+    sign_message(account, canonical_publication(document))
+  end
+
+  def canonical_publication(document), do: canonical_json(document)
+
+  defp sign_message(account, message) do
     cond do
       account.custody_class != "hosted_custody" or not is_nil(account.exported_at) ->
         {:error, :self_custody_required}
@@ -221,8 +234,8 @@ defmodule AnsibleRelay.HostedCustody do
 
       true ->
         with {:ok, master_key} <- fetch_master_key(),
-             {:ok, priv_key} <- decrypt_private_key(account.encrypted_private_key, account.did, master_key) do
-          message = canonical_op_signing_payload(op_params)
+             {:ok, priv_key} <-
+               decrypt_private_key(account.encrypted_private_key, account.did, master_key) do
           sig_bytes = :crypto.sign(:eddsa, :none, message, [priv_key, :ed25519])
           {:ok, Base.encode16(sig_bytes, case: :lower)}
         end
@@ -242,14 +255,30 @@ defmodule AnsibleRelay.HostedCustody do
     |> canonical_json()
   end
 
+  @doc "Validates a handle and ensures it is available and not reserved by a self-custody identity."
+  def validate_available_handle(handle) do
+    with {:ok, normalized} <- normalize_handle(handle),
+         :ok <- ensure_handle_not_self_custody(normalized) do
+      {:ok, normalized}
+    end
+  end
+
+  @doc "Normalizes a handle string without checking DB availability."
+  def normalize_handle_value(handle), do: normalize_handle(handle)
+
   @doc "Public account summary returned to Thin Clients (never contains secrets)."
   def public_account_view(%HostedAccount{} = account) do
+    account = HostedQualifications.refresh(account)
+
     %{
       id: account.id,
       did: account.did,
       handle: account.handle,
       custody_class: account.custody_class,
       trust_tier: account.trust_tier,
+      verified_attributes: account.verified_attributes || [],
+      qualification_failures:
+        HostedQualifications.failure_details(account).qualification_failures,
       reputation_tier: ReputationTier.from_trust_tier(account.trust_tier),
       public_key_hex: account.public_key_hex,
       signing_algorithm: "ed25519",
@@ -263,7 +292,14 @@ defmodule AnsibleRelay.HostedCustody do
   # PostingGate, and AppView Ed25519 re-verification work seamlessly.
   defp anchor_hosted_identity(%HostedAccount{} = account) do
     rep_tier = ReputationTier.from_trust_tier(account.trust_tier)
-    IdentityCache.put(account.did, account.public_key_hex, "hosted:" <> account.did, nil, "ed25519")
+
+    IdentityCache.put(
+      account.did,
+      account.public_key_hex,
+      "hosted:" <> account.did,
+      nil,
+      "ed25519"
+    )
 
     DidAccountCache.put(account.did, account.public_key_hex, account.handle,
       reputation_tier: rep_tier,
@@ -321,8 +357,22 @@ defmodule AnsibleRelay.HostedCustody do
 
   defp normalize_auth_subject(_), do: {:error, :invalid_auth_subject}
 
+  @allowed_verified_attributes ~w(twn_citizen age_18_plus)
+
+  def normalize_verified_attributes(attrs) when is_list(attrs) do
+    attrs
+    |> Enum.map(&to_string/1)
+    |> Enum.map(&String.trim/1)
+    |> Enum.filter(&(&1 in @allowed_verified_attributes))
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
+
+  def normalize_verified_attributes(_), do: []
+
   defp hash_auth_subject(auth_method, subject) do
     secret = auth_subject_hmac_secret()
+
     :crypto.mac(:hmac, :sha256, secret, "elix:hosted_auth:v1:" <> auth_method <> ":" <> subject)
     |> Base.encode16(case: :lower)
   end
@@ -338,13 +388,22 @@ defmodule AnsibleRelay.HostedCustody do
     aad = "elix:hosted_custody:v1:" <> did
 
     {ciphertext, tag} =
-      :crypto.crypto_one_time_aead(:aes_256_gcm, master_key, iv, priv_key, aad, @aes_tag_bytes, true)
+      :crypto.crypto_one_time_aead(
+        :aes_256_gcm,
+        master_key,
+        iv,
+        priv_key,
+        aad,
+        @aes_tag_bytes,
+        true
+      )
 
     <<1, iv::binary-size(@aes_iv_bytes), tag::binary-size(@aes_tag_bytes), ciphertext::binary>>
   end
 
   defp decrypt_private_key(
-         <<1, iv::binary-size(@aes_iv_bytes), tag::binary-size(@aes_tag_bytes), ciphertext::binary>>,
+         <<1, iv::binary-size(@aes_iv_bytes), tag::binary-size(@aes_tag_bytes),
+           ciphertext::binary>>,
          did,
          master_key
        ) do

@@ -43,40 +43,43 @@ class _FakeIntegrityAdapter implements ClientIntegrityPlatformAdapter {
 }
 
 void main() {
-  test('V3SessionStore persists lightweight session and drops expired sessions', () async {
-    final store = V3SessionStore(storage: InMemoryV3Store());
-    expect(await store.load(), isNull);
+  test(
+    'V3SessionStore persists lightweight session and drops expired sessions',
+    () async {
+      final store = V3SessionStore(storage: InMemoryV3Store());
+      expect(await store.load(), isNull);
 
-    final active = V3SessionState(
-      sessionId: 'sess-1',
-      sessionToken: 'elix_v3_token',
-      account: const V3AccountState(
-        did: 'did:elix:ztest001',
-        handle: 'alice',
-        custodyClass: 'hosted_custody',
-        trustTier: V3TrustTier.lv1SmsHuman,
-        reputationTier: 'sms_verified',
-      ),
-      integrityPlatform: 'ios_app_attest',
-      expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
-    );
+      final active = V3SessionState(
+        sessionId: 'sess-1',
+        sessionToken: 'elix_v3_token',
+        account: const V3AccountState(
+          did: 'did:elix:ztest001',
+          handle: 'alice',
+          custodyClass: 'hosted_custody',
+          trustTier: V3TrustTier.lv1SmsHuman,
+          reputationTier: 'sms_verified',
+        ),
+        integrityPlatform: 'ios_app_attest',
+        expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
+      );
 
-    await store.save(active);
-    final loaded = await store.load();
-    expect(loaded, isNotNull);
-    expect(loaded!.account.did, 'did:elix:ztest001');
-    expect(loaded.account.custodyClass, 'hosted_custody');
-    expect(loaded.account.trustTier, V3TrustTier.lv1SmsHuman);
+      await store.save(active);
+      final loaded = await store.load();
+      expect(loaded, isNotNull);
+      expect(loaded!.account.did, 'did:elix:ztest001');
+      expect(loaded.account.custodyClass, 'hosted_custody');
+      expect(loaded.account.trustTier, V3TrustTier.lv1SmsHuman);
 
-    final expired = V3SessionState(
-      sessionId: 'sess-old',
-      sessionToken: 'elix_v3_expired',
-      account: active.account,
-      expiresAt: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
-    );
-    await store.save(expired);
-    expect(await store.load(), isNull);
-  });
+      final expired = V3SessionState(
+        sessionId: 'sess-old',
+        sessionToken: 'elix_v3_expired',
+        account: active.account,
+        expiresAt: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+      );
+      await store.save(expired);
+      expect(await store.load(), isNull);
+    },
+  );
 
   test('ClientIntegrityService throws reason-coded fallback when hardware unsupported', () async {
     final service = ClientIntegrityService(
@@ -98,13 +101,21 @@ void main() {
       ),
       throwsA(
         isA<ClientIntegrityException>()
-            .having((e) => e.reasonCode, 'reasonCode', 'client_integrity_unsupported')
-            .having((e) => e.fallbackHint, 'fallbackHint', 'web_turnstile_available'),
+            .having(
+              (e) => e.reasonCode,
+              'reasonCode',
+              'client_integrity_unsupported',
+            )
+            .having(
+              (e) => e.fallbackHint,
+              'fallbackHint',
+              'web_turnstile_available',
+            ),
       ),
     );
   });
 
-  test('V3ThinClientService authenticates via P0 gate, reads AppView, and writes Relay JSON ops', () async {
+  test('V3ThinClientService authenticates via P0 gate, reads AppView, and writes direct signed content', () async {
     var serverTrustTier = 0;
 
     final mockHttp = MockClient((request) async {
@@ -158,14 +169,16 @@ void main() {
               'handle': 'alice',
               'custody_class': 'hosted_custody',
               'trust_tier': serverTrustTier,
-              'reputation_tier': serverTrustTier == 1 ? 'sms_verified' : 'basic',
+              'reputation_tier': serverTrustTier == 1
+                  ? 'sms_verified'
+                  : 'basic',
             },
           }),
           200,
         );
       }
 
-      if (path == '/api/v3/ops') {
+      if (path == '/api/v3/content') {
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         expect(request.headers['authorization'], 'Bearer elix_v3_bearer_123');
         expect(body.containsKey('signature'), isFalse); // Server-signed!
@@ -182,8 +195,8 @@ void main() {
         return http.Response(
           jsonEncode({
             'accepted': true,
-            'op_id': 'op_v3_1',
-            'log_id': 77,
+            'publication_id': 'pub_v3_1',
+            'sequence': 77,
             'author_did': 'did:elix:zhosted001',
             'entity_type': body['entity_type'],
             'entity_id': 'thr_1',
@@ -251,7 +264,9 @@ void main() {
       relayClient: relayClient,
       appViewClient: appViewClient,
       forumHostClient: forumHostClient,
-      integrityService: ClientIntegrityService(adapter: _FakeIntegrityAdapter()),
+      integrityService: ClientIntegrityService(
+        adapter: _FakeIntegrityAdapter(),
+      ),
       sessionStore: V3SessionStore(storage: InMemoryV3Store()),
       clientTypeOverride: 'ios',
     );
@@ -298,7 +313,11 @@ void main() {
       ),
       throwsA(
         isA<V3RelayException>()
-            .having((e) => e.isPostingTierBlocked, 'isPostingTierBlocked', isTrue)
+            .having(
+              (e) => e.isPostingTierBlocked,
+              'isPostingTierBlocked',
+              isTrue,
+            )
             .having((e) => e.requiredTrustTier, 'requiredTrustTier', 1),
       ),
     );
@@ -314,158 +333,197 @@ void main() {
       content: 'Now accepted!',
     );
     expect(receipt.accepted, isTrue);
-    expect(receipt.logId, 77);
+    expect(receipt.sequence, 77);
     expect(receipt.custodyClass, 'hosted_custody');
   });
 
-  testWidgets('V3ThinClientApp renders zero-login feed with transparent sort and human filter', (tester) async {
-    final mockHttp = MockClient((request) async {
-      if (request.url.path == '/api/v1/explore') {
-        return http.Response(
-          jsonEncode({
-            'items': [
-              {
-                'author_did': 'did:elix:zguest',
-                'entity_type': 'thread',
-                'entity_id': 't2',
-                'created_at': '2026-12-09T03:05:00Z',
-                'payload': {'title': 'Guest thread', 'content': 'Guest post'},
-                'reputation_tier': 'basic',
-              },
-              {
-                'author_did': 'did:elix:zhuman',
-                'entity_type': 'thread',
-                'entity_id': 't1',
-                'created_at': '2026-12-09T03:00:00Z',
-                'payload': {'title': 'Human thread', 'content': 'Verified human post'},
-                'reputation_tier': 'verified_human',
-              },
-            ],
-            'has_more': false,
-          }),
-          200,
-        );
-      }
-      if (request.url.path == '/api/v1/forum-host/boards') {
-        return http.Response(jsonEncode({'boards': []}), 200);
-      }
-      return http.Response('{}', 200);
-    });
+  testWidgets(
+    'V3ThinClientApp renders zero-login feed with transparent sort and human filter',
+    (tester) async {
+      final mockHttp = MockClient((request) async {
+        if (request.url.path == '/api/v1/explore') {
+          return http.Response(
+            jsonEncode({
+              'items': [
+                {
+                  'author_did': 'did:elix:zguest',
+                  'entity_type': 'thread',
+                  'entity_id': 't2',
+                  'created_at': '2026-12-09T03:05:00Z',
+                  'payload': {'title': 'Guest thread', 'content': 'Guest post'},
+                  'reputation_tier': 'basic',
+                },
+                {
+                  'author_did': 'did:elix:zhuman',
+                  'entity_type': 'thread',
+                  'entity_id': 't1',
+                  'created_at': '2026-12-09T03:00:00Z',
+                  'payload': {
+                    'title': 'Human thread',
+                    'content': 'Verified human post',
+                  },
+                  'reputation_tier': 'verified_human',
+                },
+              ],
+              'has_more': false,
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/v1/forum-host/boards') {
+          return http.Response(jsonEncode({'boards': []}), 200);
+        }
+        return http.Response('{}', 200);
+      });
 
-    final service = V3ThinClientService(
-      relayClient: V3RelayClient(baseUrl: 'https://relay.elix.cool', client: mockHttp),
-      appViewClient: AppViewTimelineClient(baseUrl: 'https://appview.elix.cool', client: mockHttp),
-      forumHostClient: ForumHostClient(baseUrl: 'https://relay.elix.cool', client: mockHttp),
-      integrityService: ClientIntegrityService(adapter: _FakeIntegrityAdapter()),
-      sessionStore: V3SessionStore(storage: InMemoryV3Store()),
-      clientTypeOverride: 'ios',
-    );
+      final service = V3ThinClientService(
+        relayClient: V3RelayClient(
+          baseUrl: 'https://relay.elix.cool',
+          client: mockHttp,
+        ),
+        appViewClient: AppViewTimelineClient(
+          baseUrl: 'https://appview.elix.cool',
+          client: mockHttp,
+        ),
+        forumHostClient: ForumHostClient(
+          baseUrl: 'https://relay.elix.cool',
+          client: mockHttp,
+        ),
+        integrityService: ClientIntegrityService(
+          adapter: _FakeIntegrityAdapter(),
+        ),
+        sessionStore: V3SessionStore(storage: InMemoryV3Store()),
+        clientTypeOverride: 'ios',
+      );
 
-    await tester.pumpWidget(V3ThinClientApp(service: service));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(V3ThinClientApp(service: service));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Guest post'), findsOneWidget);
-    expect(find.text('Verified human post'), findsOneWidget);
+      expect(find.text('Guest post'), findsOneWidget);
+      expect(find.text('Verified human post'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('v3_verified_humans_only_filter')));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('v3_verified_humans_only_filter')));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Guest post'), findsNothing);
-    expect(find.text('Verified human post'), findsOneWidget);
-  });
+      expect(find.text('Guest post'), findsNothing);
+      expect(find.text('Verified human post'), findsOneWidget);
+    },
+  );
 
-  testWidgets('SettingsHomeScreen in v3ThinClientMode hides Wallet, Sync, Inbox, and Fediverse rows', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    final db = AppDatabase(NativeDatabase.memory());
-    addTearDown(() => db.close());
+  testWidgets(
+    'SettingsHomeScreen in v3ThinClientMode hides Wallet, Sync, Inbox, and Fediverse rows',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(() => db.close());
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SettingsHomeScreen(
-          db: db,
-          did: 'did:elix:zhosted001',
-          v3ThinClientMode: true,
-          v3Account: const V3AccountState(
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SettingsHomeScreen(
+            db: db,
             did: 'did:elix:zhosted001',
-            handle: 'alice',
-            custodyClass: 'hosted_custody',
-            trustTier: V3TrustTier.lv1SmsHuman,
-            reputationTier: 'sms_verified',
+            v3ThinClientMode: true,
+            v3Account: const V3AccountState(
+              did: 'did:elix:zhosted001',
+              handle: 'alice',
+              custodyClass: 'hosted_custody',
+              trustTier: V3TrustTier.lv1SmsHuman,
+              reputationTier: 'sms_verified',
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('settings_v3_trust_tier_row')), findsOneWidget);
-    expect(find.byKey(const Key('settings_v3_custody_row')), findsOneWidget);
-    expect(find.text('HOSTED CUSTODY · V3 THIN CLIENT'), findsOneWidget);
-    expect(find.text('ELIX CORE API · SERVER-SIGNED'), findsOneWidget);
-    expect(find.text('LOCAL CUSTODY · PASSKEY SIGNED'), findsNothing);
-    expect(find.text('WALLET'), findsNothing);
-    expect(find.text('SYNC'), findsNothing);
-    expect(find.text('INBOX'), findsNothing);
-    expect(find.text('RECOVERY'), findsNothing);
-    await tester.scrollUntilVisible(
-      find.text('ELIX · V3 · THIN CLIENT'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('ELIX · V3 · THIN CLIENT'), findsOneWidget);
-    expect(find.text('ANSIBLE · v0.7.2 · LOCAL-FIRST'), findsNothing);
-  });
+      expect(
+        find.byKey(const Key('settings_v3_trust_tier_row')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('settings_v3_custody_row')), findsOneWidget);
+      expect(find.text('HOSTED CUSTODY · V3 THIN CLIENT'), findsOneWidget);
+      expect(find.text('ELIX CORE API · SERVER-SIGNED'), findsOneWidget);
+      expect(find.text('LOCAL CUSTODY · PASSKEY SIGNED'), findsNothing);
+      expect(find.text('WALLET'), findsNothing);
+      expect(find.text('SYNC'), findsNothing);
+      expect(find.text('INBOX'), findsNothing);
+      expect(find.text('RECOVERY'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text('ELIX · V3 · THIN CLIENT'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('ELIX · V3 · THIN CLIENT'), findsOneWidget);
+      expect(find.text('ANSIBLE · v0.7.2 · LOCAL-FIRST'), findsNothing);
+    },
+  );
 
-  testWidgets('V3ThinClientShell maps legacy NationalityCredential boards to Lv.2 human copy without VC jargon', (tester) async {
-    final mockHttp = MockClient((request) async {
-      if (request.url.path == '/api/v1/explore') {
-        return http.Response.bytes(
-          utf8.encode(jsonEncode({'items': [], 'next_cursor': null})),
-          200,
-          headers: const {'content-type': 'application/json; charset=utf-8'},
-        );
-      }
-      if (request.url.path == '/api/v1/forum-host/boards') {
-        return http.Response.bytes(
-          utf8.encode(jsonEncode({
-            'boards': [
-              {
-                'hosted_board_id': '2026',
-                'title': '2026九合一大選',
-                'description': '地方選舉公共討論',
-                'posting_policy': {'min_trust_tier': 'self_custody_did'},
-                'access_policy': {
-                  'post': {'requirement': 'member'},
-                  'requirements': {
-                    'member': {'credential_type': 'NationalityCredential'},
+  testWidgets(
+    'V3ThinClientShell maps legacy NationalityCredential boards to Lv.2 human copy without VC jargon',
+    (tester) async {
+      final mockHttp = MockClient((request) async {
+        if (request.url.path == '/api/v1/explore') {
+          return http.Response.bytes(
+            utf8.encode(jsonEncode({'items': [], 'next_cursor': null})),
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (request.url.path == '/api/v1/forum-host/boards') {
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'boards': [
+                  {
+                    'hosted_board_id': '2026',
+                    'title': '2026九合一大選',
+                    'description': '地方選舉公共討論',
+                    'posting_policy': {'min_trust_tier': 'self_custody_did'},
+                    'access_policy': {
+                      'post': {'requirement': 'member'},
+                      'requirements': {
+                        'member': {'credential_type': 'NationalityCredential'},
+                      },
+                    },
                   },
-                },
-              },
-            ],
-          })),
-          200,
-          headers: const {'content-type': 'application/json; charset=utf-8'},
-        );
-      }
-      return http.Response('{}', 200);
-    });
+                ],
+              }),
+            ),
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        return http.Response('{}', 200);
+      });
 
-    final service = V3ThinClientService(
-      relayClient: V3RelayClient(baseUrl: 'https://relay.elix.cool', client: mockHttp),
-      appViewClient: AppViewTimelineClient(baseUrl: 'https://relay.elix.cool', client: mockHttp),
-      forumHostClient: ForumHostClient(baseUrl: 'https://relay.elix.cool', client: mockHttp),
-      integrityService: ClientIntegrityService(adapter: _FakeIntegrityAdapter()),
-      sessionStore: V3SessionStore(storage: InMemoryV3Store()),
-      clientTypeOverride: 'ios',
-    );
+      final service = V3ThinClientService(
+        relayClient: V3RelayClient(
+          baseUrl: 'https://relay.elix.cool',
+          client: mockHttp,
+        ),
+        appViewClient: AppViewTimelineClient(
+          baseUrl: 'https://relay.elix.cool',
+          client: mockHttp,
+        ),
+        forumHostClient: ForumHostClient(
+          baseUrl: 'https://relay.elix.cool',
+          client: mockHttp,
+        ),
+        integrityService: ClientIntegrityService(
+          adapter: _FakeIntegrityAdapter(),
+        ),
+        sessionStore: V3SessionStore(storage: InMemoryV3Store()),
+        clientTypeOverride: 'ios',
+      );
 
-    await tester.pumpWidget(V3ThinClientApp(service: service));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(V3ThinClientApp(service: service));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.forum_outlined));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.forum_outlined));
+      await tester.pumpAndSettle();
 
-    expect(find.text('2026九合一大選'), findsOneWidget);
-    expect(find.byKey(const Key('v3_badge_lv2')), findsOneWidget);
-    expect(find.textContaining('NationalityCredential'), findsNothing);
-  });
+      expect(find.text('2026九合一大選'), findsOneWidget);
+      expect(find.byKey(const Key('v3_badge_lv2')), findsOneWidget);
+      expect(find.textContaining('NationalityCredential'), findsNothing);
+    },
+  );
 }

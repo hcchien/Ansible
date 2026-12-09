@@ -39,12 +39,76 @@ POSTGRES_USER="$USER" POSTGRES_PASSWORD=postgres MIX_ENV=test mix test
 | `PORT`, `POOL_SIZE`, `DATABASE_SSL` | HTTP port (`8080` in the image) / DB pool / TLS |
 | `REDIS_URL` | Optional shared cross-instance abuse limiter |
 | `LIBCLUSTER_HOSTS` | Optional Erlang clustering (GKE) |
+| `VERIFICATION_EVENTS_TOKEN` | Shared issuer-to-Core invalidation secret (at least 32 bytes). Required for V3 qualification revocation/suspension delivery. |
 
 Migrations on a release image (no `mix`): `bin/ansible_relay eval "AnsibleRelay.Release.migrate()"`.
 Full deploy: [`../../docs/deployment/cloud_run_deploy.md`](../../docs/deployment/cloud_run_deploy.md);
 scaling flags: [`../../docs/deployment/scaling_operations.md`](../../docs/deployment/scaling_operations.md).
 
+### V3 account qualification lifecycle
+
+Apply migration `20261209000006_add_hosted_verification_grants` before running
+this version. Qualifications are stored per verification source, with separate
+attribute validity. Ordinary email/Passkey login and session renewal preserve
+these records; each restricted V3 write derives current effective qualifications.
+Board creation requires a current `trust_tier = 2` qualification.
+
+Existing accounts are backfilled as a `legacy` grant, preserving their accepted
+tier and attributes without inventing an expiry. New verification results use
+issuer-supplied validity; absent validity means no automatic time-based expiry,
+not validity tied to the session. Legacy grants cannot distinguish sources, so
+an authenticated source invalidation also invalidates the legacy fallback.
+
+The issuer sends invalidations to `POST /api/v3/internal/verification/status`
+using the shared `VERIFICATION_EVENTS_TOKEN` Bearer token. This endpoint accepts
+only `revoked`/`suspended` for an account and source (optionally one attribute),
+never upgrades or reactivates qualifications, and accepts repeated invalidations.
+Configure `ELIX_CORE_API_URL` and the same token on the issuer. Without this
+configuration, issuer revocation returns `503` rather than reporting success.
+Operational revocations must use this delivery path; direct issuer database
+changes or unrelated VC-status endpoints do not synchronize Core qualifications.
+
+Authorization uses current grants; existing public feed tier badges are display
+projections, not authorization inputs, and are not proactively swept on expiry.
+
 ## Current API Surface
+
+### V3 direct content CRUD (2026-12-09)
+
+V3 content now lives in `hosted_contents`, one current row per content entity.
+Writes, signatures, ownership checks, qualification/board gates, and follow-edge
+updates commit transactionally. Neither `OpStore` nor the legacy Projector is
+called by direct writes, staged draft publication, or launch seeding.
+
+| API | Result |
+|---|---|
+| `POST /api/v3/content` | Create `{entity_type, entity_id?, payload}`; `201` after commit. |
+| `GET /api/v3/content/:entity_type/:entity_id` | Current public content and publication signature, or `404` for deleted/removed content. |
+| `PATCH /api/v3/content/:entity_type/:entity_id` | Merge `payload` into the existing content; author-only, new signature and incremented revision. |
+| `DELETE /api/v3/content/:entity_type/:entity_id` | Author-only signed tombstone; clears the body. |
+| `POST /api/v3/boards/:board_id/polls/:poll_id/votes` | Hosted-session voting on current thread content, with current board qualification checks. |
+
+PATCH/DELETE accept `expected_revision` (an integer revision or the last
+`publication_id`) and return `409 revision_conflict` when stale. A publication
+receipt returns `publication_id`, `sequence`, `revision`, `signed_document`,
+`signature`, `signature_format`, and key metadata. Ed25519 signs the recursively
+key-sorted compact UTF-8 JSON document with domain `type: elix.publication.v1`.
+Key metadata is resolved against the author's DID; the signature authenticates
+the current content, not a replayable history. Edits preserve creation order.
+
+`POST /api/v3/ops` is a compatibility adapter only. Its `op_id`/`log_id` response
+fields alias publication ID/creation sequence; it does not create an Op. Feed
+responses retain those aliases too. Web and Flutter writes use `/api/v3/content`.
+Existing V2 endpoints/storage remain separate; new V3 content is not emitted
+through V2 Delta/federation. Export and replay remain Later work.
+
+**Cutover:** pause old hosted writers, apply migration
+`20261209000007_create_hosted_contents`, then start the new Core and clients.
+The migration adopts the last accepted hosted content from existing Ops,
+preserving legacy signatures as `elix.op.v1`; old tables are retained. Do not
+run old Op-only writers concurrently with this one-time migration. Rolling
+back the migration drops the new current-content table and cannot reconstruct
+new V3 writes from Ops; back up the table before any rollback.
 
 Implemented route groups include:
 

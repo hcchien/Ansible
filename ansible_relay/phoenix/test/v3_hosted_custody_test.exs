@@ -16,6 +16,8 @@ defmodule AnsibleRelay.Web.V3HostedCustodyTest do
 
     ChallengeStore.reset()
     original_cfg = Application.get_env(:ansible_relay, :client_integrity)
+    orig_unverified = Application.get_env(:ansible_relay, :allow_unverified_hosted_auth)
+    Application.put_env(:ansible_relay, :allow_unverified_hosted_auth, true)
 
     Application.put_env(:ansible_relay, :client_integrity,
       enabled: true,
@@ -34,6 +36,7 @@ defmodule AnsibleRelay.Web.V3HostedCustodyTest do
 
     on_exit(fn ->
       Application.put_env(:ansible_relay, :client_integrity, original_cfg)
+      Application.put_env(:ansible_relay, :allow_unverified_hosted_auth, orig_unverified || false)
     end)
 
     :ok
@@ -105,7 +108,9 @@ defmodule AnsibleRelay.Web.V3HostedCustodyTest do
     assert me_body["account"]["custody_class"] == "hosted_custody"
 
     # /api/v3/auth/logout revokes session immediately
-    logout_conn = post_json("/api/v3/auth/logout", %{}, [{"cookie", "elix_session=#{cookie_val}"}])
+    logout_conn =
+      post_json("/api/v3/auth/logout", %{}, [{"cookie", "elix_session=#{cookie_val}"}])
+
     assert logout_conn.status == 200
 
     after_logout = get_json("/api/v3/auth/me", [{"cookie", "elix_session=#{cookie_val}"}])
@@ -141,7 +146,7 @@ defmodule AnsibleRelay.Web.V3HostedCustodyTest do
     assert Jason.decode!(conn.resp_body)["error"] == "self_custody_handle_protected"
   end
 
-  test "POST /api/v3/ops server-signs canonical did:elix op, rejects private visibility, and enforces min_post_tier" do
+  test "POST /api/v3/ops server-signs current did:elix publication, rejects private visibility, and enforces min_post_tier" do
     # Register native iOS client so we get a bearer session_token
     reg =
       post_json("/api/v3/auth/register", %{
@@ -158,7 +163,9 @@ defmodule AnsibleRelay.Web.V3HostedCustodyTest do
     token = reg_body["session"]["session_token"]
     auth_header = [{"authorization", "Bearer #{token}"}]
 
-    # Create a Lv.1 (sms_verified) board via /api/v3/boards
+    # Board creation requires a human qualification even for a Lv.1 board.
+    assert {:ok, _} = HostedCustody.set_trust_tier(did, 2)
+
     board_conn =
       post_json(
         "/api/v3/boards",
@@ -176,6 +183,7 @@ defmodule AnsibleRelay.Web.V3HostedCustodyTest do
     board_id = board_body["board"]["hosted_board_id"]
     assert board_body["min_post_tier"] == "sms_verified"
     assert board_body["min_trust_tier"] == 1
+    assert {:ok, _} = HostedCustody.set_trust_tier(did, 0)
 
     # Private content fails closed (Constitution V2.0 Base Rule 2)
     priv_conn =
@@ -221,7 +229,11 @@ defmodule AnsibleRelay.Web.V3HostedCustodyTest do
           "entity_type" => "thread",
           "entity_id" => "thr_v3_001",
           "op_type" => "insert",
-          "payload" => %{"boardId" => board_id, "title" => "Hello Lv1", "content" => "Real human!"}
+          "payload" => %{
+            "boardId" => board_id,
+            "title" => "Hello Lv1",
+            "content" => "Real human!"
+          }
         },
         auth_header
       )
@@ -232,21 +244,11 @@ defmodule AnsibleRelay.Web.V3HostedCustodyTest do
     assert ok_body["author_did"] == did
     assert ok_body["custody_class"] == "hosted_custody"
 
-    # Verify the stored Op carries a genuine Ed25519 signature verifiable by AppView!
-    stored = OpStore.create_op("thread", "thr_v3_001")
-    assert stored != nil
+    # The current publication is signed, and no Op is created.
+    stored = AnsibleRelay.HostedContentStore.get("thread", "thr_v3_001")
     assert stored.author_did == did
-
-    canonical_msg =
-      HostedCustody.canonical_op_signing_payload(%{
-        "op_id" => stored.op_id,
-        "author_did" => stored.author_did,
-        "entity_type" => stored.entity_type,
-        "entity_id" => stored.entity_id,
-        "op_type" => stored.op_type,
-        "payload" => stored.payload
-      })
-
+    assert OpStore.create_op("thread", "thr_v3_001") == nil
+    canonical_msg = HostedCustody.canonical_publication(stored.signed_document)
     assert IdentityCache.verify_signature(did, canonical_msg, stored.signature)
   end
 end

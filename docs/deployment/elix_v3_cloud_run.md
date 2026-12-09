@@ -1,0 +1,68 @@
+# Elix V3 Cloud Run
+
+Project: `elix-498805`; region: `asia-east1`.
+The authoritative service mapping is `scripts/gcp/v3-services.json`.
+
+| Component | Development (`main`) | Production (`prod`) |
+| --- | --- | --- |
+| Core (reads, CRUD, signing, sessions) | ansible-relay-dev | ansible-relay-prod |
+| Frontend | ansible-web | ansible-web-prod |
+| Issuer (identity qualification) | issuer-dev | issuer-prod |
+| Private NFC proof verifier | ansible-zkpassport-verifier-dev | ansible-zkpassport-verifier-prod |
+
+No separate AppView or Op projection is needed for hosted V3 content. Frontend
+`RELAY_BASE_URL` and the compatibility setting `APPVIEW_URL` both target Core.
+Existing domains, IAM policies, issuer signing keys, hosted custody master keys,
+and APNs configuration are preserved. Both environments share a Cloud SQL
+instance named `elix-dev`, but use separate database secrets. Its name is not a
+reason to move production data.
+
+Each component's Cloud Build configuration tests, builds and pushes an image
+identified by `$BUILD_ID`, then calls `scripts/gcp/v3_deploy.py`. The script
+rejects mismatches between project, environment and service. Checked-in trigger
+configurations are under `scripts/gcp/triggers`; triggers are in `global`.
+Changes to shared deployment scripts trigger all four components.
+
+Core is switched to an HTTP-only maintenance revision before migrations. It
+returns 503 with Retry-After for all application routes while `/health` remains
+available. The migration snapshots hosted Op content, preserving original
+signatures, and installs a database guard against subsequent hosted Op inserts.
+The migration uses the matching environment's existing job and database secret.
+On failure, leave Core in maintenance and fix forward; do not restore an Op-only
+writer after cutover. Before returning traffic, the candidate revision must pass
+`/health` (direct content storage) and `/readyz` (database). Frontend deployment
+waits for a healthy direct-content Core. Other services also deploy a candidate
+before moving traffic. Issuer and frontend candidates receive HTTP health checks;
+private verifier candidates rely on Cloud Run startup readiness and retain IAM.
+
+Core and issuer are capped at one instance while integrity challenges, OAuth
+state and some rate limit state remain process-local. Shared durable state is a
+prerequisite for horizontal scaling. Verifier stays private, with only the
+corresponding issuer service account as invoker. Issuer uses a metadata ID token
+with the verifier's canonical service URL as audience.
+
+`v3_provision_events.py` creates missing per-environment callback credentials and
+grants Secret Manager access to Core and issuer. It never rotates existing
+secrets. Core uses `VERIFICATION_SERVICE_URL` and `VERIFICATION_SERVICE_TOKEN` to
+call issuer. Issuer uses `ELIX_CORE_API_URL` and `VERIFICATION_EVENTS_TOKEN` to
+report qualification invalidation. Ordinary login reuses still-valid server-held
+qualifications; it does not request a fresh mobile VC each time.
+
+Google/GitHub OAuth and Turnstile credentials have not been provisioned. Leave
+these paths fail-closed; `CLIENT_INTEGRITY_ENABLED=true` and `MOCK_MODE=false`.
+Deploying the services does not make those login/verification paths available.
+ActivityPub delivery remains disabled in the V3 deployment.
+
+Manual deployment uses the same pipeline (run Core before frontend):
+
+```sh
+python3 scripts/gcp/v3_provision_events.py
+scripts/gcp/deploy.sh --project elix-498805 --environment dev relay
+scripts/gcp/deploy.sh --project elix-498805 --environment dev issuer
+scripts/gcp/deploy.sh --project elix-498805 --environment dev verifier
+scripts/gcp/deploy.sh --project elix-498805 --environment dev frontend
+```
+
+Do not run overlapping deployments of the same component/environment. The
+migration execution check rejects an already-running job but is not an atomic
+deployment lock. Review build completion and revision traffic after each release.

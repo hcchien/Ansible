@@ -1,0 +1,22 @@
+{
+  "github": {
+    "name": "Ansible",
+    "owner": "hcchien",
+    "push": {
+      "branch": "^prod$"
+    }
+  },
+  "name": "issuer-prod",
+  "serviceAccount": "projects/elix-498805/serviceAccounts/943588706060-compute@developer.gserviceaccount.com",
+  "filename": "ansible_issuer/go/cloudbuild.yaml",
+  "includedFiles": [
+    "ansible_issuer/go/**",
+    "scripts/gcp/**"
+  ],
+  "substitutions": {
+    "_ENVIRONMENT": "prod",
+    "_SERVICE_NAME": "issuer-prod"
+  },
+  "disabled": false,
+  "description": "Elix V3 issuer prod (test, build, deploy)"
+}

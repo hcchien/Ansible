@@ -17,6 +17,8 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
     ChallengeStore.reset()
     orig_integrity = Application.get_env(:ansible_relay, :client_integrity)
     orig_verify = Application.get_env(:ansible_relay, :verification_service)
+    orig_unverified = Application.get_env(:ansible_relay, :allow_unverified_hosted_auth)
+    Application.put_env(:ansible_relay, :allow_unverified_hosted_auth, true)
 
     Application.put_env(:ansible_relay, :client_integrity,
       enabled: true,
@@ -34,6 +36,7 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
     on_exit(fn ->
       Application.put_env(:ansible_relay, :client_integrity, orig_integrity)
       Application.put_env(:ansible_relay, :verification_service, orig_verify)
+      Application.put_env(:ansible_relay, :allow_unverified_hosted_auth, orig_unverified || false)
     end)
 
     :ok
@@ -50,6 +53,7 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
 
   defp get_json(path, headers \\ []) do
     conn = conn(:get, path)
+
     Enum.reduce(headers, conn, fn {k, v}, acc -> put_req_header(acc, k, v) end)
     |> Router.call(@router_opts)
   end
@@ -133,15 +137,15 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
     assert DidAccountCache.reputation_tier(did) == "sms_verified"
   end
 
-  test "Cross-device QR draft handoff auto-publishes after Lv.2 Passport NFC, wipes staged payload, and atomically downgrades old account on transfer" do
-    {old_did, _old_token} = register_user("old_human", "sub-old")
+  test "Cross-device QR draft handoff auto-publishes after Lv.2 Passport NFC, wipes staged payload, and invalidates the old account's transferred qualification" do
+    {old_did, old_token} = register_user("old_human", "sub-old")
     {:ok, _} = HostedCustody.set_trust_tier(old_did, 2)
     assert DidAccountCache.reputation_tier(old_did) == "verified_human"
 
     {new_did, new_token} = register_user("new_human", "sub-new")
     auth = [{"authorization", "Bearer #{new_token}"}]
 
-    # Create Lv.2 board
+    # The already-verified account creates the Lv.2 board.
     board_conn =
       post_json(
         "/api/v3/boards",
@@ -151,7 +155,7 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
           "min_post_tier" => 2,
           "client_integrity" => %{"platform" => "web_turnstile", "token" => "ok"}
         },
-        auth
+        [{"authorization", "Bearer #{old_token}"}]
       )
 
     assert board_conn.status == 201
@@ -257,5 +261,165 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
     assert feed.status == 200
     items = Jason.decode!(feed.resp_body)["items"]
     assert Enum.any?(items, &(&1["payload"]["title"] == "預算案討論" and &1["trust_tier"] == 2))
+  end
+
+  test "V3.1 OAuth Lv.1 upgrades account and Passport Lv.2 enforces verified_attributes & passes Silent Wallet VCs" do
+    {did, token} = register_user("v31_attr_user", "v31-attr-subject")
+    auth = [{"authorization", "Bearer " <> token}]
+
+    # 1. Start + Complete Google OAuth Lv.1
+    Application.put_env(:ansible_relay, :verification_service,
+      adapter: fn
+        "/api/v3/verify/oauth/start", %{provider: "google", account_id: ^did} ->
+          {:ok,
+           %{
+             "provider" => "google",
+             "state" => "st_google_1",
+             "authorize_url" => "https://accounts.google.com/o/oauth2/v2/auth?state=st_google_1",
+             "expires_at" => "2026-12-09T15:00:00Z"
+           }}
+
+        "/api/v3/verify/oauth/complete",
+        %{provider: "google", account_id: ^did, code: "auth-code-1"} ->
+          {:ok,
+           %{
+             "verified" => true,
+             "source" => "oauth_google",
+             "trust_tier" => 1,
+             "account_id" => did,
+             "transferred" => false,
+             "cooldown_until" => "2027-01-08T15:00:00Z"
+           }}
+
+        "/api/v3/verify/passport/complete", %{account_id: ^did} ->
+          {:ok,
+           %{
+             "verified" => true,
+             "source" => "passport_nfc",
+             "trust_tier" => 2,
+             "account_id" => did,
+             "transferred" => false,
+             "cooldown_until" => "2027-03-09T15:00:00Z",
+             "verified_attributes" => ["twn_citizen", "age_18_plus"],
+             "silent_credentials" => [
+               %{
+                 "type" => ["VerifiableCredential", "HumanityCredential"],
+                 "credentialSubject" => %{"id" => did}
+               },
+               %{
+                 "type" => ["VerifiableCredential", "NationalityCredential"],
+                 "credentialSubject" => %{"id" => did, "nationality" => "TWN"}
+               }
+             ]
+           }}
+      end
+    )
+
+    oauth_start =
+      post_json(
+        "/api/v3/verify/oauth/start",
+        %{
+          "provider" => "google",
+          "redirect_uri" => "https://elix.cool/oauth/callback",
+          "client_integrity" => %{"platform" => "web_turnstile", "token" => "ok"}
+        },
+        auth
+      )
+
+    assert oauth_start.status == 201
+    assert Jason.decode!(oauth_start.resp_body)["state"] == "st_google_1"
+
+    oauth_complete =
+      post_json(
+        "/api/v3/verify/oauth/complete",
+        %{
+          "provider" => "google",
+          "code" => "auth-code-1",
+          "state" => "st_google_1",
+          "redirect_uri" => "https://elix.cool/oauth/callback"
+        },
+        auth
+      )
+
+    assert oauth_complete.status == 200
+    oc_body = Jason.decode!(oauth_complete.resp_body)
+    assert oc_body["source"] == "oauth_google"
+    assert oc_body["account"]["trust_tier"] == 1
+    assert oc_body["account"]["verified_attributes"] == []
+
+    # 2. A verified owner creates the attribute-gated board.
+    {owner_did, owner_token} = register_user("attr_board_owner", "sub-attr-owner")
+    {:ok, _} = HostedCustody.set_trust_tier(owner_did, 2)
+
+    board_resp =
+      post_json(
+        "/api/v3/boards",
+        %{
+          "title" => "台灣公民專區",
+          "required_attributes" => ["twn_citizen"],
+          "client_integrity" => %{"platform" => "web_turnstile", "token" => "ok"}
+        },
+        [{"authorization", "Bearer #{owner_token}"}]
+      )
+
+    assert board_resp.status == 201
+    b_body = Jason.decode!(board_resp.resp_body)
+    board_id = b_body["board"]["hosted_board_id"]
+    assert b_body["min_trust_tier"] == 2
+    assert b_body["required_attributes"] == ["twn_citizen"]
+
+    # 3. Promote to Lv.2 WITHOUT twn_citizen -> blocked by posting_requires_attributes!
+    {:ok, _} = HostedCustody.set_trust_tier(did, 2, verified_attributes: ["age_18_plus"])
+
+    blocked =
+      post_json(
+        "/api/v3/ops",
+        %{
+          "entity_type" => "thread",
+          "op_type" => "insert",
+          "payload" => %{"boardId" => board_id, "title" => "No TWN", "content" => "Blocked"}
+        },
+        auth
+      )
+
+    assert blocked.status == 403
+    blk_body = Jason.decode!(blocked.resp_body)
+    assert blk_body["error"] == "posting_requires_attributes"
+    assert blk_body["missing_attributes"] == ["twn_citizen"]
+
+    # 4. Complete Passport NFC verification -> persists verified_attributes AND passes silent_credentials!
+    pass_resp =
+      post_json(
+        "/api/v3/verify/passport/complete",
+        %{
+          "proof_envelope" => %{"zk_proof" => "valid-twn-18"},
+          "client_integrity" => %{"platform" => "web_turnstile", "token" => "ok"}
+        },
+        auth
+      )
+
+    assert pass_resp.status == 200
+    p_body = Jason.decode!(pass_resp.resp_body)
+    assert p_body["account"]["trust_tier"] == 2
+    assert p_body["account"]["verified_attributes"] == ["age_18_plus", "twn_citizen"]
+    assert length(p_body["silent_credentials"]) == 2
+
+    # 5. Now posting on twn_citizen board succeeds!
+    allowed =
+      post_json(
+        "/api/v3/ops",
+        %{
+          "entity_type" => "thread",
+          "op_type" => "insert",
+          "payload" => %{"boardId" => board_id, "title" => "Hello TWN", "content" => "Verified!"}
+        },
+        auth
+      )
+
+    assert allowed.status == 202
+
+    # 6. Downgrading to Lv.0 clears verified_attributes automatically!
+    {:ok, downgraded_acc} = HostedCustody.set_trust_tier(did, 0)
+    assert downgraded_acc.verified_attributes == []
   end
 end

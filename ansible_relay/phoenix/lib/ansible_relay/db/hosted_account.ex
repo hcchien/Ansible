@@ -23,6 +23,8 @@ defmodule AnsibleRelay.Db.HostedAccount do
     field(:auth_subject_hash, :string)
     field(:custody_class, :string, default: "hosted_custody")
     field(:trust_tier, :integer, default: 0)
+    field(:verified_attributes, {:array, :string}, default: [])
+    field(:verification_grants, :map, default: %{})
     field(:public_key_hex, :string)
     field(:encrypted_private_key, :binary)
     field(:key_version, :integer, default: 1)
@@ -41,6 +43,8 @@ defmodule AnsibleRelay.Db.HostedAccount do
       :auth_subject_hash,
       :custody_class,
       :trust_tier,
+      :verified_attributes,
+      :verification_grants,
       :public_key_hex,
       :encrypted_private_key,
       :key_version,
@@ -63,6 +67,8 @@ defmodule AnsibleRelay.Db.HostedAccount do
     |> validate_inclusion(:trust_tier, [0, 1, 2])
     |> unique_constraint(:did)
     |> unique_constraint(:handle)
-    |> unique_constraint(:auth_subject_hash, name: :hosted_accounts_auth_method_auth_subject_hash_index)
+    |> unique_constraint(:auth_subject_hash,
+      name: :hosted_accounts_auth_method_auth_subject_hash_index
+    )
   end
 end

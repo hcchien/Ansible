@@ -16,11 +16,26 @@ defmodule AnsibleRelay.Web.Controllers.V3AuthController do
 
   import Plug.Conn
 
-  alias AnsibleRelay.{ClientIntegrity, HostedCustody}
+  alias AnsibleRelay.{ClientIntegrity, HostedCustody, V3EmailAuth, V3PasskeyAuth}
   alias AnsibleRelay.Web.Plugs.VerifyHostedSession
 
   # POST /api/v3/auth/register
+  # Legacy unverified direct registration is disabled by default (fail-closed)
+  # to prevent account impersonation. Production clients MUST use WebAuthn
+  # Passkey (`/api/v3/auth/passkey/*`) or verified Email OTP (`/api/v3/auth/email/*`).
   def register(conn, params) do
+    if not Application.get_env(:ansible_relay, :allow_unverified_hosted_auth, false) do
+      send_json(conn, 403, %{
+        error: "unverified_direct_auth_disabled",
+        detail:
+          "Direct unverified registration is disabled. Use WebAuthn Passkey (/api/v3/auth/passkey/register/options) or verified Email OTP (/api/v3/auth/email/start)."
+      })
+    else
+      do_legacy_register(conn, params)
+    end
+  end
+
+  defp do_legacy_register(conn, params) do
     client_type = normalize_client_type(params["client_type"])
 
     with {:ok, integrity} <-
@@ -59,7 +74,21 @@ defmodule AnsibleRelay.Web.Controllers.V3AuthController do
   end
 
   # POST /api/v3/auth/login
+  # Disabled by default (fail-closed) because raw `auth_subject` lookup without
+  # cryptographic or inbox ownership proof allows trivial account takeover.
   def login(conn, params) do
+    if not Application.get_env(:ansible_relay, :allow_unverified_hosted_auth, false) do
+      send_json(conn, 403, %{
+        error: "unverified_direct_auth_disabled",
+        detail:
+          "Direct unverified login is disabled to prevent account takeover. Use WebAuthn Passkey (/api/v3/auth/passkey/login/options) or verified Email OTP (/api/v3/auth/email/start)."
+      })
+    else
+      do_legacy_login(conn, params)
+    end
+  end
+
+  defp do_legacy_login(conn, params) do
     client_type = normalize_client_type(params["client_type"])
 
     with {:ok, integrity} <-
@@ -80,6 +109,223 @@ defmodule AnsibleRelay.Web.Controllers.V3AuthController do
 
       {:error, :account_not_found} ->
         send_json(conn, 401, %{error: "invalid_credentials"})
+
+      {:error, reason} ->
+        send_json(conn, 422, %{error: Atom.to_string(reason)})
+    end
+  end
+
+  # POST /api/v3/auth/passkey/register/options
+  def passkey_register_options(conn, params) do
+    case V3PasskeyAuth.register_options(params["handle"]) do
+      {:ok, payload} ->
+        send_json(conn, 200, payload)
+
+      {:error, :self_custody_handle_protected} ->
+        send_json(conn, 409, %{
+          error: "self_custody_handle_protected",
+          detail: "Handle belongs to a self-custody identity and cannot be downgraded."
+        })
+
+      {:error, :handle_taken} ->
+        send_json(conn, 409, %{error: "handle_taken"})
+
+      {:error, reason} ->
+        send_json(conn, 422, %{error: Atom.to_string(reason)})
+    end
+  end
+
+  # POST /api/v3/auth/passkey/register/verify
+  def passkey_register_verify(conn, params) do
+    client_type = normalize_client_type(params["client_type"])
+
+    with {:ok, integrity} <-
+           ClientIntegrity.verify(
+             params["client_integrity"],
+             "auth_register",
+             %{remote_ip: remote_ip(conn)}
+           ),
+         {:ok, account, cred} <-
+           V3PasskeyAuth.verify_register(
+             params["challenge_id"],
+             params["credential"],
+             label: params["label"]
+           ),
+         {:ok, session_bundle} <-
+           HostedCustody.create_session(account, client_type, integrity.platform) do
+      AnsibleRelay.Metrics.inc("elix_v3_registrations_total", %{client_type: client_type})
+
+      body =
+        auth_response(account, session_bundle, integrity, client_type)
+        |> Map.put(:passkey, %{
+          credential_id: Base.url_encode64(cred.credential_id, padding: false),
+          transports: cred.transports
+        })
+
+      conn
+      |> maybe_set_session_cookie(client_type, session_bundle)
+      |> send_json(201, body)
+    else
+      {:error, status, payload} when is_integer(status) and is_map(payload) ->
+        send_json(conn, status, payload)
+
+      {:error, :self_custody_handle_protected} ->
+        send_json(conn, 409, %{
+          error: "self_custody_handle_protected",
+          detail: "Handle belongs to a self-custody identity and cannot be downgraded."
+        })
+
+      {:error, reason}
+      when reason in [
+             :handle_taken,
+             :account_already_exists,
+             :duplicate_did,
+             :credential_already_bound
+           ] ->
+        send_json(conn, 409, %{error: Atom.to_string(reason)})
+
+      {:error, :hosted_custody_unconfigured} ->
+        send_json(conn, 503, %{error: "hosted_custody_unconfigured"})
+
+      {:error, reason} when reason in [:invalid_challenge, :expired_challenge, :consumed_challenge] ->
+        send_json(conn, 401, %{error: Atom.to_string(reason)})
+
+      {:error, reason} ->
+        send_json(conn, 422, %{error: Atom.to_string(reason)})
+    end
+  end
+
+  # POST /api/v3/auth/passkey/login/options
+  def passkey_login_options(conn, params) do
+    case V3PasskeyAuth.login_options(params["handle"]) do
+      {:ok, payload} ->
+        send_json(conn, 200, payload)
+
+      {:error, :account_not_found} ->
+        send_json(conn, 404, %{error: "account_not_found"})
+
+      {:error, :passkey_not_enrolled} ->
+        send_json(conn, 409, %{error: "passkey_not_enrolled"})
+
+      {:error, reason} ->
+        send_json(conn, 422, %{error: Atom.to_string(reason)})
+    end
+  end
+
+  # POST /api/v3/auth/passkey/login/verify
+  def passkey_login_verify(conn, params) do
+    client_type = normalize_client_type(params["client_type"])
+
+    with {:ok, integrity} <-
+           ClientIntegrity.verify(
+             params["client_integrity"],
+             "auth_login",
+             %{remote_ip: remote_ip(conn)}
+           ),
+         {:ok, account, cred} <-
+           V3PasskeyAuth.verify_login(params["challenge_id"], params["credential"]),
+         {:ok, session_bundle} <-
+           HostedCustody.create_session(account, client_type, integrity.platform) do
+      body =
+        auth_response(account, session_bundle, integrity, client_type)
+        |> Map.put(:passkey, %{
+          credential_id: Base.url_encode64(cred.credential_id, padding: false),
+          sign_count: cred.sign_count
+        })
+
+      conn
+      |> maybe_set_session_cookie(client_type, session_bundle)
+      |> send_json(200, body)
+    else
+      {:error, status, payload} when is_integer(status) and is_map(payload) ->
+        send_json(conn, status, payload)
+
+      {:error, reason}
+      when reason in [
+             :unknown_credential,
+             :invalid_challenge,
+             :expired_challenge,
+             :consumed_challenge,
+             :credential_account_mismatch,
+             :sign_count_replay,
+             :invalid_assertion
+           ] ->
+        send_json(conn, 401, %{error: Atom.to_string(reason)})
+
+      {:error, reason} ->
+        send_json(conn, 422, %{error: Atom.to_string(reason)})
+    end
+  end
+
+  # POST /api/v3/auth/email/start
+  def email_start(conn, params) do
+    with {:ok, _integrity} <-
+           ClientIntegrity.verify(
+             params["client_integrity"],
+             "auth_email_otp",
+             %{remote_ip: remote_ip(conn)}
+           ),
+         {:ok, challenge} <- V3EmailAuth.start(params) do
+      send_json(conn, 201, challenge)
+    else
+      {:error, status, payload} when is_integer(status) and is_map(payload) ->
+        send_json(conn, status, payload)
+
+      {:error, :email_otp_unconfigured} ->
+        send_json(conn, 503, %{error: "email_otp_unconfigured"})
+
+      {:error, :self_custody_handle_protected} ->
+        send_json(conn, 409, %{error: "self_custody_handle_protected"})
+
+      {:error, :handle_taken} ->
+        send_json(conn, 409, %{error: "handle_taken"})
+
+      {:error, {:email_delivery_failed, _reason}} ->
+        send_json(conn, 503, %{error: "email_delivery_failed"})
+
+      {:error, reason} ->
+        send_json(conn, 422, %{error: Atom.to_string(reason)})
+    end
+  end
+
+  # POST /api/v3/auth/email/verify
+  def email_verify(conn, params) do
+    client_type = normalize_client_type(params["client_type"])
+
+    with {:ok, integrity} <-
+           ClientIntegrity.verify(
+             params["client_integrity"],
+             "auth_email_verify",
+             %{remote_ip: remote_ip(conn)}
+           ),
+         {:ok, account} <-
+           V3EmailAuth.verify(params["challenge_id"], params["email"], params["code"]),
+         {:ok, session_bundle} <-
+           HostedCustody.create_session(account, client_type, integrity.platform) do
+      status = if params["purpose"] == "register", do: 201, else: 200
+
+      conn
+      |> maybe_set_session_cookie(client_type, session_bundle)
+      |> send_json(status, auth_response(account, session_bundle, integrity, client_type))
+    else
+      {:error, status, payload} when is_integer(status) and is_map(payload) ->
+        send_json(conn, status, payload)
+
+      {:error, reason}
+      when reason in [
+             :invalid_challenge,
+             :expired_challenge,
+             :consumed_challenge,
+             :invalid_code,
+             :account_not_found
+           ] ->
+        send_json(conn, 401, %{error: Atom.to_string(reason)})
+
+      {:error, :too_many_attempts} ->
+        send_json(conn, 429, %{error: "too_many_attempts"})
+
+      {:error, reason} when reason in [:handle_taken, :account_already_exists, :self_custody_handle_protected] ->
+        send_json(conn, 409, %{error: Atom.to_string(reason)})
 
       {:error, reason} ->
         send_json(conn, 422, %{error: Atom.to_string(reason)})

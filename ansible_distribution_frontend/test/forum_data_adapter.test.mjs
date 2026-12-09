@@ -1087,6 +1087,48 @@ test('loads the public board moderation state alongside the board page', async (
   });
 });
 
+test('hosted Web publishes, replies, reacts and edits with CRUD without a signing challenge', async () => {
+  const calls = [];
+  const session = { ...AUTHENTICATED_SESSION, authRail: 'v3_hosted',
+    capabilities: { canPost: true, canReply: true, canReact: true, canEdit: true, canDelete: true } };
+  const adapter = createForumDataAdapter({ relayBaseUrl: 'https://core.example',
+    storage: null,
+    webPublicationClient: {
+      createPasskeySignedThread: () => assert.fail('unexpected legacy signing'),
+      createPasskeySignedOperation: () => assert.fail('unexpected legacy signing'),
+    },
+    fetchImpl: async (url, init) => {
+      calls.push({ url, ...init, body: JSON.parse(init.body) });
+      return { ok: true, status: 201, json: async () => ({ accepted: true,
+        publication_id: 'pub_current', entity_id: 'content-1', author_did: session.subjectDid }) };
+    },
+  });
+  await adapter.submitThreadDraft({ boardId: 'board', title: 'Title', sessionViewModel: session });
+  await adapter.submitReplyDraft({ boardId: 'board', threadId: 'thread', body: 'Reply', sessionViewModel: session });
+  await adapter.submitReaction({ boardId: 'board', targetType: 'thread', targetId: 'thread', reactionType: 'thumbsUp', sessionViewModel: session });
+  await adapter.submitContentMutation({ action: 'forum.edit', entityType: 'thread', entityId: 'thread',
+    payload: { title: 'Edited' }, expectedPreviousRevision: 'pub_old', sessionViewModel: session });
+  await adapter.submitContentMutation({ action: 'forum.delete', entityType: 'thread', entityId: 'thread',
+    payload: {}, expectedPreviousRevision: 'pub_current', sessionViewModel: session });
+  assert.deepEqual(calls.map(c => c.method), ['POST', 'POST', 'POST', 'PATCH', 'DELETE']);
+  assert.ok(calls.every(c => c.url.startsWith('https://core.example/api/v3/content')));
+  assert.ok(calls.every(c => c.credentials === 'same-origin' && !('op_type' in c.body) && !('signature' in c.body)));
+  assert.equal(calls[1].body.payload.threadId, 'thread');
+  assert.equal(calls[3].body.expected_revision, 'pub_old');
+});
+
+test('current content snapshots render without Op insert/update records', () => {
+  const threads = buildThreadsFromFeed([
+    { publication_id: 'pub_edited', entity_type: 'thread', entity_id: 't', author_did: 'did:elix:a',
+      op_id: 'pub_edited', log_id: 1, payload: { title: 'Edited title', boardId: 'b' } },
+    { publication_id: 'pub_reply', entity_type: 'post', entity_id: 'p', author_did: 'did:elix:b',
+      log_id: 2, payload: { threadId: 't', content: 'Reply' } },
+  ]);
+  assert.equal(threads.length, 1);
+  assert.equal(threads[0].title, 'Edited title');
+  assert.equal(threads[0].posts.length, 1);
+});
+
 for (const { name, body } of tests) {
   await body();
   console.log(`ok - ${name}`);

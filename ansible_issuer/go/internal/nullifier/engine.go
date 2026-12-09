@@ -29,6 +29,8 @@ type Source string
 
 const (
 	SourceSMSOTP      Source = "sms_otp"
+	SourceOAuthGoogle Source = "oauth_google"
+	SourceOAuthGitHub Source = "oauth_github"
 	SourcePassportNFC Source = "passport_nfc"
 	SourceTWFido      Source = "tw_fido"
 )
@@ -42,6 +44,7 @@ const (
 )
 
 const (
+	TierLv1AntiBot  = 1
 	TierLv1SMS      = 1
 	TierLv2Document = 2
 

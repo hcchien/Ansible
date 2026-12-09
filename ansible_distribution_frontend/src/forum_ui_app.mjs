@@ -141,6 +141,11 @@ export function createForumUiApp({
 
   const handleSubmit = async (event) => {
     if (!isWithinRoot(event.target, root)) return;
+    if (event.target?.matches?.('[data-v3-passkey-form]')) {
+      event.preventDefault();
+      await submitV3PasskeyAuth(event.target);
+      return;
+    }
     if (event.target?.matches?.('[data-v3-auth-form]')) {
       event.preventDefault();
       await submitV3WebAuth(event.target);
@@ -151,6 +156,41 @@ export function createForumUiApp({
     const query = String(event.target.querySelector('[name="q"]')?.value ?? '').trim().slice(0, 200);
     await navigate(`#/discover${query ? `?q=${encodeURIComponent(query)}` : ''}`);
   };
+
+  async function submitV3PasskeyAuth(form) {
+    const mode = form?.dataset?.v3AuthMode === 'login' ? 'login' : 'register';
+    const handle = String(form?.querySelector?.('[name="handle"]')?.value ?? '').trim();
+    const turnstileToken = String(
+      form?.querySelector?.('[name="cf-turnstile-response"]')?.value ?? '',
+    ).trim();
+    if (mode === 'register' && !handle) return;
+    loginState = { ...(loginState ?? {}), v3Mode: mode, v3Submitting: true };
+    uiError = null;
+    render();
+    try {
+      const integrityOpts = turnstileToken
+        ? { turnstileToken }
+        : { clientIntegrity: { platform: 'web_turnstile', token: 'web-direct' } };
+      if (mode === 'register') {
+        await sessionLifecycle.registerV3WithPasskey({
+          handle,
+          ...integrityOpts,
+        });
+      } else {
+        await sessionLifecycle.loginV3WithPasskey({
+          ...(handle ? { handle } : {}),
+          ...integrityOpts,
+        });
+      }
+      loginState = null;
+      const target = storage?.getItem?.('elix.login.return_route');
+      storage?.removeItem?.('elix.login.return_route');
+      await navigate(typeof target === 'string' && target.startsWith('#/') && !target.startsWith('#/login') ? target : '#/');
+    } catch (error) {
+      loginState = { ...(loginState ?? {}), v3Mode: mode, v3Submitting: false };
+      renderUiError(error);
+    }
+  }
 
   async function submitV3WebAuth(form) {
     const mode = form?.dataset?.v3AuthMode === 'login' ? 'login' : 'register';

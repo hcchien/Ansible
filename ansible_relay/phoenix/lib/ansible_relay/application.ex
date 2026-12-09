@@ -4,6 +4,22 @@ defmodule AnsibleRelay.Application do
 
   @impl true
   def start(_type, _args) do
+    if Application.get_env(:ansible_relay, :maintenance_mode, false) do
+      Supervisor.start_link(
+        [
+          {Bandit,
+           plug: AnsibleRelay.Web.Maintenance,
+           port: Application.get_env(:ansible_relay, :port, 8080)}
+        ],
+        strategy: :one_for_one,
+        name: AnsibleRelay.Supervisor
+      )
+    else
+      start_normal()
+    end
+  end
+
+  defp start_normal do
     port = Application.get_env(:ansible_relay, :port, 4000)
     Logger.info("Starting Ansible Relay on port #{port}")
 

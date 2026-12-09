@@ -3,9 +3,8 @@ defmodule AnsibleRelay.Web.Controllers.ReadPlaneController do
   Unified Read Plane HTTP controller mounted directly on the single V3 Elix
   Core API (Phoenix Modular Monolith).
 
-  Replaces the standalone `ansible_appview` service and its HTTP Delta Poller
-  with zero-lag in-process projections while keeping the exact AppView JSON
-  contract for Web and Native Thin Clients.
+  Reads authoritative current content directly, without an Op projector or
+  HTTP Delta Poller. Keeps legacy feed field aliases for Thin Client compatibility.
   """
 
   import Plug.Conn

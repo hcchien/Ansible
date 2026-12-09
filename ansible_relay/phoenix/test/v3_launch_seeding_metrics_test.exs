@@ -3,7 +3,7 @@ defmodule AnsibleRelay.V3LaunchSeedingMetricsTest do
   use Plug.Test
 
   alias AnsibleRelay.{HostedCustody, Metrics, ProductPulse, Repo, V3Seeder}
-  alias AnsibleRelay.Db.ReadFeedItem
+  alias AnsibleRelay.Db.HostedContent
   alias AnsibleRelay.Web.Router
 
   @router_opts Router.init([])
@@ -34,9 +34,27 @@ defmodule AnsibleRelay.V3LaunchSeedingMetricsTest do
   end
 
   test "ProductPulse samples V3 Lv.1/Lv.2 conversion ratios and verified-human 7d retention on /metrics" do
-    {:ok, lv0} = HostedCustody.register(%{handle: "m_lv0", auth_method: "email", auth_subject: "m0@test.dev"})
-    {:ok, lv1} = HostedCustody.register(%{handle: "m_lv1", auth_method: "email", auth_subject: "m1@test.dev"})
-    {:ok, lv2} = HostedCustody.register(%{handle: "m_lv2", auth_method: "email", auth_subject: "m2@test.dev"})
+    {:ok, lv0} =
+      HostedCustody.register(%{
+        handle: "m_lv0",
+        auth_method: "email",
+        auth_subject: "m0@test.dev"
+      })
+
+    {:ok, lv1} =
+      HostedCustody.register(%{
+        handle: "m_lv1",
+        auth_method: "email",
+        auth_subject: "m1@test.dev"
+      })
+
+    {:ok, lv2} =
+      HostedCustody.register(%{
+        handle: "m_lv2",
+        auth_method: "email",
+        auth_subject: "m2@test.dev"
+      })
+
     {:ok, _} = HostedCustody.set_trust_tier(lv1.did, 1)
     {:ok, _} = HostedCustody.set_trust_tier(lv2.did, 2)
 
@@ -44,33 +62,16 @@ defmodule AnsibleRelay.V3LaunchSeedingMetricsTest do
     old_time = DateTime.add(DateTime.utc_now(), -10 * 86_400, :second)
     recent_time = DateTime.utc_now()
 
-    %ReadFeedItem{}
-    |> ReadFeedItem.changeset(%{
-      op_id: "op_ret_old",
-      log_id: 9001,
-      author_did: lv2.did,
-      entity_type: "post",
-      entity_id: "p_old",
-      payload: %{"content" => "old"},
-      reputation_tier: "verified_human",
-      trust_tier: 2,
-      created_at: old_time
-    })
-    |> Repo.insert!()
+    for {id, time} <- [{"p_old", old_time}, {"p_new", recent_time}] do
+      {:ok, row} =
+        AnsibleRelay.HostedContentStore.write(nil, lv2, %{
+          "entity_type" => "post",
+          "entity_id" => id,
+          "payload" => %{"content" => id}
+        })
 
-    %ReadFeedItem{}
-    |> ReadFeedItem.changeset(%{
-      op_id: "op_ret_new",
-      log_id: 9002,
-      author_did: lv2.did,
-      entity_type: "post",
-      entity_id: "p_new",
-      payload: %{"content" => "new"},
-      reputation_tier: "verified_human",
-      trust_tier: 2,
-      created_at: recent_time
-    })
-    |> Repo.insert!()
+      row |> HostedContent.changeset(%{created_at: time}) |> Repo.update!()
+    end
 
     assert lv0.trust_tier == 0
     assert :ok = ProductPulse.sample()

@@ -17,17 +17,17 @@ export const V3_BOARD_TIER_PRESETS = Object.freeze([
   Object.freeze({
     tier: 1,
     minPostTier: 'sms_verified',
-    labelZh: '一般真人版（Lv.1 預設）',
-    labelEn: 'Verified Humans (Lv.1 Default)',
-    descriptionZh: '需完成實體電信門號驗證（阻擋免洗與虛擬號段）',
+    labelZh: '一般討論版（Lv.1 預設・防機器人）',
+    labelEn: 'Verified Accounts (Lv.1 Default)',
+    descriptionZh: '需完成 Google / GitHub 帳號匿名去重驗證（$0、10 秒，亦支援門號驗證）',
     isDefault: true,
   }),
   Object.freeze({
     tier: 2,
     minPostTier: 'verified_human',
-    labelZh: '強驗證專區（Lv.2）',
+    labelZh: '強驗證真人專區（Lv.2）',
     labelEn: 'High-Assurance Humans (Lv.2)',
-    descriptionZh: '需完成晶片護照 NFC 或官方憑證去重驗證（一證一號）',
+    descriptionZh: '需完成晶片護照 NFC 匿名去重驗證（一證一號，支援台灣公民／18+ 屬性）',
   }),
 ]);
 
@@ -46,8 +46,8 @@ export function formatV3TrustBadge(trustTier) {
     return {
       tier: 1,
       kind: 'lv1_sms_human',
-      labelZh: 'Lv.1 基礎真人',
-      labelEn: 'Lv.1 SMS Human',
+      labelZh: 'Lv.1 已驗證帳號',
+      labelEn: 'Lv.1 Verified Account',
       verified: true,
     };
   }
@@ -58,6 +58,50 @@ export function formatV3TrustBadge(trustTier) {
     labelEn: 'Lv.0 Guest',
     verified: false,
   };
+}
+
+export async function startV3OAuthVerification({
+  apiBaseUrl,
+  provider = 'google',
+  redirectUri,
+  turnstileToken,
+  clientIntegrity,
+  fetchImpl = globalThis.fetch,
+}) {
+  const integrity = clientIntegrity ?? buildTurnstileProof(turnstileToken);
+  return createRelayApiClient({ relayBaseUrl: apiBaseUrl, fetchImpl }).postJson(
+    '/api/v3/verify/oauth/start',
+    {
+      provider,
+      redirect_uri: redirectUri,
+      client_integrity: integrity,
+    },
+    { authenticated: true },
+  );
+}
+
+export async function completeV3OAuthVerification({
+  apiBaseUrl,
+  provider = 'google',
+  code,
+  state,
+  redirectUri,
+  allowTransfer = false,
+  handoffId = null,
+  fetchImpl = globalThis.fetch,
+}) {
+  return createRelayApiClient({ relayBaseUrl: apiBaseUrl, fetchImpl }).postJson(
+    '/api/v3/verify/oauth/complete',
+    {
+      provider,
+      code,
+      state,
+      ...(redirectUri ? { redirect_uri: redirectUri } : {}),
+      allow_transfer: allowTransfer,
+      ...(handoffId ? { handoff_id: handoffId } : {}),
+    },
+    { authenticated: true },
+  );
 }
 
 export async function startV3SmsVerification({

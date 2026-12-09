@@ -5,7 +5,7 @@ defmodule AnsibleRelay.Web.Controllers.V3VerificationController do
 
   Routes:
     * `POST   /api/v3/verify/sms/start`        (Session + P0 `bind_phone`)
-    * `POST   /api/v3/verify/sms/complete`     (Session → upgrades to Lv.1 + atomic transfer downgrade + optional draft auto-publish)
+    * `POST   /api/v3/verify/sms/complete`     (Session → Lv.1 source grant + transfer invalidation + optional draft auto-publish)
     * `POST   /api/v3/verify/passport/complete` (Session + P0 `verify_document` → upgrades to Lv.2 + 90d transfer downgrade + optional draft auto-publish)
     * `POST   /api/v3/drafts/handoff`          (Session → short-lived TTL staged draft + QR payload)
     * `GET    /api/v3/drafts/handoff/:id`      (Session → poll status)
@@ -14,8 +14,71 @@ defmodule AnsibleRelay.Web.Controllers.V3VerificationController do
 
   import Plug.Conn
 
-  alias AnsibleRelay.{ClientIntegrity, HostedCustody, StagedDrafts, VerificationClient}
+  alias AnsibleRelay.{
+    ClientIntegrity,
+    HostedCustody,
+    HostedQualifications,
+    StagedDrafts,
+    VerificationClient
+  }
+
   alias AnsibleRelay.Web.Plugs.VerifyHostedSession
+
+  # POST /api/v3/verify/oauth/start
+  def oauth_start(conn, params) do
+    conn = VerifyHostedSession.call(conn)
+
+    if conn.halted do
+      conn
+    else
+      account = conn.assigns.hosted_account
+
+      with {:ok, _integrity} <-
+             ClientIntegrity.verify(
+               params["client_integrity"],
+               "bind_oauth",
+               %{remote_ip: remote_ip(conn)}
+             ),
+           {:ok, result} <-
+             VerificationClient.oauth_start(
+               params["provider"],
+               account.did,
+               params["redirect_uri"]
+             ) do
+        send_json(conn, 201, result)
+      else
+        {:error, status, payload} when is_integer(status) and is_map(payload) ->
+          send_json(conn, status, payload)
+      end
+    end
+  end
+
+  # POST /api/v3/verify/oauth/complete
+  def oauth_complete(conn, params) do
+    conn = VerifyHostedSession.call(conn)
+
+    if conn.halted do
+      conn
+    else
+      account = conn.assigns.hosted_account
+      allow_transfer = params["allow_transfer"] == true
+
+      case VerificationClient.oauth_complete(
+             params["provider"],
+             account.did,
+             params["code"],
+             params["state"],
+             params["redirect_uri"],
+             allow_transfer
+           ) do
+        {:ok, result} ->
+          finalize_verification(conn, account, 1, result, params["handoff_id"])
+
+        {:error, status, payload} ->
+          send_json(conn, status, payload)
+      end
+    end
+  end
 
   # POST /api/v3/verify/sms/start
   def sms_start(conn, params) do
@@ -59,6 +122,25 @@ defmodule AnsibleRelay.Web.Controllers.V3VerificationController do
            ) do
         {:ok, result} ->
           finalize_verification(conn, account, 1, result, params["handoff_id"])
+
+        {:error, status, payload} ->
+          send_json(conn, status, payload)
+      end
+    end
+  end
+
+  # POST /api/v3/verify/passport/challenge
+  def passport_challenge(conn, _params) do
+    conn = VerifyHostedSession.call(conn)
+
+    if conn.halted do
+      conn
+    else
+      account = conn.assigns.hosted_account
+
+      case VerificationClient.passport_challenge(account.did) do
+        {:ok, result} ->
+          send_json(conn, 201, result)
 
         {:error, status, payload} ->
           send_json(conn, status, payload)
@@ -140,6 +222,7 @@ defmodule AnsibleRelay.Web.Controllers.V3VerificationController do
             status: draft.status,
             required_tier: draft.required_tier,
             published_op_id: draft.published_op_id,
+            published_publication_id: draft.published_op_id,
             expires_at: DateTime.to_iso8601(draft.expires_at)
           })
 
@@ -160,29 +243,48 @@ defmodule AnsibleRelay.Web.Controllers.V3VerificationController do
       conn
     else
       case StagedDrafts.cancel(conn.assigns.hosted_account, handoff_id) do
-        :ok -> send_json(conn, 200, %{deleted: true})
-        {:error, :not_found} -> send_json(conn, 404, %{error: "draft_not_found"})
-        {:error, :forbidden} -> send_json(conn, 403, %{error: "forbidden"})
+        :ok ->
+          send_json(conn, 200, %{deleted: true})
+
+        {:error, :not_found} ->
+          send_json(conn, 404, %{error: "draft_not_found"})
+
+        {:error, :forbidden} ->
+          send_json(conn, 403, %{error: "forbidden"})
+
+        {:error, :draft_already_published} ->
+          send_json(conn, 409, %{error: "draft_already_published"})
       end
     end
   end
 
   defp finalize_verification(conn, account, earned_tier, result, handoff_id) do
-    AnsibleRelay.Metrics.inc("elix_v3_verifications_total", %{
-      tier: Integer.to_string(earned_tier),
-      source: result["source"] || "unknown",
-      outcome: "success"
-    })
+    with true <-
+           result["verified"] == true and result["account_id"] == account.did and
+             result["trust_tier"] == earned_tier,
+         {:ok, updated_account} <-
+           HostedQualifications.grant(account.did, result["source"], earned_tier,
+             verified_attributes: result["verified_attributes"] || [],
+             expires_at: result["expires_at"],
+             attribute_expires_at: result["attribute_expires_at"] || %{}
+           ) do
+      AnsibleRelay.Metrics.inc("elix_v3_verifications_total", %{
+        tier: Integer.to_string(earned_tier),
+        source: result["source"],
+        outcome: "success"
+      })
 
-    # Never downgrade an Lv.2 account back to Lv.1 if they bind a phone later.
-    target_tier = max(account.trust_tier, earned_tier)
-    {:ok, updated_account} = HostedCustody.set_trust_tier(account.did, target_tier)
+      finish_verification(conn, updated_account, result, handoff_id)
+    else
+      _ -> send_json(conn, 502, %{error: "invalid_verification_result"})
+    end
+  end
 
-    # Atomic old-account downgrade on transfer (Constitution V2.0 Base Rule 5).
+  defp finish_verification(conn, updated_account, result, handoff_id) do
     downgraded = result["downgraded_account_id"]
 
-    if is_binary(downgraded) and downgraded != "" and downgraded != account.did do
-      _ = HostedCustody.set_trust_tier(downgraded, 0)
+    if is_binary(downgraded) and downgraded != "" and downgraded != updated_account.did do
+      _ = HostedQualifications.invalidate(downgraded, result["source"], "revoked")
     end
 
     published_draft =
@@ -195,15 +297,27 @@ defmodule AnsibleRelay.Web.Controllers.V3VerificationController do
         nil
       end
 
-    send_json(conn, 200, %{
+    resp = %{
       verified: true,
       source: result["source"],
       account: HostedCustody.public_account_view(updated_account),
+      verified_attributes: updated_account.verified_attributes || [],
       transferred: result["transferred"] == true,
       downgraded_account_id: downgraded,
       cooldown_until: result["cooldown_until"],
       published_draft: published_draft
-    })
+    }
+
+    # Pass minimal-disclosure Silent Wallet VCs straight through to the device
+    # without persisting them on Elix Core API.
+    resp =
+      if is_list(result["silent_credentials"]) and result["silent_credentials"] != [] do
+        Map.put(resp, :silent_credentials, result["silent_credentials"])
+      else
+        resp
+      end
+
+    send_json(conn, 200, resp)
   end
 
   defp remote_ip(conn) do

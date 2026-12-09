@@ -156,7 +156,7 @@ func main() {
 	}
 	handler.Register(mux)
 	configureHostedIssuer(mux, pgPool)
-	configureV3VerificationEngine(mux, peppers, pgPool, mockMode)
+	configureV3VerificationEngine(mux, peppers, pgPool, issuer, cfg.IssuerURL, mockMode)
 
 	// Bound every phase of a connection's lifetime so a slow or idle client
 	// cannot pin a connection (slowloris). ReadHeaderTimeout is the key
@@ -792,7 +792,14 @@ func missingEnv(keys []string) []string {
 	return missing
 }
 
-func configureV3VerificationEngine(mux *http.ServeMux, peppers commitment.Set, pgPool *pgxpool.Pool, mockMode bool) {
+func configureV3VerificationEngine(
+	mux *http.ServeMux,
+	peppers commitment.Set,
+	pgPool *pgxpool.Pool,
+	issuer *vc.Issuer,
+	issuerURL string,
+	mockMode bool,
+) {
 	var store nullifier.Store = nullifier.NewMemoryStore()
 	if pgPool != nil {
 		store = nullifier.NewPostgresStore(pgPool)
@@ -802,14 +809,53 @@ func configureV3VerificationEngine(mux *http.ServeMux, peppers commitment.Set, p
 		BlockedPrefixes: splitCSV(os.Getenv("SMS_BLOCKED_VOIP_PREFIXES")),
 	}
 	smsSvc := nullifier.NewSMSService(engine, carrierPolicy, nil, mockMode)
-	passportSvc := nullifier.NewPassportService(engine, nil)
+
+	githubMinAge := 0
+	if raw := strings.TrimSpace(os.Getenv("OAUTH_GITHUB_MIN_ACCOUNT_AGE_DAYS")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+			githubMinAge = parsed
+		}
+	}
+	oauthSvc := nullifier.NewOAuthService(
+		engine,
+		map[string]nullifier.OAuthProviderConfig{
+			"google": {
+				ClientID:     strings.TrimSpace(os.Getenv("OAUTH_GOOGLE_CLIENT_ID")),
+				ClientSecret: strings.TrimSpace(os.Getenv("OAUTH_GOOGLE_CLIENT_SECRET")),
+			},
+			"github": {
+				ClientID:          strings.TrimSpace(os.Getenv("OAUTH_GITHUB_CLIENT_ID")),
+				ClientSecret:      strings.TrimSpace(os.Getenv("OAUTH_GITHUB_CLIENT_SECRET")),
+				MinAccountAgeDays: githubMinAge,
+			},
+		},
+		nil,
+		mockMode,
+	)
+
+	var passportVerifier nullifier.PassportProofVerifier
+	if verifierURL := strings.TrimSpace(os.Getenv("PASSPORT_VERIFIER_URL")); verifierURL != "" {
+		httpVerifier, err := nullifier.NewHTTPPassportProofVerifier(verifierURL, issuerURL, nil)
+		if err != nil {
+			log.Fatalf("v3 passport verifier init: %v", err)
+		}
+		passportVerifier = httpVerifier
+		log.Println("v3 nullifier passport service wired to PASSPORT_VERIFIER_URL with Silent Wallet VC issuance")
+	}
+	var challengeStore nullifier.PassportChallengeStore = nullifier.NewMemoryPassportChallengeStore()
+	if pgPool != nil {
+		challengeStore = nullifier.NewPostgresPassportChallengeStore(pgPool)
+	}
+	passportSvc := nullifier.NewPassportService(engine, passportVerifier, issuer).WithChallenges(challengeStore, issuerURL)
 
 	serviceToken := os.Getenv("VERIFICATION_SERVICE_TOKEN")
 	if serviceToken == "" && mockMode {
 		serviceToken = "dev-verification-service-token"
 	}
 	adminToken := os.Getenv("ISSUER_ADMIN_TOKEN")
-	h := nullifier.NewHandler(engine, smsSvc, passportSvc, serviceToken, adminToken)
+	h := nullifier.NewHandler(engine, smsSvc, passportSvc, serviceToken, adminToken).WithOAuth(oauthSvc)
+	h.WithStatusNotifier(nullifier.NewHTTPStatusNotifier(
+		os.Getenv("ELIX_CORE_API_URL"), os.Getenv("VERIFICATION_EVENTS_TOKEN")))
 	h.Register(mux)
 }
 

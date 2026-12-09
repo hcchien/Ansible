@@ -4,9 +4,9 @@ defmodule AnsibleRelay.ForumHost.PostingGate do
 
   Both write chokepoints (signed ops from the app, web-session writes from
   the frontend) call `authorize_post/2` at acceptance time. The author's
-  tier is resolved through `AnsibleRelay.DidAccountCache` on every call —
-  the decision is never cached, so tier revocation takes effect
-  immediately. Boards without a `min_post_tier` key are ungated.
+  hosted tier is derived from current server-held qualifications on every call;
+  other identities use `AnsibleRelay.DidAccountCache`. Authorization decisions
+  are never cached. Boards without a `min_post_tier` key are ungated.
   """
 
   alias AnsibleRelay.{DidAccountCache, Repo, ReputationTier}
@@ -85,7 +85,11 @@ defmodule AnsibleRelay.ForumHost.PostingGate do
         :ok
 
       required_tier ->
-        current_tier = DidAccountCache.reputation_tier(author_did)
+        current_tier =
+          case AnsibleRelay.HostedQualifications.current(author_did) do
+            nil -> DidAccountCache.reputation_tier(author_did)
+            account -> ReputationTier.from_trust_tier(account.trust_tier)
+          end
 
         if ReputationTier.meets?(current_tier, required_tier) do
           :ok

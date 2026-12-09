@@ -62,6 +62,22 @@ and Credible Exit, V2.0 formally amends V1.0 in five scoped areas:
    `min_post_tier`, transparent ranking toggles, public moderator Audit Logs,
    and portable exit semantics.
 
+### V3 Direct Content Storage (2026-12-09 Product Decision)
+
+V3 first-party hosted writes MUST directly persist current server-side content
+rather than append Ops or depend on an Op projector. Publication and edits MUST
+retain a verifiable, domain-separated signature over the resulting content
+version; deletion MUST remove the published body and record a signed tombstone.
+Author ownership, current qualifications, and board policy remain enforced at
+write time. Draft auto-publication follows the same acceptance path.
+
+A current publication signature does not imply an append-only history, offline
+sync, or self-custody. Legacy V2 Op storage MAY remain isolated for existing V2
+interfaces and one-time migration. Content export, key takeover, and federation
+are Later work; preserving portable identity and signed document structure does
+not imply those features have already shipped. This decision supersedes the
+V2.0 amendment's requirement for Op-shaped storage on the V3 hosted path.
+
 ## Normative Terms
 
 - `MUST` and `MUST NOT` are hard requirements for first-party systems.
@@ -158,8 +174,9 @@ First-party systems MUST:
   explicit wherever custody or trust matters,
 - keep user-held signing keys in platform secure hardware or an explicitly
   labeled reduced-trust mode whenever `self_custody` is claimed,
-- maintain canonical `did:elix` identifiers and verifiable Op data structures
-  in `hosted_custody` so accounts and content remain structurally portable,
+- maintain canonical `did:elix` identifiers and verifiable signed publication
+  documents in `hosted_custody` so accounts and content remain structurally
+  portable; V3 direct CRUD does not require Op storage or projection,
 - provide a Credible Exit roadmap/contract allowing users to export their
   public posts/data and, as self-custody unlocks, take over or rotate their
   `did:elix` signing authority to self-custody or another Relay,
@@ -218,10 +235,10 @@ decision being made.
 First-party systems MAY verify:
 
 - client/device integrity (App Attest, Play Integrity, Turnstile),
-- carrier-level phone contactability / uniqueness (`Lv.1` SMS OTP),
-- high-assurance human uniqueness (`Lv.2` Passport NFC, TW FidO / MobileMoica),
-- nationality or jurisdiction when a community explicitly needs it,
-- credential validity, expiry, issuer, holder binding, and revocation status.
+- anti-bot OAuth account uniqueness (`Lv.1` Google / GitHub OAuth Nullifier, or optional carrier SMS OTP),
+- high-assurance human uniqueness (`Lv.2` Passport NFC / ZKPassport, TW FidO / MobileMoica),
+- minimal boolean eligibility attributes when a community explicitly needs them (such as `twn_citizen` for Taiwan citizenship or `age_18_plus` for age 18+), derived from verified proofs without exposing raw document fields,
+- credential validity, expiry, issuer, holder binding, and revocation status (including Silent Wallet W3C VC issuance retained in the app for portability and Credible Exit).
 
 First-party systems MUST NOT store raw legal identity in persistent databases
 or put raw legal identity into public credentials, Relay payloads, AppView read
@@ -292,20 +309,26 @@ person, and medium-assurance discussion surfaces MAY require one active carrier
 binding per phone number. All duplicate-prevention mechanisms MUST preserve
 legal-identity and contact privacy.
 
-Progressive trust tiers:
+Progressive trust tiers (amended V2.1 — 2026-12-09):
 
-- `Lv.0` (Guest / Basic Account — Passkey / Email / OAuth): full public read
-  access, likes/follows, and posting in open (`min_post_tier = 0`) boards.
-  Email OTP alone MUST NOT be treated as a Sybil-resistant personhood proof.
-- `Lv.1` (Basic Verified Human — VoIP-filtered SMS OTP Nullifier): enforces one
-  active account per carrier mobile number via domain-separated nullifier.
-  Unlocks standard verified-human boards (`min_post_tier = 1`). MUST be
-  explicitly distinguished from legal-document personhood (`Lv.2`).
-- `Lv.2` (High-Assurance Verified Human — Passport NFC / TW FidO / MobileMoica
-  Nullifier): enforces one active account per real person/document via
-  domain-separated nullifier. Unlocks high-sensitivity boards
-  (`min_post_tier = 2`), board creation, governance polls, and the verified
-  human badge.
+- `Lv.0` (Basic Account — WebAuthn Passkey with native cross-device Hybrid QR Code):
+  full public read access, likes/follows, and posting in open (`min_post_tier = 0`)
+  boards. Email OTP alone MUST NOT be treated as a Sybil-resistant personhood proof.
+- `Lv.1` (Anti-Bot Verified Account — Google / GitHub OAuth Nullifier default,
+  or optional VoIP-filtered SMS OTP Nullifier): enforces one active account per
+  verified OAuth subject (or carrier number) via domain-separated nullifier at
+  zero variable SMS cost. Unlocks standard discussion boards (`min_post_tier = 1`).
+  MUST be explicitly labeled as anti-bot account verification and distinguished
+  from legal-document personhood (`Lv.2`).
+- `Lv.2` (High-Assurance Verified Human — Passport NFC / ZKPassport, or future
+  TW FidO / MobileMoica Nullifier + Silent Self-Custody Wallet): enforces one
+  active account per real person/document via domain-separated nullifier, MAY
+  derive minimal boolean `verified_attributes` (`twn_citizen`, `age_18_plus`),
+  and MAY silently store minimal-disclosure W3C VCs in the app's background
+  wallet for Credible Exit and future external verifier interoperability while
+  keeping everyday UX frictionless. Unlocks high-sensitivity boards
+  (`min_post_tier = 2`), attribute-gated boards, board creation, governance polls,
+  and the verified human badge.
 
 First-party systems MUST:
 
@@ -317,7 +340,9 @@ First-party systems MUST:
   when higher verification is not required by the board or product surface,
 - define explicit lifecycle rules for expiry, revocation, suspension, and
   account transfer (for example, `Lv.2` document transfer requires a 90-day
-  cooldown and automatically downgrades the previous account to `Lv.0`).
+  cooldown and invalidates that source's qualification on the previous account;
+  unrelated valid qualifications remain effective, falling to `Lv.0` only when
+  no qualifying grants remain).
 
 First-party systems MUST NOT:
 
@@ -327,6 +352,28 @@ First-party systems MUST NOT:
   credentials, or normal verifier presentations,
 - require `Lv.1` or `Lv.2` verification merely to browse public boards or
   threads.
+
+### Ordinary Login And Verification Validity (2026-12-09 Clarification)
+
+Ordinary login MUST reuse still-valid verification qualifications bound to the
+same authenticated account. Session expiry, logout, or ordinary re-login MUST
+NOT by themselves require mobile VC/VP presentation or a new NFC ceremony.
+Session lifetime and qualification lifetime are independent: successful login
+MUST NOT automatically upgrade assurance, extend qualification validity, or
+restore revoked qualifications.
+
+First-party write APIs MUST authorize restricted actions against the account's
+current effective qualifications and board policy, rather than client-supplied
+claims or stale session snapshots. Expired, revoked, or suspended qualifications
+MUST NOT authorize restricted actions even while a session remains valid;
+unaffected qualifications remain subject to their own validity and policy.
+Failures MUST be reason-coded with an appropriate re-verification or recovery
+path. Existing client-integrity gates still apply to login.
+
+Silent Wallet credentials MAY be retained for future external presentations and
+interoperability without making them a prerequisite for ordinary login or
+posting. Publication signing remains a separate concern; this clarification
+does not require a mobile signing ceremony for hosted-custody publication.
 
 ## Base Rule 6: Healthy Community Discussion
 
@@ -365,7 +412,8 @@ obligations, and high-risk harm boundaries.
 During cold-start launch, first-party clients MAY default to a single official
 plaza (hiding multi-Relay/Host pickers, external federation toggles, and 1:1
 messenger) to focus early community liquidity, provided that portable data
-structures (`did:elix` and verifiable Ops) and Credible Exit are preserved.
+structures (`did:elix` and verifiable publication documents) and a Credible
+Exit roadmap are preserved.
 
 First-party systems MUST:
 

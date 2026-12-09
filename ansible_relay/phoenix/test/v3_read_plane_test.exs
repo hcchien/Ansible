@@ -16,6 +16,8 @@ defmodule AnsibleRelay.Web.V3ReadPlaneTest do
 
     ChallengeStore.reset()
     original_cfg = Application.get_env(:ansible_relay, :client_integrity)
+    orig_unverified = Application.get_env(:ansible_relay, :allow_unverified_hosted_auth)
+    Application.put_env(:ansible_relay, :allow_unverified_hosted_auth, true)
 
     Application.put_env(:ansible_relay, :client_integrity,
       enabled: true,
@@ -30,7 +32,10 @@ defmodule AnsibleRelay.Web.V3ReadPlaneTest do
       ]
     )
 
-    on_exit(fn -> Application.put_env(:ansible_relay, :client_integrity, original_cfg) end)
+    on_exit(fn ->
+      Application.put_env(:ansible_relay, :client_integrity, original_cfg)
+      Application.put_env(:ansible_relay, :allow_unverified_hosted_auth, orig_unverified || false)
+    end)
     :ok
   end
 

@@ -10,16 +10,8 @@ defmodule AnsibleRelay.StagedDrafts do
 
   import Ecto.Query
 
-  alias AnsibleRelay.{
-    HostedCustody,
-    IdentityCache,
-    OpStore,
-    Repo
-  }
-
+  alias AnsibleRelay.{HostedContentStore, Repo}
   alias AnsibleRelay.Db.{HostedAccount, StagedDraft}
-  alias AnsibleRelay.ForumHost.{Moderation, PostingGate}
-  alias AnsibleRelay.ReadModel.Projector
 
   @default_ttl_seconds 900
   @max_ttl_seconds 1_800
@@ -87,9 +79,22 @@ defmodule AnsibleRelay.StagedDrafts do
 
   @doc "Cancels and immediately wipes a staged draft."
   def cancel(%HostedAccount{} = account, handoff_id) when is_binary(handoff_id) do
-    with {:ok, draft} <- get_for_account(account, handoff_id) do
-      Repo.delete(draft)
-      :ok
+    result =
+      Repo.transaction(fn ->
+        draft =
+          Repo.one(from(d in StagedDraft, where: d.handoff_id == ^handoff_id, lock: "FOR UPDATE"))
+
+        case draft do
+          nil -> Repo.rollback(:not_found)
+          %{account_id: id} when id != account.id -> Repo.rollback(:forbidden)
+          %{status: "published"} -> Repo.rollback(:draft_already_published)
+          _ -> Repo.delete!(draft)
+        end
+      end)
+
+    case result do
+      {:ok, _} -> :ok
+      error -> error
     end
   end
 
@@ -99,56 +104,53 @@ defmodule AnsibleRelay.StagedDrafts do
   """
   def publish_for_account(conn, %HostedAccount{} = account, handoff_id)
       when is_binary(handoff_id) do
-    with {:ok, draft} <- get_for_account(account, handoff_id),
-         :ok <- ensure_pending(draft),
-         :ok <- check_board_gate(conn, draft.board_id, account.did),
-         :ok <- check_thread_lock(draft.entity_type, draft.payload),
-         op_id <- "op_" <> (:crypto.strong_rand_bytes(12) |> Base.encode16(case: :lower)),
-         entity_id <- "e_" <> (:crypto.strong_rand_bytes(12) |> Base.encode16(case: :lower)),
-         payload_json <- Jason.encode!(draft.payload),
-         unsigned <- %{
-           "op_id" => op_id,
-           "author_did" => account.did,
-           "entity_type" => draft.entity_type,
-           "entity_id" => entity_id,
-           "op_type" => "insert",
-           "payload" => payload_json
-         },
-         {:ok, signature} <- HostedCustody.sign_op(account, unsigned),
-         true <-
-           IdentityCache.verify_signature(
-             account.did,
-             HostedCustody.canonical_op_signing_payload(unsigned),
-             signature
-           ),
-         op <- %{
-           op_id: op_id,
-           author_did: account.did,
-           entity_type: draft.entity_type,
-           entity_id: entity_id,
-           op_type: "insert",
-           payload: payload_json,
-           signature: signature,
-           schema_version: AnsibleRelay.Protocol.current_version(),
-           received_at: DateTime.utc_now() |> DateTime.to_iso8601()
-         },
-         {:ok, log_id} <- OpStore.append(op) do
-      Projector.project_op(op, log_id)
-      AnsibleRelay.Push.WakeScheduler.op_accepted(op)
+    result =
+      Repo.transaction(fn ->
+        # Serializes publication/cancellation; content and payload wiping commit together.
+        draft =
+          Repo.one(from(d in StagedDraft, where: d.handoff_id == ^handoff_id, lock: "FOR UPDATE"))
 
-      # Wipe staged draft payload immediately upon publication (Base Rule 2).
-      draft
-      |> StagedDraft.changeset(%{
-        status: "published",
-        published_op_id: op_id,
-        payload: %{}
-      })
-      |> Repo.update()
+        with %StagedDraft{account_id: aid} when aid == account.id <- draft,
+             :ok <- ensure_pending(draft),
+             true <- DateTime.compare(DateTime.utc_now(), draft.expires_at) == :lt,
+             {:ok, row} <-
+               HostedContentStore.write(conn, account, %{
+                 "entity_type" => draft.entity_type,
+                 "entity_id" => "draft_" <> draft.handoff_id,
+                 "action" => "insert",
+                 "payload" => draft.payload
+               }) do
+          draft
+          |> StagedDraft.changeset(%{
+            status: "published",
+            published_op_id: row.publication_id,
+            payload: %{}
+          })
+          |> Repo.update!()
 
-      {:ok, %{op_id: op_id, log_id: log_id, entity_id: entity_id, entity_type: draft.entity_type}}
-    else
-      false -> {:error, :hosted_signing_verification_failed}
-      error -> error
+          row
+        else
+          nil -> Repo.rollback(:not_found)
+          %StagedDraft{} -> Repo.rollback(:forbidden)
+          false -> Repo.rollback(:draft_expired)
+          {:error, reason} -> Repo.rollback(reason)
+          {:error, a, b, c} -> Repo.rollback({a, b, c})
+          {:error, a, b} -> Repo.rollback({a, b})
+        end
+      end)
+
+    case result do
+      {:ok, row} ->
+        AnsibleRelay.Push.WakeScheduler.publication_accepted(row, "insert")
+        # published_op_id remains a wire/database alias for older handoff clients.
+        {:ok,
+         Map.merge(HostedContentStore.receipt(row), %{
+           op_id: row.publication_id,
+           log_id: row.sequence
+         })}
+
+      error ->
+        error
     end
   end
 
@@ -193,17 +195,4 @@ defmodule AnsibleRelay.StagedDrafts do
   defp ensure_pending(%StagedDraft{status: "expired"}), do: {:error, :draft_expired}
   defp ensure_pending(%StagedDraft{status: "published"}), do: {:error, :draft_already_published}
   defp ensure_pending(_), do: {:error, :draft_not_pending}
-
-  defp check_board_gate(conn, board_id, author_did) do
-    case PostingGate.get_board(board_id) do
-      nil -> :ok
-      board -> PostingGate.authorize_board_post(conn, board, author_did)
-    end
-  end
-
-  defp check_thread_lock("post", payload) do
-    Moderation.authorize_thread_post(payload["threadId"] || payload["thread_id"])
-  end
-
-  defp check_thread_lock(_, _), do: :ok
 end

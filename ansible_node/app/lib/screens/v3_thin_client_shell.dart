@@ -179,7 +179,6 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
 
   Future<void> _openAuthSheet() async {
     final handleController = TextEditingController();
-    final subjectController = TextEditingController();
     var isRegister = true;
     String? errorMessage;
     var submitting = false;
@@ -203,8 +202,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                 children: [
                   Text(
                     isRegister
-                        ? context.uiCopy(zh: '快速開通帳號（10 秒）', en: 'Quick Sign Up')
-                        : context.uiCopy(zh: '登入帳號', en: 'Sign In'),
+                        ? context.uiCopy(zh: '用 Passkey 快速開通（10 秒）', en: 'Passkey Sign Up')
+                        : context.uiCopy(zh: '用 Passkey 登入', en: 'Passkey Sign In'),
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
@@ -213,8 +212,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                   const SizedBox(height: 6),
                   Text(
                     context.uiCopy(
-                      zh: '採用官方託管簽章（hosted_custody）與無感硬體驗證，免下載皮夾；未來可匯出文章與 did:elix 金鑰。',
-                      en: 'Uses hosted_custody with hardware integrity gating; content and did:elix remain portable.',
+                      zh: '支援 FaceID / TouchID 與跨裝置手機掃 QR Code（WebAuthn Hybrid）。採用官方託管代簽（hosted_custody），未來可隨時匯出文章與 did:elix。',
+                      en: 'Uses OS Passkey (FaceID / TouchID / Cross-device QR) with hosted_custody and Credible Exit portability.',
                     ),
                     style: const TextStyle(
                       fontSize: 12.5,
@@ -233,16 +232,6 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                     ),
                     const SizedBox(height: 10),
                   ],
-                  TextField(
-                    key: const Key('v3_auth_subject_input'),
-                    controller: subjectController,
-                    decoration: InputDecoration(
-                      labelText: context.uiCopy(
-                        zh: '電子郵件或 Passkey 識別',
-                        en: 'Email or Passkey ID',
-                      ),
-                    ),
-                  ),
                   if (errorMessage != null) ...[
                     const SizedBox(height: 10),
                     Text(
@@ -252,8 +241,9 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                     ),
                   ],
                   const SizedBox(height: 16),
-                  FilledButton(
-                    key: const Key('v3_auth_submit_button'),
+                  FilledButton.icon(
+                    key: const Key('v3_auth_passkey_button'),
+                    icon: const Icon(Icons.fingerprint),
                     onPressed: submitting
                         ? null
                         : () async {
@@ -263,15 +253,14 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                             });
                             try {
                               if (isRegister) {
-                                await widget.service.registerHostedAccount(
+                                await widget.service.registerWithPasskey(
                                   handle: handleController.text.trim(),
-                                  authMethod: 'email',
-                                  authSubject: subjectController.text.trim(),
                                 );
                               } else {
-                                await widget.service.loginHostedAccount(
-                                  authMethod: 'email',
-                                  authSubject: subjectController.text.trim(),
+                                await widget.service.loginWithPasskey(
+                                  handle: handleController.text.trim().isEmpty
+                                      ? null
+                                      : handleController.text.trim(),
                                 );
                               }
                               if (sheetContext.mounted) {
@@ -285,19 +274,28 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                               });
                             }
                           },
-                    child: Text(
+                    label: Text(
                       submitting
                           ? context.uiCopy(zh: '驗證中…', en: 'Verifying…')
                           : (isRegister
-                              ? context.uiCopy(zh: '建立帳號', en: 'Create account')
-                              : context.uiCopy(zh: '登入', en: 'Sign in')),
+                              ? context.uiCopy(
+                                  zh: '用 Passkey 建立（FaceID / 跨裝置 QR）',
+                                  en: 'Create with Passkey (FaceID / QR)',
+                                )
+                              : context.uiCopy(
+                                  zh: '用 Passkey 登入（FaceID / 跨裝置 QR）',
+                                  en: 'Sign in with Passkey (FaceID / QR)',
+                                )),
                     ),
                   ),
                   TextButton(
-                    onPressed: () => setModalState(() => isRegister = !isRegister),
+                    onPressed: () => setModalState(() {
+                      isRegister = !isRegister;
+                      errorMessage = null;
+                    }),
                     child: Text(
                       isRegister
-                          ? context.uiCopy(zh: '已有帳號？改用登入', en: 'Already have an account? Sign in')
+                          ? context.uiCopy(zh: '已有帳號？改用 Passkey 登入', en: 'Already have an account? Sign in')
                           : context.uiCopy(zh: '建立新帳號', en: 'Create a new account'),
                     ),
                   ),
@@ -681,8 +679,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
         en: 'Lv.2 Strong Human Board: passport NFC anonymous check to post; open to read.',
       ),
       V3TrustTier.lv1SmsHuman => context.uiCopy(
-        zh: '一般真人版（Lv.1）：需 20 秒簡訊匿名去重（不存門號），閱讀不受限制。',
-        en: 'Lv.1 Human Board: 20s SMS anonymous check to post; open to read.',
+        zh: '一般討論版（Lv.1 防刷）：需 Google / GitHub 匿名去重（不存 Email），閱讀不受限制。',
+        en: 'Lv.1 General Board: Google/GitHub anonymous deduplication to post; open to read.',
       ),
       V3TrustTier.lv0Guest => context.uiCopy(
         zh: '完全開放看板（Lv.0）：零門檻閱讀，登入即可發言。',
@@ -751,6 +749,21 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                   key: const Key('v3_account_custody_class_label'),
                   style: const TextStyle(fontSize: 12.5, color: AnsibleDesign.inkMuted),
                 ),
+                if (account.verifiedAttributes.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    key: const Key('v3_account_verified_attributes'),
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final attr in account.verifiedAttributes)
+                        Chip(
+                          label: Text(_formatAttributeLabel(context, attr)),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -771,8 +784,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
             label: Text(
               account.trustTier.level == 0
                   ? context.uiCopy(
-                      zh: '升級匿名真人認證（Lv.1 / Lv.2）',
-                      en: 'Verify Human Status (Lv.1 / Lv.2)',
+                      zh: '升級匿名認證（Lv.1 OAuth / Lv.2 護照）',
+                      en: 'Verify Account (Lv.1 OAuth / Lv.2 Passport)',
                     )
                   : context.uiCopy(
                       zh: '升級為 Lv.2 強驗證真人（護照 NFC）',
@@ -781,6 +794,55 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
             ),
           ),
         const SizedBox(height: 12),
+        Card(
+          child: ExpansionTile(
+            key: const Key('v3_silent_wallet_advanced_tile'),
+            title: Text(
+              context.uiCopy(
+                zh: '進階：底層憑證與退出匯出（Silent Wallet）',
+                en: 'Advanced: Portable Credentials & Exit (Silent Wallet)',
+              ),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              context.uiCopy(
+                zh: '日常使用完全無感；完成護照 NFC 後會在本機安全區靜默保存最小揭露憑證，供未來遷移或外部驗證使用。',
+                en: 'Invisible in daily use; stores minimal-disclosure W3C VCs locally for Credible Exit.',
+              ),
+              style: const TextStyle(fontSize: 12, color: AnsibleDesign.inkMuted),
+            ),
+            children: [
+              FutureBuilder<List<Map<String, dynamic>>>(
+                future: widget.service.loadSilentCredentials(),
+                builder: (context, snapshot) {
+                  final creds = snapshot.data ?? const [];
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          creds.isEmpty
+                              ? context.uiCopy(
+                                  zh: '目前尚無本機憑證（完成 Lv.2 護照 NFC 驗證後自動保存）。',
+                                  en: 'No local credentials yet (saved automatically after Lv.2 Passport NFC).',
+                                )
+                              : context.uiCopy(
+                                  zh: '已靜默保存 ${creds.length} 張最小揭露 W3C 憑證（零明文個資）。',
+                                  en: '${creds.length} minimal-disclosure W3C credentials stored locally.',
+                                ),
+                          key: const Key('v3_silent_wallet_count_text'),
+                          style: const TextStyle(fontSize: 12.5),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         OutlinedButton(
           key: const Key('v3_logout_button'),
           onPressed: widget.service.logout,
@@ -788,5 +850,16 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
         ),
       ],
     );
+  }
+
+  static String _formatAttributeLabel(BuildContext context, String attr) {
+    switch (attr) {
+      case 'twn_citizen':
+        return context.uiCopy(zh: '台灣公民（已驗證）', en: 'Taiwan Citizen');
+      case 'age_18_plus':
+        return context.uiCopy(zh: '已滿 18 歲', en: 'Age 18+');
+      default:
+        return attr;
+    }
   }
 }

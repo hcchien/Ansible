@@ -43,9 +43,9 @@ enum V3TrustTier {
       case V3TrustTier.lv0Guest:
         return zh ? 'Lv.0 一般訪客' : 'Lv.0 Guest';
       case V3TrustTier.lv1SmsHuman:
-        return zh ? 'Lv.1 基礎真人（門號驗證）' : 'Lv.1 Verified Human (SMS)';
+        return zh ? 'Lv.1 已驗證帳號（OAuth / 門號）' : 'Lv.1 Verified Account';
       case V3TrustTier.lv2StrongHuman:
-        return zh ? 'Lv.2 強驗證真人（證件去重）' : 'Lv.2 High-Assurance Human';
+        return zh ? 'Lv.2 強驗證真人（護照 NFC）' : 'Lv.2 Verified Human';
     }
   }
 
@@ -53,13 +53,14 @@ enum V3TrustTier {
 }
 
 /// Lightweight account summary cached only alongside the session token.
-/// Never stores VC wallet blobs, private keys, or business data.
+/// Never stores raw PII, private keys, or business data.
 class V3AccountState {
   const V3AccountState({
     required this.did,
     required this.handle,
     required this.custodyClass,
     required this.trustTier,
+    this.verifiedAttributes = const [],
     this.reputationTier = 'basic',
     this.exported = false,
   });
@@ -68,14 +69,20 @@ class V3AccountState {
   final String handle;
   final String custodyClass;
   final V3TrustTier trustTier;
+  final List<String> verifiedAttributes;
   final String reputationTier;
   final bool exported;
 
   bool get isHostedCustody => custodyClass == 'hosted_custody';
+  bool hasAttribute(String attr) => verifiedAttributes.contains(attr);
 
   factory V3AccountState.fromJson(Map<String, dynamic> json) {
     final tierInt = json['trust_tier'] is int ? json['trust_tier'] as int : null;
     final rep = json['reputation_tier'] as String? ?? 'basic';
+    final rawAttrs = json['verified_attributes'];
+    final attrs = rawAttrs is List
+        ? rawAttrs.map((e) => e.toString()).where((e) => e.isNotEmpty).toList()
+        : const <String>[];
     return V3AccountState(
       did: json['did'] as String? ?? '',
       handle: json['handle'] as String? ?? '',
@@ -83,6 +90,7 @@ class V3AccountState {
       trustTier: tierInt != null
           ? V3TrustTier.fromLevel(tierInt)
           : V3TrustTier.fromReputationTier(rep),
+      verifiedAttributes: attrs,
       reputationTier: rep,
       exported: json['exported'] as bool? ?? false,
     );
@@ -93,6 +101,7 @@ class V3AccountState {
         'handle': handle,
         'custody_class': custodyClass,
         'trust_tier': trustTier.level,
+        'verified_attributes': verifiedAttributes,
         'reputation_tier': reputationTier,
         'exported': exported,
       };

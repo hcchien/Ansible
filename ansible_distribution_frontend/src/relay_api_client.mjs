@@ -33,6 +33,10 @@ export function createRelayApiClient({
     return requestJson('PUT', path, body, options);
   }
 
+  async function patchJson(path, body = {}, options = {}) {
+    return requestJson('PATCH', path, body, options);
+  }
+
   async function deleteJson(path, body = {}, options = {}) {
     return requestJson('DELETE', path, body, options);
   }
@@ -75,7 +79,7 @@ export function createRelayApiClient({
     return responseBody;
   }
 
-  return { getJson, postJson, putJson, deleteJson };
+  return { getJson, postJson, putJson, patchJson, deleteJson };
 }
 
 export function trimTrailingSlash(value) {

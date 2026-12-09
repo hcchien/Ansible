@@ -59,6 +59,20 @@ ISSUER_TEST_DATABASE_URL="postgres://$USER@localhost:5432/ansible_issuer_test" g
 | `PORT` | HTTP port (default `4002`; the image sets `8080`) |
 | `VC_TTL_DAYS`, `OTP_TTL_SECONDS` | Credential / OTP TTLs |
 | `MOCK_MODE` | `true` for local/dev only |
+| `ELIX_CORE_API_URL` | Core base URL for V3 qualification invalidations. HTTPS required except localhost development. |
+| `VERIFICATION_EVENTS_TOKEN` | Dedicated shared Bearer secret (at least 32 bytes), also configured on Core. |
+
+V3 admin `POST /api/v3/verify/nullifiers/revoke` accepts `action: revoke` or
+`suspend`. It invalidates the account's source qualification on Core before
+acknowledging the issuer status change. Missing configuration or failed delivery
+returns `503`; retry the same request after recovery. A failure after Core has
+accepted the invalidation can temporarily deny access until the retry completes.
+The callback contains only account DID, source, and status, never the nullifier.
+Direct database edits and V1 credential-status changes do not invoke this callback.
+
+Passport completion forwards the validity of issuer-created Silent Wallet
+credentials as `expires_at` and `attribute_expires_at`. These are server-derived
+timestamps; ordinary login neither reissues these credentials nor extends them.
 
 **Durable storage** — set `DATABASE_URL` to use PostgreSQL (personhood +
 provider session stores → horizontally scalable). Otherwise file-backed

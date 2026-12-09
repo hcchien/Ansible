@@ -1,0 +1,66 @@
+{
+  "project": "elix-498805",
+  "region": "asia-east1",
+  "repository": "ansible",
+  "cloud_sql_instance": "elix-498805:asia-east1:elix-dev",
+  "environments": {
+    "dev": {
+      "core": {
+        "service": "ansible-relay-dev",
+        "url": "https://ansible-relay-dev-un73ay33jq-de.a.run.app",
+        "service_account": "943588706060-compute@developer.gserviceaccount.com",
+        "public_origin": "https://relay-dev.elix.cool",
+        "database_secret": "relay-dev-database-url",
+        "migration_job": "ansible-relay-dev-migrate"
+      },
+      "frontend": {
+        "service": "ansible-web",
+        "url": "https://ansible-web-un73ay33jq-de.a.run.app",
+        "service_account": "943588706060-compute@developer.gserviceaccount.com"
+      },
+      "issuer": {
+        "service": "issuer-dev",
+        "url": "https://issuer-dev-un73ay33jq-de.a.run.app",
+        "service_account": "943588706060-compute@developer.gserviceaccount.com",
+        "public_origin": "https://issuer-dev.elix.cool",
+        "database_secret": "issuer-dev-database-url"
+      },
+      "verifier": {
+        "service": "ansible-zkpassport-verifier-dev",
+        "url": "https://ansible-zkpassport-verifier-dev-un73ay33jq-de.a.run.app",
+        "service_account": "943588706060-compute@developer.gserviceaccount.com"
+      },
+      "events_secret": "v3-verification-events-token-dev",
+      "verification_secret": "v3-verification-service-token-dev"
+    },
+    "prod": {
+      "core": {
+        "service": "ansible-relay-prod",
+        "url": "https://ansible-relay-prod-un73ay33jq-de.a.run.app",
+        "service_account": "943588706060-compute@developer.gserviceaccount.com",
+        "public_origin": "https://relay.elix.cool",
+        "database_secret": "relay-prod-database-url",
+        "migration_job": "ansible-relay-prod-migrate"
+      },
+      "frontend": {
+        "service": "ansible-web-prod",
+        "url": "https://ansible-web-prod-un73ay33jq-de.a.run.app",
+        "service_account": "943588706060-compute@developer.gserviceaccount.com"
+      },
+      "issuer": {
+        "service": "issuer-prod",
+        "url": "https://issuer-prod-un73ay33jq-de.a.run.app",
+        "service_account": "issuer-passport-prod@elix-498805.iam.gserviceaccount.com",
+        "public_origin": "https://issuer.elix.cool",
+        "database_secret": "issuer-prod-database-url"
+      },
+      "verifier": {
+        "service": "ansible-zkpassport-verifier-prod",
+        "url": "https://ansible-zkpassport-verifier-prod-un73ay33jq-de.a.run.app",
+        "service_account": "zkpassport-verifier-prod@elix-498805.iam.gserviceaccount.com"
+      },
+      "events_secret": "v3-verification-events-token-prod",
+      "verification_secret": "v3-verification-service-token-prod"
+    }
+  }
+}

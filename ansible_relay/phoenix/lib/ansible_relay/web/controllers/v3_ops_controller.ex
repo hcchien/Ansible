@@ -1,121 +1,72 @@
 defmodule AnsibleRelay.Web.Controllers.V3OpsController do
-  @moduledoc """
-  V3 Thin-Client JSON Write API (Server-signed `did:elix` over authenticated
-  `hosted_custody` sessions).
-
-  Thin Clients (Web & Native App) send plain JSON operations without running
-  Drift/SQLite Delta Sync or client-side Rust FFI signing. Relay verifies the
-  active session, enforces board `min_post_tier`, thread locks, rate limits,
-  and fail-closed private-content guards, signs the canonical Op with the
-  account's `hosted_custody` `did:elix` Ed25519 key, and appends to `OpStore`
-  so AppView indexes and verifies it natively.
-  """
-
+  @moduledoc "V3 direct content CRUD. The old /ops URL is an adapter, never an Op write."
   import Plug.Conn
 
   alias AnsibleRelay.{
-    AbuseDetector,
     ClientIntegrity,
     HostedCustody,
-    IdentityCache,
-    OpStore,
+    HostedQualifications,
+    HostedContentStore,
     ReputationTier
   }
 
-  alias AnsibleRelay.ForumHost.{Moderation, PostingGate, Store}
+  alias AnsibleRelay.ForumHost.Store
   alias AnsibleRelay.Web.Plugs.VerifyHostedSession
 
-  @valid_entity_types ~w(board thread post reaction murmur note follow profile comment context_note)
-  @valid_op_types ~w(insert update delete)
-  @gated_entity_types ~w(thread post)
-  @content_entity_types ~w(murmur note context_note)
-
-  # POST /api/v3/ops
   def create_op(conn, params) do
+    mutate(conn, Map.put(params, "action", params["op_type"]), true)
+  end
+
+  def create_content(conn, params), do: mutate(conn, Map.put(params, "action", "insert"))
+  def update_content(conn, params), do: mutate(conn, Map.put(params, "action", "update"))
+  def delete_content(conn, params), do: mutate(conn, Map.put(params, "action", "delete"))
+
+  def show_content(conn, params) do
+    case AnsibleRelay.ReadModel.Queries.content(params["entity_type"], params["entity_id"]) do
+      nil -> send_json(conn, 404, %{error: "content_not_found"})
+      item -> send_json(conn, 200, %{content: item})
+    end
+  end
+
+  defp mutate(conn, params, legacy \\ false) do
     conn = VerifyHostedSession.call(conn, ["forum:post"])
 
     if conn.halted do
       conn
     else
-      do_create_op(conn, params)
+      account = conn.assigns.hosted_account
+
+      case HostedContentStore.write(conn, account, params) do
+        {:ok, row} ->
+          AnsibleRelay.Push.WakeScheduler.publication_accepted(row, params["action"])
+          body = HostedContentStore.receipt(row)
+
+          body =
+            if legacy,
+              do: Map.merge(body, %{op_id: row.publication_id, log_id: row.sequence}),
+              else: body
+
+          status = if legacy, do: 202, else: if(params["action"] == "insert", do: 201, else: 200)
+          send_json(conn, status, body)
+
+        error ->
+          write_error(conn, account, error)
+      end
     end
   end
 
-  # POST /api/v3/boards
   def create_board(conn, params) do
     conn = VerifyHostedSession.call(conn, ["board:create"])
-
-    if conn.halted do
-      conn
-    else
-      do_create_board(conn, params)
-    end
+    if conn.halted, do: conn, else: do_create_board(conn, params)
   end
 
-  defp do_create_op(conn, params) do
-    account = conn.assigns.hosted_account
-    author_did = account.did
-
-    with {:ok, entity_type} <- validate_enum(params["entity_type"], @valid_entity_types, "entity_type"),
-         {:ok, op_type} <- validate_enum(params["op_type"], @valid_op_types, "op_type"),
-         {:ok, entity_id} <- normalize_entity_id(params["entity_id"]),
-         {:ok, payload_json, payload_map} <- normalize_payload(params["payload"]),
-         :ok <- reject_private_content(entity_type, payload_map),
-         :ok <- check_abuse_limit(author_did),
-         :ok <- check_original_author(entity_type, entity_id, op_type, author_did),
-         :ok <- check_posting_gate(conn, entity_type, op_type, payload_map, author_did),
-         :ok <- check_thread_lock(entity_type, op_type, payload_map),
-         op_id <- normalize_op_id(params["op_id"]),
-         unsigned <- %{
-           "op_id" => op_id,
-           "author_did" => author_did,
-           "entity_type" => entity_type,
-           "entity_id" => entity_id,
-           "op_type" => op_type,
-           "payload" => payload_json
-         },
-         {:ok, signature} <- HostedCustody.sign_op(account, unsigned),
-         :ok <- verify_own_signature(author_did, unsigned, signature),
-         op <- %{
-           op_id: op_id,
-           author_did: author_did,
-           entity_type: entity_type,
-           entity_id: entity_id,
-           op_type: op_type,
-           payload: payload_json,
-           signature: signature,
-           schema_version: AnsibleRelay.Protocol.current_version(),
-           received_at: DateTime.utc_now() |> DateTime.to_iso8601()
-         },
-         {:ok, log_id} <- persist_op(op, entity_type, op_type, payload_map) do
-      AnsibleRelay.Metrics.inc("relay_op_ingest_total", %{
-        entity_type: op.entity_type,
-        op_type: op.op_type
-      })
-
-      AnsibleRelay.Metrics.inc("relay_hosted_ops_total", %{
-        entity_type: op.entity_type,
-        op_type: op.op_type
-      })
-
-      AnsibleRelay.ReadModel.Projector.project_op(op, log_id)
-      AnsibleRelay.Push.WakeScheduler.op_accepted(op)
-
-      send_json(conn, 202, %{
-        accepted: true,
-        op_id: op_id,
-        log_id: log_id,
-        author_did: author_did,
-        entity_type: entity_type,
-        entity_id: entity_id,
-        custody_class: account.custody_class
-      })
-    else
+  defp write_error(conn, account, error) do
+    case error do
       {:error, :invalid_enum, field, valid} ->
         send_json(conn, 422, %{error: "invalid_value", field: field, valid: valid})
 
       {:error, :invalid_payload} ->
-        send_json(conn, 422, %{error: "invalid_op_payload"})
+        send_json(conn, 422, %{error: "invalid_content_payload"})
 
       {:error, :private_content} ->
         send_json(conn, 422, %{error: "private_content_not_relayable"})
@@ -124,13 +75,36 @@ defmodule AnsibleRelay.Web.Controllers.V3OpsController do
         send_json(conn, 429, %{error: "rate_limited", detail: detail})
 
       {:error, :posting_requires_tier, required_tier, current_tier} ->
-        send_json(conn, 403, %{
-          error: "posting_requires_tier",
-          required_tier: required_tier,
-          required_trust_tier: ReputationTier.to_trust_tier(required_tier),
-          current_tier: current_tier,
-          current_trust_tier: ReputationTier.to_trust_tier(current_tier)
-        })
+        send_json(
+          conn,
+          403,
+          Map.merge(
+            %{
+              error: "posting_requires_tier",
+              required_tier: required_tier,
+              required_trust_tier: ReputationTier.to_trust_tier(required_tier),
+              current_tier: current_tier,
+              current_trust_tier: ReputationTier.to_trust_tier(current_tier)
+            },
+            HostedQualifications.failure_details(account)
+          )
+        )
+
+      {:error, :posting_requires_attributes, required_attrs, missing_attrs} ->
+        send_json(
+          conn,
+          403,
+          Map.merge(
+            %{
+              error: "posting_requires_attributes",
+              required_attributes: required_attrs,
+              missing_attributes: missing_attrs,
+              required_trust_tier: 2,
+              current_trust_tier: account.trust_tier
+            },
+            HostedQualifications.failure_details(account)
+          )
+        )
 
       {:error, :thread_locked, reason_code} ->
         send_json(conn, 403, %{error: "thread_locked", reason_code: reason_code})
@@ -141,8 +115,8 @@ defmodule AnsibleRelay.Web.Controllers.V3OpsController do
       {:error, :original_content_not_found} ->
         send_json(conn, 404, %{error: "original_content_not_found"})
 
-      {:error, :duplicate} ->
-        send_json(conn, 409, %{error: "duplicate_op_id"})
+      {:error, reason} when reason in [:entity_exists, :revision_conflict, :content_deleted] ->
+        send_json(conn, 409, %{error: to_string(reason)})
 
       {:error, :active_reaction_exists} ->
         send_json(conn, 409, %{error: "active_reaction_exists"})
@@ -153,6 +127,9 @@ defmodule AnsibleRelay.Web.Controllers.V3OpsController do
           detail: "Account has migrated to self-custody; sign ops client-side via /api/v1/ops."
         })
 
+      {:error, %Ecto.Changeset{}} ->
+        send_json(conn, 422, %{error: "invalid_content"})
+
       {:error, reason} ->
         send_json(conn, 422, %{error: to_string(reason)})
     end
@@ -162,16 +139,34 @@ defmodule AnsibleRelay.Web.Controllers.V3OpsController do
     account = conn.assigns.hosted_account
     min_post_tier = normalize_min_post_tier(params["min_post_tier"])
 
+    required_attrs =
+      HostedCustody.normalize_verified_attributes(
+        params["required_attributes"] || get_in(params, ["posting_policy", "required_attributes"]) ||
+          []
+      )
+
+    # Attribute-gated boards (e.g. twn_citizen, age_18_plus) require Lv.2 Passport NFC.
+    effective_min_post_tier =
+      if required_attrs != [] and ReputationTier.to_trust_tier(min_post_tier) < 2 do
+        "verified_human"
+      else
+        min_post_tier
+      end
+
     with {:ok, _integrity} <-
            ClientIntegrity.verify(
              params["client_integrity"],
              "create_board",
              %{remote_ip: remote_ip(conn)}
            ),
-         :ok <- validate_min_post_tier(min_post_tier),
-         posting_policy <- Map.put(params["posting_policy"] || %{}, "min_post_tier", min_post_tier),
+         :ok <- check_board_creation_qualification(account.did),
+         :ok <- validate_min_post_tier(effective_min_post_tier),
+         posting_policy <-
+           (params["posting_policy"] || %{})
+           |> Map.put("min_post_tier", effective_min_post_tier)
+           |> maybe_put_required_attributes(required_attrs),
          attrs <- %{
-           intent_id: params["intent_id"] || ("v3_board_" <> random_hex(12)),
+           intent_id: params["intent_id"] || "v3_board_" <> random_hex(12),
            author_did: account.did,
            title: params["title"],
            description: params["description"] || "",
@@ -181,8 +176,9 @@ defmodule AnsibleRelay.Web.Controllers.V3OpsController do
          {:ok, board} <- Store.create_board(attrs) do
       send_json(conn, 201, %{
         board: board,
-        min_post_tier: min_post_tier,
-        min_trust_tier: ReputationTier.to_trust_tier(min_post_tier),
+        min_post_tier: effective_min_post_tier,
+        min_trust_tier: ReputationTier.to_trust_tier(effective_min_post_tier),
+        required_attributes: required_attrs,
         author_did: account.did,
         custody_class: account.custody_class
       })
@@ -204,130 +200,34 @@ defmodule AnsibleRelay.Web.Controllers.V3OpsController do
     end
   end
 
-  defp persist_op(op, "reaction", "insert", %{"targetType" => tt, "targetId" => tid})
-       when tt in ["thread", "post"] and is_binary(tid) and tid != "" do
-    OpStore.append_reaction_insert(op, tt, tid)
-  end
+  defp check_board_creation_qualification(did) do
+    account = HostedQualifications.current(did)
 
-  defp persist_op(op, entity_type, op_type, _payload_map)
-       when op_type in ["update", "delete"] and
-              entity_type in ["thread", "post", "comment", "reaction", "context_note"] do
-    OpStore.append_author_mutation(op)
-  end
-
-  defp persist_op(op, _entity_type, _op_type, _payload_map) do
-    OpStore.append(op)
-  end
-
-  defp verify_own_signature(author_did, unsigned, signature) do
-    message = HostedCustody.canonical_op_signing_payload(unsigned)
-
-    if IdentityCache.verify_signature(author_did, message, signature) do
+    if account && account.trust_tier == 2 do
       :ok
     else
-      {:error, :hosted_signing_verification_failed}
+      {:error, 403,
+       Map.merge(
+         %{
+           error: "board_creation_requires_tier",
+           required_trust_tier: 2,
+           current_trust_tier: if(account, do: account.trust_tier, else: 0)
+         },
+         if(account, do: HostedQualifications.failure_details(account), else: %{})
+       )}
     end
   end
 
-  # Constitution V2.0 Base Rule 2: private content must fail closed and never
-  # enter the public Relay op log.
-  defp reject_private_content(entity_type, payload_map) when entity_type in @content_entity_types do
-    if Map.get(payload_map, "visibility") == "private" do
-      {:error, :private_content}
-    else
-      :ok
-    end
-  end
+  defp maybe_put_required_attributes(policy, []), do: policy
 
-  defp reject_private_content(_entity_type, payload_map) do
-    if Map.get(payload_map, "visibility") == "private" do
-      {:error, :private_content}
-    else
-      :ok
-    end
-  end
-
-  defp check_abuse_limit(author_did) do
-    case AbuseDetector.check_did(author_did) do
-      :ok ->
-        :ok
-
-      {:error, :rate_limited, detail} ->
-        AnsibleRelay.Metrics.inc("relay_abuse_rejections_total", %{subject_type: "did"})
-        {:error, :rate_limited, detail}
-    end
-  end
-
-  defp check_original_author(_entity_type, _entity_id, "insert", _author_did), do: :ok
-
-  defp check_original_author(entity_type, entity_id, op_type, author_did)
-       when op_type in ["update", "delete"] and
-              entity_type in ["thread", "post", "comment", "reaction", "context_note"] do
-    case OpStore.create_op_author(entity_type, entity_id) do
-      ^author_did -> :ok
-      nil -> {:error, :original_content_not_found}
-      _ -> {:error, :not_original_author}
-    end
-  end
-
-  defp check_original_author(_, _, _, _), do: :ok
-
-  defp check_posting_gate(conn, entity_type, "insert", payload_map, author_did)
-       when entity_type in @gated_entity_types do
-    board_id = payload_map["boardId"] || payload_map["board_id"]
-
-    if is_binary(board_id) and board_id != "" do
-      case PostingGate.get_board(board_id) do
-        nil ->
-          :ok
-
-        board ->
-          if entity_type == "thread" and is_map(payload_map["poll"]) do
-            PostingGate.authorize_poll_creation(conn, board, author_did)
-          else
-            PostingGate.authorize_board_post(conn, board, author_did)
-          end
-      end
-    else
-      :ok
-    end
-  end
-
-  defp check_posting_gate(_conn, _entity_type, _op_type, _payload_map, _author_did), do: :ok
-
-  defp check_thread_lock("post", "insert", payload_map) do
-    thread_id = payload_map["threadId"] || payload_map["thread_id"]
-    Moderation.authorize_thread_post(thread_id)
-  end
-
-  defp check_thread_lock(_entity_type, _op_type, _payload_map), do: :ok
-
-  defp validate_enum(value, valid, field) do
-    if value in valid, do: {:ok, value}, else: {:error, :invalid_enum, field, valid}
-  end
-
-  defp normalize_entity_id(id) when is_binary(id) and byte_size(id) > 0, do: {:ok, id}
-  defp normalize_entity_id(nil), do: {:ok, "e_" <> random_hex(12)}
-  defp normalize_entity_id(_), do: {:error, :invalid_entity_id}
-
-  defp normalize_op_id(id) when is_binary(id) and byte_size(id) > 0, do: id
-  defp normalize_op_id(_), do: "op_" <> random_hex(12)
-
-  defp normalize_payload(payload) when is_map(payload) do
-    {:ok, Jason.encode!(payload), payload}
-  end
-
-  defp normalize_payload(payload) when is_binary(payload) and byte_size(payload) > 0 do
-    case Jason.decode(payload) do
-      {:ok, map} when is_map(map) -> {:ok, payload, map}
-      _ -> {:error, :invalid_payload}
-    end
-  end
-
-  defp normalize_payload(_), do: {:error, :invalid_payload}
+  defp maybe_put_required_attributes(policy, attrs),
+    do: Map.put(policy, "required_attributes", attrs)
 
   defp normalize_min_post_tier(nil), do: "sms_verified"
-  defp normalize_min_post_tier(tier) when tier in [0, 1, 2], do: ReputationTier.from_trust_tier(tier)
+
+  defp normalize_min_post_tier(tier) when tier in [0, 1, 2],
+    do: ReputationTier.from_trust_tier(tier)
+
   defp normalize_min_post_tier(tier) when is_binary(tier), do: tier
   defp normalize_min_post_tier(_), do: :invalid
 

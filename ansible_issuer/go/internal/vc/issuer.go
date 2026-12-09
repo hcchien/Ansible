@@ -228,6 +228,79 @@ func (iss *Issuer) IssuePassport(holderDID, nationality, nationalIDHash, passpor
 	return credentials, nil
 }
 
+// IssueSilentPassportCredentials signs minimal-disclosure W3C VCs for V3.1's
+// under-the-hood Silent Self-Custody Wallet AFTER the isolated nullifier.Engine
+// has already enforced duplicate prevention and 90-day transfer cooldowns.
+// Contains zero passport numbers, MRZ fields, or legal names.
+func (iss *Issuer) IssueSilentPassportCredentials(holderDID, nationality string, ageOver18 bool) ([]map[string]any, error) {
+	if holderDID == "" {
+		return nil, fmt.Errorf("holder DID is required")
+	}
+
+	humanity, err := iss.issue(
+		credentialType,
+		CredentialSubject{
+			ID:                      holderDID,
+			HumanVerified:           true,
+			HumanAssurance:          humanAssuranceVerified,
+			UniquenessAssurance:     uniquenessAssuranceStrong,
+			VerificationMethodClass: methodClassGovernmentDocument,
+			AssuranceLevel:          passportAssuranceLevel,
+			AssuranceMethod:         passportAssuranceMethod,
+		},
+		"",
+		"",
+		"",
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	credentials := []map[string]any{humanity}
+
+	if nationality != "" {
+		natCred, err := iss.issue(
+			nationalityCredentialType,
+			CredentialSubject{
+				ID:                  holderDID,
+				NationalityVerified: true,
+				AssuranceLevel:      passportAssuranceLevel,
+				AssuranceMethod:     passportAssuranceMethod,
+				Nationality:         nationality,
+			},
+			"",
+			"",
+			"",
+		)
+		if err != nil {
+			return nil, err
+		}
+		credentials = append(credentials, natCred)
+	}
+
+	if ageOver18 {
+		ageCred, err := iss.issue(
+			ageOver18CredentialType,
+			CredentialSubject{
+				ID:              holderDID,
+				AgeOver18:       true,
+				AssuranceLevel:  passportAssuranceLevel,
+				AssuranceMethod: passportAssuranceMethod,
+				Jurisdiction:    jurisdiction,
+			},
+			"",
+			"",
+			"",
+		)
+		if err != nil {
+			return nil, err
+		}
+		credentials = append(credentials, ageCred)
+	}
+
+	return credentials, nil
+}
+
 // IssueMobileMoicaRP builds and signs a MobileMoica relying-party humanity
 // credential. Raw MobileMoica inputs are processed only before this method; the
 // issued VC contains only assurance metadata and the holder DID.

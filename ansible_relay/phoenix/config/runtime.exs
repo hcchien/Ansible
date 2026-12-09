@@ -22,6 +22,7 @@ split_csv = fn value ->
 end
 
 if config_env() == :prod do
+  config :ansible_relay, :maintenance_mode, env_bool.("ELIX_MAINTENANCE_MODE", false)
   config :ansible_relay, :port, env_int.("PORT", 8080)
 
   database_url =
@@ -300,6 +301,10 @@ if config_env() == :prod do
     raise "allow_dev_zkp_proofs must be false in production"
   end
 
+  if Application.get_env(:ansible_relay, :allow_unverified_hosted_auth, false) do
+    raise "allow_unverified_hosted_auth must be false in production"
+  end
+
   # P0 — the dev ZKP verification-key placeholders in config.exs
   # ("sha256:dev-vk-hash-placeholder", "sha256:dev-passport-v1-placeholder")
   # must never be active trust anchors in a production release. The Phase 1 ZKP
@@ -366,19 +371,19 @@ if config_env() == :prod do
     ],
     android_play_integrity: [
       package_name: System.get_env("ANDROID_PLAY_INTEGRITY_PACKAGE"),
-      allowed_cert_digests:
-        split_csv.(System.get_env("ANDROID_PLAY_INTEGRITY_CERT_DIGESTS", "")),
+      allowed_cert_digests: split_csv.(System.get_env("ANDROID_PLAY_INTEGRITY_CERT_DIGESTS", "")),
       access_token: System.get_env("ANDROID_PLAY_INTEGRITY_ACCESS_TOKEN")
     ],
     web_turnstile: [
       secret_key: System.get_env("CLOUDFLARE_TURNSTILE_SECRET_KEY"),
-      allowed_hostnames:
-        split_csv.(System.get_env("CLOUDFLARE_TURNSTILE_ALLOWED_HOSTNAMES", ""))
+      allowed_hostnames: split_csv.(System.get_env("CLOUDFLARE_TURNSTILE_ALLOWED_HOSTNAMES", ""))
     ]
 
   config :ansible_relay, :verification_service,
     base_url: System.get_env("VERIFICATION_SERVICE_URL"),
     service_token: System.get_env("VERIFICATION_SERVICE_TOKEN")
+
+  config :ansible_relay, :verification_events_token, System.get_env("VERIFICATION_EVENTS_TOKEN")
 
   # Multi-node Erlang clustering (e.g. GKE). Set LIBCLUSTER_HOSTS to a
   # comma-separated list of full node names to connect via epmd. Unset = single

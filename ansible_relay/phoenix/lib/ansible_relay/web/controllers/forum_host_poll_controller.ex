@@ -7,6 +7,54 @@ defmodule AnsibleRelay.Web.Controllers.ForumHostPollController do
   alias AnsibleRelay.ForumHost.Store
   alias AnsibleRelay.Web.Plugs.VerifyWebSession
 
+  def create_hosted(conn, board_id, poll_id, %{"option_id" => option_id}) do
+    conn = AnsibleRelay.Web.Plugs.VerifyHostedSession.call(conn, ["forum:post"])
+
+    if conn.halted do
+      conn
+    else
+      account = conn.assigns.hosted_account
+
+      with board when not is_nil(board) <- PostingGate.get_board(board_id),
+           :ok <-
+             AnsibleRelay.HostedContentPolicy.authorize(
+               conn,
+               account,
+               "post",
+               "vote",
+               "insert",
+               %{"boardId" => board_id, "threadId" => poll_id}
+             ),
+           {:ok, result} <- Polls.cast_vote(board, poll_id, option_id, account.did) do
+        send_json(conn, 201, %{vote: %{accepted: true}, poll: result})
+      else
+        nil ->
+          send_json(conn, 404, %{error: "board_not_found"})
+
+        {:error, :posting_requires_tier, required, current} ->
+          send_error(conn, {:posting_requires_tier, required, current})
+
+        {:error, :posting_requires_attributes, required, missing} ->
+          send_json(conn, 403, %{
+            error: "posting_requires_attributes",
+            required_attributes: required,
+            missing_attributes: missing
+          })
+
+        {:error, :thread_locked, reason} ->
+          send_json(conn, 403, %{error: "thread_locked", reason_code: reason})
+
+        {:error, :rate_limited, detail} ->
+          send_json(conn, 429, %{error: "rate_limited", detail: detail})
+
+        {:error, reason} ->
+          send_error(conn, reason)
+      end
+    end
+  end
+
+  def create_hosted(conn, _, _, _), do: send_json(conn, 422, %{error: "invalid_poll_option"})
+
   def create(conn, board_id, poll_id, %{"option_id" => option_id}) do
     if conn.body_params["signature"] do
       create_signed(conn, board_id, poll_id, option_id)

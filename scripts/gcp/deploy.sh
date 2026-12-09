@@ -37,6 +37,7 @@ set -- "${REST_ARGS[@]+"${REST_ARGS[@]}"}"
 
 while [ $# -gt 0 ]; do
   case "$1" in
+    --environment) DEPLOY_ENV="${2:?--environment needs dev or prod}"; shift 2 ;;
     --tag) TAG="${2:?--tag needs a value}"; shift 2 ;;
     --tag=*) TAG="${1#*=}"; shift ;;
     relay | appview | issuer | verifier | frontend) SERVICE="$1"; shift ;;
@@ -47,6 +48,21 @@ done
 [ -n "${SERVICE:-}" ] || die "usage: deploy.sh --project <id> [--region <r>] [--tag <sha>] <relay|appview|issuer|verifier|frontend>"
 require_project
 [ -n "$TAG" ] || TAG="$(git -C "$REPO_ROOT" rev-parse --short HEAD)"
+
+if [ "$PROJECT_ID" = elix-498805 ]; then
+  case "${DEPLOY_ENV:-}" in dev|prod) ;; *) die "Elix V3 requires --environment dev|prod" ;; esac
+  [ "$REGION" = asia-east1 ] || die "Elix V3 manifest requires asia-east1"
+  case "$SERVICE" in
+    relay) config=ansible_relay/phoenix/cloudbuild.yaml ;;
+    issuer) config=ansible_issuer/go/cloudbuild.yaml ;;
+    verifier) config=ansible_zkpassport_verifier/cloudbuild.yaml ;;
+    frontend) config=ansible_distribution_frontend/cloudbuild.yaml ;;
+    appview) die "V3 reads and writes use Core; no separate AppView deployment" ;;
+  esac
+  exec gcloud builds submit "$REPO_ROOT" --project="$PROJECT_ID" \
+    --config="$REPO_ROOT/$config" --substitutions="_ENVIRONMENT=$DEPLOY_ENV" \
+    --service-account="projects/elix-498805/serviceAccounts/943588706060-compute@developer.gserviceaccount.com"
+fi
 
 AR="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}"
 

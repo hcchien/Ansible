@@ -24,7 +24,7 @@ defmodule AnsibleRelay.ProductPulse do
     Db.DidAccount,
     Db.HostedAccount,
     Db.Op,
-    Db.ReadFeedItem,
+    Db.HostedContent,
     Metrics,
     Repo
   }
@@ -124,15 +124,19 @@ defmodule AnsibleRelay.ProductPulse do
     Metrics.set("elix_v3_lv2_conversion_ratio", %{}, lv2_ratio)
 
     human_first_posts =
-      from(f in ReadFeedItem,
-        where: f.deleted == false and f.trust_tier >= 1,
+      from(f in HostedContent,
+        where:
+          f.deleted == false and f.trust_tier >= 1 and
+            f.entity_type in ^AnsibleRelay.HostedContentStore.feed_types(),
         group_by: f.author_did,
         select: %{author_did: f.author_did, first_at: min(f.created_at)}
       )
 
     recent_human_authors =
-      from(f in ReadFeedItem,
-        where: f.deleted == false and f.trust_tier >= 1 and f.created_at >= ^week_ago,
+      from(f in HostedContent,
+        where:
+          f.deleted == false and f.trust_tier >= 1 and f.created_at >= ^week_ago and
+            f.entity_type in ^AnsibleRelay.HostedContentStore.feed_types(),
         select: f.author_did,
         distinct: true
       )

@@ -10,16 +10,30 @@ defmodule AnsibleRelay.ReadModel.Queries do
   import Ecto.Query
 
   alias AnsibleRelay.Repo
-  alias AnsibleRelay.Db.{ForumHostModerationAction, HostedAccount, ReadFeedItem, ReadFollowEdge}
+  alias AnsibleRelay.Db.{ForumHostModerationAction, HostedAccount, HostedContent, ReadFollowEdge}
   alias AnsibleRelay.ForumHost.{Moderation, PostingGate}
 
   @relayable_visibilities ~w(public unlisted)
   @explore_types ~w(thread post murmur note)
 
+  def content(type, id)
+      when type in ~w(thread post comment murmur note context_note profile reaction) do
+    case AnsibleRelay.HostedContentStore.get(type, id) do
+      %HostedContent{deleted: false, sig_verified: true, visibility: visibility} = row
+      when visibility in @relayable_visibilities ->
+        [to_item_map(row)] |> apply_moderation_overlay() |> List.first()
+
+      _ ->
+        nil
+    end
+  end
+
+  def content(_, _), do: nil
+
   @doc "Global public explore feed."
   def explore(opts \\ []) do
     base =
-      from(f in ReadFeedItem,
+      from(f in HostedContent,
         where:
           f.deleted == false and f.sig_verified == true and
             f.entity_type in ^@explore_types and
@@ -51,10 +65,11 @@ defmodule AnsibleRelay.ReadModel.Queries do
       %{items: [], next_cursor: nil, has_more: false}
     else
       base =
-        from(f in ReadFeedItem,
+        from(f in HostedContent,
           where:
             f.deleted == false and f.sig_verified == true and
               f.author_did in ^dids and
+              f.entity_type in ^AnsibleRelay.HostedContentStore.feed_types() and
               f.visibility in ^@relayable_visibilities
         )
 
@@ -67,10 +82,11 @@ defmodule AnsibleRelay.ReadModel.Queries do
     board_ids = resolve_board_ids(board_id)
 
     base =
-      from(f in ReadFeedItem,
+      from(f in HostedContent,
         where:
           f.deleted == false and f.sig_verified == true and
             f.board_id in ^board_ids and
+            f.entity_type in ^(AnsibleRelay.HostedContentStore.feed_types() ++ ["reaction"]) and
             f.visibility in ^@relayable_visibilities
       )
 
@@ -80,10 +96,11 @@ defmodule AnsibleRelay.ReadModel.Queries do
   @doc "Replies/comments under a thread or content entity (`GET /api/v1/thread/:thread_id`)."
   def thread_feed(thread_id, opts \\ []) when is_binary(thread_id) do
     base =
-      from(f in ReadFeedItem,
+      from(f in HostedContent,
         where:
           f.deleted == false and f.sig_verified == true and
             f.thread_id == ^thread_id and
+            f.entity_type in ^(AnsibleRelay.HostedContentStore.feed_types() ++ ["reaction"]) and
             f.visibility in ^@relayable_visibilities
       )
 
@@ -117,12 +134,13 @@ defmodule AnsibleRelay.ReadModel.Queries do
         end)
 
       posts =
-        from(f in ReadFeedItem,
+        from(f in HostedContent,
           where:
             f.deleted == false and f.sig_verified == true and
               f.visibility in ^@relayable_visibilities and
+              f.entity_type in ^AnsibleRelay.HostedContentStore.feed_types() and
               fragment("CAST(? AS TEXT) ILIKE ?", f.payload, ^like),
-          order_by: [desc: f.log_id],
+          order_by: [desc: f.sequence],
           limit: ^limit
         )
         |> Repo.all()
@@ -163,7 +181,7 @@ defmodule AnsibleRelay.ReadModel.Queries do
 
     q =
       if is_integer(cursor) and cursor > 0 do
-        from(f in q, where: f.log_id < ^cursor)
+        from(f in q, where: f.sequence < ^cursor)
       else
         q
       end
@@ -171,10 +189,10 @@ defmodule AnsibleRelay.ReadModel.Queries do
     q =
       case sort do
         "human_weighted" ->
-          from(f in q, order_by: [desc: f.trust_tier, desc: f.log_id], limit: ^(limit + 1))
+          from(f in q, order_by: [desc: f.trust_tier, desc: f.sequence], limit: ^(limit + 1))
 
         _ ->
-          from(f in q, order_by: [desc: f.log_id], limit: ^(limit + 1))
+          from(f in q, order_by: [desc: f.sequence], limit: ^(limit + 1))
       end
 
     rows = Repo.all(q)
@@ -184,7 +202,7 @@ defmodule AnsibleRelay.ReadModel.Queries do
     next_cursor =
       case visible do
         [] -> nil
-        list -> List.last(list).log_id
+        list -> List.last(list).sequence
       end
 
     items =
@@ -201,10 +219,18 @@ defmodule AnsibleRelay.ReadModel.Queries do
     }
   end
 
-  defp to_item_map(%ReadFeedItem{} = f) do
+  defp to_item_map(%HostedContent{} = f) do
     %{
-      op_id: f.op_id,
-      log_id: f.log_id,
+      op_id: f.publication_id,
+      publication_id: f.publication_id,
+      sequence: f.sequence,
+      revision: f.revision,
+      signature: f.signature,
+      signed_document: f.signed_document,
+      signature_format: f.signature_format,
+      public_key_hex: f.public_key_hex,
+      key_version: f.key_version,
+      log_id: f.sequence,
       entity_type: f.entity_type,
       entity_id: f.entity_id,
       author_did: f.author_did,

@@ -1,3 +1,4 @@
+import { writeV3Content } from './v3_hosted_auth_client.mjs';
 import {
   createHostedWebThread,
   createWebDeliberation,
@@ -634,9 +635,19 @@ export function createForumDataAdapter({
     }
   }
 
+  async function hostedWrite(options) {
+    const receipt = await writeV3Content({ relayBaseUrl, fetchImpl, ...options });
+    return { ...receipt, publication: { ...receipt, operation_id: receipt.publication_id } };
+  }
+
   async function submitThreadDraft({ title, boardId, poll = null, sessionViewModel }) {
     if (!sessionViewModel?.capabilities?.canPost) {
       throw scopeError('forum:post');
+    }
+
+    if (sessionViewModel?.authRail === 'v3_hosted') {
+      return normalizeThreadSubmission(await hostedWrite({ entityType: 'thread',
+        payload: { boardId, title, ...(poll ? { poll } : {}) } }));
     }
 
     if (
@@ -718,6 +729,12 @@ export function createForumDataAdapter({
     if (!sessionViewModel?.capabilities?.canReply) throw scopeError('forum:reply');
     const content = String(body ?? '').trim();
     if (!content) throw notFoundError('reply_body_required');
+    if (sessionViewModel?.authRail === 'v3_hosted') {
+      const normalizedDids = normalizeMentionDids(mentionDids, { excludingDid: sessionViewModel.subjectDid });
+      return hostedWrite({ entityType: 'post', payload: { content, boardId, threadId,
+        mentionDids: normalizedDids, mentions: normalizeMentionReferences(mentions, { allowedDids: normalizedDids }) } });
+    }
+
 
     const [host, boardsResponse] = await Promise.all([
       forumHostClient.fetchForumHostInfo({ relayBaseUrl, fetchImpl }),
@@ -774,6 +791,11 @@ export function createForumDataAdapter({
       return rememberReaction(response, targetType, targetId, reactionType, sessionViewModel.subjectDid);
     }
     if (reactionType === null) throw notFoundError('reaction_not_found');
+    if (sessionViewModel?.authRail === 'v3_hosted') {
+      return rememberReaction(await hostedWrite({ entityType: 'reaction', payload }),
+        targetType, targetId, reactionType, sessionViewModel.subjectDid);
+    }
+
     const [host, boardsResponse] = await Promise.all([
       forumHostClient.fetchForumHostInfo({ relayBaseUrl, fetchImpl }),
       forumHostClient.fetchHostedBoards({ relayBaseUrl, fetchImpl }),
@@ -793,6 +815,12 @@ export function createForumDataAdapter({
 
   async function submitPollVote({ boardId, pollId, optionId, sessionViewModel }) {
     if (!sessionViewModel?.capabilities?.canPost) throw scopeError('forum:post');
+
+    if (sessionViewModel?.authRail === 'v3_hosted') {
+      return createRelayApiClient({ relayBaseUrl, fetchImpl }).postJson(
+        `/api/v3/boards/${encodeURIComponent(boardId)}/polls/${encodeURIComponent(pollId)}/votes`,
+        { option_id: optionId }, { authenticated: true });
+    }
     if (typeof forumHostClient.submitBoardPollVote !== 'function') {
       throw notFoundError('poll_not_found', { boardId, pollId });
     }
@@ -908,6 +936,11 @@ export function createForumDataAdapter({
       action === 'forum.edit' ? 'canEdit' : 'canDelete';
     if (!sessionViewModel?.capabilities?.[requiredCapability]) {
       throw scopeError(action === 'forum.edit' ? 'forum:edit' : 'forum:delete');
+    }
+
+    if (sessionViewModel?.authRail === 'v3_hosted') {
+      return hostedWrite({ entityType, entityId, payload,
+        action: action === 'forum.edit' ? 'update' : 'delete', expectedRevision: expectedPreviousRevision });
     }
 
     const [host, boardsResponse] = await Promise.all([
@@ -1413,7 +1446,8 @@ export function buildThreadsFromFeed(items) {
     return 0;
   });
 
-  for (const item of orderedItems) {
+  for (const snapshot of orderedItems) {
+    const item = snapshot.publication_id ? { ...snapshot, op_type: 'insert' } : snapshot;
     if (item.entity_type === 'thread' && item.op_type === 'insert') {
       const payload = item.payload ?? {};
       threadsById.set(item.entity_id, {

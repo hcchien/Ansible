@@ -9,7 +9,7 @@ import { buildTurnstileProof } from './v3_client_integrity.mjs';
  *   stored in `localStorage`.
  * - Write operations (`submitV3HostedOp`, `createV3Board`) submit plain JSON
  *   to Relay, which verifies the session and server-signs canonical `did:elix`
- *   ops (`custody_class: "hosted_custody"`).
+ *   publication snapshots (`custody_class: "hosted_custody"`).
  */
 
 export const V3_TRUST_TIERS = Object.freeze({
@@ -68,6 +68,238 @@ export async function loginV3HostedAccount({
   );
 }
 
+export function base64UrlToUint8Array(value) {
+  const normalized = String(value ?? '').replace(/-/g, '+').replace(/_/g, '/');
+  const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), '=');
+  if (typeof Buffer === 'function') {
+    return new Uint8Array(Buffer.from(padded, 'base64'));
+  }
+  const binary = globalThis.atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+export function arrayBufferToBase64Url(buffer) {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  let base64;
+  if (typeof Buffer === 'function') {
+    base64 = Buffer.from(bytes).toString('base64');
+  } else {
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 1) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    base64 = globalThis.btoa(binary);
+  }
+  return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/**
+ * Registers a V3 hosted account with a real WebAuthn Passkey.
+ * Because the server omits `authenticatorAttachment`, the browser natively
+ * offers both local FaceID/TouchID AND cross-device Hybrid Transport QR Code.
+ */
+export async function registerV3Passkey({
+  relayBaseUrl,
+  handle,
+  label = 'Web Passkey',
+  turnstileToken,
+  clientIntegrity,
+  fetchImpl = globalThis.fetch,
+  credentialsApi = globalThis.navigator?.credentials,
+}) {
+  if (!credentialsApi || typeof credentialsApi.create !== 'function') {
+    throw new Error('webauthn_not_supported');
+  }
+
+  const client = createRelayApiClient({ relayBaseUrl, fetchImpl });
+  const options = await client.postJson(
+    '/api/v3/auth/passkey/register/options',
+    { handle },
+    { authenticated: true },
+  );
+
+  const pk = options?.publicKey;
+  if (!options?.challenge_id || !pk?.challenge || !pk?.user?.id) {
+    throw new Error('invalid_passkey_options');
+  }
+
+  const publicKey = {
+    ...pk,
+    challenge: base64UrlToUint8Array(pk.challenge),
+    user: {
+      ...pk.user,
+      id: base64UrlToUint8Array(pk.user.id),
+    },
+    excludeCredentials: Array.isArray(pk.excludeCredentials)
+      ? pk.excludeCredentials.map((cred) => ({
+          ...cred,
+          id: base64UrlToUint8Array(cred.id),
+        }))
+      : [],
+  };
+
+  const created = await credentialsApi.create({ publicKey });
+  if (!created || !created.response) {
+    throw new Error('passkey_creation_cancelled');
+  }
+
+  const transports = typeof created.response.getTransports === 'function'
+    ? created.response.getTransports()
+    : ['hybrid', 'internal'];
+
+  const credential = {
+    id: created.id ?? arrayBufferToBase64Url(created.rawId),
+    rawId: arrayBufferToBase64Url(created.rawId),
+    type: created.type ?? 'public-key',
+    response: {
+      attestationObject: arrayBufferToBase64Url(created.response.attestationObject),
+      clientDataJSON: arrayBufferToBase64Url(created.response.clientDataJSON),
+      transports,
+    },
+  };
+
+  const integrity = clientIntegrity ?? buildTurnstileProof(turnstileToken);
+  return client.postJson(
+    '/api/v3/auth/passkey/register/verify',
+    {
+      challenge_id: options.challenge_id,
+      credential,
+      label,
+      client_type: 'web',
+      client_integrity: integrity,
+    },
+    { authenticated: true },
+  );
+}
+
+/**
+ * Signs in with a real WebAuthn Passkey.
+ * When `handle` is omitted, `allowCredentials` is empty so the browser natively
+ * presents discoverable Passkeys (FaceID/TouchID) and cross-device Hybrid QR.
+ */
+export async function loginV3Passkey({
+  relayBaseUrl,
+  handle,
+  turnstileToken,
+  clientIntegrity,
+  fetchImpl = globalThis.fetch,
+  credentialsApi = globalThis.navigator?.credentials,
+}) {
+  if (!credentialsApi || typeof credentialsApi.get !== 'function') {
+    throw new Error('webauthn_not_supported');
+  }
+
+  const client = createRelayApiClient({ relayBaseUrl, fetchImpl });
+  const options = await client.postJson(
+    '/api/v3/auth/passkey/login/options',
+    handle ? { handle } : {},
+    { authenticated: true },
+  );
+
+  const pk = options?.publicKey;
+  if (!options?.challenge_id || !pk?.challenge) {
+    throw new Error('invalid_passkey_options');
+  }
+
+  const publicKey = {
+    ...pk,
+    challenge: base64UrlToUint8Array(pk.challenge),
+    allowCredentials: Array.isArray(pk.allowCredentials)
+      ? pk.allowCredentials.map((cred) => ({
+          ...cred,
+          id: base64UrlToUint8Array(cred.id),
+        }))
+      : [],
+  };
+
+  const assertion = await credentialsApi.get({ publicKey });
+  if (!assertion || !assertion.response) {
+    throw new Error('passkey_assertion_cancelled');
+  }
+
+  const credential = {
+    id: assertion.id ?? arrayBufferToBase64Url(assertion.rawId),
+    rawId: arrayBufferToBase64Url(assertion.rawId),
+    type: assertion.type ?? 'public-key',
+    response: {
+      authenticatorData: arrayBufferToBase64Url(assertion.response.authenticatorData),
+      clientDataJSON: arrayBufferToBase64Url(assertion.response.clientDataJSON),
+      signature: arrayBufferToBase64Url(assertion.response.signature),
+      ...(assertion.response.userHandle
+        ? { userHandle: arrayBufferToBase64Url(assertion.response.userHandle) }
+        : {}),
+    },
+  };
+
+  const integrity = clientIntegrity ?? buildTurnstileProof(turnstileToken);
+  return client.postJson(
+    '/api/v3/auth/passkey/login/verify',
+    {
+      challenge_id: options.challenge_id,
+      credential,
+      client_type: 'web',
+      client_integrity: integrity,
+    },
+    { authenticated: true },
+  );
+}
+
+/**
+ * Cryptographically verified Email OTP start/verify (requires server mailer;
+ * fails closed with 503 when unconfigured — never allows passwordless email
+ * impersonation).
+ */
+export async function startV3EmailOtp({
+  relayBaseUrl,
+  email,
+  purpose = 'login',
+  handle,
+  turnstileToken,
+  clientIntegrity,
+  fetchImpl = globalThis.fetch,
+}) {
+  const integrity = clientIntegrity ?? buildTurnstileProof(turnstileToken);
+  return createRelayApiClient({ relayBaseUrl, fetchImpl }).postJson(
+    '/api/v3/auth/email/start',
+    {
+      email,
+      purpose,
+      ...(handle ? { handle } : {}),
+      client_integrity: integrity,
+    },
+    { authenticated: true },
+  );
+}
+
+export async function verifyV3EmailOtp({
+  relayBaseUrl,
+  challengeId,
+  email,
+  code,
+  purpose = 'login',
+  turnstileToken,
+  clientIntegrity,
+  fetchImpl = globalThis.fetch,
+}) {
+  const integrity = clientIntegrity ?? buildTurnstileProof(turnstileToken);
+  return createRelayApiClient({ relayBaseUrl, fetchImpl }).postJson(
+    '/api/v3/auth/email/verify',
+    {
+      challenge_id: challengeId,
+      email,
+      code,
+      purpose,
+      client_type: 'web',
+      client_integrity: integrity,
+    },
+    { authenticated: true },
+  );
+}
+
 export async function fetchV3CurrentAccount({
   relayBaseUrl,
   fetchImpl = globalThis.fetch,
@@ -88,30 +320,29 @@ export async function logoutV3Session({
   );
 }
 
-export async function submitV3HostedOp({
-  relayBaseUrl,
-  entityType,
-  entityId,
-  opType = 'insert',
-  payload,
-  opId,
-  fetchImpl = globalThis.fetch,
+export async function writeV3Content({
+  relayBaseUrl, entityType, entityId, action = 'insert', payload = {},
+  expectedRevision, fetchImpl = globalThis.fetch,
 }) {
-  if (payload?.visibility === 'private') {
-    throw new Error('private_content_not_relayable');
+  if (payload?.visibility === 'private') throw new Error('private_content_not_relayable');
+  const client = createRelayApiClient({ relayBaseUrl, fetchImpl });
+  const options = { authenticated: true };
+  if (action === 'insert') {
+    return client.postJson('/api/v3/content', {
+      entity_type: entityType, ...(entityId ? { entity_id: entityId } : {}), payload,
+    }, options);
   }
+  if (!entityId) throw new Error('entity_id_required');
+  const path = `/api/v3/content/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`;
+  const body = { payload, ...(expectedRevision != null ? { expected_revision: expectedRevision } : {}) };
+  if (action === 'update') return client.patchJson(path, body, options);
+  if (action === 'delete') return client.deleteJson(path, body, options);
+  throw new Error('invalid_content_action');
+}
 
-  return createRelayApiClient({ relayBaseUrl, fetchImpl }).postJson(
-    '/api/v3/ops',
-    {
-      ...(opId ? { op_id: opId } : {}),
-      entity_type: entityType,
-      ...(entityId ? { entity_id: entityId } : {}),
-      op_type: opType,
-      payload,
-    },
-    { authenticated: true },
-  );
+// Transitional source-level alias; it uses CRUD, never the /ops endpoint.
+export function submitV3HostedOp({ opType = 'insert', ...options }) {
+  return writeV3Content({ ...options, action: opType });
 }
 
 export async function createV3Board({

@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import {
   V3_BOARD_TIER_PRESETS,
   cancelV3DraftHandoff,
+  completeV3OAuthVerification,
   completeV3SmsVerification,
   createV3DraftHandoff,
   formatV3TrustBadge,
   pollV3DraftHandoff,
+  startV3OAuthVerification,
   startV3SmsVerification,
 } from '../src/api.mjs';
 
@@ -39,6 +41,24 @@ function makeMockFetch(responder) {
 
 {
   const fetchImpl = makeMockFetch(({ url, method, body }) => {
+    if (url.endsWith('/api/v3/verify/oauth/start')) {
+      assert.equal(body.provider, 'google');
+      assert.equal(body.redirect_uri, 'https://elix.cool/oauth/callback');
+      return {
+        status: 201,
+        json: {
+          provider: 'google',
+          state: 'st_oauth_1',
+          authorize_url: 'https://accounts.google.com/o/oauth2/v2/auth?state=st_oauth_1',
+        },
+      };
+    }
+    if (url.endsWith('/api/v3/verify/oauth/complete')) {
+      assert.equal(body.provider, 'google');
+      assert.equal(body.code, 'code_abc');
+      assert.equal(body.state, 'st_oauth_1');
+      return { status: 200, json: { verified: true, source: 'oauth_google', account: { trust_tier: 1 } } };
+    }
     if (url.endsWith('/api/v3/verify/sms/start')) {
       assert.equal(body.phone, '0912345678');
       assert.equal(body.client_integrity.platform, 'web_turnstile');
@@ -68,6 +88,26 @@ function makeMockFetch(responder) {
     }
     return { status: 404, json: { error: 'not_found' } };
   });
+
+  const oauthStart = await startV3OAuthVerification({
+    apiBaseUrl: 'https://api.elix.cool',
+    provider: 'google',
+    redirectUri: 'https://elix.cool/oauth/callback',
+    turnstileToken: 'tok-oauth',
+    fetchImpl,
+  });
+  assert.equal(oauthStart.state, 'st_oauth_1');
+
+  const oauthDone = await completeV3OAuthVerification({
+    apiBaseUrl: 'https://api.elix.cool',
+    provider: 'google',
+    code: 'code_abc',
+    state: 'st_oauth_1',
+    redirectUri: 'https://elix.cool/oauth/callback',
+    fetchImpl,
+  });
+  assert.equal(oauthDone.source, 'oauth_google');
+  assert.equal(oauthDone.account.trust_tier, 1);
 
   const start = await startV3SmsVerification({
     apiBaseUrl: 'https://api.elix.cool',
