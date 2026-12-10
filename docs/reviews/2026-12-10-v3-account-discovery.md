@@ -80,3 +80,11 @@ coverage for cookie-backed logout, retries, duplicate suppression and refreshed
 qualifications. At a 390-pixel viewport, the account menu, sign-out action,
 mobile “You” tab and expandable phone verification instructions were inspected
 in the browser. The preview used local fixture data only.
+
+Web account changes were pushed as `b5c80c8d525690c7d8fa38b6bf63e0a17bbc934f`
+to both branches. Frontend Cloud Builds succeeded in both environments:
+production `f2de781e-3600-4b27-9ba0-65e8afd17b58` and development
+`42255d0b-a546-420b-832f-24648807401b`. All six changed production UI assets
+match the validated local source by SHA-256. No real user was logged out during
+validation. Public production actor search returned V3 `hcchien` and `hcc129`
+records, and the searched DID resolved to its matching V3 public profile.
