@@ -95,8 +95,8 @@ export async function fetchCommunityNotes({
   );
 }
 
-// Public profile projection: only fields deliberately published in a signed
-// profile op are returned by AppView. The DID remains the stable identifier;
+// V3 public account with optional signed, public profile presentation fields.
+// The DID remains the stable identifier;
 // these presentation fields never participate in browser authorization.
 export async function fetchPublicProfile({
   appViewBaseUrl,
@@ -108,7 +108,7 @@ export async function fetchPublicProfile({
   );
 }
 
-// People-only public-profile search for mention pickers. The DID is the
+// V3 account search for Discover and mention pickers. The DID is the
 // routing identity; handle and display_name remain presentation fields.
 export async function searchActors({
   appViewBaseUrl,

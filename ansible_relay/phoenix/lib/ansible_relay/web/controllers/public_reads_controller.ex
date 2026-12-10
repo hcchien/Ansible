@@ -1,6 +1,6 @@
 defmodule AnsibleRelay.Web.Controllers.PublicReadsController do
   import Plug.Conn
-  alias AnsibleRelay.PublicReads
+  alias AnsibleRelay.{PublicReads, HostedPublicActors}
 
   def show(conn, action, params) do
     case action do
@@ -21,18 +21,13 @@ defmodule AnsibleRelay.Web.Controllers.PublicReadsController do
         json(conn, 200, PublicReads.search(params))
 
       :actors ->
-        json(conn, 200, PublicReads.actors(params))
+        json(conn, 200, HostedPublicActors.search(Map.delete(params, "reader")))
 
       :suggest ->
-        result = PublicReads.actors(params)
-
-        json(conn, 200, %{
-          result
-          | items: Enum.reject(result.items, &(&1.did == params["reader"]))
-        })
+        json(conn, 200, HostedPublicActors.search(params))
 
       :profile ->
-        case PublicReads.profile(params["did"]) do
+        case HostedPublicActors.profile(params["did"]) do
           nil -> json(conn, 404, %{error: "profile_not_found"})
           actor -> json(conn, 200, actor)
         end

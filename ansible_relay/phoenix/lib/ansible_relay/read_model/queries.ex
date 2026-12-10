@@ -10,7 +10,7 @@ defmodule AnsibleRelay.ReadModel.Queries do
   import Ecto.Query
 
   alias AnsibleRelay.Repo
-  alias AnsibleRelay.Db.{ForumHostModerationAction, HostedAccount, HostedContent, ReadFollowEdge}
+  alias AnsibleRelay.Db.{ForumHostModerationAction, HostedContent, ReadFollowEdge}
   alias AnsibleRelay.ForumHost.{Moderation, PostingGate}
 
   @relayable_visibilities ~w(public unlisted)
@@ -117,21 +117,7 @@ defmodule AnsibleRelay.ReadModel.Queries do
     else
       like = "%" <> escape_like(q) <> "%"
 
-      actors =
-        from(a in HostedAccount,
-          where: ilike(a.handle, ^like),
-          order_by: [desc: a.trust_tier, asc: a.handle],
-          limit: ^limit
-        )
-        |> Repo.all()
-        |> Enum.map(fn a ->
-          %{
-            did: a.did,
-            handle: a.handle,
-            trust_tier: a.trust_tier,
-            reputation_tier: AnsibleRelay.ReputationTier.from_trust_tier(a.trust_tier)
-          }
-        end)
+      actors = AnsibleRelay.HostedPublicActors.search(%{"q" => q, "limit" => limit}).items
 
       posts =
         from(f in HostedContent,
