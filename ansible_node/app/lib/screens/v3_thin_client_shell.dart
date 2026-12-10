@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
 import 'package:ansible_domain/ansible_domain.dart';
 import 'package:flutter/material.dart';
 
@@ -6,6 +9,7 @@ import '../l10n/app_l10n.dart';
 import '../l10n/app_localizations.dart';
 import '../services/app_view_timeline_client.dart';
 import '../services/client_integrity_service.dart';
+import '../services/platform_capabilities.dart';
 import '../services/v3_relay_client.dart';
 import '../services/v3_session_store.dart';
 import '../services/v3_thin_client_service.dart';
@@ -15,16 +19,13 @@ import 'v3_verification_widgets.dart';
 /// Stateless V3 Thin-Client entry app (ARCHITECTURE_AND_ROADMAP_V3 Phase 1).
 ///
 /// Launches immediately without Rust FFI or Drift SQLite initialization:
-///   * Zero-login public timeline & board browsing via AppView Read Plane.
+///   * Zero-login public timeline & board browsing directly via Core.
 ///   * On-demand Passkey / hosted sign-in gated by P0 `ClientIntegrityService`.
-///   * Plain JSON write API (`POST /api/v3/ops`) with Relay `hosted_custody`.
+///   * Plain JSON write API (`POST /api/v3/content`) with Relay `hosted_custody`.
 ///   * Single official plaza: hides multi-Relay/Host pickers, VC digital
 ///     wallet UI, 1:1 Messenger, and ActivityPub/Nostr federation controls.
 class V3ThinClientApp extends StatefulWidget {
-  const V3ThinClientApp({
-    super.key,
-    this.service,
-  });
+  const V3ThinClientApp({super.key, this.service});
 
   final V3ThinClientService? service;
 
@@ -32,9 +33,54 @@ class V3ThinClientApp extends StatefulWidget {
   State<V3ThinClientApp> createState() => _V3ThinClientAppState();
 }
 
-class _V3ThinClientAppState extends State<V3ThinClientApp> {
+class _V3ThinClientAppState extends State<V3ThinClientApp>
+    with WidgetsBindingObserver {
   late final V3ThinClientService _service;
   late final bool _ownsService;
+  StreamSubscription<Uri>? _links;
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_service.refreshAccount());
+    }
+  }
+
+  Future<void> _handleLink(Uri uri) async {
+    try {
+      if (await _service.handleOAuthCallback(uri) && mounted) {
+        _messenger.currentState?.showSnackBar(
+          const SnackBar(content: Text('驗證資格已更新 / Verification updated')),
+        );
+      }
+    } on V3RelayException catch (error) {
+      if (mounted) {
+        _messenger.currentState?.showSnackBar(
+          SnackBar(content: Text(error.error)),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        _messenger.currentState?.showSnackBar(
+          const SnackBar(
+            content: Text('無法完成驗證，請重試 / Verification unavailable'),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _connectLinks() async {
+    if (!_ownsService || !PlatformCapabilities.current.appLinks) return;
+    final links = AppLinks();
+    _links = links.uriLinkStream.listen(
+      (uri) => unawaited(_handleLink(uri)),
+      onError: (Object _) {},
+    );
+    final initial = await links.getInitialLink();
+    if (mounted && initial != null) await _handleLink(initial);
+  }
 
   @override
   void initState() {
@@ -46,21 +92,23 @@ class _V3ThinClientAppState extends State<V3ThinClientApp> {
       _service = V3ThinClientService(
         relayClient: V3RelayClient(baseUrl: AppEnvironment.defaultRelayBaseUrl),
         appViewClient: AppViewTimelineClient(
-          baseUrl: AppEnvironment.effectiveAppViewBaseUrl,
+          baseUrl: AppEnvironment.defaultRelayBaseUrl,
         ),
         integrityService: ClientIntegrityService(),
         sessionStore: V3SessionStore(),
       );
       _ownsService = true;
     }
-    _service.restoreSession();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_service.restoreSession());
+    unawaited(_connectLinks().catchError((Object _) {}));
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _links?.cancel();
     if (_ownsService) {
-      _service.relayClient.close();
-      _service.appViewClient.close();
       _service.dispose();
     }
     super.dispose();
@@ -69,6 +117,7 @@ class _V3ThinClientAppState extends State<V3ThinClientApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      scaffoldMessengerKey: _messenger,
       title: 'Elix',
       debugShowCheckedModeBanner: false,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -96,6 +145,8 @@ class V3ThinClientShell extends StatefulWidget {
 
 class _V3ThinClientShellState extends State<V3ThinClientShell> {
   int _tabIndex = 0;
+  int _refreshSequence = 0;
+  String? _readerDid;
   _V3FeedSort _sort = _V3FeedSort.chronological;
   bool _verifiedHumansOnly = false;
   bool _loading = true;
@@ -117,29 +168,39 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
   }
 
   void _onServiceChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final did = widget.service.account?.did;
+    if (_readerDid != did) {
+      _readerDid = did;
+      unawaited(_refresh());
+    }
+    setState(() {});
   }
 
   Future<void> _refresh() async {
+    final request = ++_refreshSequence;
     setState(() {
       _loading = true;
       _loadError = null;
     });
     try {
+      final sort = _sort == _V3FeedSort.chronological
+          ? 'chronological'
+          : 'human_weighted';
+      final minTier = _verifiedHumansOnly ? 2 : 0;
       final feedFuture = widget.service.isAuthenticated
-          ? widget.service.fetchHomeFeed()
-          : widget.service.fetchExploreFeed();
+          ? widget.service.fetchHomeFeed(sort: sort, minTrustTier: minTier)
+          : widget.service.fetchExploreFeed(sort: sort, minTrustTier: minTier);
       final boardsFuture = widget.service.fetchPublicBoards();
-      final page = await feedFuture;
-      final boards = await boardsFuture;
-      if (!mounted) return;
+      final (page, boards) = await (feedFuture, boardsFuture).wait;
+      if (!mounted || request != _refreshSequence) return;
       setState(() {
         _items = page.items;
         _boards = boards;
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || request != _refreshSequence) return;
       setState(() {
         _loadError = error.toString();
         _loading = false;
@@ -152,27 +213,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
     if (_verifiedHumansOnly) {
       list = list.where((item) {
         final tier = V3TrustTier.fromReputationTier(item.authorReputationTier);
-        return tier.level >= 1;
+        return tier.level == 2;
       }).toList();
-    }
-    int compareRecency(AppViewTimelineItem a, AppViewTimelineItem b) {
-      final bTime = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-      final aTime = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-      return bTime.compareTo(aTime);
-    }
-
-    if (_sort == _V3FeedSort.humanWeighted) {
-      list.sort((a, b) {
-        final tierDiff = V3TrustTier.fromReputationTier(b.authorReputationTier)
-            .level
-            .compareTo(
-              V3TrustTier.fromReputationTier(a.authorReputationTier).level,
-            );
-        if (tierDiff != 0) return tierDiff;
-        return compareRecency(a, b);
-      });
-    } else {
-      list.sort(compareRecency);
     }
     return list;
   }
@@ -202,8 +244,14 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                 children: [
                   Text(
                     isRegister
-                        ? context.uiCopy(zh: '用 Passkey 快速開通（10 秒）', en: 'Passkey Sign Up')
-                        : context.uiCopy(zh: '用 Passkey 登入', en: 'Passkey Sign In'),
+                        ? context.uiCopy(
+                            zh: '用 Passkey 快速開通（10 秒）',
+                            en: 'Passkey Sign Up',
+                          )
+                        : context.uiCopy(
+                            zh: '用 Passkey 登入',
+                            en: 'Passkey Sign In',
+                          ),
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
@@ -237,7 +285,10 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                     Text(
                       errorMessage!,
                       key: const Key('v3_auth_error'),
-                      style: const TextStyle(color: Colors.redAccent, fontSize: 13),
+                      style: const TextStyle(
+                        color: Colors.redAccent,
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                   const SizedBox(height: 16),
@@ -278,14 +329,14 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                       submitting
                           ? context.uiCopy(zh: '驗證中…', en: 'Verifying…')
                           : (isRegister
-                              ? context.uiCopy(
-                                  zh: '用 Passkey 建立（FaceID / 跨裝置 QR）',
-                                  en: 'Create with Passkey (FaceID / QR)',
-                                )
-                              : context.uiCopy(
-                                  zh: '用 Passkey 登入（FaceID / 跨裝置 QR）',
-                                  en: 'Sign in with Passkey (FaceID / QR)',
-                                )),
+                                ? context.uiCopy(
+                                    zh: '用 Passkey 建立（FaceID / 跨裝置 QR）',
+                                    en: 'Create with Passkey (FaceID / QR)',
+                                  )
+                                : context.uiCopy(
+                                    zh: '用 Passkey 登入（FaceID / 跨裝置 QR）',
+                                    en: 'Sign in with Passkey (FaceID / QR)',
+                                  )),
                     ),
                   ),
                   TextButton(
@@ -295,8 +346,14 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                     }),
                     child: Text(
                       isRegister
-                          ? context.uiCopy(zh: '已有帳號？改用 Passkey 登入', en: 'Already have an account? Sign in')
-                          : context.uiCopy(zh: '建立新帳號', en: 'Create a new account'),
+                          ? context.uiCopy(
+                              zh: '已有帳號？改用 Passkey 登入',
+                              en: 'Already have an account? Sign in',
+                            )
+                          : context.uiCopy(
+                              zh: '建立新帳號',
+                              en: 'Create a new account',
+                            ),
                     ),
                   ),
                 ],
@@ -341,7 +398,10 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                 children: [
                   Text(
                     context.uiCopy(zh: '發表新討論', en: 'New Thread'),
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   if (_boards.length > 1) ...[
                     const SizedBox(height: 10),
@@ -353,7 +413,9 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                       ),
                       items: _boards
                           .map((board) {
-                            final id = board['hosted_board_id'] as String? ?? 'general';
+                            final id =
+                                board['hosted_board_id'] as String? ??
+                                'general';
                             final label =
                                 board['title'] as String? ??
                                 context.uiCopy(zh: '看板', en: 'Board');
@@ -392,7 +454,10 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                     Text(
                       errorMessage!,
                       key: const Key('v3_compose_error'),
-                      style: const TextStyle(color: Colors.redAccent, fontSize: 13),
+                      style: const TextStyle(
+                        color: Colors.redAccent,
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                   const SizedBox(height: 14),
@@ -405,7 +470,9 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                           title: titleController.text.trim(),
                           content: contentController.text.trim(),
                         );
-                        if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                        if (sheetContext.mounted) {
+                          Navigator.of(sheetContext).pop();
+                        }
                         await _refresh();
                       } on V3RelayException catch (error) {
                         setModalState(() {
@@ -449,7 +516,9 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
               padding: const EdgeInsets.only(right: 12),
               child: Chip(
                 key: const Key('v3_trust_tier_chip'),
-                label: Text('Lv.${account.trustTier.level} · @${account.handle}'),
+                label: Text(
+                  'Lv.${account.trustTier.level} · @${account.handle}',
+                ),
               ),
             ),
         ],
@@ -505,19 +574,28 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                 key: const Key('v3_sort_chronological'),
                 label: Text(context.uiCopy(zh: '純時間序', en: 'Latest')),
                 selected: _sort == _V3FeedSort.chronological,
-                onSelected: (_) => setState(() => _sort = _V3FeedSort.chronological),
+                onSelected: (_) {
+                  setState(() => _sort = _V3FeedSort.chronological);
+                  unawaited(_refresh());
+                },
               ),
               ChoiceChip(
                 key: const Key('v3_sort_human_weighted'),
                 label: Text(context.uiCopy(zh: '真人熱度', en: 'Human weighted')),
                 selected: _sort == _V3FeedSort.humanWeighted,
-                onSelected: (_) => setState(() => _sort = _V3FeedSort.humanWeighted),
+                onSelected: (_) {
+                  setState(() => _sort = _V3FeedSort.humanWeighted);
+                  unawaited(_refresh());
+                },
               ),
               FilterChip(
                 key: const Key('v3_verified_humans_only_filter'),
                 label: Text(context.uiCopy(zh: '只看真人', en: 'Humans only')),
                 selected: _verifiedHumansOnly,
-                onSelected: (v) => setState(() => _verifiedHumansOnly = v),
+                onSelected: (v) {
+                  setState(() => _verifiedHumansOnly = v);
+                  unawaited(_refresh());
+                },
               ),
             ],
           ),
@@ -528,49 +606,49 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _loadError != null
-                    ? Center(child: Text(_loadError!))
-                    : items.isEmpty
-                        ? Center(
-                            child: Text(
-                              context.uiCopy(
-                                zh: '目前尚無公開討論內容',
-                                en: 'No public posts yet',
+                ? Center(child: Text(_loadError!))
+                : items.isEmpty
+                ? Center(
+                    child: Text(
+                      context.uiCopy(
+                        zh: '目前尚無公開討論內容',
+                        en: 'No public posts yet',
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: items.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final item = items[index];
+                      final tier = V3TrustTier.fromReputationTier(
+                        item.authorReputationTier,
+                      );
+                      final title =
+                          (item.payload['title'] as String?) ??
+                          item.authorHandle ??
+                          item.entityType;
+                      final body =
+                          (item.payload['content'] as String?) ??
+                          (item.payload['text'] as String?) ??
+                          '';
+                      return ListTile(
+                        title: Text(title),
+                        subtitle: body.isNotEmpty ? Text(body) : null,
+                        trailing: V3HumanBadge(tier: tier),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => V3ThreadDetailScreen(
+                                service: widget.service,
+                                thread: item,
                               ),
                             ),
-                          )
-                        : ListView.separated(
-                            itemCount: items.length,
-                            separatorBuilder: (_, _) => const Divider(height: 1),
-                            itemBuilder: (context, index) {
-                              final item = items[index];
-                              final tier = V3TrustTier.fromReputationTier(
-                                item.authorReputationTier,
-                              );
-                              final title =
-                                  (item.payload['title'] as String?) ??
-                                  item.authorHandle ??
-                                  item.entityType;
-                              final body =
-                                  (item.payload['content'] as String?) ??
-                                  (item.payload['text'] as String?) ??
-                                  '';
-                              return ListTile(
-                                title: Text(title),
-                                subtitle: body.isNotEmpty ? Text(body) : null,
-                                trailing: V3HumanBadge(tier: tier),
-                                onTap: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => V3ThreadDetailScreen(
-                                        service: widget.service,
-                                        thread: item,
-                                      ),
-                                    ),
-                                  );
-                                },
-                              );
-                            },
-                          ),
+                          );
+                        },
+                      );
+                    },
+                  ),
           ),
         ),
       ],
@@ -613,7 +691,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                 final boardTitle =
                     board['title'] as String? ??
                     context.uiCopy(zh: '看板', en: 'Board');
-                final rawDescription = (board['description'] as String? ?? '').trim();
+                final rawDescription = (board['description'] as String? ?? '')
+                    .trim();
                 final gateSummary = _boardGateSummary(context, minTier);
                 final subtitleText = rawDescription.isNotEmpty
                     ? '$rawDescription\n$gateSummary'
@@ -707,7 +786,9 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: _openAuthSheet,
-                child: Text(context.uiCopy(zh: '登入 / 建立帳號', en: 'Sign in / Sign up')),
+                child: Text(
+                  context.uiCopy(zh: '登入 / 建立帳號', en: 'Sign in / Sign up'),
+                ),
               ),
             ],
           ),
@@ -727,7 +808,10 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
               children: [
                 Text(
                   '@${account.handle}',
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -747,7 +831,10 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                 Text(
                   '${context.uiCopy(zh: '金鑰託管模式', en: 'Custody Class')}: ${account.custodyClass}',
                   key: const Key('v3_account_custody_class_label'),
-                  style: const TextStyle(fontSize: 12.5, color: AnsibleDesign.inkMuted),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AnsibleDesign.inkMuted,
+                  ),
                 ),
                 if (account.verifiedAttributes.isNotEmpty) ...[
                   const SizedBox(height: 10),
@@ -799,17 +886,20 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
             key: const Key('v3_silent_wallet_advanced_tile'),
             title: Text(
               context.uiCopy(
-                zh: '進階：底層憑證與退出匯出（Silent Wallet）',
-                en: 'Advanced: Portable Credentials & Exit (Silent Wallet)',
+                zh: '進階：本機驗證憑證',
+                en: 'Advanced: Local Verification Credentials',
               ),
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             ),
             subtitle: Text(
               context.uiCopy(
                 zh: '日常使用完全無感；完成護照 NFC 後會在本機安全區靜默保存最小揭露憑證，供未來遷移或外部驗證使用。',
-                en: 'Invisible in daily use; stores minimal-disclosure W3C VCs locally for Credible Exit.',
+                en: 'Passport NFC saves minimal credentials securely on this device. Export and external presentation are planned for later.',
               ),
-              style: const TextStyle(fontSize: 12, color: AnsibleDesign.inkMuted),
+              style: const TextStyle(
+                fontSize: 12,
+                color: AnsibleDesign.inkMuted,
+              ),
             ),
             children: [
               FutureBuilder<List<Map<String, dynamic>>>(

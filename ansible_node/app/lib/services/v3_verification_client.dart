@@ -175,7 +175,8 @@ class V3DraftHandoff {
 ///
 /// De-walletized: triggers on-demand Lv.1 SMS OTP and Lv.2 Passport NFC
 /// verification directly against Elix Core API and receives updated
-/// `trust_tier` (0 / 1 / 2) with zero VC Wallet storage.
+/// `trust_tier` (0 / 1 / 2). Only passport verification also returns minimal VCs;
+/// ordinary authentication/publication never presents them.
 class V3VerificationClient {
   V3VerificationClient({required this.baseUrl, http.Client? client})
     : _client = client ?? http.Client();
@@ -344,9 +345,15 @@ class V3VerificationClient {
 
   Map<String, dynamic> _decodeOrThrow(http.Response response) {
     final text = utf8.decode(response.bodyBytes);
-    final decoded = text.trim().isEmpty
-        ? <String, dynamic>{}
-        : jsonDecode(text);
+    dynamic decoded;
+    try {
+      decoded = text.trim().isEmpty ? <String, dynamic>{} : jsonDecode(text);
+    } catch (_) {
+      throw V3RelayException(
+        statusCode: response.statusCode,
+        error: 'invalid_server_response',
+      );
+    }
     final map = decoded is Map
         ? Map<String, dynamic>.from(decoded)
         : <String, dynamic>{};

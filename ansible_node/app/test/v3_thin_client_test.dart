@@ -133,7 +133,7 @@ void main() {
         );
       }
 
-      if (path == '/api/v3/auth/register') {
+      if (path == '/api/v3/auth/email/verify') {
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['client_integrity']['platform'], 'ios_app_attest');
         expect(body['client_integrity']['challenge_id'], 'ic_test_1');
@@ -141,7 +141,7 @@ void main() {
           jsonEncode({
             'account': {
               'did': 'did:elix:zhosted001',
-              'handle': body['handle'],
+              'handle': 'alice',
               'custody_class': 'hosted_custody',
               'trust_tier': serverTrustTier,
               'reputation_tier': 'basic',
@@ -252,7 +252,7 @@ void main() {
       client: mockHttp,
     );
     final appViewClient = AppViewTimelineClient(
-      baseUrl: 'https://appview.elix.cool',
+      baseUrl: 'https://relay.elix.cool',
       client: mockHttp,
     );
     final forumHostClient = ForumHostClient(
@@ -278,10 +278,10 @@ void main() {
     expect(boards.first['title'], '台灣時事');
 
     // 2. Register hosted account with P0 integrity proof.
-    final session = await service.registerHostedAccount(
-      handle: 'alice',
-      authMethod: 'passkey',
-      authSubject: 'pk-1',
+    final session = await service.verifyEmailAuth(
+      email: 'alice@example.test',
+      challengeId: 'email-challenge',
+      code: '123456',
     );
     expect(session.account.did, 'did:elix:zhosted001');
     expect(session.account.custodyClass, 'hosted_custody');
@@ -382,7 +382,7 @@ void main() {
           client: mockHttp,
         ),
         appViewClient: AppViewTimelineClient(
-          baseUrl: 'https://appview.elix.cool',
+          baseUrl: 'https://relay.elix.cool',
           client: mockHttp,
         ),
         forumHostClient: ForumHostClient(

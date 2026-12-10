@@ -53,7 +53,7 @@ void main() {
           201,
         );
       }
-      if (path == '/api/v3/auth/register') {
+      if (path == '/api/v3/auth/email/verify') {
         return http.Response(
           jsonEncode({
             'account': {
@@ -76,7 +76,10 @@ void main() {
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['phone'], '0912345678');
         return http.Response(
-          jsonEncode({'challenge_id': 'sms_ch_1', 'expires_at': '2026-12-09T13:00:00Z'}),
+          jsonEncode({
+            'challenge_id': 'sms_ch_1',
+            'expires_at': '2026-12-09T13:00:00Z',
+          }),
           201,
         );
       }
@@ -130,19 +133,31 @@ void main() {
     });
 
     final service = V3ThinClientService(
-      relayClient: V3RelayClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
-      appViewClient: AppViewTimelineClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
-      forumHostClient: ForumHostClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
-      verificationClient: V3VerificationClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
+      relayClient: V3RelayClient(
+        baseUrl: 'https://api.elix.cool',
+        client: mockHttp,
+      ),
+      appViewClient: AppViewTimelineClient(
+        baseUrl: 'https://api.elix.cool',
+        client: mockHttp,
+      ),
+      forumHostClient: ForumHostClient(
+        baseUrl: 'https://api.elix.cool',
+        client: mockHttp,
+      ),
+      verificationClient: V3VerificationClient(
+        baseUrl: 'https://api.elix.cool',
+        client: mockHttp,
+      ),
       integrityService: ClientIntegrityService(adapter: _FakeIntegrity()),
       sessionStore: V3SessionStore(storage: InMemoryV3Store()),
       clientTypeOverride: 'ios',
     );
 
-    await service.registerHostedAccount(
-      handle: 'bob',
-      authMethod: 'passkey',
-      authSubject: 'pk-bob',
+    await service.verifyEmailAuth(
+      email: 'bob@example.test',
+      challengeId: 'email-challenge',
+      code: '123456',
     );
     expect(service.trustTier, V3TrustTier.lv0Guest);
 
@@ -173,141 +188,171 @@ void main() {
     expect(service.trustTier, V3TrustTier.lv2StrongHuman);
   });
 
-  testWidgets('V3ThreadDetailScreen filters verified humans and displays distinct Lv.1 / Lv.2 badges', (tester) async {
-    final mockHttp = MockClient((request) async {
-      if (request.url.path == '/api/v1/thread/thr_1') {
-        return http.Response(
-          jsonEncode({
-            'items': [
-              {
-                'entity_type': 'post',
-                'entity_id': 'r0',
-                'author_did': 'did:elix:zg',
-                'author_handle': 'guest0',
-                'reputation_tier': 'basic',
-                'payload': {'content': 'Guest reply'},
-              },
-              {
-                'entity_type': 'post',
-                'entity_id': 'r1',
-                'author_did': 'did:elix:z1',
-                'author_handle': 'sms1',
-                'reputation_tier': 'sms_verified',
-                'payload': {'content': 'SMS human reply'},
-              },
-              {
-                'entity_type': 'post',
-                'entity_id': 'r2',
-                'author_did': 'did:elix:z2',
-                'author_handle': 'pass2',
-                'reputation_tier': 'verified_human',
-                'payload': {'content': 'Passport human reply'},
-              },
-            ],
-            'has_more': false,
-          }),
-          200,
-        );
-      }
-      return http.Response('{}', 200);
-    });
+  testWidgets(
+    'V3ThreadDetailScreen filters verified humans and displays distinct Lv.1 / Lv.2 badges',
+    (tester) async {
+      final mockHttp = MockClient((request) async {
+        if (request.url.path == '/api/v1/thread/thr_1') {
+          return http.Response(
+            jsonEncode({
+              'items': [
+                {
+                  'entity_type': 'post',
+                  'entity_id': 'r0',
+                  'author_did': 'did:elix:zg',
+                  'author_handle': 'guest0',
+                  'reputation_tier': 'basic',
+                  'payload': {'content': 'Guest reply'},
+                },
+                {
+                  'entity_type': 'post',
+                  'entity_id': 'r1',
+                  'author_did': 'did:elix:z1',
+                  'author_handle': 'sms1',
+                  'reputation_tier': 'sms_verified',
+                  'payload': {'content': 'SMS human reply'},
+                },
+                {
+                  'entity_type': 'post',
+                  'entity_id': 'r2',
+                  'author_did': 'did:elix:z2',
+                  'author_handle': 'pass2',
+                  'reputation_tier': 'verified_human',
+                  'payload': {'content': 'Passport human reply'},
+                },
+              ],
+              'has_more': false,
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
 
-    final service = V3ThinClientService(
-      relayClient: V3RelayClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
-      appViewClient: AppViewTimelineClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
-      forumHostClient: ForumHostClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
-      verificationClient: V3VerificationClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
-      integrityService: ClientIntegrityService(adapter: _FakeIntegrity()),
-      sessionStore: V3SessionStore(storage: InMemoryV3Store()),
-    );
+      final service = V3ThinClientService(
+        relayClient: V3RelayClient(
+          baseUrl: 'https://api.elix.cool',
+          client: mockHttp,
+        ),
+        appViewClient: AppViewTimelineClient(
+          baseUrl: 'https://api.elix.cool',
+          client: mockHttp,
+        ),
+        forumHostClient: ForumHostClient(
+          baseUrl: 'https://api.elix.cool',
+          client: mockHttp,
+        ),
+        verificationClient: V3VerificationClient(
+          baseUrl: 'https://api.elix.cool',
+          client: mockHttp,
+        ),
+        integrityService: ClientIntegrityService(adapter: _FakeIntegrity()),
+        sessionStore: V3SessionStore(storage: InMemoryV3Store()),
+      );
 
-    const thread = AppViewTimelineItem(
-      entityType: 'thread',
-      entityId: 'thr_1',
-      authorDid: 'did:elix:z2',
-      authorHandle: 'pass2',
-      authorReputationTier: 'verified_human',
-      payload: {'title': 'Topic', 'content': 'Main body'},
-    );
+      const thread = AppViewTimelineItem(
+        entityType: 'thread',
+        entityId: 'thr_1',
+        authorDid: 'did:elix:z2',
+        authorHandle: 'pass2',
+        authorReputationTier: 'verified_human',
+        payload: {'title': 'Topic', 'content': 'Main body'},
+      );
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: V3ThreadDetailScreen(service: service, thread: thread),
-      ),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: V3ThreadDetailScreen(service: service, thread: thread),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Guest reply'), findsOneWidget);
-    expect(find.text('SMS human reply'), findsOneWidget);
-    expect(find.text('Passport human reply'), findsOneWidget);
-    expect(find.byKey(const Key('v3_badge_lv1')), findsOneWidget);
-    expect(find.byKey(const Key('v3_badge_lv2')), findsNWidgets(2));
+      expect(find.text('Guest reply'), findsOneWidget);
+      expect(find.text('SMS human reply'), findsOneWidget);
+      expect(find.text('Passport human reply'), findsOneWidget);
+      expect(find.byKey(const Key('v3_badge_lv1')), findsOneWidget);
+      expect(find.byKey(const Key('v3_badge_lv2')), findsNWidgets(2));
 
-    // Tap "一鍵只看已驗證真人留言"
-    await tester.tap(find.byKey(const Key('v3_thread_verified_humans_only')));
-    await tester.pumpAndSettle();
+      // Tap "一鍵只看已驗證真人留言"
+      await tester.tap(find.byKey(const Key('v3_thread_verified_humans_only')));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Guest reply'), findsNothing);
-    expect(find.text('SMS human reply'), findsOneWidget);
-    expect(find.text('Passport human reply'), findsOneWidget);
-  });
+      expect(find.text('Guest reply'), findsNothing);
+      expect(find.text('SMS human reply'), findsNothing);
+      expect(find.text('Passport human reply'), findsOneWidget);
+    },
+  );
 
-  testWidgets('Public board Audit Log sheet displays transparent reason-coded moderation actions', (tester) async {
-    final mockHttp = MockClient((request) async {
-      if (request.url.path == '/api/v1/boards/tw-current-affairs/audit-log') {
-        return http.Response(
-          jsonEncode({
-            'board_id': 'tw-current-affairs',
-            'actions': [
-              {
-                'action': 'lock_thread',
-                'reason_code': 'spam',
-                'target_ref': 'thread:thr_spam_1',
-                'inserted_at': '2026-12-09T04:00:00Z',
-              },
-            ],
-          }),
-          200,
-        );
-      }
-      return http.Response('{}', 200);
-    });
+  testWidgets(
+    'Public board Audit Log sheet displays transparent reason-coded moderation actions',
+    (tester) async {
+      final mockHttp = MockClient((request) async {
+        if (request.url.path == '/api/v1/boards/tw-current-affairs/audit-log') {
+          return http.Response(
+            jsonEncode({
+              'board_id': 'tw-current-affairs',
+              'actions': [
+                {
+                  'action': 'lock_thread',
+                  'reason_code': 'spam',
+                  'target_ref': 'thread:thr_spam_1',
+                  'inserted_at': '2026-12-09T04:00:00Z',
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
 
-    final service = V3ThinClientService(
-      relayClient: V3RelayClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
-      appViewClient: AppViewTimelineClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
-      forumHostClient: ForumHostClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
-      verificationClient: V3VerificationClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
-      integrityService: ClientIntegrityService(adapter: _FakeIntegrity()),
-      sessionStore: V3SessionStore(storage: InMemoryV3Store()),
-    );
+      final service = V3ThinClientService(
+        relayClient: V3RelayClient(
+          baseUrl: 'https://api.elix.cool',
+          client: mockHttp,
+        ),
+        appViewClient: AppViewTimelineClient(
+          baseUrl: 'https://api.elix.cool',
+          client: mockHttp,
+        ),
+        forumHostClient: ForumHostClient(
+          baseUrl: 'https://api.elix.cool',
+          client: mockHttp,
+        ),
+        verificationClient: V3VerificationClient(
+          baseUrl: 'https://api.elix.cool',
+          client: mockHttp,
+        ),
+        integrityService: ClientIntegrityService(adapter: _FakeIntegrity()),
+        sessionStore: V3SessionStore(storage: InMemoryV3Store()),
+      );
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: ElevatedButton(
-              onPressed: () => showV3BoardAuditLogSheet(
-                context: context,
-                service: service,
-                boardId: 'tw-current-affairs',
-                boardTitle: '台灣時事',
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () => showV3BoardAuditLogSheet(
+                  context: context,
+                  service: service,
+                  boardId: 'tw-current-affairs',
+                  boardTitle: '台灣時事',
+                ),
+                child: const Text('Open Audit'),
               ),
-              child: const Text('Open Audit'),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.text('Open Audit'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Open Audit'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('lock_thread · spam'), findsOneWidget);
-    expect(find.textContaining('thread:thr_spam_1'), findsOneWidget);
-  });
+      expect(find.text('lock_thread · spam'), findsOneWidget);
+      expect(find.textContaining('thread:thr_spam_1'), findsOneWidget);
+    },
+  );
 
-  test('V3.1 Passkey auth, OAuth Lv.1, and Passport Lv.2 Silent Wallet storage & export', () async {
+  test('V3.1 Passkey auth, OAuth Lv.1, and Passport Lv.2 account-scoped Silent Wallet retention', () async {
     final mockHttp = MockClient((request) async {
       final path = request.url.path;
       if (path == '/api/v1/integrity/challenges') {
@@ -356,7 +401,8 @@ void main() {
           jsonEncode({
             'provider': 'google',
             'state': 'st_g_1',
-            'authorize_url': 'https://accounts.google.com/o/oauth2/v2/auth?state=st_g_1',
+            'authorize_url':
+                'https://accounts.google.com/o/oauth2/v2/auth?state=st_g_1',
           }),
           201,
         );
@@ -386,11 +432,17 @@ void main() {
             'silent_credentials': [
               {
                 'type': ['VerifiableCredential', 'HumanityCredential'],
-                'credentialSubject': {'id': 'did:elix:zpk_v31', 'humanVerified': true},
+                'credentialSubject': {
+                  'id': 'did:elix:zpk_v31',
+                  'humanVerified': true,
+                },
               },
               {
                 'type': ['VerifiableCredential', 'NationalityCredential'],
-                'credentialSubject': {'id': 'did:elix:zpk_v31', 'nationality': 'TWN'},
+                'credentialSubject': {
+                  'id': 'did:elix:zpk_v31',
+                  'nationality': 'TWN',
+                },
               },
             ],
             'account': {
@@ -409,10 +461,22 @@ void main() {
 
     final silentStore = V3SilentWalletStore(storage: InMemoryV3Store());
     final service = V3ThinClientService(
-      relayClient: V3RelayClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
-      appViewClient: AppViewTimelineClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
-      forumHostClient: ForumHostClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
-      verificationClient: V3VerificationClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
+      relayClient: V3RelayClient(
+        baseUrl: 'https://api.elix.cool',
+        client: mockHttp,
+      ),
+      appViewClient: AppViewTimelineClient(
+        baseUrl: 'https://api.elix.cool',
+        client: mockHttp,
+      ),
+      forumHostClient: ForumHostClient(
+        baseUrl: 'https://api.elix.cool',
+        client: mockHttp,
+      ),
+      verificationClient: V3VerificationClient(
+        baseUrl: 'https://api.elix.cool',
+        client: mockHttp,
+      ),
       integrityService: ClientIntegrityService(adapter: _FakeIntegrity()),
       sessionStore: V3SessionStore(storage: InMemoryV3Store()),
       webAuthnPlatform: _FakeWebAuthnPlatform(),
@@ -443,142 +507,191 @@ void main() {
     final passRes = await service.completePassportVerification(
       proofEnvelope: const {'proof_type': 'zkpassport', 'nationality': 'TWN'},
     );
-    expect(passRes.verifiedAttributes, containsAll(['twn_citizen', 'age_18_plus']));
+    expect(
+      passRes.verifiedAttributes,
+      containsAll(['twn_citizen', 'age_18_plus']),
+    );
     expect(service.account?.hasAttribute('twn_citizen'), isTrue);
     expect(service.account?.hasAttribute('age_18_plus'), isTrue);
 
     final storedVcs = await service.loadSilentCredentials();
     expect(storedVcs.length, 2);
-    final exported = await service.exportSilentWalletJson();
-    expect(exported, contains('elix-silent-wallet-v1'));
-    expect(exported, contains('NationalityCredential'));
+    expect(storedVcs.last['type'], contains('NationalityCredential'));
+    await service.logout();
+    expect(await service.loadSilentCredentials(), isEmpty);
+    expect(
+      await silentStore.loadAll(
+        coreOrigin: 'https://api.elix.cool',
+        accountDid: 'did:elix:zpk_v31',
+      ),
+      hasLength(2),
+    );
   });
 
-  testWidgets('Lv.2 Passport NFC wizard executes real MRZ + NFC + single-use challenge + ZkpProver pipeline', (tester) async {
-    Map<String, dynamic>? capturedPassportPayload;
-    final mockHttp = MockClient((request) async {
-      final path = request.url.path;
-      if (path == '/api/v1/integrity/challenges') {
-        return http.Response(jsonEncode({'challenge_id': 'c1', 'nonce': 'n1'}), 201);
-      }
-      if (path == '/api/v3/auth/passkey/register/options') {
-        return http.Response(
-          jsonEncode({
-            'challenge_id': 'v3pk_1',
-            'publicKey': {
-              'challenge': 'Y2hhbA',
-              'authenticatorSelection': {'residentKey': 'preferred'},
-            },
-          }),
-          200,
-        );
-      }
-      if (path == '/api/v3/auth/passkey/register/verify') {
-        return http.Response(
-          jsonEncode({
-            'account': {
-              'did': 'did:elix:znfc_real',
-              'handle': 'nfc_real',
-              'custody_class': 'hosted_custody',
-              'trust_tier': 0,
-            },
-            'session': {'session_id': 's1', 'session_token': 'tok_nfc'},
-          }),
-          201,
-        );
-      }
-      if (path == '/api/v3/verify/passport/challenge') {
-        return http.Response(
-          jsonEncode({
-            'challenge_id': 'pch_99',
-            'nonce': 'nonce_99',
-            'issuer': 'https://issuer.elix.cool',
-            'scope': 'elix-passport-personhood-v1',
-            'circuit_version': '0.20.0',
-            'expires_at': DateTime.now().toUtc().add(const Duration(minutes: 15)).toIso8601String(),
-          }),
-          201,
-        );
-      }
-      if (path == '/api/v3/verify/passport/complete') {
-        capturedPassportPayload = Map<String, dynamic>.from(jsonDecode(request.body) as Map);
-        return http.Response(
-          jsonEncode({
-            'verified': true,
-            'source': 'passport_nfc',
-            'verified_attributes': ['twn_citizen', 'age_18_plus'],
-            'silent_credentials': [
-              {'type': ['VerifiableCredential', 'HumanityCredential']},
-            ],
-            'account': {
-              'did': 'did:elix:znfc_real',
-              'handle': 'nfc_real',
-              'custody_class': 'hosted_custody',
-              'trust_tier': 2,
-              'verified_attributes': ['twn_citizen', 'age_18_plus'],
-            },
-          }),
-          200,
-        );
-      }
-      return http.Response('{}', 200);
-    });
-
-    final silentStore = V3SilentWalletStore(storage: InMemoryV3Store());
-    final service = V3ThinClientService(
-      relayClient: V3RelayClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
-      appViewClient: AppViewTimelineClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
-      forumHostClient: ForumHostClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
-      verificationClient: V3VerificationClient(baseUrl: 'https://api.elix.cool', client: mockHttp),
-      integrityService: ClientIntegrityService(adapter: _FakeIntegrity()),
-      sessionStore: V3SessionStore(storage: InMemoryV3Store()),
-      webAuthnPlatform: _FakeWebAuthnPlatform(),
-      silentWalletStore: silentStore,
-      clientTypeOverride: 'ios',
-    );
-    await service.registerWithPasskey(handle: 'nfc_real');
-
-    bool? wizardResult;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: ElevatedButton(
-              onPressed: () async {
-                wizardResult = await showV3HumanVerificationWizard(
-                  context: context,
-                  service: service,
-                  initialTier: 2,
-                  passportReader: _FakeNfcPassportReader(),
-                  passportZkpProver: _FakeZkpProver(),
-                );
+  testWidgets(
+    'Lv.2 Passport NFC wizard executes real MRZ + NFC + single-use challenge + ZkpProver pipeline',
+    (tester) async {
+      Map<String, dynamic>? capturedPassportPayload;
+      final mockHttp = MockClient((request) async {
+        final path = request.url.path;
+        if (path == '/api/v1/integrity/challenges') {
+          return http.Response(
+            jsonEncode({'challenge_id': 'c1', 'nonce': 'n1'}),
+            201,
+          );
+        }
+        if (path == '/api/v3/auth/passkey/register/options') {
+          return http.Response(
+            jsonEncode({
+              'challenge_id': 'v3pk_1',
+              'publicKey': {
+                'challenge': 'Y2hhbA',
+                'authenticatorSelection': {'residentKey': 'preferred'},
               },
-              child: const Text('Verify Lv2'),
+            }),
+            200,
+          );
+        }
+        if (path == '/api/v3/auth/passkey/register/verify') {
+          return http.Response(
+            jsonEncode({
+              'account': {
+                'did': 'did:elix:znfc_real',
+                'handle': 'nfc_real',
+                'custody_class': 'hosted_custody',
+                'trust_tier': 0,
+              },
+              'session': {'session_id': 's1', 'session_token': 'tok_nfc'},
+            }),
+            201,
+          );
+        }
+        if (path == '/api/v3/verify/passport/challenge') {
+          return http.Response(
+            jsonEncode({
+              'challenge_id': 'pch_99',
+              'nonce': 'nonce_99',
+              'issuer': 'https://issuer.elix.cool',
+              'scope': 'elix-passport-personhood-v1',
+              'circuit_version': '0.20.0',
+              'expires_at': DateTime.now()
+                  .toUtc()
+                  .add(const Duration(minutes: 15))
+                  .toIso8601String(),
+            }),
+            201,
+          );
+        }
+        if (path == '/api/v3/verify/passport/complete') {
+          capturedPassportPayload = Map<String, dynamic>.from(
+            jsonDecode(request.body) as Map,
+          );
+          return http.Response(
+            jsonEncode({
+              'verified': true,
+              'source': 'passport_nfc',
+              'verified_attributes': ['twn_citizen', 'age_18_plus'],
+              'silent_credentials': [
+                {
+                  'type': ['VerifiableCredential', 'HumanityCredential'],
+                  'credentialSubject': {
+                    'id': 'did:elix:znfc_real',
+                    'humanVerified': true,
+                  },
+                },
+              ],
+              'account': {
+                'did': 'did:elix:znfc_real',
+                'handle': 'nfc_real',
+                'custody_class': 'hosted_custody',
+                'trust_tier': 2,
+                'verified_attributes': ['twn_citizen', 'age_18_plus'],
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final silentStore = V3SilentWalletStore(storage: InMemoryV3Store());
+      final service = V3ThinClientService(
+        relayClient: V3RelayClient(
+          baseUrl: 'https://api.elix.cool',
+          client: mockHttp,
+        ),
+        appViewClient: AppViewTimelineClient(
+          baseUrl: 'https://api.elix.cool',
+          client: mockHttp,
+        ),
+        forumHostClient: ForumHostClient(
+          baseUrl: 'https://api.elix.cool',
+          client: mockHttp,
+        ),
+        verificationClient: V3VerificationClient(
+          baseUrl: 'https://api.elix.cool',
+          client: mockHttp,
+        ),
+        integrityService: ClientIntegrityService(adapter: _FakeIntegrity()),
+        sessionStore: V3SessionStore(storage: InMemoryV3Store()),
+        webAuthnPlatform: _FakeWebAuthnPlatform(),
+        silentWalletStore: silentStore,
+        clientTypeOverride: 'ios',
+      );
+      await service.registerWithPasskey(handle: 'nfc_real');
+
+      bool? wizardResult;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () async {
+                  wizardResult = await showV3HumanVerificationWizard(
+                    context: context,
+                    service: service,
+                    initialTier: 2,
+                    passportReader: _FakeNfcPassportReader(),
+                    passportZkpProver: _FakeZkpProver(),
+                  );
+                },
+                child: const Text('Verify Lv2'),
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.text('Verify Lv2'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Verify Lv2'));
+      await tester.pumpAndSettle();
 
-    await tester.enterText(find.byKey(const Key('v3_passport_doc_number_input')), '300012345');
-    await tester.enterText(find.byKey(const Key('v3_passport_dob_input')), '900101');
-    await tester.enterText(find.byKey(const Key('v3_passport_expiry_input')), '320101');
-    await tester.tap(find.byKey(const Key('v3_verify_passport_button')));
-    await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('v3_passport_doc_number_input')),
+        '300012345',
+      );
+      await tester.enterText(
+        find.byKey(const Key('v3_passport_dob_input')),
+        '900101',
+      );
+      await tester.enterText(
+        find.byKey(const Key('v3_passport_expiry_input')),
+        '320101',
+      );
+      await tester.tap(find.byKey(const Key('v3_verify_passport_button')));
+      await tester.pumpAndSettle();
 
-    expect(wizardResult, isTrue);
-    expect(service.trustTier, V3TrustTier.lv2StrongHuman);
-    expect(capturedPassportPayload, isNotNull);
-    final env = capturedPassportPayload!['proof_envelope'] as Map<String, dynamic>;
-    expect(env['challenge_id'], 'pch_99');
-    expect(env['challenge_nonce'], 'nonce_99');
-    expect(env['nationality'], 'TWN');
-    expect(env['circuit_version'], ZkpProof.kCircuitVersion);
-    expect((await service.loadSilentCredentials()).length, 1);
-  });
+      expect(wizardResult, isTrue);
+      expect(service.trustTier, V3TrustTier.lv2StrongHuman);
+      expect(capturedPassportPayload, isNotNull);
+      final env =
+          capturedPassportPayload!['proof_envelope'] as Map<String, dynamic>;
+      expect(env['challenge_id'], 'pch_99');
+      expect(env['challenge_nonce'], 'nonce_99');
+      expect(env['nationality'], 'TWN');
+      expect(env['circuit_version'], ZkpProof.kCircuitVersion);
+      expect((await service.loadSilentCredentials()).length, 1);
+    },
+  );
 }
 
 class _FakeNfcPassportReader implements NfcPassportReader {
@@ -644,7 +757,9 @@ class _FakeWebAuthnPlatform implements WebAuthnPlatform {
   @override
   Future<Map<String, dynamic>> register(Map<String, dynamic> options) async {
     expect(
-      (options['authenticatorSelection'] as Map).containsKey('authenticatorAttachment'),
+      (options['authenticatorSelection'] as Map).containsKey(
+        'authenticatorAttachment',
+      ),
       isFalse,
     );
     return {
@@ -660,7 +775,9 @@ class _FakeWebAuthnPlatform implements WebAuthnPlatform {
   }
 
   @override
-  Future<Map<String, dynamic>> authenticate(Map<String, dynamic> options) async {
+  Future<Map<String, dynamic>> authenticate(
+    Map<String, dynamic> options,
+  ) async {
     return {
       'id': 'Y3JlZF8x',
       'rawId': 'Y3JlZF8x',

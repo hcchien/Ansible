@@ -1,45 +1,16 @@
 import 'dart:convert';
 import 'dart:math';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:ansible_did/ansible_did.dart';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
-import 'package:passkeys/authenticator.dart';
-import 'package:passkeys/types.dart';
 
 import '../config/protocol.dart';
 import 'platform_capabilities.dart';
-
-abstract class WebAuthnPlatform {
-  Future<Map<String, dynamic>> register(Map<String, dynamic> options);
-  Future<Map<String, dynamic>> authenticate(Map<String, dynamic> options);
-}
-
-class NativeWebAuthnPlatform implements WebAuthnPlatform {
-  NativeWebAuthnPlatform({PasskeyAuthenticator? authenticator})
-    : _authenticator = authenticator ?? PasskeyAuthenticator();
-
-  final PasskeyAuthenticator _authenticator;
-
-  @override
-  Future<Map<String, dynamic>> register(Map<String, dynamic> options) async {
-    final result = await _authenticator.register(
-      RegisterRequestType.fromJson(options),
-    );
-    return result.toJson();
-  }
-
-  @override
-  Future<Map<String, dynamic>> authenticate(
-    Map<String, dynamic> options,
-  ) async {
-    final result = await _authenticator.authenticate(
-      AuthenticateRequestType.fromJson(options),
-    );
-    return result.toJson();
-  }
-}
+import 'webauthn_platform.dart';
+export 'webauthn_platform.dart';
 
 class SyncCapability {
   const SyncCapability({required this.token, required this.expiresAt});

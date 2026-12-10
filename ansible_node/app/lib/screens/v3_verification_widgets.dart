@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:ansible_domain/ansible_domain.dart';
 import 'package:ansible_vc/ansible_vc.dart';
 import 'package:flutter/material.dart';
@@ -8,10 +6,9 @@ import '../l10n/app_l10n.dart';
 import '../services/v3_relay_client.dart';
 import '../services/v3_session_store.dart';
 import '../services/v3_thin_client_service.dart';
-import '../services/zkpassport_srs_service.dart';
 import '../theme/ansible_design.dart';
 
-/// Distinct Lv.1 / Lv.2 anonymous human badge shown alongside posts & replies.
+/// Account verification (Lv.1) and human verification (Lv.2) badges.
 class V3HumanBadge extends StatelessWidget {
   const V3HumanBadge({super.key, required this.tier});
 
@@ -175,7 +172,10 @@ Future<bool?> showV3CreateBoardDialog({
                     const SizedBox(height: 8),
                     Text(
                       errorText!,
-                      style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+                      style: const TextStyle(
+                        color: Colors.redAccent,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                 ],
@@ -207,6 +207,7 @@ Future<bool?> showV3CreateBoardDialog({
                             Navigator.of(dialogContext).pop(true);
                           }
                         } catch (error) {
+                          if (!context.mounted) return;
                           setState(() {
                             errorText = error.toString();
                             submitting = false;
@@ -223,7 +224,7 @@ Future<bool?> showV3CreateBoardDialog({
   );
 }
 
-/// De-walletized on-demand "匿名真人認證" wizard (Lv.1 OAuth/SMS & real Lv.2 Passport NFC + ZKPassport).
+/// On-demand account verification or third-level passport human verification.
 Future<bool?> showV3HumanVerificationWizard({
   required BuildContext context,
   required V3ThinClientService service,
@@ -265,8 +266,14 @@ Future<bool?> showV3HumanVerificationWizard({
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  context.uiCopy(zh: '匿名真人認證', en: 'Anonymous Human Verification'),
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                  context.uiCopy(
+                    zh: '匿名真人認證',
+                    en: 'Anonymous Human Verification',
+                  ),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -274,18 +281,25 @@ Future<bool?> showV3HumanVerificationWizard({
                     zh: '不儲存任何姓名、手機或護照號碼明文，僅在隔離驗證服務中計算單向去重雜湊。',
                     en: 'Zero raw phone or passport fields are stored — only irreversible deduplication hashes.',
                   ),
-                  style: const TextStyle(fontSize: 12, color: AnsibleDesign.inkMuted),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AnsibleDesign.inkMuted,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 SegmentedButton<int>(
                   segments: [
                     ButtonSegment(
                       value: 1,
-                      label: Text(context.uiCopy(zh: 'Lv.1 帳號去重', en: 'Lv.1 OAuth')),
+                      label: Text(
+                        context.uiCopy(zh: 'Lv.1 帳號去重', en: 'Lv.1 OAuth'),
+                      ),
                     ),
                     ButtonSegment(
                       value: 2,
-                      label: Text(context.uiCopy(zh: 'Lv.2 護照 NFC', en: 'Lv.2 Passport')),
+                      label: Text(
+                        context.uiCopy(zh: 'Lv.2 護照 NFC', en: 'Lv.2 Passport'),
+                      ),
                     ),
                   ],
                   selected: {targetTier},
@@ -310,25 +324,31 @@ Future<bool?> showV3HumanVerificationWizard({
                                     errorMessage = null;
                                   });
                                   try {
-                                    final started = await service.startOAuthVerification(
+                                    await service.launchOAuthVerification(
                                       provider: 'google',
-                                      redirectUri: 'elix://oauth/callback',
                                     );
+                                    if (!context.mounted) return;
                                     setState(() {
                                       statusMessage = context.uiCopy(
-                                        zh: '已建立 Google 匿名驗證連結（${started.state.substring(0, started.state.length > 8 ? 8 : started.state.length)}…）。不儲存 Email 明文。',
-                                        en: 'Google OAuth anti-bot verification started (no raw email stored).',
+                                        zh: '請在瀏覽器完成 Google 驗證後返回 App。',
+                                        en: 'Complete Google verification in the browser and return to the app.',
                                       );
                                       busy = false;
                                     });
                                   } catch (error) {
+                                    if (!context.mounted) return;
                                     setState(() {
                                       errorMessage = error.toString();
                                       busy = false;
                                     });
                                   }
                                 },
-                          child: Text(context.uiCopy(zh: 'Google 驗證 (\$0)', en: 'Google (\$0)')),
+                          child: Text(
+                            context.uiCopy(
+                              zh: 'Google 驗證 (\$0)',
+                              en: 'Google (\$0)',
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -343,25 +363,31 @@ Future<bool?> showV3HumanVerificationWizard({
                                     errorMessage = null;
                                   });
                                   try {
-                                    final started = await service.startOAuthVerification(
+                                    await service.launchOAuthVerification(
                                       provider: 'github',
-                                      redirectUri: 'elix://oauth/callback',
                                     );
+                                    if (!context.mounted) return;
                                     setState(() {
                                       statusMessage = context.uiCopy(
-                                        zh: '已建立 GitHub 匿名驗證連結（${started.state.substring(0, started.state.length > 8 ? 8 : started.state.length)}…）。',
-                                        en: 'GitHub OAuth anti-bot verification started.',
+                                        zh: '請在瀏覽器完成 GitHub 驗證後返回 App。',
+                                        en: 'Complete GitHub verification in the browser and return to the app.',
                                       );
                                       busy = false;
                                     });
                                   } catch (error) {
+                                    if (!context.mounted) return;
                                     setState(() {
                                       errorMessage = error.toString();
                                       busy = false;
                                     });
                                   }
                                 },
-                          child: Text(context.uiCopy(zh: 'GitHub 驗證 (\$0)', en: 'GitHub (\$0)')),
+                          child: Text(
+                            context.uiCopy(
+                              zh: 'GitHub 驗證 (\$0)',
+                              en: 'GitHub (\$0)',
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -372,7 +398,10 @@ Future<bool?> showV3HumanVerificationWizard({
                     controller: phoneController,
                     keyboardType: TextInputType.phone,
                     decoration: InputDecoration(
-                      labelText: context.uiCopy(zh: '或改用台灣手機門號（選配）', en: 'Or mobile number (optional)'),
+                      labelText: context.uiCopy(
+                        zh: '或改用台灣手機門號（選配）',
+                        en: 'Or mobile number (optional)',
+                      ),
                       hintText: '0912345678',
                     ),
                   ),
@@ -383,7 +412,10 @@ Future<bool?> showV3HumanVerificationWizard({
                       controller: codeController,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
-                        labelText: context.uiCopy(zh: '6 位數簡訊驗證碼', en: '6-digit SMS code'),
+                        labelText: context.uiCopy(
+                          zh: '6 位數簡訊驗證碼',
+                          en: '6-digit SMS code',
+                        ),
                       ),
                     ),
                   ],
@@ -429,7 +461,10 @@ Future<bool?> showV3HumanVerificationWizard({
                             }
                           },
                     label: Text(
-                      context.uiCopy(zh: '相機掃描護照資料頁 (MRZ)', en: 'Scan Passport MRZ'),
+                      context.uiCopy(
+                        zh: '相機掃描護照資料頁 (MRZ)',
+                        en: 'Scan Passport MRZ',
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -438,7 +473,10 @@ Future<bool?> showV3HumanVerificationWizard({
                     controller: docNumberController,
                     textCapitalization: TextCapitalization.characters,
                     decoration: InputDecoration(
-                      labelText: context.uiCopy(zh: '護照號碼', en: 'Passport number'),
+                      labelText: context.uiCopy(
+                        zh: '護照號碼',
+                        en: 'Passport number',
+                      ),
                       hintText: '300000000',
                     ),
                   ),
@@ -451,7 +489,10 @@ Future<bool?> showV3HumanVerificationWizard({
                           controller: dobController,
                           keyboardType: TextInputType.number,
                           decoration: InputDecoration(
-                            labelText: context.uiCopy(zh: '出生日期 (YYMMDD)', en: 'DOB (YYMMDD)'),
+                            labelText: context.uiCopy(
+                              zh: '出生日期 (YYMMDD)',
+                              en: 'DOB (YYMMDD)',
+                            ),
                             hintText: '900101',
                           ),
                         ),
@@ -463,7 +504,10 @@ Future<bool?> showV3HumanVerificationWizard({
                           controller: expiryController,
                           keyboardType: TextInputType.number,
                           decoration: InputDecoration(
-                            labelText: context.uiCopy(zh: '有效期限 (YYMMDD)', en: 'Expiry (YYMMDD)'),
+                            labelText: context.uiCopy(
+                              zh: '有效期限 (YYMMDD)',
+                              en: 'Expiry (YYMMDD)',
+                            ),
                             hintText: '320101',
                           ),
                         ),
@@ -473,14 +517,20 @@ Future<bool?> showV3HumanVerificationWizard({
                 ],
                 if (statusMessage != null) ...[
                   const SizedBox(height: 8),
-                  Text(statusMessage!, style: const TextStyle(color: Colors.teal, fontSize: 12.5)),
+                  Text(
+                    statusMessage!,
+                    style: const TextStyle(color: Colors.teal, fontSize: 12.5),
+                  ),
                 ],
                 if (errorMessage != null) ...[
                   const SizedBox(height: 8),
                   Text(
                     errorMessage!,
                     key: const Key('v3_verify_error'),
-                    style: const TextStyle(color: Colors.redAccent, fontSize: 12.5),
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 12.5,
+                    ),
                   ),
                 ],
                 const SizedBox(height: 14),
@@ -508,7 +558,8 @@ Future<bool?> showV3HumanVerificationWizard({
                               });
                             } on V3RelayException catch (error) {
                               setState(() {
-                                errorMessage = error.error == 'voip_carrier_blocked'
+                                errorMessage =
+                                    error.error == 'voip_carrier_blocked'
                                     ? context.uiCopy(
                                         zh: '不支援虛擬門號／VoIP，請使用實體電信門號。',
                                         en: 'VoIP/virtual numbers are blocked. Use a physical carrier SIM.',
@@ -517,13 +568,16 @@ Future<bool?> showV3HumanVerificationWizard({
                                 busy = false;
                               });
                             } catch (error) {
+                              if (!context.mounted) return;
                               setState(() {
                                 errorMessage = error.toString();
                                 busy = false;
                               });
                             }
                           },
-                    child: Text(context.uiCopy(zh: '發送簡訊驗證碼', en: 'Send SMS Code')),
+                    child: Text(
+                      context.uiCopy(zh: '發送簡訊驗證碼', en: 'Send SMS Code'),
+                    ),
                   )
                 else if (targetTier == 1)
                   FilledButton(
@@ -545,13 +599,16 @@ Future<bool?> showV3HumanVerificationWizard({
                                 Navigator.of(sheetContext).pop(true);
                               }
                             } catch (error) {
+                              if (!context.mounted) return;
                               setState(() {
                                 errorMessage = error.toString();
                                 busy = false;
                               });
                             }
                           },
-                    child: Text(context.uiCopy(zh: '完成 Lv.1 真人認證', en: 'Complete Lv.1')),
+                    child: Text(
+                      context.uiCopy(zh: '完成 Lv.1 帳號驗證', en: 'Complete Lv.1'),
+                    ),
                   )
                 else
                   FilledButton(
@@ -594,107 +651,45 @@ Future<bool?> showV3HumanVerificationWizard({
                               );
                             });
                             try {
-                              if (!await reader.isAvailable()) {
-                                throw StateError(
-                                  context.uiCopy(
-                                    zh: '這台裝置不支援護照 NFC，或 NFC 目前無法使用。',
-                                    en: 'Passport NFC is unavailable on this device.',
-                                  ),
-                                );
-                              }
-                              PassportData? scanned;
-                              String? scanError;
-                              await reader.scan(
+                              await service.verifyPassport(
                                 accessData: accessData,
-                                onPassportRead: (d) => scanned = d,
-                                onError: (msg) => scanError = msg,
-                              );
-                              if (scanError != null) {
-                                throw StateError(scanError!);
-                              }
-                              final passportData = scanned;
-                              if (passportData == null) {
-                                throw StateError(
-                                  context.uiCopy(
-                                    zh: '護照 NFC 讀取失敗，請重試。',
-                                    en: 'Passport NFC read failed. Please retry.',
-                                  ),
-                                );
-                              }
-                              if (!passportData.sodSignatureVerified ||
-                                  !passportData.dataGroupHashesVerified) {
-                                throw StateError(
-                                  context.uiCopy(
-                                    zh: '晶片資料未通過 SOD 簽章與完整性驗證。',
-                                    en: 'Chip failed SOD signature or integrity verification.',
-                                  ),
-                                );
-                              }
-                              if (!passportData.countrySigningCertificateVerified) {
-                                throw StateError(
-                                  context.uiCopy(
-                                    zh: '護照簽發國憑證不在受信任清單中。',
-                                    en: 'Passport CSCA certificate is not in the trust list.',
-                                  ),
-                                );
-                              }
-
-                              final srs = passportSrsProvider ?? ZkPassportSrsService();
-                              final prover = passportZkpProver ??
-                                  ZkpProverImpl(srsProvider: srs);
-                              if (passportZkpProver == null) {
-                                setState(() {
-                                  statusMessage = context.uiCopy(
-                                    zh: '正在準備本地零知識證明參數…',
-                                    en: 'Preparing local ZK parameters…',
-                                  );
-                                });
-                                await srs.acquire();
-                              }
-
-                              setState(() {
-                                statusMessage = context.uiCopy(
-                                  zh: '正在取得單次挑戰並於本機產生零知識證明…',
-                                  en: 'Requesting challenge & generating local ZK proof…',
-                                );
-                              });
-                              final challenge =
-                                  await service.requestPassportChallenge();
-                              final zkpProof = await prover.prove(
-                                passport: passportData,
-                                challenge: ZkpChallengeBinding(
-                                  challengeId: challenge.challengeId,
-                                  nonce: challenge.nonce,
-                                  did: accountDid,
-                                  issuer: challenge.issuer,
-                                  scope: challenge.scope,
-                                ),
-                              );
-
-                              final decodedProof = jsonDecode(zkpProof.proofHex);
-                              setState(() {
-                                statusMessage = context.uiCopy(
-                                  zh: '正在提交匿名證明至隔離驗證服務…',
-                                  en: 'Submitting anonymous proof for verification…',
-                                );
-                              });
-                              await service.completePassportVerification(
-                                proofEnvelope: {
-                                  'proof_envelope': decodedProof,
-                                  'challenge_id': challenge.challengeId,
-                                  'challenge_nonce': challenge.nonce,
-                                  'challenge_issuer': challenge.issuer,
-                                  'challenge_scope': challenge.scope,
-                                  'nationality': passportData.nationality,
-                                  'circuit_version': ZkpProof.kCircuitVersion,
-                                  'verification_key_hash': 'sha256:${zkpProof.vkHash}',
-                                },
+                                reader: reader,
+                                prover: passportZkpProver,
+                                srsProvider: passportSrsProvider,
                                 handoffId: handoffId,
+                                isCancelled: () => !context.mounted,
+                                onStage: (stage) {
+                                  if (!context.mounted) return;
+                                  setState(() {
+                                    statusMessage = switch (stage) {
+                                      V3PassportStage.scanning =>
+                                        context.uiCopy(
+                                          zh: '正在感應護照 NFC 晶片…',
+                                          en: 'Scanning ePassport NFC chip…',
+                                        ),
+                                      V3PassportStage.preparing =>
+                                        context.uiCopy(
+                                          zh: '正在準備本地零知識證明參數…',
+                                          en: 'Preparing local ZK parameters…',
+                                        ),
+                                      V3PassportStage.proving => context.uiCopy(
+                                        zh: '正在於本機產生零知識證明…',
+                                        en: 'Generating local ZK proof…',
+                                      ),
+                                      V3PassportStage.submitting =>
+                                        context.uiCopy(
+                                          zh: '正在提交匿名證明至隔離驗證服務…',
+                                          en: 'Submitting anonymous proof…',
+                                        ),
+                                    };
+                                  });
+                                },
                               );
                               if (sheetContext.mounted) {
                                 Navigator.of(sheetContext).pop(true);
                               }
                             } catch (error) {
+                              if (!context.mounted) return;
                               setState(() {
                                 errorMessage = error.toString();
                                 statusMessage = null;
@@ -703,7 +698,10 @@ Future<bool?> showV3HumanVerificationWizard({
                             }
                           },
                     child: Text(
-                      context.uiCopy(zh: '開始 NFC 護照感應認證', en: 'Scan ePassport NFC'),
+                      context.uiCopy(
+                        zh: '開始 NFC 護照感應認證',
+                        en: 'Scan ePassport NFC',
+                      ),
                     ),
                   ),
               ],
@@ -733,6 +731,7 @@ class V3ThreadDetailScreen extends StatefulWidget {
 class _V3ThreadDetailScreenState extends State<V3ThreadDetailScreen> {
   bool _verifiedHumansOnly = false;
   bool _loading = true;
+  int _loadSequence = 0;
   List<AppViewTimelineItem> _replies = const [];
 
   @override
@@ -742,16 +741,22 @@ class _V3ThreadDetailScreenState extends State<V3ThreadDetailScreen> {
   }
 
   Future<void> _loadReplies() async {
+    final sequence = ++_loadSequence;
     setState(() => _loading = true);
     try {
-      final page = await widget.service.fetchThread(widget.thread.entityId);
-      if (!mounted) return;
+      final page = await widget.service.fetchThread(
+        widget.thread.entityId,
+        minTrustTier: _verifiedHumansOnly ? 2 : 0,
+      );
+      if (!mounted || sequence != _loadSequence) return;
       setState(() {
         _replies = page.items;
         _loading = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && sequence == _loadSequence) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -760,7 +765,7 @@ class _V3ThreadDetailScreenState extends State<V3ThreadDetailScreen> {
     return _replies
         .where(
           (r) =>
-              V3TrustTier.fromReputationTier(r.authorReputationTier).level >= 1,
+              V3TrustTier.fromReputationTier(r.authorReputationTier).level >= 2,
         )
         .toList();
   }
@@ -808,7 +813,10 @@ class _V3ThreadDetailScreenState extends State<V3ThreadDetailScreen> {
                     ),
                   ),
                   selected: _verifiedHumansOnly,
-                  onSelected: (v) => setState(() => _verifiedHumansOnly = v),
+                  onSelected: (v) {
+                    setState(() => _verifiedHumansOnly = v);
+                    _loadReplies();
+                  },
                 ),
               ],
             ),
@@ -826,7 +834,9 @@ class _V3ThreadDetailScreenState extends State<V3ThreadDetailScreen> {
                         reply.authorReputationTier,
                       );
                       return ListTile(
-                        title: Text((reply.payload['content'] as String?) ?? ''),
+                        title: Text(
+                          (reply.payload['content'] as String?) ?? '',
+                        ),
                         subtitle: Text(reply.authorHandle ?? reply.authorDid),
                         trailing: V3HumanBadge(tier: tier),
                       );

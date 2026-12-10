@@ -54,15 +54,15 @@ class AppEnvironment {
 
   /// V3 Pragmatic Low-Friction Thin Client mode (ARCHITECTURE_AND_ROADMAP_V3):
   /// reads public timelines/boards/threads directly from Elix Core Read Plane
-  /// REST API and writes session-authenticated JSON ops (`hosted_custody`),
+  /// REST API and writes session-authenticated current content (`hosted_custody`),
   /// freezing Drift/SQLite Delta Sync and client-side Rust FFI signing.
   static const useV3ThinClient = bool.fromEnvironment(
     'ANSIBLE_V3_THIN_CLIENT',
     defaultValue: true,
   );
 
-  /// Base URL of the AppView / Read Plane service. In V3 Modular Monolith mode,
-  /// reads and writes share [defaultRelayBaseUrl] unless explicitly overridden.
+  /// Legacy AppView override. The V3 native root ignores this value and uses
+  /// [defaultRelayBaseUrl] for both reads and writes.
   static const appViewBaseUrl = String.fromEnvironment(
     'ANSIBLE_APPVIEW_BASE_URL',
     defaultValue: '',

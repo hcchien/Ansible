@@ -77,7 +77,9 @@ class V3AccountState {
   bool hasAttribute(String attr) => verifiedAttributes.contains(attr);
 
   factory V3AccountState.fromJson(Map<String, dynamic> json) {
-    final tierInt = json['trust_tier'] is int ? json['trust_tier'] as int : null;
+    final tierInt = json['trust_tier'] is int
+        ? json['trust_tier'] as int
+        : null;
     final rep = json['reputation_tier'] as String? ?? 'basic';
     final rawAttrs = json['verified_attributes'];
     final attrs = rawAttrs is List
@@ -97,14 +99,14 @@ class V3AccountState {
   }
 
   Map<String, dynamic> toJson() => {
-        'did': did,
-        'handle': handle,
-        'custody_class': custodyClass,
-        'trust_tier': trustTier.level,
-        'verified_attributes': verifiedAttributes,
-        'reputation_tier': reputationTier,
-        'exported': exported,
-      };
+    'did': did,
+    'handle': handle,
+    'custody_class': custodyClass,
+    'trust_tier': trustTier.level,
+    'verified_attributes': verifiedAttributes,
+    'reputation_tier': reputationTier,
+    'exported': exported,
+  };
 }
 
 /// Active native V3 Thin-Client session stored in Keychain / Keystore.
@@ -126,7 +128,7 @@ class V3SessionState {
   bool get isExpired {
     final exp = expiresAt;
     if (exp == null) return false;
-    return DateTime.now().toUtc().isAfter(exp);
+    return !DateTime.now().toUtc().isBefore(exp);
   }
 
   factory V3SessionState.fromJson(Map<String, dynamic> json) {
@@ -144,12 +146,12 @@ class V3SessionState {
   }
 
   Map<String, dynamic> toJson() => {
-        'session_id': sessionId,
-        'session_token': sessionToken,
-        'account': account.toJson(),
-        'integrity_platform': integrityPlatform,
-        if (expiresAt != null) 'expires_at': expiresAt!.toUtc().toIso8601String(),
-      };
+    'session_id': sessionId,
+    'session_token': sessionToken,
+    'account': account.toJson(),
+    'integrity_platform': integrityPlatform,
+    if (expiresAt != null) 'expires_at': expiresAt!.toUtc().toIso8601String(),
+  };
 }
 
 abstract class V3SecureKeyValueStore {
@@ -188,12 +190,25 @@ class InMemoryV3Store implements V3SecureKeyValueStore {
 }
 
 /// Persists ONLY the V3 session token + lightweight account summary in
-/// Keychain/Keystore. Zero local business database, zero VC wallet files.
+/// Keychain/Keystore. No local business database; Level 3 credentials use a separate scoped store.
 class V3SessionStore {
-  V3SessionStore({V3SecureKeyValueStore? storage})
-      : _storage = storage ?? const FlutterSecureV3Store();
+  V3SessionStore({V3SecureKeyValueStore? storage, String? coreOrigin})
+    : _storage = storage ?? const FlutterSecureV3Store(),
+      _coreOrigin = coreOrigin == null ? null : Uri.parse(coreOrigin).origin;
 
-  static const _sessionKey = 'elix_v3_hosted_session_v1';
+  String? _coreOrigin;
+  String get coreOrigin => _coreOrigin ?? 'https://relay.elix.cool';
+  void bindToOrigin(String origin) {
+    final normalized = Uri.parse(origin).origin;
+    if (_coreOrigin != null && normalized != _coreOrigin) {
+      throw ArgumentError('Session store belongs to another Core origin');
+    }
+    _coreOrigin = normalized;
+  }
+
+  // Never adopt an unscoped legacy token into a different server/environment.
+  String get _sessionKey =>
+      'elix_v3_session_v2_${base64Url.encode(utf8.encode(coreOrigin))}';
   final V3SecureKeyValueStore _storage;
 
   Future<V3SessionState?> load() async {
@@ -205,12 +220,15 @@ class V3SessionStore {
       final session = V3SessionState.fromJson(
         Map<String, dynamic>.from(decoded),
       );
-      if (session.sessionToken.isEmpty || session.isExpired) {
+      if (session.sessionToken.isEmpty ||
+          session.account.did.isEmpty ||
+          session.isExpired) {
         await clear();
         return null;
       }
       return session;
     } catch (_) {
+      await clear();
       return null;
     }
   }

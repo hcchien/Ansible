@@ -29,9 +29,19 @@ class V3RelayException implements Exception {
 
   bool get isPostingTierBlocked =>
       error == 'posting_requires_tier' ||
-      error == 'posting_requires_attributes';
+      error == 'posting_requires_attributes' ||
+      error == 'board_creation_requires_tier';
   bool get isIntegrityFailure => error == 'client_integrity_failed';
   bool get isUnauthorized => statusCode == 401;
+  bool get isSessionFailure =>
+      statusCode == 401 &&
+      const {
+        'invalid_hosted_session',
+        'hosted_session_required',
+        'session_expired',
+        'invalid_session',
+        'hosted_session_changed',
+      }.contains(error);
 
   @override
   String toString() =>
@@ -47,6 +57,13 @@ class V3ContentReceipt {
     required this.entityType,
     required this.entityId,
     required this.custodyClass,
+    this.revision = 0,
+    this.deleted = false,
+    this.signature = '',
+    this.signatureFormat = '',
+    this.publicKeyHex = '',
+    this.keyVersion = 0,
+    this.signedDocument = const {},
   });
 
   final bool accepted;
@@ -56,9 +73,25 @@ class V3ContentReceipt {
   final String entityType;
   final String entityId;
   final String custodyClass;
+  final int revision;
+  final bool deleted;
+  final String signature;
+  final String signatureFormat;
+  final String publicKeyHex;
+  final int keyVersion;
+  final Map<String, dynamic> signedDocument;
 
   factory V3ContentReceipt.fromJson(Map<String, dynamic> json) {
     return V3ContentReceipt(
+      revision: (json['revision'] as num?)?.toInt() ?? 0,
+      deleted: json['deleted'] == true,
+      signature: json['signature'] as String? ?? '',
+      signatureFormat: json['signature_format'] as String? ?? '',
+      publicKeyHex: json['public_key_hex'] as String? ?? '',
+      keyVersion: (json['key_version'] as num?)?.toInt() ?? 0,
+      signedDocument: Map<String, dynamic>.from(
+        json['signed_document'] as Map? ?? const {},
+      ),
       accepted: json['accepted'] as bool? ?? false,
       publicationId: (json['publication_id'] ?? json['op_id']) as String? ?? '',
       sequence: ((json['sequence'] ?? json['log_id']) as num?)?.toInt() ?? 0,
@@ -96,36 +129,42 @@ class V3RelayClient {
     return ClientIntegrityChallenge.fromJson(json);
   }
 
-  Future<V3SessionState> register({
-    required String handle,
-    required String authMethod,
-    required String authSubject,
-    required String clientType,
+  Future<Map<String, dynamic>> startEmailAuth({
+    required String email,
+    required String purpose,
+    String? handle,
     required ClientIntegrityProof integrity,
-  }) async {
-    final json = await _postJson('/api/v3/auth/register', {
-      'handle': handle,
-      'auth_method': authMethod,
-      'auth_subject': authSubject,
-      'client_type': clientType,
-      'client_integrity': integrity.toJson(),
-    });
-    return _parseAuthSession(json);
-  }
+  }) => _postJson('/api/v3/auth/email/start', {
+    'email': email,
+    'purpose': purpose,
+    if (handle != null) 'handle': handle,
+    'client_integrity': integrity.toJson(),
+  });
 
-  Future<V3SessionState> login({
-    required String authMethod,
-    required String authSubject,
+  Future<V3SessionState> verifyEmailAuth({
+    required String email,
+    required String challengeId,
+    required String code,
     required String clientType,
     required ClientIntegrityProof integrity,
-  }) async {
-    final json = await _postJson('/api/v3/auth/login', {
-      'auth_method': authMethod,
-      'auth_subject': authSubject,
+  }) async => _parseAuthSession(
+    await _postJson('/api/v3/auth/email/verify', {
+      'email': email,
+      'challenge_id': challengeId,
+      'code': code,
       'client_type': clientType,
       'client_integrity': integrity.toJson(),
-    });
-    return _parseAuthSession(json);
+    }),
+  );
+
+  Future<Map<String, dynamic>> fetchContent({
+    required String entityType,
+    required String entityId,
+  }) async {
+    final result = await _getJson(
+      '/api/v3/content/${Uri.encodeComponent(entityType)}/${Uri.encodeComponent(entityId)}',
+    );
+    return Map<String, dynamic>.from(result['content'] as Map? ?? const {});
   }
 
   /// V3.1 WebAuthn Passkey registration options (supports FaceID / TouchID &
@@ -200,7 +239,8 @@ class V3RelayClient {
     String? entityId,
     Object? expectedRevision,
   }) async {
-    if (payload['visibility'] == 'private') {
+    if (payload.containsKey('visibility') &&
+        !['public', 'unlisted'].contains(payload['visibility'])) {
       throw const V3RelayException(
         statusCode: 422,
         error: 'private_content_not_relayable',
@@ -280,6 +320,17 @@ class V3RelayClient {
     }, sessionToken: sessionToken);
   }
 
+  Future<Map<String, dynamic>> vote({
+    required String sessionToken,
+    required String boardId,
+    required String pollId,
+    required String optionId,
+  }) => _postJson(
+    '/api/v3/boards/${Uri.encodeComponent(boardId)}/polls/${Uri.encodeComponent(pollId)}/votes',
+    {'option_id': optionId},
+    sessionToken: sessionToken,
+  );
+
   /// Fetches the public board moderator Audit Log (`GET /api/v1/boards/:id/audit-log`).
   Future<List<Map<String, dynamic>>> fetchBoardAuditLog({
     required String boardId,
@@ -350,9 +401,17 @@ class V3RelayClient {
 
   Map<String, dynamic> _decodeOrThrow(http.Response response) {
     final text = utf8.decode(response.bodyBytes);
-    final decoded = text.trim().isEmpty
-        ? <String, dynamic>{}
-        : jsonDecode(text);
+    // Gateways may return HTML; retain a typed, reason-coded failure.
+    dynamic parsed;
+    try {
+      parsed = text.trim().isEmpty ? <String, dynamic>{} : jsonDecode(text);
+    } catch (_) {
+      throw V3RelayException(
+        statusCode: response.statusCode,
+        error: 'invalid_server_response',
+      );
+    }
+    final decoded = parsed;
     final map = decoded is Map
         ? Map<String, dynamic>.from(decoded)
         : <String, dynamic>{};

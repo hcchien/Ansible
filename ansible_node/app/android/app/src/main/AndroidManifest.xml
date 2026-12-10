@@ -40,6 +40,12 @@
                     android:host="mobilemoica"
                     android:pathPrefix="/callback" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="elix" android:host="oauth" android:path="/callback" />
+            </intent-filter>
             <!-- Outbound sharing loop (PM review finding #2): custom-scheme deep
                  links for shared Elix board/thread content, e.g.
                  trisaura://content/boards/:id/threads/:tid . Handled in

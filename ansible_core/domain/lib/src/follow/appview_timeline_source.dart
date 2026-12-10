@@ -4,9 +4,19 @@ import 'content_item_feed_projector.dart';
 import 'follow_feed_projector.dart';
 import 'follow_feed_source.dart';
 
-/// A verified timeline item returned by the AppView (already signature-checked by
-/// the transport). Field names mirror the AppView `/api/v1/timeline` response.
+/// Public timeline DTO shared by legacy reads and direct V3 Core queries.
+/// Signature status is the server report, not a local cryptographic guarantee.
 class AppViewTimelineItem {
+  // Optional for legacy reads; V3 retains current publication provenance and
+  // revision so editors can use optimistic concurrency without an Op history.
+  final String? publicationId;
+  final int? sequence;
+  final int? revision;
+  final String? signature;
+  final String? signatureFormat;
+  final String? publicKeyHex;
+  final int? keyVersion;
+  final Map<String, dynamic>? signedDocument;
   final bool signatureVerified;
   final String entityType;
   final String entityId;
@@ -24,6 +34,14 @@ class AppViewTimelineItem {
   final int commentCount;
 
   const AppViewTimelineItem({
+    this.publicationId,
+    this.sequence,
+    this.revision,
+    this.signature,
+    this.signatureFormat,
+    this.publicKeyHex,
+    this.keyVersion,
+    this.signedDocument,
     this.signatureVerified = false,
     required this.entityType,
     required this.entityId,

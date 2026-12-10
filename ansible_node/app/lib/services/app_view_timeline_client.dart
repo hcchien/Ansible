@@ -6,9 +6,9 @@ import 'package:http/http.dart' as http;
 import '../config/protocol.dart';
 
 /// Compatibility DTO client for the selected Relay public query API. Native
-/// callers supply only the Relay origin. The Relay validates accepted ops and
-/// current authority; this client preserves the reported signature status.
-/// Independent client crypto verification of folded history is not performed.
+/// V3 callers supply only the Core origin and read current server content.
+/// Legacy clients may still use this DTO against the legacy read service.
+/// Signature status is reported by the server, not independently verified here.
 class AppViewTimelineClient {
   final String baseUrl;
   final http.Client _client;
@@ -101,13 +101,14 @@ class AppViewTimelineClient {
     return _parse('timeline', response);
   }
 
-  /// Fetches the reader's server-materialized home timeline (fan-out-on-write).
-  /// Matches the `AppViewHomeFetcher` typedef. The app sends only its own DID;
-  /// the AppView assembles the page from the reader's pre-built home timeline.
+  /// Fetches the reader's home feed from the configured server.
+  /// V3 Core queries current content directly; no client projection is needed.
   Future<AppViewTimelinePage> fetchHome({
     required String readerDid,
     int? cursor,
     int limit = 50,
+    String sort = 'chronological',
+    int minTrustTier = 0,
   }) async {
     final base = baseUrl.replaceAll(RegExp(r'/+$'), '');
     final uri = Uri.parse('$base/api/v1/home').replace(
@@ -115,6 +116,8 @@ class AppViewTimelineClient {
         'reader': readerDid,
         if (cursor != null) 'cursor': '$cursor',
         'limit': '$limit',
+        if (sort != 'chronological') 'sort': sort,
+        if (minTrustTier > 0) 'min_trust_tier': '$minTrustTier',
       },
     );
     final response = await _client.get(uri, headers: AnsibleProtocol.headers);
@@ -127,12 +130,16 @@ class AppViewTimelineClient {
   Future<AppViewTimelinePage> fetchExplore({
     int? cursor,
     int limit = 50,
+    String sort = 'chronological',
+    int minTrustTier = 0,
   }) async {
     final base = baseUrl.replaceAll(RegExp(r'/+$'), '');
     final uri = Uri.parse('$base/api/v1/explore').replace(
       queryParameters: {
         if (cursor != null) 'cursor': '$cursor',
         'limit': '$limit',
+        if (sort != 'chronological') 'sort': sort,
+        if (minTrustTier > 0) 'min_trust_tier': '$minTrustTier',
       },
     );
     final response = await _client.get(uri, headers: AnsibleProtocol.headers);
@@ -146,19 +153,56 @@ class AppViewTimelineClient {
     required String threadId,
     int? cursor,
     int limit = 100,
+    int minTrustTier = 0,
   }) async {
     final base = baseUrl.replaceAll(RegExp(r'/+$'), '');
     final uri =
-        Uri.parse(
-          '$base/api/v1/thread/${Uri.encodeComponent(threadId)}',
-        ).replace(
-          queryParameters: {
-            if (cursor != null) 'cursor': '$cursor',
-            'limit': '$limit',
-          },
-        );
+        Uri.parse('$base/api/v1/thread/${Uri.encodeComponent(threadId)}')
+            .replace(
+              queryParameters: {
+                if (cursor != null) 'cursor': '$cursor',
+                'limit': '$limit',
+                if (minTrustTier > 0) 'min_trust_tier': '$minTrustTier',
+              },
+            );
     final response = await _client.get(uri, headers: AnsibleProtocol.headers);
     return _parse('thread', response);
+  }
+
+  Future<AppViewTimelinePage> fetchBoardFeed({
+    required String boardId,
+    int? cursor,
+    int limit = 50,
+    String sort = 'chronological',
+    int minTrustTier = 0,
+  }) async {
+    final base = baseUrl.replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse('$base/api/v1/board-feed').replace(
+      queryParameters: {
+        'board_id': boardId,
+        if (cursor != null) 'cursor': '$cursor',
+        'limit': '$limit',
+        'sort': sort,
+        'min_trust_tier': '$minTrustTier',
+      },
+    );
+    return _parse(
+      'board-feed',
+      await _client.get(uri, headers: AnsibleProtocol.headers),
+    );
+  }
+
+  Future<AppViewTimelinePage> search({
+    required String query,
+    int limit = 20,
+  }) async {
+    final base = baseUrl.replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse('$base/api/v1/search')
+        .replace(queryParameters: {'q': query, 'limit': '$limit'});
+    return _parse(
+      'search',
+      await _client.get(uri, headers: AnsibleProtocol.headers),
+    );
   }
 
   /// Attribution must include all reaction pages, not just the first replies.
@@ -185,9 +229,8 @@ class AppViewTimelineClient {
     int limit = 20,
   }) async {
     final base = baseUrl.replaceAll(RegExp(r'/+$'), '');
-    final uri = Uri.parse(
-      '$base/api/v1/context-notes',
-    ).replace(queryParameters: {'target_ref': targetRef, 'limit': '$limit'});
+    final uri = Uri.parse('$base/api/v1/context-notes')
+        .replace(queryParameters: {'target_ref': targetRef, 'limit': '$limit'});
     final response = await _client.get(uri, headers: AnsibleProtocol.headers);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw StateError('AppView context notes failed: ${response.statusCode}');
@@ -218,6 +261,16 @@ class AppViewTimelineClient {
         .map((raw) {
           final m = Map<String, dynamic>.from(raw);
           return AppViewTimelineItem(
+            publicationId: m['publication_id'] as String?,
+            sequence: (m['sequence'] as num?)?.toInt(),
+            revision: (m['revision'] as num?)?.toInt(),
+            signature: m['signature'] as String?,
+            signatureFormat: m['signature_format'] as String?,
+            publicKeyHex: m['public_key_hex'] as String?,
+            keyVersion: (m['key_version'] as num?)?.toInt(),
+            signedDocument: m['signed_document'] is Map
+                ? Map<String, dynamic>.from(m['signed_document'] as Map)
+                : null,
             signatureVerified: m['sig_verified'] == true,
             entityType: m['entity_type'] as String? ?? '',
             entityId: m['entity_id'] as String? ?? '',

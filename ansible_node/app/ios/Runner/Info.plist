@@ -53,6 +53,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>trisaura</string>
+				<string>elix</string>
 			</array>
 		</dict>
 	</array>
