@@ -75,6 +75,13 @@ export function renderCommandHeader(viewModel) {
         <span class="route-title">${escapeHtml(hostLabel)}</span>
         ${guest ? '' : renderBellButton(viewModel)}
         ${renderSessionChip(viewModel.session)}
+        ${guest ? '' : `<details class="account-menu">
+          <summary aria-label="${escapeAttribute(t('account.menu'))}">⋯</summary>
+          <div class="account-menu-panel">
+            <a href="#/sessions">${escapeHtml(t('account.title'))}</a>
+            <button type="button" data-action="sign-out">${escapeHtml(t('account.signOut'))}</button>
+          </div>
+        </details>`}
         ${guest ? `<a class="btn-signin" href="#/login">${escapeHtml(t('common.login'))}</a>` : ''}
         ${renderPrimaryAction(viewModel)}
       </div>
@@ -126,7 +133,7 @@ export function renderSessionChip(session) {
     return `<span class="ghost-pill session-chip is-anonymous" aria-label="${escapeAttribute(t('common.session'))}"><span>${escapeHtml(t('common.anonymous'))}</span><strong>${escapeHtml(t('common.readOnly'))}</strong></span>`;
   }
 
-  const identity = shortIdentity(session.subjectDid || session.subject);
+  const identity = session.handle || shortIdentity(session.subjectDid || session.subject);
   return `
     <a class="session-chip is-authenticated" href="#/sessions">
       <span class="av" aria-hidden="true">${escapeHtml(sessionInitial(identity))}</span>
@@ -143,7 +150,7 @@ function sessionInitial(identity) {
 }
 
 export function renderPrimaryAction(viewModel) {
-  if (viewModel.actions?.canRevokeSession && viewModel.page.id === 'sessions') {
+  if (viewModel.actions?.canRevokeSession && viewModel.page.id === 'sessions' && viewModel.session?.authRail !== 'v3_hosted') {
     return `<button class="header-action is-danger" type="button" data-action="revoke-session">${escapeHtml(t('common.revoke'))}</button>`;
   }
 
@@ -186,7 +193,6 @@ function legalHref(path) {
 /// dead links.
 function renderMobileTabBar(viewModel) {
   const authenticated = Boolean(viewModel.session?.authenticated);
-  const subjectDid = viewModel.session?.subjectDid || viewModel.session?.subject;
   const items = [
     { id: 'home', label: t('common.feed'), href: '#/', glyph: 'home' },
     { id: 'boards', label: t('common.boards'), href: '#/boards', glyph: 'board' },
@@ -199,13 +205,9 @@ function renderMobileTabBar(viewModel) {
       unreadCount: viewModel.notifications?.unreadCount ?? 0,
     },
     {
-      id: authenticated && subjectDid ? 'profile' : authenticated ? 'sessions' : 'login',
+      id: authenticated ? 'sessions' : 'login',
       label: authenticated ? t('common.you') : t('common.login'),
-      href: authenticated && subjectDid
-        ? `#/profiles/${encodeURIComponent(subjectDid)}`
-        : authenticated
-          ? '#/sessions'
-          : '#/login',
+      href: authenticated ? '#/sessions' : '#/login',
       glyph: 'eye',
     },
   ];

@@ -40,3 +40,43 @@ Deployment must retain the existing reCAPTCHA implementation and App Attest
 configuration. Previously deployed web/authentication workspace changes are
 preserved in a separate prerequisite commit to prevent an older Git baseline
 from reverting them during the next Cloud Build rollout.
+
+## Release
+
+Pushed `5b8cb1a46e0c3a2bfb577ee568b20ef3893edcc8` to `main` and `prod`.
+Cloud Build succeeded for all four triggered jobs:
+
+- Production Core: `bb12060a-64b6-4f6b-9118-290273660048`.
+- Development Core: `df4d4fe3-cf97-45c9-9530-528b9d1b8bef`.
+- Production frontend: `6c238707-d022-4efe-8371-6709435efb86`.
+- Development frontend: `60044721-9cda-4b3f-8f2a-400ede0a80f9`.
+
+## Follow-up: Web account entry and sign-out
+
+The user also reported missing sign-out and verification entry points. The
+header now exposes an account menu, and the mobile “You” tab opens account
+settings. V3 settings show the current handle, effective qualification tier,
+allowlisted attributes and a public-profile link, while retaining language,
+theme and motion preferences. They describe hosted custody rather than the old
+local identity/recovery placeholders.
+
+Sign-out now calls the session lifecycle's server revocation endpoint, then
+clears in-memory drafts and returns to public browsing. Failure leaves the
+session available for retry; duplicate requests are suppressed. Account data,
+qualifications and sessions on other devices are not deleted.
+
+The verification entry explains Google/GitHub's currently unconfigured state,
+and provides the actual phone-app NFC path using the same account. Refresh
+reads the current server qualification rather than extending validity or
+granting trust locally. This does not add a browser NFC flow, an account-only
+QR handoff, or enable unconfigured OAuth. Lv.1 Chinese labels now correctly say
+verified account, reserving human verification for Lv.2.
+
+The same Constitution Review applies. No identity document data is entered on
+this page; no qualification bypass or account migration is added.
+
+Validation: all 41 frontend test files passed, including real-client request
+coverage for cookie-backed logout, retries, duplicate suppression and refreshed
+qualifications. At a 390-pixel viewport, the account menu, sign-out action,
+mobile “You” tab and expandable phone verification instructions were inspected
+in the browser. The preview used local fixture data only.

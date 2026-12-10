@@ -1214,6 +1214,9 @@ function renderLogin(viewModel, loginState = {}) {
 
 function renderSessions(viewModel, uiState = {}) {
   const session = viewModel.session ?? {};
+  if (session.authRail === 'v3_hosted' || !session.authenticated) {
+    return renderV3AccountSettings(viewModel, uiState);
+  }
   const scopes = session.scopes ?? [];
   const preferences = normalizeUiPreferences(uiState.preferences);
   const identity = shortIdentity(session.subjectDid || session.subject) || t('sessions.titleFallback');
@@ -1296,6 +1299,63 @@ function renderSessions(viewModel, uiState = {}) {
       <p class="settings-version">${escapeHtml(t('settings.version'))}</p>
     </section>
   `;
+}
+
+function renderV3AccountSettings(viewModel, uiState) {
+  const session = viewModel.session ?? {};
+  const preferences = normalizeUiPreferences(uiState.preferences);
+  const disabled = uiState.accountBusy ? ' disabled' : '';
+  const tier = Number.isInteger(session.v3TrustTier) ? session.v3TrustTier : 0;
+  const attributes = (session.verifiedAttributes ?? [])
+    .filter(value => ['twn_citizen', 'age_18_plus'].includes(value));
+  const identity = session.handle || shortIdentity(session.subjectDid);
+  return `
+    ${renderError(viewModel.error)}
+    <section class="settings-home account-settings" aria-labelledby="account-title">
+      <div class="settings-topbar"><h1 id="account-title">${escapeHtml(t('account.title'))}</h1>
+        <a href="#/" class="settings-done">${escapeHtml(t('settings.done'))}</a></div>
+      ${session.authenticated ? `
+        <section class="settings-session-card">
+          <h2>${escapeHtml(identity)}</h2>
+          <p>${escapeHtml(t(`account.tier${tier}`))}</p>
+          <p>${escapeHtml(t('account.custody'))}</p>
+          ${attributes.length ? `<p>${attributes.map(value => escapeHtml(t(`account.${value}`))).join(' · ')}</p>` : ''}
+          <a href="#/profiles/${encodeURIComponent(session.subjectDid)}">${escapeHtml(t('account.profile'))}</a>
+        </section>
+        <section class="settings-session-card" aria-labelledby="verification-title">
+          <h2 id="verification-title">${escapeHtml(t('account.verification'))}</h2>
+          <p>${escapeHtml(t('account.validity'))}</p>
+          <h3>${escapeHtml(t('account.tier1'))}</h3>
+          <p>${escapeHtml(t('account.oauthDescription'))}</p>
+          <p class="account-unavailable">${escapeHtml(t('account.oauthUnavailable'))}</p>
+          <h3>${escapeHtml(t('account.tier2'))}</h3>
+          <p>${escapeHtml(t('account.nfcDescription'))}</p>
+          <details class="account-verification-guide"><summary>${escapeHtml(t('account.verifyOnPhone'))}</summary>
+            <ol><li>${escapeHtml(t('account.phoneStep1', { handle: identity }))}</li>
+              <li>${escapeHtml(t('account.phoneStep2'))}</li>
+              <li>${escapeHtml(t('account.phoneStep3'))}</li></ol>
+          </details>
+          <button type="button" class="primary-action" data-action="refresh-account"${disabled}>${escapeHtml(t(uiState.accountBusy ? 'account.working' : 'account.refresh'))}</button>
+        </section>
+        <section class="settings-session-card">
+          <h2>${escapeHtml(t('account.signOut'))}</h2>
+          <p>${escapeHtml(t('account.signOutDescription'))}</p>
+          <button type="button" class="danger-action" data-action="sign-out"${disabled}>${escapeHtml(t('account.signOut'))}</button>
+        </section>` : `<section class="settings-session-card"><p>${escapeHtml(t('account.signInRequired'))}</p><a class="primary-action" href="#/login">${escapeHtml(t('common.login'))}</a></section>`}
+      <section class="settings-session-card"><h2>${escapeHtml(t('settings.language.title'))}</h2>${renderLanguagePicker()}</section>
+      <section class="settings-session-card">
+        <h2>${escapeHtml(t('settings.interfaceGroup'))}</h2>
+        <div class="theme-settings-grid">
+          ${renderSceneThemePicker('personal', t('focus.personalScene'), preferences.personalTheme)}
+          ${renderSceneThemePicker('forum', t('focus.forumScene'), preferences.forumTheme)}
+        </div>
+        <div class="motion-options">
+          ${renderMotionOption('slide', t('settings.motion.slide.title'), t('settings.motion.slide.body'), preferences.motionMode)}
+          ${renderMotionOption('book', t('settings.motion.book.title'), t('settings.motion.book.body'), preferences.motionMode)}
+          ${renderMotionOption('cube', t('settings.motion.cube.title'), t('settings.motion.cube.body'), preferences.motionMode)}
+        </div>
+      </section>
+    </section>`;
 }
 
 function renderLanguagePicker() {

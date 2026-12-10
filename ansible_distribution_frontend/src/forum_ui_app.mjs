@@ -4,7 +4,6 @@ import { renderAppShell } from './forum_shell_renderer.mjs';
 import { moderationActionLabel, reasonCodeLabel } from './forum_ui_text.mjs';
 import { buildAppViewModel } from './state_model.mjs';
 import { t } from './web_i18n.mjs';
-import { WEB_SESSION_TOKEN_KEY } from './web_session_client.mjs';
 import { buildRecaptchaProof } from './v3_client_integrity.mjs';
 import {
   activeMentionDids,
@@ -51,6 +50,7 @@ export function createForumUiApp({
   let bound = false;
   let pendingHashLoad = null;
   let swipeStartX = null;
+  let accountBusy = false;
 
   const handleClick = async (event) => {
     const actionElement = findActionElement(event.target, root);
@@ -78,6 +78,8 @@ export function createForumUiApp({
         await revokeSession();
       } else if (action === 'sign-out') {
         await signOut();
+      } else if (action === 'refresh-account') {
+        await refreshAccount();
       } else if (action === 'select-scene') {
         selectScene(actionElement.dataset.scene);
       } else if (action === 'set-scene-theme') {
@@ -407,14 +409,37 @@ export function createForumUiApp({
   }
 
   async function signOut() {
+    if (accountBusy) return;
+    accountBusy = true;
+    render();
     try {
-      storage.removeItem(WEB_SESSION_TOKEN_KEY);
+      await sessionLifecycle.revokeCurrentSession();
       loginState = null;
+      threadDraft = null;
+      replyDraft = null;
+      deliberationResponses = {};
       uiError = null;
-      return loadCurrentRoute();
+      return await navigate('#/');
     } catch (error) {
       renderUiError(error);
       throw error;
+    } finally {
+      accountBusy = false;
+      render();
+    }
+  }
+
+  async function refreshAccount() {
+    if (accountBusy) return;
+    accountBusy = true;
+    loginState = null;
+    uiError = null;
+    render();
+    try {
+      await loadCurrentRoute();
+    } finally {
+      accountBusy = false;
+      render();
     }
   }
 
@@ -970,6 +995,7 @@ export function createForumUiApp({
       threadDraft,
       replyDraft,
       deliberationResponses,
+      accountBusy,
     });
     root.innerHTML = renderAppShell({ viewModel, bodyHtml, uiPreferences });
     uiNotice = null;

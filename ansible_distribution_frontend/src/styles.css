@@ -5009,3 +5009,15 @@ h4 {
 .v3-auth-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; }
 .legacy-app-login { max-width: 820px; margin: 16px auto 0; }
 .legacy-app-login > summary { cursor: pointer; font-size: 13.5px; color: var(--muted); padding: 8px 4px; }
+.account-menu { position: relative; flex-shrink: 0; }
+.account-menu > summary { cursor: pointer; list-style: none; padding: .5rem .75rem; font-size: 1.25rem; }
+.account-menu > summary::-webkit-details-marker { display: none; }
+.account-menu-panel { position: absolute; right: 0; top: 100%; z-index: 40; min-width: 11rem; padding: .5rem; border: 1px solid var(--border, #ddd); border-radius: .75rem; background: var(--surface, #fff); box-shadow: 0 8px 24px #0002; }
+.account-menu-panel a, .account-menu-panel button { display: block; width: 100%; padding: .7rem; text-align: left; color: inherit; background: transparent; border: 0; font: inherit; cursor: pointer; }
+.account-menu-panel a:hover, .account-menu-panel button:hover { background: #8882; }
+.account-settings .settings-session-card { display: grid; gap: .8rem; }
+.account-settings h2, .account-settings h3, .account-settings p { margin: 0; }
+.account-verification-guide > summary { cursor: pointer; font-weight: 600; padding: .5rem 0; }
+.account-verification-guide li { margin-bottom: .75rem; line-height: 1.6; }
+.account-settings button { justify-self: start; }
+.account-unavailable { opacity: .75; }

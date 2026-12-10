@@ -315,6 +315,11 @@ export function sessionViewModel(session) {
     trustTier: tier,
     subjectDid: session.subject_did ?? null,
     ...(session.auth_rail ? { authRail: session.auth_rail } : {}),
+    ...(session.auth_rail === 'v3_hosted' ? {
+      handle: session.handle ?? null,
+      v3TrustTier: session.v3_trust_tier ?? 0,
+      verifiedAttributes: [...(session.verified_attributes ?? [])],
+    } : {}),
     ...(Array.isArray(session.identity_aliases ?? session.legacy_dids)
       ? { identityAliases: [...(session.identity_aliases ?? session.legacy_dids)] }
       : {}),

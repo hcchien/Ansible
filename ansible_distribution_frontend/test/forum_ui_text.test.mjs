@@ -14,7 +14,7 @@ assert.equal(shortIdentity(null), '匿名');
 assert.equal(shortIdentity('did:plc:fixtureabcdef'), 'did:plc...abcdef');
 assert.equal(trustTierLabel('self_custody_did'), '自持有 DID');
 assert.equal(trustTierLabel('anonymous'), '匿名訪客');
-assert.equal(trustTierLabel('sms_verified'), 'Lv.1 基礎真人（簡訊）');
+assert.equal(trustTierLabel('sms_verified'), 'Lv.1 已驗證帳號（簡訊）');
 assert.equal(trustTierLabel('verified_human'), 'Lv.2 強驗證真人');
 assert.equal(formatScope('forum:post'), '發布討論串');
 assert.equal(formatScope('identity:display'), '顯示身分');
