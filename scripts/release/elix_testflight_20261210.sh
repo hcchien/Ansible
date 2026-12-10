@@ -10,6 +10,15 @@ FLUTTER_BIN="${FLUTTER_BIN:-/opt/homebrew/share/flutter/bin/flutter}"
 ARCHIVE_PATH="$APP_DIR/build/ios/archive/Runner.xcarchive"
 VERSION=1.0.17
 BUILD_NUMBER=2026121001
+MODE="${1:-build-and-upload}"
+case "$MODE" in
+  build-and-upload|--upload-only|--verify-only) ;;
+  *) printf 'Usage: bash %s [--upload-only|--verify-only]\n' "$0" >&2; exit 2 ;;
+esac
+if [[ $# -gt 1 ]]; then
+  printf 'Only one mode is supported.\n' >&2
+  exit 2
+fi
 
 mkdir -p "$RELEASE_DIR"
 cd "$APP_DIR"
@@ -26,21 +35,49 @@ for destination in ['export', 'upload']:
     (out / f'ExportOptions-{destination}.plist').write_bytes(plistlib.dumps(options))
 PY
 
+if [[ "$MODE" == build-and-upload ]]; then
 FLUTTER_SUPPRESS_ANALYTICS=true "$FLUTTER_BIN" --no-version-check --suppress-analytics \
   build ipa --release --no-pub \
   --build-name="$VERSION" --build-number="$BUILD_NUMBER" \
   --dart-define-from-file=config/production.json \
   --export-options-plist="$RELEASE_DIR/ExportOptions-export.plist" \
   2>&1 | tee "$RELEASE_DIR/build.log"
+fi
 
 # Check the exported IPA, including production entitlements, before upload.
-python3 - "$APP_DIR/build/ios/ipa" "$RELEASE_DIR" "$VERSION" "$BUILD_NUMBER" <<'PY'
+python3 - "$APP_DIR/build/ios/ipa" "$RELEASE_DIR" "$VERSION" "$BUILD_NUMBER" "$ARCHIVE_PATH" <<'PY'
 import pathlib, plistlib, shutil, subprocess, sys, tempfile, zipfile
 ipa_dir, out = map(pathlib.Path, sys.argv[1:3])
 version, build = sys.argv[3:5]
-ipas = list(ipa_dir.glob('*.ipa'))
+expected = {'CFBundleIdentifier': 'com.reviz.elix',
+            'CFBundleShortVersionString': version, 'CFBundleVersion': build}
+# Older exports may share this directory. Select by embedded metadata, not name
+# or modification time; never remove previous release artifacts.
+ipas = []
+for candidate in sorted(ipa_dir.glob('*.ipa')):
+    try:
+        with zipfile.ZipFile(candidate) as z:
+            infos = [n for n in z.namelist() if n.startswith('Payload/')
+                     and n.endswith('.app/Info.plist') and n.count('/') == 2]
+            if len(infos) != 1:
+                continue
+            info = plistlib.loads(z.read(infos[0]))
+        if all(info.get(k) == v for k, v in expected.items()):
+            ipas.append(candidate)
+    except (zipfile.BadZipFile, ValueError, KeyError):
+        continue
 if len(ipas) != 1:
-    raise SystemExit(f'Expected exactly one exported IPA; found {len(ipas)}. Upload stopped.')
+    raise SystemExit(f'Expected one IPA for com.reviz.elix {version} ({build}); '
+                     f'found {len(ipas)} matching exports. Upload stopped.')
+print(f'Selected IPA: {ipas[0].name}', flush=True)
+# xcodebuild uploads the archive, so validate that it is the same target release.
+archive = pathlib.Path(sys.argv[5])
+archive_info = plistlib.loads((archive / 'Info.plist').read_bytes())
+properties = archive_info.get('ApplicationProperties', {})
+if not all(properties.get(k) == v for k, v in expected.items()):
+    raise SystemExit('Archive does not match the requested release. Upload stopped.')
+if properties.get('Team') != 'K3X2X4CL3H':
+    raise SystemExit('Archive signing team does not match. Upload stopped.')
 with tempfile.TemporaryDirectory(prefix='elix-verify-') as tmp:
     with zipfile.ZipFile(ipas[0]) as z:
         z.extractall(tmp)
@@ -49,8 +86,6 @@ with tempfile.TemporaryDirectory(prefix='elix-verify-') as tmp:
         raise SystemExit('Expected one application payload. Upload stopped.')
     app = apps[0]
     info = plistlib.loads((app / 'Info.plist').read_bytes())
-    expected = {'CFBundleIdentifier': 'com.reviz.elix',
-                'CFBundleShortVersionString': version, 'CFBundleVersion': build}
     for key, value in expected.items():
         if info.get(key) != value:
             raise SystemExit(f'{key}: expected {value}, got {info.get(key)}. Upload stopped.')
@@ -71,6 +106,11 @@ with tempfile.TemporaryDirectory(prefix='elix-verify-') as tmp:
 shutil.copy2(ipas[0], out / ipas[0].name)
 print(f'Verified {version} ({build}), com.reviz.elix, production distribution signature.')
 PY
+
+if [[ "$MODE" == --verify-only ]]; then
+  printf 'Verification completed; nothing uploaded.\n'
+  exit 0
+fi
 
 # Uses the existing Xcode Apple account. No API key or password is embedded here.
 xcodebuild -exportArchive \
