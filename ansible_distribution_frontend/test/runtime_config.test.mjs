@@ -57,6 +57,7 @@ assert.equal(subdomainRelayConfig.relayOrigin, 'https://api.web.elix.example');
 const previousRuntimeConfig = globalThis.__ELIX_RUNTIME_CONFIG__;
 globalThis.__ELIX_RUNTIME_CONFIG__ = {
   relayOrigin: 'https://relay-dev.elix.cool',
+  recaptchaSiteKey: ' public-test-site-key ',
 };
 try {
   const deployedConfig = resolveFrontendRuntimeConfig({
@@ -67,6 +68,7 @@ try {
   assert.equal(deployedConfig.webOrigin, 'https://dev.elix.cool');
   assert.equal(deployedConfig.relayOrigin, 'https://relay-dev.elix.cool');
   assert.equal(deployedConfig.relayBaseUrl, 'https://dev.elix.cool');
+  assert.equal(deployedConfig.recaptchaSiteKey, 'public-test-site-key');
 } finally {
   if (previousRuntimeConfig === undefined) {
     delete globalThis.__ELIX_RUNTIME_CONFIG__;

@@ -88,6 +88,17 @@ export function formatExpiry(value) {
 export function describeError(error) {
   if (!error) return null;
 
+  const authCode = error.detail?.reason_code ?? error.code ?? error.message;
+  if (authCode === 'recaptcha_site_key_unconfigured' || authCode === 'integrity_verifier_unavailable') {
+    return { tone: 'warning', title: t('error.forum.title'), message: t('login.v3.unconfigured') };
+  }
+  if (String(authCode).startsWith('recaptcha_')) {
+    return { tone: 'warning', title: t('error.forum.title'), message: t('login.v3.verificationFailed') };
+  }
+  if (['passkey_creation_cancelled', 'passkey_assertion_cancelled', 'NotAllowedError'].includes(authCode)) {
+    return { tone: 'warning', title: t('error.forum.title'), message: t('login.v3.passkeyCancelled') };
+  }
+
   if (['passkey_not_enrolled', 'credential_reenrollment_required'].includes(error.code)) {
     return {tone: 'warning', title: t('error.passkeyRenewal.title'), message: t('error.passkeyRenewal.message')};
   }

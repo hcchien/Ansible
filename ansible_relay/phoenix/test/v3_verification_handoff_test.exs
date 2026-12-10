@@ -22,15 +22,7 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
 
     Application.put_env(:ansible_relay, :client_integrity,
       enabled: true,
-      web_turnstile: [
-        secret_key: "test-secret",
-        allowed_hostnames: ["forum.elix.cool"],
-        http_client: fn _url, payload ->
-          if payload["response"] == "ok",
-            do: {:ok, %{"success" => true, "hostname" => "forum.elix.cool"}},
-            else: {:ok, %{"success" => false}}
-        end
-      ]
+      web_recaptcha: AnsibleRelay.RecaptchaFixture.config("ok")
     )
 
     on_exit(fn ->
@@ -65,7 +57,7 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
         "auth_method" => "passkey",
         "auth_subject" => subject,
         "client_type" => "ios",
-        "client_integrity" => %{"platform" => "web_turnstile", "token" => "ok"}
+        "client_integrity" => %{"platform" => "web_recaptcha", "token" => "ok"}
       })
 
     assert conn.status == 201
@@ -102,7 +94,7 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
         "/api/v3/verify/sms/start",
         %{
           "phone" => "+886701234567",
-          "client_integrity" => %{"platform" => "web_turnstile", "token" => "ok"}
+          "client_integrity" => %{"platform" => "web_recaptcha", "token" => "ok"}
         },
         auth
       )
@@ -115,7 +107,7 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
         "/api/v3/verify/sms/start",
         %{
           "phone" => "+886912345678",
-          "client_integrity" => %{"platform" => "web_turnstile", "token" => "ok"}
+          "client_integrity" => %{"platform" => "web_recaptcha", "token" => "ok"}
         },
         auth
       )
@@ -153,7 +145,7 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
           "title" => "台灣政治專區",
           "description" => "需 Lv.2 強驗證真人",
           "min_post_tier" => 2,
-          "client_integrity" => %{"platform" => "web_turnstile", "token" => "ok"}
+          "client_integrity" => %{"platform" => "web_recaptcha", "token" => "ok"}
         },
         [{"authorization", "Bearer #{old_token}"}]
       )
@@ -236,7 +228,7 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
           "proof_envelope" => %{"zk_proof" => "valid-local-zkp"},
           "allow_transfer" => true,
           "handoff_id" => handoff_id,
-          "client_integrity" => %{"platform" => "web_turnstile", "token" => "ok"}
+          "client_integrity" => %{"platform" => "web_recaptcha", "token" => "ok"}
         },
         auth
       )
@@ -321,7 +313,7 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
         %{
           "provider" => "google",
           "redirect_uri" => "https://elix.cool/oauth/callback",
-          "client_integrity" => %{"platform" => "web_turnstile", "token" => "ok"}
+          "client_integrity" => %{"platform" => "web_recaptcha", "token" => "ok"}
         },
         auth
       )
@@ -357,7 +349,7 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
         %{
           "title" => "台灣公民專區",
           "required_attributes" => ["twn_citizen"],
-          "client_integrity" => %{"platform" => "web_turnstile", "token" => "ok"}
+          "client_integrity" => %{"platform" => "web_recaptcha", "token" => "ok"}
         },
         [{"authorization", "Bearer #{owner_token}"}]
       )
@@ -393,7 +385,7 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
         "/api/v3/verify/passport/complete",
         %{
           "proof_envelope" => %{"zk_proof" => "valid-twn-18"},
-          "client_integrity" => %{"platform" => "web_turnstile", "token" => "ok"}
+          "client_integrity" => %{"platform" => "web_recaptcha", "token" => "ok"}
         },
         auth
       )

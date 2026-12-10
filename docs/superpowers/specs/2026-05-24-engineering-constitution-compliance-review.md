@@ -269,3 +269,15 @@ compliance:
    - Boards MUST surface `min_post_tier` (`0`/`1`/`2`) before posting, provide
      explicit chronological vs human-weighted feed ranking toggles, and expose
      reason-coded public moderator Audit Logs.
+
+
+## 2026-12-10 Addendum: Web Integrity Provider
+
+The product decision now selects Google Cloud reCAPTCHA Enterprise for Web.
+The prior Turnstile references describe the earlier design. Compliance requires
+server-side validity, hostname, exact action, age and risk-score checks; provider
+errors must fail closed. Browser security processing must be disclosed and must
+not receive account identifiers, private content or identity documents. No
+higher trust tier is inferred from an assessment. Deployment and real Passkey
+ceremony verification remain required; this addendum does not close unrelated
+compliance gaps.

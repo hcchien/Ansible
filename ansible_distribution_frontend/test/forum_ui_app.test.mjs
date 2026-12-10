@@ -437,6 +437,114 @@ await moderationRoot.listeners.get('click')({
 assert.match(moderationRoot.innerHTML, /檢舉未送出|選擇「其他」時/);
 moderationApp.stop();
 
+// V3 state must survive the controller-to-renderer boundary.
+for (const mode of ['login', 'register']) {
+  const authRoot = createFakeRoot();
+  const authWindow = createFakeWindow('#/login');
+  const authHarness = createFrontendFlowHarness({ routeHash: '#/login', sessionMode: 'anonymous' });
+  let finishAuth;
+  let signalAuthStarted;
+  const authStarted = new Promise(resolve => { signalAuthStarted = resolve; });
+  let called;
+  let integrityCalls = 0;
+  const lifecycle = {
+    ...authHarness.sessionLifecycle,
+    registerV3WithPasskey: async (args) => {
+      args.clientIntegrity = await args.getClientIntegrity();
+      called = { mode: 'register', args };
+      signalAuthStarted();
+      return new Promise((resolve, reject) => { finishAuth = reject; });
+    },
+    loginV3WithPasskey: async (args) => {
+      args.clientIntegrity = await args.getClientIntegrity();
+      called = { mode: 'login', args };
+      signalAuthStarted();
+      return new Promise((resolve, reject) => { finishAuth = reject; });
+    },
+  };
+  const authApp = createForumUiApp({
+    root: authRoot,
+    windowLike: authWindow,
+    storage: authHarness.storage,
+    sessionLifecycle: lifecycle,
+    integrityProvider: {
+      async execute(action) {
+        integrityCalls += 1;
+        assert.equal(action, mode === 'register' ? 'auth_register' : 'auth_login');
+        return { platform: 'web_recaptcha', token: 'fresh-test-token' };
+      },
+    },
+    pageController: createPageController({
+      getCurrentHash: () => authWindow.location.hash,
+      sessionLifecycle: lifecycle,
+      forumDataAdapter: authHarness.forumDataAdapter,
+    }),
+  });
+  await authApp.start();
+  assert.match(authRoot.innerHTML, /data-v3-auth-mode="register"/);
+  const toggle = () => authRoot.listeners.get('click')({
+    target: createContainedActionElement(authRoot, 'toggle-v3-auth-mode'),
+    preventDefault() {},
+  });
+  await toggle();
+  assert.match(authRoot.innerHTML, /data-v3-auth-mode="login"/);
+  assert.doesNotMatch(authRoot.innerHTML, /name="handle"/);
+  await toggle();
+  assert.match(authRoot.innerHTML, /data-v3-auth-mode="register"/);
+  if (mode === 'login') await toggle();
+  const form = {
+    parentElement: authRoot,
+    dataset: { v3AuthMode: mode },
+    matches: (selector) => selector === '[data-v3-passkey-form]',
+    querySelector: (selector) => selector === '[name="handle"]' && mode === 'register' ? { value: 'alice' } : null,
+  };
+  const submit = () => authRoot.listeners.get('submit')({ target: form, preventDefault() {} });
+  const pending = submit();
+  assert.match(authRoot.innerHTML, /aria-busy="true"/);
+  assert.match(authRoot.innerHTML, /type="submit" disabled/);
+  assert.match(authRoot.innerHTML, /驗證中/);
+  await toggle();
+  await submit(); // A duplicate event must not launch a second ceremony.
+  await authStarted;
+  assert.equal(integrityCalls, 1);
+  assert.equal(called.mode, mode);
+  assert.equal(called.args.clientIntegrity.token, 'fresh-test-token');
+  assert.match(authRoot.innerHTML, new RegExp(`data-v3-auth-mode="${mode}"`));
+  finishAuth(Object.assign(new Error('cancelled'), { name: 'NotAllowedError' }));
+  await pending;
+  assert.match(authRoot.innerHTML, /aria-busy="false"/);
+  assert.doesNotMatch(authRoot.innerHTML, /type="submit" disabled/);
+  assert.match(authRoot.innerHTML, /Passkey 操作已取消或逾時/);
+  if (mode === 'register') assert.match(authRoot.innerHTML, /value="alice"/);
+  authApp.stop();
+}
+
+// Missing integrity setup is visible, and never sends a placeholder proof.
+{
+  const authRoot = createFakeRoot();
+  const authWindow = createFakeWindow('#/login');
+  const authHarness = createFrontendFlowHarness({ routeHash: '#/login', sessionMode: 'anonymous' });
+  let calls = 0;
+  const lifecycle = { ...authHarness.sessionLifecycle, registerV3WithPasskey: async () => { calls += 1; } };
+  const authApp = createForumUiApp({
+    root: authRoot, windowLike: authWindow, storage: authHarness.storage,
+    sessionLifecycle: lifecycle,
+    pageController: createPageController({ getCurrentHash: () => authWindow.location.hash,
+      sessionLifecycle: lifecycle, forumDataAdapter: authHarness.forumDataAdapter }),
+  });
+  await authApp.start();
+  await authRoot.listeners.get('submit')({
+    preventDefault() {},
+    target: { parentElement: authRoot, dataset: { v3AuthMode: 'register' },
+      matches: (selector) => selector === '[data-v3-passkey-form]',
+      querySelector: (selector) => selector === '[name="handle"]' ? { value: 'alice' } : null },
+  });
+  assert.equal(calls, 0);
+  assert.match(authRoot.innerHTML, /網站尚未設定安全驗證/);
+  assert.match(authRoot.innerHTML, /value="alice"/);
+  authApp.stop();
+}
+
 console.log('ok - forum UI app controller');
 
 function createFakeRoot() {

@@ -33,6 +33,7 @@ export function normalizeFrontendError(error) {
 
   return normalizedError(ERROR_TYPES.unknown, error?.message ?? 'unknown_error', {
     retryable: true,
+    code: error?.name === 'NotAllowedError' ? error.name : error?.message,
   });
 }
 
@@ -68,6 +69,9 @@ function relayError(error) {
 }
 
 function detailForRelayFailure(type, error) {
+  if (error.code === 'client_integrity_failed') {
+    return { reason_code: error.body?.reason_code };
+  }
   if (type === ERROR_TYPES.postingRequiresTier) {
     // Relay 403 contract:
     // {"error": "posting_requires_tier", "required_tier": ..., "current_tier": ...}

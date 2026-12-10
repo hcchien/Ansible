@@ -101,13 +101,13 @@ export function createSessionLifecycle({
     }
   }
 
-  async function registerV3Hosted({ handle, authMethod = 'email', authSubject, turnstileToken, clientIntegrity }) {
+  async function registerV3Hosted({ handle, authMethod = 'email', authSubject, recaptchaToken, clientIntegrity }) {
     const result = await effectiveV3AuthClient.registerV3HostedAccount({
       relayBaseUrl,
       handle,
       authMethod,
       authSubject,
-      turnstileToken,
+      recaptchaToken,
       clientIntegrity,
       fetchImpl,
     });
@@ -115,12 +115,12 @@ export function createSessionLifecycle({
     return setSessionState(v3AccountToSession(account, scopes));
   }
 
-  async function loginV3Hosted({ authMethod = 'email', authSubject, turnstileToken, clientIntegrity }) {
+  async function loginV3Hosted({ authMethod = 'email', authSubject, recaptchaToken, clientIntegrity }) {
     const result = await effectiveV3AuthClient.loginV3HostedAccount({
       relayBaseUrl,
       authMethod,
       authSubject,
-      turnstileToken,
+      recaptchaToken,
       clientIntegrity,
       fetchImpl,
     });
@@ -128,28 +128,30 @@ export function createSessionLifecycle({
     return setSessionState(v3AccountToSession(account, scopes));
   }
 
-  async function registerV3WithPasskey({ handle, label, turnstileToken, clientIntegrity, credentialsApi }) {
+  async function registerV3WithPasskey({ handle, label, recaptchaToken, clientIntegrity, getClientIntegrity, credentialsApi }) {
     const result = await effectiveV3AuthClient.registerV3Passkey({
       relayBaseUrl,
       handle,
       label,
-      turnstileToken,
+      recaptchaToken,
       clientIntegrity,
       fetchImpl,
       credentialsApi,
+      getClientIntegrity,
     });
     const account = result?.account ?? result;
     return setSessionState(v3AccountToSession(account, scopes));
   }
 
-  async function loginV3WithPasskey({ handle, turnstileToken, clientIntegrity, credentialsApi } = {}) {
+  async function loginV3WithPasskey({ handle, recaptchaToken, clientIntegrity, getClientIntegrity, credentialsApi } = {}) {
     const result = await effectiveV3AuthClient.loginV3Passkey({
       relayBaseUrl,
       handle,
-      turnstileToken,
+      recaptchaToken,
       clientIntegrity,
       fetchImpl,
       credentialsApi,
+      getClientIntegrity,
     });
     const account = result?.account ?? result;
     return setSessionState(v3AccountToSession(account, scopes));

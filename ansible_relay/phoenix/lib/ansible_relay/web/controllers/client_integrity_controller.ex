@@ -1,7 +1,7 @@
 defmodule AnsibleRelay.Web.Controllers.ClientIntegrityController do
   @moduledoc """
   Issues single-use P0 client integrity challenges for iOS App Attest,
-  Android Play Integrity, and Web Turnstile.
+  Android Play Integrity, and Web reCAPTCHA Enterprise.
   """
 
   import Plug.Conn

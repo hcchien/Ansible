@@ -4,6 +4,7 @@ import { createPageController } from './page_routes.mjs';
 import { createSessionLifecycle } from './session_lifecycle.mjs';
 import { resolveFrontendRuntimeConfig } from './runtime_config.mjs';
 import { setCurrentLocale } from './web_i18n.mjs';
+import { createRecaptchaIntegrityProvider } from './v3_client_integrity.mjs';
 
 const root = document.querySelector('#forum-root');
 
@@ -11,7 +12,7 @@ if (!root) {
   throw new Error('Missing #forum-root mount element');
 }
 
-const { relayBaseUrl, relayOrigin, webOrigin, locale } = resolveFrontendRuntimeConfig({
+const { relayBaseUrl, relayOrigin, webOrigin, locale, recaptchaSiteKey } = resolveFrontendRuntimeConfig({
   location: window.location,
   storage: localStorage,
   navigatorLike: navigator,
@@ -36,6 +37,9 @@ const pageController = createPageController({
 
 createForumUiApp({
   root,
+  integrityProvider: createRecaptchaIntegrityProvider({
+    siteKey: recaptchaSiteKey,
+  }),
   pageController,
   sessionLifecycle,
   forumDataAdapter,

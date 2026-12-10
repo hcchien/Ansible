@@ -1,5 +1,5 @@
 import { createRelayApiClient } from './relay_api_client.mjs';
-import { buildTurnstileProof } from './v3_client_integrity.mjs';
+import { buildRecaptchaProof } from './v3_client_integrity.mjs';
 
 /**
  * V3 Phase 2 Web Verification Funnel, Cross-Device QR Draft Handoff,
@@ -64,11 +64,11 @@ export async function startV3OAuthVerification({
   apiBaseUrl,
   provider = 'google',
   redirectUri,
-  turnstileToken,
+  recaptchaToken,
   clientIntegrity,
   fetchImpl = globalThis.fetch,
 }) {
-  const integrity = clientIntegrity ?? buildTurnstileProof(turnstileToken);
+  const integrity = clientIntegrity ?? buildRecaptchaProof(recaptchaToken);
   return createRelayApiClient({ relayBaseUrl: apiBaseUrl, fetchImpl }).postJson(
     '/api/v3/verify/oauth/start',
     {
@@ -107,11 +107,11 @@ export async function completeV3OAuthVerification({
 export async function startV3SmsVerification({
   apiBaseUrl,
   phone,
-  turnstileToken,
+  recaptchaToken,
   clientIntegrity,
   fetchImpl = globalThis.fetch,
 }) {
-  const integrity = clientIntegrity ?? buildTurnstileProof(turnstileToken);
+  const integrity = clientIntegrity ?? buildRecaptchaProof(recaptchaToken);
   return createRelayApiClient({ relayBaseUrl: apiBaseUrl, fetchImpl }).postJson(
     '/api/v3/verify/sms/start',
     {

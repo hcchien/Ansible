@@ -1161,18 +1161,19 @@ function renderLogin(viewModel, loginState = {}) {
       <p class="section-label">${escapeHtml(t('login.v3.kicker'))}</p>
       <h2 id="v3-login-title">${escapeHtml(v3Mode === 'register' ? t('login.v3.registerTitle') : t('login.v3.loginTitle'))}</h2>
       <p>${escapeHtml(t('login.v3.body'))}</p>
-      <form class="v3-auth-form" data-v3-passkey-form data-v3-auth-mode="${escapeAttribute(v3Mode)}">
+      <form class="v3-auth-form" data-v3-passkey-form aria-busy="${v3Submitting}" data-v3-auth-mode="${escapeAttribute(v3Mode)}">
         ${
           v3Mode === 'register'
             ? `<label class="v3-auth-field">
                 <span>${escapeHtml(t('login.v3.handleLabel'))}</span>
-                <input name="handle" type="text" required minlength="2" maxlength="32" autocomplete="username webauthn" placeholder="${escapeAttribute(t('login.v3.handlePlaceholder'))}" />
+                <input name="handle" type="text" value="${escapeAttribute(loginState.v3Handle ?? '')}"${v3Submitting ? ' disabled' : ''} required minlength="2" maxlength="32" autocomplete="username webauthn" placeholder="${escapeAttribute(t('login.v3.handlePlaceholder'))}" />
               </label>`
             : ''
         }
+        <p class="login-security-notice">${escapeHtml(t('login.v3.securityNotice'))} <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy</a> · <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer">Google Terms</a></p>
         <div class="v3-auth-actions">
-          <button class="primary-action" type="submit"${v3Submitting ? ' disabled' : ''}>${escapeHtml(v3Mode === 'register' ? t('login.v3.passkeyRegisterButton') : t('login.v3.passkeyLoginButton'))}</button>
-          <button class="secondary-action" type="button" data-action="toggle-v3-auth-mode">${escapeHtml(v3Mode === 'register' ? t('login.v3.switchToLogin') : t('login.v3.switchToRegister'))}</button>
+          <button class="primary-action" type="submit"${v3Submitting ? ' disabled' : ''}>${escapeHtml(v3Submitting ? t('login.v3.submitting') : v3Mode === 'register' ? t('login.v3.passkeyRegisterButton') : t('login.v3.passkeyLoginButton'))}</button>
+          <button class="secondary-action" type="button" data-action="toggle-v3-auth-mode"${v3Submitting ? ' disabled' : ''}>${escapeHtml(v3Mode === 'register' ? t('login.v3.switchToLogin') : t('login.v3.switchToRegister'))}</button>
         </div>
         <p class="qr-hint">${escapeHtml(t('login.v3.passkeyHint'))}</p>
       </form>

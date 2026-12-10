@@ -50,10 +50,33 @@ call issuer. Issuer uses `ELIX_CORE_API_URL` and `VERIFICATION_EVENTS_TOKEN` to
 report qualification invalidation. Ordinary login reuses still-valid server-held
 qualifications; it does not request a fresh mobile VC each time.
 
-Google/GitHub OAuth and Turnstile credentials have not been provisioned. Leave
-these paths fail-closed; `CLIENT_INTEGRITY_ENABLED=true` and `MOCK_MODE=false`.
-Deploying the services does not make those login/verification paths available.
+Google/GitHub OAuth has not been provisioned. Web integrity uses Google
+Cloud reCAPTCHA Enterprise (deployed 2026-12-10), replacing Turnstile. The
+production SCORE key validates `elix.cool` and its subdomains; the API is enabled
+and the Core service account has `roles/recaptchaenterprise.agent`. Keep
+`CLIENT_INTEGRITY_ENABLED=true` and `MOCK_MODE=false`.
+
+Set `RECAPTCHA_SITE_KEY` on both Core and frontend. Core also requires
+`RECAPTCHA_PROJECT_ID=elix-498805`,
+`RECAPTCHA_ALLOWED_HOSTNAMES=elix.cool,www.elix.cool` and
+`RECAPTCHA_MIN_SCORE=0.5`. These are public configuration; authentication uses
+Core's attached Cloud Run identity, without a static secret key. Production
+health, login options, mode switching and live rejection of invalid proofs are
+verified. User-controlled Passkey authentication remains to be checked; see
+`docs/reviews/2026-12-10-web-passkey-login.md` for release evidence and limits.
 ActivityPub delivery remains disabled in the V3 deployment.
+
+Native iOS registration/login also requires Core's
+`APPLE_APP_ATTEST_APP_ID=K3X2X4CL3H.com.reviz.elix` and
+`APPLE_APP_ATTEST_ROOT_CA_DER_B64` (base64 of the DER certificate, not PEM text).
+Use the Apple App Attestation Root CA published at
+`https://www.apple.com/certificateauthority/Apple_App_Attestation_Root_CA.pem`;
+its DER SHA-256 is
+`1cb9823ba28ba6ad2d33a006941de2ae4f513ef1d4e831b9f7e0fa7b6242c932`.
+The App ID matches Elix's distribution identity and the 1.0.17 (2026121001)
+archive signing team/bundle ID. TestFlight uses production App Attest; keep
+development attestation and integrity bypass disabled. These public trust
+settings are separate from reCAPTCHA and require no private Apple API key.
 
 Manual deployment uses the same pipeline (run Core before frontend):
 

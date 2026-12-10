@@ -137,15 +137,16 @@ const SECURITY_HEADERS = Object.freeze({
   'strict-transport-security': 'max-age=31536000; includeSubDomains; preload',
   // Deny access to powerful browser features this SPA never uses.
   'permissions-policy': 'geolocation=(), camera=(), microphone=(), payment=(), usb=()',
-  // CSP: same-origin scripts only; no inline scripts; no plugins; no framing.
+  // CSP: same-origin scripts plus the required reCAPTCHA script and frame origin.
   // The frontend is a plain ES-module SPA with no inline event handlers or
   // eval usage, so this policy is safe to enforce without nonces.
   'content-security-policy': [
     "default-src 'self'",
-    "script-src 'self'",
+    "script-src 'self' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/",
+    "frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/",
     "style-src 'self'",
     "img-src 'self' data:",
-    "connect-src 'self'",
+    "connect-src 'self' https://www.google.com/recaptcha/",
     "font-src 'self'",
     "object-src 'none'",
     "frame-ancestors 'none'",
@@ -170,6 +171,7 @@ export function createFrontendServer({
   relayBaseUrl = process.env.RELAY_BASE_URL ?? DEFAULT_RELAY_BASE_URL,
   publicRelayOrigin = process.env.PUBLIC_RELAY_ORIGIN ?? process.env.RELAY_ORIGIN ?? relayBaseUrl,
   appViewBaseUrl = DEFAULT_APPVIEW_BASE_URL,
+  recaptchaSiteKey = process.env.RECAPTCHA_SITE_KEY ?? '',
   appAssociations = appAssociationsFromEnv(),
   logger = console,
 } = {}) {
@@ -184,6 +186,7 @@ export function createFrontendServer({
       relayBaseUrl: resolvedRelayBaseUrl,
       publicRelayOrigin: resolvedPublicRelayOrigin,
       appViewBaseUrl: resolvedAppViewBaseUrl,
+      recaptchaSiteKey,
       appAssociations,
       logger,
     }).catch((error) => {
@@ -268,7 +271,7 @@ async function handleRequest(request, response, context) {
 
   if (url.pathname === '/runtime-config.js') {
     metrics.inc('frontend_requests_total', 'config');
-    sendRuntimeConfig(response, context.publicRelayOrigin);
+    sendRuntimeConfig(response, context.publicRelayOrigin, context.recaptchaSiteKey);
     return;
   }
 
@@ -771,9 +774,10 @@ function sendJson(response, status, body) {
   response.end(json);
 }
 
-function sendRuntimeConfig(response, relayOrigin) {
+function sendRuntimeConfig(response, relayOrigin, recaptchaSiteKey) {
   const config = {
     relayOrigin,
+    recaptchaSiteKey: String(recaptchaSiteKey ?? '').trim(),
   };
   const body =
     `globalThis.__ELIX_RUNTIME_CONFIG__ = Object.freeze(${JSON.stringify(config)});\n`;

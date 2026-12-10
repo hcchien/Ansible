@@ -14,7 +14,7 @@ export function createPrivacyLocalizations({ privacyEmail }) {
 
         <h2>Ce que nous ne faisons pas</h2>
         <ul>
-          <li>Aucun SDK d’analyse, de suivi ou de publicité, et aucun code de suivi tiers.</li>
+          <li>Aucun SDK publicitaire ou de suivi marketing. L’inscription et la connexion web utilisent Google reCAPTCHA contre les abus. Google traite des signaux du navigateur, de l’appareil et du réseau ; Elix transmet un jeton, une clé de site et une action, sans identifiant de compte, DID ni contenu privé. <a href="https://policies.google.com/privacy">Google Privacy</a> · <a href="https://policies.google.com/terms">Google Terms</a>.</li>
           <li>Aucune télémétrie individuelle ; les indicateurs opérationnels sont uniquement agrégés et ne peuvent pas être rattachés à une personne.</li>
           <li>Nous ne collectons ni ne conservons votre localisation.</li>
           <li>Les adresses IP ne sont inscrites dans aucun registre permanent.</li>
@@ -110,7 +110,7 @@ export function createPrivacyLocalizations({ privacyEmail }) {
 
         <h2>Lo que no hacemos</h2>
         <ul>
-          <li>No usamos SDK de analítica, seguimiento ni publicidad, ni incorporamos código de seguimiento de terceros.</li>
+          <li>No usamos SDK de publicidad ni seguimiento de marketing. El registro y el acceso web usan Google reCAPTCHA contra el abuso. Google procesa señales del navegador, dispositivo y red; Elix envía un token, una clave de sitio y una acción, sin nombres de cuenta, DID ni contenido privado. <a href="https://policies.google.com/privacy">Google Privacy</a> · <a href="https://policies.google.com/terms">Google Terms</a>.</li>
           <li>No generamos telemetría individual; las métricas operativas solo se recopilan de forma agregada y no pueden vincularse con una persona.</li>
           <li>No recopilamos ni almacenamos tu ubicación.</li>
           <li>Las direcciones IP no se escriben en ningún registro permanente.</li>
@@ -206,7 +206,7 @@ export function createPrivacyLocalizations({ privacyEmail }) {
 
         <h2>当サービスが行わないこと</h2>
         <ul>
-          <li>分析、トラッキング、広告用のSDKを使用せず、第三者のトラッキングコードも組み込みません。</li>
+          <li>広告やマーケティング追跡用のSDKは使用しません。ウェブ登録・ログインでは不正防止のためGoogle reCAPTCHAを使用し、Googleがブラウザ・端末・ネットワークの信号を処理します。Elixはトークン、サイトキー、操作名を送信し、アカウント名、DID、非公開コンテンツは送信しません。 <a href="https://policies.google.com/privacy">Google Privacy</a> · <a href="https://policies.google.com/terms">Google Terms</a>.</li>
           <li>利用者単位のテレメトリを作成しません。運用指標は集計値のみで、個人に結び付けることはできません。</li>
           <li>位置情報を収集・保存しません。</li>
           <li>IPアドレスを永続的な記録に書き込みません。</li>
@@ -302,7 +302,7 @@ export function createPrivacyLocalizations({ privacyEmail }) {
 
         <h2>서비스가 하지 않는 일</h2>
         <ul>
-          <li>분석, 추적 또는 광고 SDK를 사용하지 않으며 제3자 추적 코드도 삽입하지 않습니다.</li>
+          <li>광고 또는 마케팅 추적 SDK를 사용하지 않습니다. 웹 가입과 로그인에는 악용 방지를 위해 Google reCAPTCHA를 사용하며, Google은 브라우저·기기·네트워크 신호를 처리합니다. Elix는 토큰, 사이트 키, 작업 이름만 전송하며 계정 이름, DID, 비공개 콘텐츠는 전송하지 않습니다. <a href="https://policies.google.com/privacy">Google Privacy</a> · <a href="https://policies.google.com/terms">Google Terms</a>.</li>
           <li>사용자별 원격 측정 정보를 만들지 않습니다. 운영 지표는 집계된 형태로만 수집되며 개인과 연결할 수 없습니다.</li>
           <li>위치 정보를 수집하거나 저장하지 않습니다.</li>
           <li>IP 주소를 영구 기록에 저장하지 않습니다.</li>
@@ -398,7 +398,7 @@ export function createPrivacyLocalizations({ privacyEmail }) {
 
         <h2>Was wir nicht tun</h2>
         <ul>
-          <li>Keine Analyse-, Tracking- oder Werbe-SDKs und kein Tracking-Code von Drittanbietern.</li>
+          <li>Keine Werbe- oder Marketing-Tracking-SDKs. Webregistrierung und Anmeldung verwenden Google reCAPTCHA gegen Missbrauch. Google verarbeitet Browser-, Geräte- und Netzwerksignale; Elix übermittelt Token, Websiteschlüssel und Aktion, aber keine Kontonamen, DIDs oder privaten Inhalte. <a href="https://policies.google.com/privacy">Google Privacy</a> · <a href="https://policies.google.com/terms">Google Terms</a>.</li>
           <li>Keine personenbezogene Telemetrie; Betriebskennzahlen werden ausschließlich zusammengefasst und lassen sich keiner Person zuordnen.</li>
           <li>Wir erfassen oder speichern deinen Standort nicht.</li>
           <li>IP-Adressen werden in keinem dauerhaften Protokoll gespeichert.</li>
@@ -494,7 +494,7 @@ export function createPrivacyLocalizations({ privacyEmail }) {
 
         <h2>Cosa non facciamo</h2>
         <ul>
-          <li>Nessun SDK di analisi, tracciamento o pubblicità e nessun codice di tracciamento di terze parti.</li>
+          <li>Nessun SDK pubblicitario o di tracciamento per marketing. Registrazione e accesso web usano Google reCAPTCHA contro gli abusi. Google elabora segnali del browser, dispositivo e rete; Elix invia un token, una chiave del sito e un’azione, senza nomi account, DID o contenuti privati. <a href="https://policies.google.com/privacy">Google Privacy</a> · <a href="https://policies.google.com/terms">Google Terms</a>.</li>
           <li>Nessuna telemetria per singolo utente; le metriche operative sono solo aggregate e non possono essere ricondotte a una persona.</li>
           <li>Non raccogliamo né conserviamo la tua posizione.</li>
           <li>Gli indirizzi IP non vengono registrati in alcun archivio permanente.</li>

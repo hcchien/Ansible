@@ -21,16 +21,16 @@ export function resolveFrontendRuntimeConfig({
     ? locationUrl.origin
     : relayOrigin;
 
-  const turnstileSiteKey =
-    typeof globalThis.__ELIX_RUNTIME_CONFIG__?.turnstileSiteKey === 'string'
-      ? globalThis.__ELIX_RUNTIME_CONFIG__.turnstileSiteKey.trim()
+  const recaptchaSiteKey =
+    typeof globalThis.__ELIX_RUNTIME_CONFIG__?.recaptchaSiteKey === 'string'
+      ? globalThis.__ELIX_RUNTIME_CONFIG__.recaptchaSiteKey.trim()
       : '';
 
   return {
     relayBaseUrl,
     relayOrigin,
     webOrigin: locationUrl.origin,
-    turnstileSiteKey,
+    recaptchaSiteKey,
     locale: resolveLocale(locationUrl.searchParams.get('lang'), null)
       ?? resolveLocale(storage?.getItem?.(LOCALE_KEY), null)
       ?? resolveLocale(

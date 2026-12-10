@@ -3,7 +3,7 @@ defmodule AnsibleRelay.ClientIntegrity.Verifier do
   Unified behaviour for P0 hardware/client integrity verification gates.
 
   Each platform adapter (`AppAttestVerifier`, `PlayIntegrityVerifier`,
-  `TurnstileVerifier`) implements `verify/3` and returns either:
+  `RecaptchaVerifier`) implements `verify/3` and returns either:
 
     * `{:ok, result_map}` with normalized verification metadata (`platform`,
       `action`, `verdict`, and platform-specific non-PII attributes), or

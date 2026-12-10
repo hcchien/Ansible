@@ -379,9 +379,15 @@ if config_env() == :prod do
       allowed_cert_digests: split_csv.(System.get_env("ANDROID_PLAY_INTEGRITY_CERT_DIGESTS", "")),
       access_token: System.get_env("ANDROID_PLAY_INTEGRITY_ACCESS_TOKEN")
     ],
-    web_turnstile: [
-      secret_key: System.get_env("CLOUDFLARE_TURNSTILE_SECRET_KEY"),
-      allowed_hostnames: split_csv.(System.get_env("CLOUDFLARE_TURNSTILE_ALLOWED_HOSTNAMES", ""))
+    web_recaptcha: [
+      project_id: System.get_env("RECAPTCHA_PROJECT_ID"),
+      site_key: System.get_env("RECAPTCHA_SITE_KEY"),
+      min_score:
+        case Float.parse(System.get_env("RECAPTCHA_MIN_SCORE", "0.5")) do
+          {score, ""} when score > 0 and score <= 1 -> score
+          _ -> raise "RECAPTCHA_MIN_SCORE must be greater than 0 and at most 1"
+        end,
+      allowed_hostnames: split_csv.(System.get_env("RECAPTCHA_ALLOWED_HOSTNAMES", ""))
     ]
 
   config :ansible_relay, :verification_service,

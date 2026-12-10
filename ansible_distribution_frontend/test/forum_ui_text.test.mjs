@@ -7,7 +7,8 @@ import {
   shortIdentity,
   trustTierLabel,
 } from '../src/forum_ui_text.mjs';
-import { ERROR_TYPES } from '../src/error_taxonomy.mjs';
+import { ERROR_TYPES, normalizeFrontendError } from '../src/error_taxonomy.mjs';
+import { RelayApiError } from '../src/relay_api_client.mjs';
 
 assert.equal(shortIdentity(null), '匿名');
 assert.equal(shortIdentity('did:plc:fixtureabcdef'), 'did:plc...abcdef');
@@ -71,3 +72,12 @@ assert.deepEqual(
 );
 
 console.log('ok - forum UI text helpers');
+
+for (const reason of ['integrity_verifier_unavailable', 'recaptcha_verification_failed']) {
+  const error = normalizeFrontendError(new RelayApiError('client_integrity_failed', {
+    code: 'client_integrity_failed', status: reason === 'integrity_verifier_unavailable' ? 503 : 403,
+    body: { reason_code: reason },
+  }));
+  assert.equal(error.detail.reason_code, reason);
+  assert.match(describeError(error).message, reason === 'integrity_verifier_unavailable' ? /尚未設定安全驗證/ : /安全驗證未完成/);
+}

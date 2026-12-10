@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 
 import {
   V3_TRUST_TIERS,
-  WEB_TURNSTILE_PLATFORM,
-  buildTurnstileProof,
-  createTurnstileIntegrityProvider,
+  WEB_RECAPTCHA_PLATFORM,
+  buildRecaptchaProof,
+  createRecaptchaIntegrityProvider,
   createV3Board,
   fetchV3BoardAuditLog,
   fetchV3BoardFeed,
@@ -41,29 +41,25 @@ function makeMockFetch(responder) {
 }
 
 {
-  assert.deepEqual(buildTurnstileProof(' tok-123 '), {
-    platform: WEB_TURNSTILE_PLATFORM,
+  assert.deepEqual(buildRecaptchaProof(' tok-123 '), {
+    platform: WEB_RECAPTCHA_PLATFORM,
     token: 'tok-123',
   });
-  assert.throws(() => buildTurnstileProof('   '), /turnstile_missing_token/);
+  assert.throws(() => buildRecaptchaProof('   '), /recaptcha_missing_token/);
 
-  const provider = createTurnstileIntegrityProvider({
+  const provider = createRecaptchaIntegrityProvider({
     siteKey: 'site-key-abc',
-    container: {},
-    turnstileApi: {
-      render(_target, opts) {
-        assert.equal(opts.sitekey, 'site-key-abc');
-        assert.equal(opts.action, 'auth_register');
-        opts.callback('turnstile-rendered-token');
+    recaptchaApi: {
+      ready(callback) { callback(); },
+      async execute(key, {action}) {
+        assert.equal(key, 'site-key-abc');
+        assert.equal(action, 'auth_register');
+        return 'recaptcha-token';
       },
     },
   });
   assert.equal(provider.isAvailable(), true);
-  const proof = await provider.execute('auth_register');
-  assert.deepEqual(proof, {
-    platform: 'web_turnstile',
-    token: 'turnstile-rendered-token',
-  });
+  assert.deepEqual(await provider.execute('auth_register'), {platform:'web_recaptcha',token:'recaptcha-token'});
 }
 
 {
@@ -76,7 +72,7 @@ function makeMockFetch(responder) {
   const { fetchImpl, calls } = makeMockFetch(({ url, body }) => {
     if (url.endsWith('/api/v3/auth/register')) {
       assert.equal(body.client_type, 'web');
-      assert.equal(body.client_integrity.platform, 'web_turnstile');
+      assert.equal(body.client_integrity.platform, 'web_recaptcha');
       return {
         status: 201,
         json: {
@@ -97,7 +93,7 @@ function makeMockFetch(responder) {
     }
     if (url.endsWith('/api/v3/boards')) {
       assert.equal(body.min_post_tier, 1);
-      assert.equal(body.client_integrity.platform, 'web_turnstile');
+      assert.equal(body.client_integrity.platform, 'web_recaptcha');
       return { status: 201, json: { board: { hosted_board_id: 'b_1' }, min_trust_tier: 1 } };
     }
     if (url.endsWith('/api/v3/auth/logout')) {
@@ -111,7 +107,7 @@ function makeMockFetch(responder) {
     handle: 'webuser',
     authMethod: 'passkey',
     authSubject: 'pk-1',
-    turnstileToken: 'turnstile-tok',
+    recaptchaToken: 'recaptcha-tok',
     fetchImpl,
   });
   assert.equal(reg.account.custody_class, 'hosted_custody');
@@ -121,7 +117,7 @@ function makeMockFetch(responder) {
     relayBaseUrl: 'https://relay.elix.cool',
     authMethod: 'passkey',
     authSubject: 'pk-1',
-    turnstileToken: 'turnstile-tok',
+    recaptchaToken: 'recaptcha-tok',
     fetchImpl,
   });
 
@@ -150,7 +146,7 @@ function makeMockFetch(responder) {
   const board = await createV3Board({
     relayBaseUrl: 'https://relay.elix.cool',
     title: '台灣時事',
-    turnstileToken: 'turnstile-tok',
+    recaptchaToken: 'recaptcha-tok',
     fetchImpl,
   });
   assert.equal(board.min_trust_tier, 1);
@@ -231,6 +227,7 @@ function makeMockFetch(responder) {
     }
     if (url.endsWith('/api/v3/auth/passkey/register/verify')) {
       assert.equal(body.challenge_id, 'v3pk_reg_1');
+      assert.equal(body.client_integrity.token, 'fresh-token');
       assert.equal(body.client_type, 'web');
       assert.deepEqual(body.credential.response.transports, ['hybrid', 'internal']);
       return {
@@ -257,6 +254,7 @@ function makeMockFetch(responder) {
     }
     if (url.endsWith('/api/v3/auth/passkey/login/verify')) {
       assert.equal(body.challenge_id, 'v3pk_login_1');
+      assert.equal(body.client_integrity.token, 'fresh-token');
       assert.ok(body.credential.response.signature);
       return {
         status: 200,
@@ -269,8 +267,10 @@ function makeMockFetch(responder) {
     return { status: 404, json: { error: 'not_found' } };
   });
 
+  const ceremonyOrder = [];
   const mockCredentials = {
     async create({ publicKey }) {
+      ceremonyOrder.push('create');
       assert.ok(publicKey.challenge instanceof Uint8Array);
       assert.ok(publicKey.user.id instanceof Uint8Array);
       assert.equal('authenticatorAttachment' in publicKey.authenticatorSelection, false);
@@ -286,6 +286,7 @@ function makeMockFetch(responder) {
       };
     },
     async get({ publicKey }) {
+      ceremonyOrder.push('get');
       assert.ok(publicKey.challenge instanceof Uint8Array);
       assert.deepEqual(publicKey.allowCredentials, []);
       return {
@@ -304,7 +305,7 @@ function makeMockFetch(responder) {
   const reg = await registerV3Passkey({
     relayBaseUrl: 'https://relay.elix.cool',
     handle: 'pk_alice',
-    turnstileToken: 'turnstile-tok',
+    getClientIntegrity: async () => { ceremonyOrder.push('proof'); return buildRecaptchaProof('fresh-token'); },
     fetchImpl,
     credentialsApi: mockCredentials,
   });
@@ -312,11 +313,12 @@ function makeMockFetch(responder) {
 
   const login = await loginV3Passkey({
     relayBaseUrl: 'https://relay.elix.cool',
-    turnstileToken: 'turnstile-tok',
+    getClientIntegrity: async () => { ceremonyOrder.push('proof'); return buildRecaptchaProof('fresh-token'); },
     fetchImpl,
     credentialsApi: mockCredentials,
   });
   assert.equal(login.account.handle, 'pk_alice');
+  assert.deepEqual(ceremonyOrder, ['create', 'proof', 'get', 'proof']);
 }
 
-console.log('ok - V3 hosted auth, Passkey (FaceID/Hybrid QR), Turnstile integrity, and server-signed ops web client');
+console.log('ok - V3 hosted auth, Passkey (FaceID/Hybrid QR), reCAPTCHA integrity, and server-signed ops web client');

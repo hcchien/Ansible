@@ -1,7 +1,7 @@
 defmodule AnsibleRelay.Web.Controllers.V3AuthController do
   @moduledoc """
   V3 Low-Friction `hosted_custody` authentication endpoints gated by the P0
-  `ClientIntegrityVerifier` (App Attest / Play Integrity / Turnstile).
+  `ClientIntegrityVerifier` (App Attest / Play Integrity / reCAPTCHA Enterprise).
 
   Endpoints:
     * `POST /api/v3/auth/register` — P0 integrity gate (`auth_register`),

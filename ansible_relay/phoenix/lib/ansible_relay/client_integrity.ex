@@ -8,12 +8,12 @@ defmodule AnsibleRelay.ClientIntegrity do
 
     * iOS: `ios_app_attest` (`AppAttestVerifier`)
     * Android: `android_play_integrity` (`PlayIntegrityVerifier`)
-    * Web: `web_turnstile` (`TurnstileVerifier`)
+    * Web: `web_recaptcha` (`RecaptchaVerifier`)
 
   Constitution V2.0 Base Rule 4 guarantees:
     * Every rejection carries an explicit `reason_code`.
     * Hardware failures on mobile include a `fallback_hint`
-      (`"web_turnstile_available"`) so non-GMS / unsupported devices have a
+      (`"web_recaptcha_available"`) so non-GMS / unsupported devices have a
       clear, non-silent lower-trust path.
     * Aggregate outcome counters are emitted to `/metrics` with zero PII.
   """
@@ -22,13 +22,13 @@ defmodule AnsibleRelay.ClientIntegrity do
     AppAttestVerifier,
     ChallengeStore,
     PlayIntegrityVerifier,
-    TurnstileVerifier
+    RecaptchaVerifier
   }
 
   @verifiers %{
     "ios_app_attest" => AppAttestVerifier,
     "android_play_integrity" => PlayIntegrityVerifier,
-    "web_turnstile" => TurnstileVerifier
+    "web_recaptcha" => RecaptchaVerifier
   }
 
   @doc "Issues a single-use integrity challenge for `(platform, action)`."
@@ -93,12 +93,12 @@ defmodule AnsibleRelay.ClientIntegrity do
         "missing",
         "integrity_proof_required",
         "client_integrity proof is required for #{action}.",
-        "web_turnstile_available"
+        "web_recaptcha_available"
       )
     end
   end
 
-  defp run_verifier("web_turnstile" = platform, proof, action, context, opts) do
+  defp run_verifier("web_recaptcha" = platform, proof, action, context, opts) do
     verifier = verifier_for(platform, opts)
     ctx = Map.put(context, :action, action)
 
@@ -124,7 +124,7 @@ defmodule AnsibleRelay.ClientIntegrity do
       {:ok, result}
     else
       {:error, reason_code, detail} ->
-        reject(platform, reason_code, detail, "web_turnstile_available")
+        reject(platform, reason_code, detail, "web_recaptcha_available")
     end
   end
 

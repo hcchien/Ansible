@@ -21,17 +21,7 @@ defmodule AnsibleRelay.Web.V3HostedCustodyTest do
 
     Application.put_env(:ansible_relay, :client_integrity,
       enabled: true,
-      web_turnstile: [
-        secret_key: "test-turnstile-secret",
-        allowed_hostnames: ["forum.elix.cool"],
-        http_client: fn _url, payload ->
-          if payload["response"] == "turnstile-ok" do
-            {:ok, %{"success" => true, "hostname" => "forum.elix.cool"}}
-          else
-            {:ok, %{"success" => false, "error-codes" => ["invalid-input-response"]}}
-          end
-        end
-      ]
+      web_recaptcha: AnsibleRelay.RecaptchaFixture.config("recaptcha-ok")
     )
 
     on_exit(fn ->
@@ -78,14 +68,14 @@ defmodule AnsibleRelay.Web.V3HostedCustodyTest do
     assert blocked.status == 403
     assert Jason.decode!(blocked.resp_body)["reason_code"] == "integrity_proof_required"
 
-    # Valid Turnstile proof succeeds and issues httpOnly cookie
+    # Valid reCAPTCHA proof succeeds and issues httpOnly cookie
     conn =
       post_json("/api/v3/auth/register", %{
         "handle" => "v3webuser",
         "auth_method" => "passkey",
         "auth_subject" => "passkey-cred-001",
         "client_type" => "web",
-        "client_integrity" => %{"platform" => "web_turnstile", "token" => "turnstile-ok"}
+        "client_integrity" => %{"platform" => "web_recaptcha", "token" => "recaptcha-ok"}
       })
 
     assert conn.status == 201
@@ -139,7 +129,7 @@ defmodule AnsibleRelay.Web.V3HostedCustodyTest do
         "auth_method" => "email",
         "auth_subject" => "alice@example.com",
         "client_type" => "ios",
-        "client_integrity" => %{"platform" => "web_turnstile", "token" => "turnstile-ok"}
+        "client_integrity" => %{"platform" => "web_recaptcha", "token" => "recaptcha-ok"}
       })
 
     assert conn.status == 409
@@ -154,7 +144,7 @@ defmodule AnsibleRelay.Web.V3HostedCustodyTest do
         "auth_method" => "passkey",
         "auth_subject" => "ios-passkey-xyz",
         "client_type" => "ios",
-        "client_integrity" => %{"platform" => "web_turnstile", "token" => "turnstile-ok"}
+        "client_integrity" => %{"platform" => "web_recaptcha", "token" => "recaptcha-ok"}
       })
 
     assert reg.status == 201
@@ -173,7 +163,7 @@ defmodule AnsibleRelay.Web.V3HostedCustodyTest do
           "title" => "台灣時事討論",
           "description" => "一般真人版",
           "min_post_tier" => 1,
-          "client_integrity" => %{"platform" => "web_turnstile", "token" => "turnstile-ok"}
+          "client_integrity" => %{"platform" => "web_recaptcha", "token" => "recaptcha-ok"}
         },
         auth_header
       )

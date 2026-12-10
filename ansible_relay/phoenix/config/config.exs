@@ -109,8 +109,10 @@ config :ansible_relay, :client_integrity,
     allowed_cert_digests: [],
     access_token: nil
   ],
-  web_turnstile: [
-    secret_key: nil,
+  web_recaptcha: [
+    project_id: nil,
+    site_key: nil,
+    min_score: 0.5,
     allowed_hostnames: []
   ]
 

@@ -1,5 +1,5 @@
 import { createRelayApiClient } from './relay_api_client.mjs';
-import { buildTurnstileProof } from './v3_client_integrity.mjs';
+import { buildRecaptchaProof } from './v3_client_integrity.mjs';
 
 /**
  * V3 Stateless Thin-Client API for Web Browser (Constitution V2.0).
@@ -29,11 +29,11 @@ export async function registerV3HostedAccount({
   handle,
   authMethod = 'passkey',
   authSubject,
-  turnstileToken,
+  recaptchaToken,
   clientIntegrity,
   fetchImpl = globalThis.fetch,
 }) {
-  const integrity = clientIntegrity ?? buildTurnstileProof(turnstileToken);
+  const integrity = clientIntegrity ?? buildRecaptchaProof(recaptchaToken);
   return createRelayApiClient({ relayBaseUrl, fetchImpl }).postJson(
     '/api/v3/auth/register',
     {
@@ -51,11 +51,11 @@ export async function loginV3HostedAccount({
   relayBaseUrl,
   authMethod = 'passkey',
   authSubject,
-  turnstileToken,
+  recaptchaToken,
   clientIntegrity,
   fetchImpl = globalThis.fetch,
 }) {
-  const integrity = clientIntegrity ?? buildTurnstileProof(turnstileToken);
+  const integrity = clientIntegrity ?? buildRecaptchaProof(recaptchaToken);
   return createRelayApiClient({ relayBaseUrl, fetchImpl }).postJson(
     '/api/v3/auth/login',
     {
@@ -106,8 +106,9 @@ export async function registerV3Passkey({
   relayBaseUrl,
   handle,
   label = 'Web Passkey',
-  turnstileToken,
+  recaptchaToken,
   clientIntegrity,
+  getClientIntegrity,
   fetchImpl = globalThis.fetch,
   credentialsApi = globalThis.navigator?.credentials,
 }) {
@@ -162,7 +163,9 @@ export async function registerV3Passkey({
     },
   };
 
-  const integrity = clientIntegrity ?? buildTurnstileProof(turnstileToken);
+  const integrity = getClientIntegrity
+    ? await getClientIntegrity()
+    : clientIntegrity ?? buildRecaptchaProof(recaptchaToken);
   return client.postJson(
     '/api/v3/auth/passkey/register/verify',
     {
@@ -184,8 +187,9 @@ export async function registerV3Passkey({
 export async function loginV3Passkey({
   relayBaseUrl,
   handle,
-  turnstileToken,
+  recaptchaToken,
   clientIntegrity,
+  getClientIntegrity,
   fetchImpl = globalThis.fetch,
   credentialsApi = globalThis.navigator?.credentials,
 }) {
@@ -235,7 +239,9 @@ export async function loginV3Passkey({
     },
   };
 
-  const integrity = clientIntegrity ?? buildTurnstileProof(turnstileToken);
+  const integrity = getClientIntegrity
+    ? await getClientIntegrity()
+    : clientIntegrity ?? buildRecaptchaProof(recaptchaToken);
   return client.postJson(
     '/api/v3/auth/passkey/login/verify',
     {
@@ -258,11 +264,11 @@ export async function startV3EmailOtp({
   email,
   purpose = 'login',
   handle,
-  turnstileToken,
+  recaptchaToken,
   clientIntegrity,
   fetchImpl = globalThis.fetch,
 }) {
-  const integrity = clientIntegrity ?? buildTurnstileProof(turnstileToken);
+  const integrity = clientIntegrity ?? buildRecaptchaProof(recaptchaToken);
   return createRelayApiClient({ relayBaseUrl, fetchImpl }).postJson(
     '/api/v3/auth/email/start',
     {
@@ -281,11 +287,11 @@ export async function verifyV3EmailOtp({
   email,
   code,
   purpose = 'login',
-  turnstileToken,
+  recaptchaToken,
   clientIntegrity,
   fetchImpl = globalThis.fetch,
 }) {
-  const integrity = clientIntegrity ?? buildTurnstileProof(turnstileToken);
+  const integrity = clientIntegrity ?? buildRecaptchaProof(recaptchaToken);
   return createRelayApiClient({ relayBaseUrl, fetchImpl }).postJson(
     '/api/v3/auth/email/verify',
     {
@@ -351,11 +357,11 @@ export async function createV3Board({
   description = '',
   tags = [],
   minPostTier = V3_TRUST_TIERS.lv1SmsHuman,
-  turnstileToken,
+  recaptchaToken,
   clientIntegrity,
   fetchImpl = globalThis.fetch,
 }) {
-  const integrity = clientIntegrity ?? buildTurnstileProof(turnstileToken);
+  const integrity = clientIntegrity ?? buildRecaptchaProof(recaptchaToken);
   return createRelayApiClient({ relayBaseUrl, fetchImpl }).postJson(
     '/api/v3/boards',
     {

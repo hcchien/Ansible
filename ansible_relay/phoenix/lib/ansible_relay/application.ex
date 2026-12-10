@@ -38,9 +38,16 @@ defmodule AnsibleRelay.Application do
           AnsibleRelay.ForumHost.ReportRateLimiter,
           AnsibleRelay.CommunityNotes.RateLimiter,
           AnsibleRelay.OpStore,
-          # APNs only accepts HTTP/2. This client is dedicated to outbound
-          # push transport, so make the protocol requirement explicit.
-          {Finch, name: AnsibleRelay.Finch, pools: %{default: [protocols: [:http2]]}},
+          # APNs requires HTTP/2. Use HTTP/1 pools for metadata and reCAPTCHA
+          # so the first assessment cannot fail during HTTP/2 pool startup.
+          # Both origins are fixed; TLS peer verification stays enabled.
+          {Finch,
+           name: AnsibleRelay.Finch,
+           pools: %{
+             "http://metadata.google.internal" => [protocols: [:http1]],
+             "https://recaptchaenterprise.googleapis.com" => [protocols: [:http1]],
+             :default => [protocols: [:http2]]
+           }},
           # Supervises the wake-push send tasks so a slow push endpoint can't
           # back up the WakeScheduler mailbox.
           {Task.Supervisor, name: AnsibleRelay.Push.WakeTaskSupervisor},

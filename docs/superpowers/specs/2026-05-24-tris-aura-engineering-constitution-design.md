@@ -78,6 +78,22 @@ are Later work; preserving portable identity and signed document structure does
 not imply those features have already shipped. This decision supersedes the
 V2.0 amendment's requirement for Op-shaped storage on the V3 hosted path.
 
+### Web Integrity Provider (2026-12-10 Product Decision)
+
+The first-party Web integrity gate uses Google Cloud reCAPTCHA Enterprise
+instead of Cloudflare Turnstile. This supersedes the provider named in the
+2026-12-09 amendment; the mandatory integrity gate itself is unchanged.
+The backend MUST validate token validity, exact action, allowed hostname,
+freshness, and the configured risk-score threshold before issuing a session.
+Missing configuration or provider failure MUST fail closed with reason codes.
+The Web client MUST disclose Google security processing before the protected
+action; it MUST NOT transmit account identifiers, private content, document
+proofs, or signing keys to reCAPTCHA. Provider signals MUST NOT become legal
+identity claims, personhood qualifications, or content-ranking signals.
+Cloud Run SHOULD use its attached service identity for assessments without
+persistent service-account keys. Public browsing remains available without
+running a security assessment.
+
 ## Normative Terms
 
 - `MUST` and `MUST NOT` are hard requirements for first-party systems.
@@ -234,7 +250,7 @@ decision being made.
 
 First-party systems MAY verify:
 
-- client/device integrity (App Attest, Play Integrity, Turnstile),
+- client/device integrity (App Attest, Play Integrity, reCAPTCHA Enterprise),
 - anti-bot OAuth account uniqueness (`Lv.1` Google / GitHub OAuth Nullifier, or optional carrier SMS OTP),
 - high-assurance human uniqueness (`Lv.2` Passport NFC / ZKPassport, TW FidO / MobileMoica),
 - minimal boolean eligibility attributes when a community explicitly needs them (such as `twn_citizen` for Taiwan citizenship or `age_18_plus` for age 18+), derived from verified proofs without exposing raw document fields,
@@ -274,7 +290,7 @@ First-party systems MUST:
 
 - enforce a P0 Client Integrity Gate (`ClientIntegrityVerifier` using Apple App
   Attest, Google Play Integrity `MEETS_DEVICE_INTEGRITY`, and Web Cloudflare
-  Turnstile) on session issuance and sensitive actions (registration/login,
+  reCAPTCHA Enterprise) on session issuance and sensitive actions (registration/login,
   phone binding, document verification, board creation),
 - apply stricter posting/action limits to lower-trust identities (`Lv.0` vs
   `Lv.1` vs `Lv.2`),
@@ -288,7 +304,7 @@ First-party systems MUST:
 First-party systems SHOULD:
 
 - provide a graceful, explicitly labeled lower-trust path (such as Web +
-  Turnstile or `Lv.0` read/limited access) rather than silently banning users
+  reCAPTCHA Enterprise or `Lv.0` read/limited access) rather than silently banning users
   on non-attestable environments,
 - prefer friction, ranking, rate limits, and community controls before global
   content removal,
@@ -467,7 +483,7 @@ MUST answer these questions in a `Constitution Review` section:
   (content export + future key takeover) MUST remain architecturally preserved.
 - Removing Drift/SQLite business sync applies to public discussion surfaces;
   private notes/boards/1:1 messenger remain frozen/local and fail-closed.
-- `ClientIntegrityVerifier` (App Attest / Play Integrity / Turnstile) runs on
+- `ClientIntegrityVerifier` (App Attest / Play Integrity / reCAPTCHA Enterprise) runs on
   session issuance and sensitive actions with explicit reason codes and
   non-attestable fallbacks.
 - `verified_nullifiers` MUST live inside the isolated Verification & Nullifier

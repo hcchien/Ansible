@@ -61,7 +61,7 @@ function makeMockFetch(responder) {
     }
     if (url.endsWith('/api/v3/verify/sms/start')) {
       assert.equal(body.phone, '0912345678');
-      assert.equal(body.client_integrity.platform, 'web_turnstile');
+      assert.equal(body.client_integrity.platform, 'web_recaptcha');
       return { status: 201, json: { challenge_id: 'sms_1', expires_at: '2026-12-09T13:00:00Z' } };
     }
     if (url.endsWith('/api/v3/verify/sms/complete')) {
@@ -93,7 +93,7 @@ function makeMockFetch(responder) {
     apiBaseUrl: 'https://api.elix.cool',
     provider: 'google',
     redirectUri: 'https://elix.cool/oauth/callback',
-    turnstileToken: 'tok-oauth',
+    recaptchaToken: 'tok-oauth',
     fetchImpl,
   });
   assert.equal(oauthStart.state, 'st_oauth_1');
@@ -112,7 +112,7 @@ function makeMockFetch(responder) {
   const start = await startV3SmsVerification({
     apiBaseUrl: 'https://api.elix.cool',
     phone: '0912345678',
-    turnstileToken: 'tok-sms',
+    recaptchaToken: 'tok-sms',
     fetchImpl,
   });
   assert.equal(start.challenge_id, 'sms_1');

@@ -34,6 +34,7 @@ const appView = createHttpServer((request, response) => {
 await listen(appView);
 
 const frontend = createFrontendServer({
+  recaptchaSiteKey: 'public-test-site-key',
   relayBaseUrl: `http://127.0.0.1:${relay.address().port}`,
   appViewBaseUrl: `http://127.0.0.1:${appView.address().port}`,
   logger: null,
@@ -63,6 +64,9 @@ try {
   assert.equal(runtimeConfig.status, 200);
   assert.match(runtimeConfig.headers['content-type'], /text\/javascript/);
   assert.match(runtimeConfig.body, /globalThis\.__ELIX_RUNTIME_CONFIG__/);
+  assert.match(runtimeConfig.body, /"recaptchaSiteKey":"public-test-site-key"/);
+  assert.match(index.headers['content-security-policy'], /script-src 'self' https:\/\/www.google.com\/recaptcha\//);
+  assert.match(index.headers['content-security-policy'], /frame-src https:\/\/www.google.com\/recaptcha\//);
   assert.match(
     runtimeConfig.body,
     new RegExp(JSON.stringify(`http://127.0.0.1:${relay.address().port}`)),

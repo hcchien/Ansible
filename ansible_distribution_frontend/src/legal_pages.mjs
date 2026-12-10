@@ -202,7 +202,7 @@ const PRIVACY_ZH = `
 
       <h2>我們不做的事</h2>
       <ul>
-        <li>不使用任何分析（analytics）、追蹤或廣告 SDK，也不嵌入任何第三方追蹤程式碼。</li>
+        <li>不使用廣告或行銷追蹤 SDK。網頁註冊與登入使用 Google reCAPTCHA 防止濫用；Google 會處理瀏覽器、裝置及網路訊號。Elix 向評估 API 傳送驗證 token、網站金鑰與操作名稱，不傳送帳號名稱、DID 或私人內容。 <a href="https://policies.google.com/privacy">Google Privacy</a> · <a href="https://policies.google.com/terms">Google Terms</a>.</li>
         <li>不建立個人層級的遙測；營運指標僅以匿名「彙總」方式統計，無法對應到任何個人。</li>
         <li>不收集、也不儲存你的地理位置。</li>
         <li>不將 IP 位址寫入任何永久紀錄。</li>
@@ -298,7 +298,7 @@ const PRIVACY_EN = `
 
         <h2>What we do not do</h2>
         <ul>
-          <li>No analytics, tracking, or advertising SDKs, and no third-party tracking code.</li>
+          <li>No advertising or marketing tracking SDKs. Web registration and login use Google reCAPTCHA for abuse prevention; Google processes browser, device and network signals. Elix sends the assessment API a token, site key and action, without handles, DIDs or private content. <a href="https://policies.google.com/privacy">Google Privacy</a> · <a href="https://policies.google.com/terms">Google Terms</a>.</li>
           <li>No per-user telemetry; operational metrics are aggregate-only and cannot be tied to an individual.</li>
           <li>We do not collect or store your location.</li>
           <li>IP addresses are not written to any persistent record.</li>

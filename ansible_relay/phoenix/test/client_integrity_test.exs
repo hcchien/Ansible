@@ -97,7 +97,7 @@ defmodule AnsibleRelay.ClientIntegrityTest do
     # Replaying the exact same challenge must fail closed.
     assert {:error, 403, err} = ClientIntegrity.verify(proof, "auth_register")
     assert err.reason_code == "integrity_challenge_replayed"
-    assert err.fallback_hint == "web_turnstile_available"
+    assert err.fallback_hint == "web_recaptcha_available"
   end
 
   test "Apple App Attest rejects mismatched app_id and non-zero counter" do
@@ -225,65 +225,29 @@ defmodule AnsibleRelay.ClientIntegrityTest do
              )
 
     assert err.reason_code == "play_integrity_device_failed"
-    assert err.fallback_hint == "web_turnstile_available"
+    assert err.fallback_hint == "web_recaptcha_available"
   end
 
-  test "Cloudflare Turnstile verifies token, hostname, and action" do
-    http_client = fn _url, payload ->
-      case payload["response"] do
-        "valid-turnstile" ->
-          {:ok,
-           %{
-             "success" => true,
-             "hostname" => "forum.elix.cool",
-             "action" => "auth_register"
-           }}
-
-        "wrong-host" ->
-          {:ok,
-           %{
-             "success" => true,
-             "hostname" => "evil.example.com",
-             "action" => "auth_register"
-           }}
-
-        _ ->
-          {:ok, %{"success" => false, "error-codes" => ["invalid-input-response"]}}
-      end
-    end
-
+  test "web reCAPTCHA dispatches through the mandatory integrity gate" do
     Application.put_env(:ansible_relay, :client_integrity,
       enabled: true,
-      web_turnstile: [
-        secret_key: "test-turnstile-secret",
-        allowed_hostnames: ["forum.elix.cool"],
-        http_client: http_client
-      ]
+      web_recaptcha: AnsibleRelay.RecaptchaFixture.config("valid-token")
     )
 
     assert {:ok, res} =
              ClientIntegrity.verify(
-               %{"platform" => "web_turnstile", "token" => "valid-turnstile"},
+               %{"platform" => "web_recaptcha", "token" => "valid-token"},
                "auth_register"
              )
 
-    assert res.verdict == "TURNSTILE_PASSED"
-    assert res.hostname == "forum.elix.cool"
+    assert res.verdict == "RECAPTCHA_PASSED"
 
-    assert {:error, 403, host_err} =
+    assert {:error, 403, error} =
              ClientIntegrity.verify(
-               %{"platform" => "web_turnstile", "token" => "wrong-host"},
+               %{"platform" => "web_recaptcha", "token" => "bad-token"},
                "auth_register"
              )
 
-    assert host_err.reason_code == "turnstile_hostname_mismatch"
-
-    assert {:error, 403, fail_err} =
-             ClientIntegrity.verify(
-               %{"platform" => "web_turnstile", "token" => "bad-token"},
-               "auth_register"
-             )
-
-    assert fail_err.reason_code == "turnstile_verification_failed"
+    assert error.reason_code == "recaptcha_token_invalid"
   end
 end

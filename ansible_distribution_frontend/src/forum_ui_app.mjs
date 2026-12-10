@@ -5,6 +5,7 @@ import { moderationActionLabel, reasonCodeLabel } from './forum_ui_text.mjs';
 import { buildAppViewModel } from './state_model.mjs';
 import { t } from './web_i18n.mjs';
 import { WEB_SESSION_TOKEN_KEY } from './web_session_client.mjs';
+import { buildRecaptchaProof } from './v3_client_integrity.mjs';
 import {
   activeMentionDids,
   activeMentionReferences,
@@ -33,6 +34,7 @@ export function createForumUiApp({
   pageController,
   sessionLifecycle,
   forumDataAdapter = null,
+  integrityProvider = null,
   storage,
   windowLike = globalThis.window,
 }) {
@@ -63,6 +65,7 @@ export function createForumUiApp({
       if (action === 'start-login') {
         await startLogin();
       } else if (action === 'toggle-v3-auth-mode') {
+        if (loginState?.v3Submitting) return;
         loginState = {
           ...(loginState ?? {}),
           v3Mode: loginState?.v3Mode === 'login' ? 'register' : 'login',
@@ -158,19 +161,21 @@ export function createForumUiApp({
   };
 
   async function submitV3PasskeyAuth(form) {
+    if (loginState?.v3Submitting) return;
     const mode = form?.dataset?.v3AuthMode === 'login' ? 'login' : 'register';
     const handle = String(form?.querySelector?.('[name="handle"]')?.value ?? '').trim();
-    const turnstileToken = String(
-      form?.querySelector?.('[name="cf-turnstile-response"]')?.value ?? '',
+    const recaptchaToken = String(
+      form?.querySelector?.('[name="g-recaptcha-response"]')?.value ?? '',
     ).trim();
     if (mode === 'register' && !handle) return;
-    loginState = { ...(loginState ?? {}), v3Mode: mode, v3Submitting: true };
+    loginState = { ...(loginState ?? {}), v3Mode: mode, v3Handle: handle, v3Submitting: true };
     uiError = null;
     render();
     try {
-      const integrityOpts = turnstileToken
-        ? { turnstileToken }
-        : { clientIntegrity: { platform: 'web_turnstile', token: 'web-direct' } };
+      if (!recaptchaToken && !integrityProvider) throw new Error('recaptcha_site_key_unconfigured');
+      await integrityProvider?.prepare?.();
+      // Generate the short-lived bot token after the system Passkey ceremony.
+      const integrityOpts = { getClientIntegrity: () => authIntegrity(mode, recaptchaToken) };
       if (mode === 'register') {
         await sessionLifecycle.registerV3WithPasskey({
           handle,
@@ -193,29 +198,31 @@ export function createForumUiApp({
   }
 
   async function submitV3WebAuth(form) {
+    if (loginState?.v3Submitting) return;
     const mode = form?.dataset?.v3AuthMode === 'login' ? 'login' : 'register';
     const handle = String(form?.querySelector?.('[name="handle"]')?.value ?? '').trim();
     const authSubject = String(form?.querySelector?.('[name="auth_subject"]')?.value ?? '').trim();
-    const turnstileToken = String(
-      form?.querySelector?.('[name="cf-turnstile-response"]')?.value ?? '',
+    const recaptchaToken = String(
+      form?.querySelector?.('[name="g-recaptcha-response"]')?.value ?? '',
     ).trim();
     if (!authSubject) return;
     loginState = { ...(loginState ?? {}), v3Mode: mode, v3Submitting: true };
     uiError = null;
     render();
     try {
+      const clientIntegrity = await authIntegrity(mode, recaptchaToken);
       if (mode === 'register') {
         await sessionLifecycle.registerV3Hosted({
           handle,
           authMethod: 'email',
           authSubject,
-          ...(turnstileToken ? { turnstileToken } : { clientIntegrity: { platform: 'web_turnstile', token: 'web-direct' } }),
+          clientIntegrity,
         });
       } else {
         await sessionLifecycle.loginV3Hosted({
           authMethod: 'email',
           authSubject,
-          ...(turnstileToken ? { turnstileToken } : { clientIntegrity: { platform: 'web_turnstile', token: 'web-direct' } }),
+          clientIntegrity,
         });
       }
       loginState = null;
@@ -1020,10 +1027,19 @@ export function createForumUiApp({
     if (!loginState) return null;
 
     return {
+      v3Mode: loginState.v3Mode,
+      v3Handle: loginState.v3Handle,
+      v3Submitting: loginState.v3Submitting,
       status: loginState.status === 'login_pending' ? 'pending' : loginState.status,
       challenge: loginState.viewModel?.challenge ?? loginState.challenge,
       requestedScopes: loginState.viewModel?.scopes ?? [],
     };
+  }
+
+  async function authIntegrity(mode, token) {
+    if (token) return buildRecaptchaProof(token);
+    if (!integrityProvider) throw new Error('recaptcha_site_key_unconfigured');
+    return integrityProvider.execute(mode === 'register' ? 'auth_register' : 'auth_login');
   }
 
   function renderUiError(error) {

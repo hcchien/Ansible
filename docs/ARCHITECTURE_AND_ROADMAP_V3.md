@@ -14,7 +14,7 @@
 2. **離機資料與私密內容邊界（Base Rule 2）**：Thin Client 僅適用於公開討論區；既有私密筆記、私密看板與 1:1 加密聊天室維持凍結／fail-closed，不得將既有本地私密資料未加密遷移至伺服器；跨裝置「草稿暫存 → 手機掃碼驗證補發」須明確告知使用者並採短時效 TTL 自動銷毀。
 3. **最小揭露需求（Base Rule 3）**：前端與看板僅取得最小決策依據（`trust_tier` `0`/`1`/`2` 與 `custody_class`），不暴露任何真實身分、門號或證件資訊。
 4. **原始個資隔離（Base Rule 3）**：原始手機門號、護照號碼、身分證字號、MRZ、晶片資料、生物特徵與私鑰絕不進入持久化資料庫、Relay Op、AppView 讀取模型、Log 或聯邦負載；所有驗證僅限於獨立 Verification / Issuer 服務邊界內執行（護照 NFC 優先沿用本地 ZKPassport 證明，後端核驗路徑嚴守記憶體即焚）。
-5. **可解釋防刷與治理（Base Rules 4, 6, 7）**：`ClientIntegrityVerifier`（App Attest / Play Integrity / Turnstile）攔截、限流與版主處置皆具備明確 `reason_code`；非硬體驗證環境（如 Web）降級至明確標示的低信任路徑而非靜默封鎖；看板提供透明排序切換與公開版主操作日誌（Audit Log）。
+5. **可解釋防刷與治理（Base Rules 4, 6, 7）**：`ClientIntegrityVerifier`（App Attest / Play Integrity / reCAPTCHA Enterprise）攔截、限流與版主處置皆具備明確 `reason_code`；非硬體驗證環境（如 Web）降級至明確標示的低信任路徑而非靜默封鎖；看板提供透明排序切換與公開版主操作日誌（Audit Log）。
 6. **去重 Nullifier 衛生（Base Rules 3, 5）**：`verified_nullifiers` 僅存於獨立 Verification / Issuer 邊界，採用帶域分離前綴之金鑰雜湊 `HMAC-SHA256(Server_Pepper, "elix:nullifier:v1:<source>:" || Normalized_Unique_ID)`，且明確區分 `Lv.1`（帳號／門號去重）與 `Lv.2`（證件唯一真人，含 90 天轉移冷卻期；轉移時撤銷舊帳號該來源資格，其他有效資格保留）。
 7. **低門檻閱讀與可退出性（Base Rules 1, 5, 6）**：公開內容零登入即可閱讀（Web First SSR）；保留 `Lv.0` 低門檻互動路徑、文章與資料匯出，以及 PMF 後解鎖 `did:elix` 自管金鑰與節點遷移的 Credible Exit。
 8. **外部節點合規標示（Scope & Compliance）**：冷啟動期採單一官方廣場模式隱藏多節點與聯邦入口；未來於 Later 階段重啟外部節點或聯邦時，須恢復顯示外部節點之 `constitution_compliance` 等級。
@@ -32,7 +32,7 @@
 | **客戶端狀態** | Local-first 重度端側資料庫（Drift/SQLite）+ Delta Sync | **Thin Client**（無業務資料 Local Storage），全面直連 AppView API | 消除同步衝突、初次載入慢、跨裝置狀態分裂與端側簽章報錯。 |
 | **入口與載體** | App 為主，強制建立錢包與金鑰保管 | **Web First（SSR 秒開可讀）** + 輕量原生 App，10 秒 Passkey / 社群登入 | 外部連結點開即看，零下載門檻，大幅提升分享轉換率。 |
 | **身分與簽章** | 端側私鑰即時簽署每筆 Op，預設自管金鑰 | **`hosted_custody`（後端代簽）+ Session Cookie**，`did:elix` 退居底層 | 換機或跨 Web/App 登入狀態無縫同步；保留未來「匯出金鑰」的逃生艙。 |
-| **反自動化機制** | 依賴重型硬體金鑰託管或軟體裝置指紋 | **App Attest (iOS) / Play Integrity (Android) / Turnstile (Web)** | 0 秒使用者摩擦，從作業系統硬體層直接封殺模擬器與腳本農場。 |
+| **反自動化機制** | 依賴重型硬體金鑰託管或軟體裝置指紋 | **App Attest (iOS) / Play Integrity (Android) / reCAPTCHA Enterprise (Web)** | 0 秒使用者摩擦，從作業系統硬體層直接封殺模擬器與腳本農場。 |
 | **真人驗證 (Sybil Resistance)** | 自建數位皮夾（VC Wallet），註冊即面臨高門檻 | **漸進式信任階梯 + 獨立驗證服務單向 Nullifier 去重**（不存個資、無皮夾心智） | 隨手收簡訊即可參與多數討論；高敏感看板按需觸發護照 NFC / TW FidO。 |
 
 ### 2. 系統拓撲與資料流（System Topology — Modular Monolith）
@@ -61,7 +61,7 @@
 * **機制**：抽象化為統一的 `ClientIntegrityVerifier` 介面：
   * **iOS App**：Apple App Attest（驗證正版 App 與未越獄實體硬體）。
   * **Android App**：Google Play Integrity API（門檻設為 `MEETS_DEVICE_INTEGRITY` 兼顧相容性）。
-  * **Web 端**：Cloudflare Turnstile（無感人機驗證）。
+  * **Web 端**：Google Cloud reCAPTCHA Enterprise（無感人機驗證）。
 * **觸發時機**：僅在「註冊 / 登入換取 Session」及「敏感操作（綁定門號、證件驗證、開立看板）」時執行，日常發文與互動憑已驗證的 Session 放行，確保零延遲。
 * **合規要求**：所有拒絕或降級皆附明確 `reason_code`；非硬體驗證環境（如 Web 或未內建 Play Services 的裝置）提供可預期且明確標示的低信任路徑，不靜默封鎖。
 
@@ -124,7 +124,7 @@ $$\text{Nullifier} = \text{HMAC-SHA256}(\text{Server\_Pepper},\; \text{"elix:nul
 * [x] **建置 P0 無感硬體驗證閘門（`ClientIntegrityVerifier`）**
   * **iOS**：整合 Apple App Attest（Key generation + Attestation 驗證），綁定至登入/註冊 Session 簽發與敏感操作流程。
   * **Android**：整合 Google Play Integrity API（驗證 `MEETS_DEVICE_INTEGRITY` 與 App 簽章雜湊）。
-  * **Web**：在註冊與登入表單接入 Cloudflare Turnstile。
+  * **Web**：在註冊與登入表單接入 Google Cloud reCAPTCHA Enterprise。
   * 統一回傳可觀測之 `reason_code` 並保留 Web / 低信任降級路徑。
 * [x] **清理舊版 UI 複雜度**
   * 隱藏多 Relay / Host 選擇器、1:1 加密聊天室（Messenger）、ActivityPub / Nostr 聯邦設定與本機復原／皮夾欄位，集中所有早期流量於單一官方廣場（預設啟用 `ANSIBLE_V3_THIN_CLIENT=true`）。

@@ -1,58 +1,85 @@
-/**
- * Web P0 Client Integrity Gate helper (Cloudflare Turnstile).
- *
- * Collects a single-use Turnstile token for gated operations (`auth_register`,
- * `auth_login`, `bind_phone`, `verify_document`, `create_board`) without
- * storing any device fingerprint or PII in browser storage.
- */
+/** Google Cloud reCAPTCHA Enterprise, scoped to protected user actions. */
+export const WEB_RECAPTCHA_PLATFORM = 'web_recaptcha';
 
-export const WEB_TURNSTILE_PLATFORM = 'web_turnstile';
-
-export function buildTurnstileProof(token) {
+export function buildRecaptchaProof(token) {
   const trimmed = typeof token === 'string' ? token.trim() : '';
-  if (!trimmed) {
-    throw new Error('turnstile_missing_token');
-  }
-  return {
-    platform: WEB_TURNSTILE_PLATFORM,
-    token: trimmed,
-  };
+  if (!trimmed) throw new Error('recaptcha_missing_token');
+  return { platform: WEB_RECAPTCHA_PLATFORM, token: trimmed };
 }
 
-export function createTurnstileIntegrityProvider({
+export function createRecaptchaIntegrityProvider({
   siteKey,
-  turnstileApi = globalThis.turnstile,
-  container = null,
+  recaptchaApi,
+  documentLike = globalThis.document,
+  windowLike = globalThis,
+  timeoutMs = 15_000,
 } = {}) {
-  return {
-    platform: WEB_TURNSTILE_PLATFORM,
-    isAvailable() {
-      return Boolean(siteKey && turnstileApi && typeof turnstileApi.render === 'function');
-    },
-    async execute(action) {
-      if (!siteKey) {
-        throw new Error('turnstile_site_key_unconfigured');
-      }
-      if (!turnstileApi || typeof turnstileApi.render !== 'function') {
-        throw new Error('turnstile_widget_unavailable');
-      }
-      const target = container ?? globalThis.document?.body;
-      if (!target) {
-        throw new Error('turnstile_container_unavailable');
-      }
+  let loading;
+  const getApi = () => recaptchaApi ?? windowLike.grecaptcha?.enterprise;
 
-      const token = await new Promise((resolve, reject) => {
-        turnstileApi.render(target, {
-          sitekey: siteKey,
-          action,
-          execution: 'execute',
-          callback: (value) => resolve(value),
-          'error-callback': (code) => reject(new Error(`turnstile_error:${code ?? 'unknown'}`)),
-          'expired-callback': () => reject(new Error('turnstile_token_expired')),
-        });
+  function withTimeout(work) {
+    let timer;
+    return Promise.race([
+      work,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('recaptcha_timeout')), timeoutMs);
+      }),
+    ]).finally(() => clearTimeout(timer));
+  }
+
+  async function loadApi() {
+    if (!siteKey) throw new Error('recaptcha_site_key_unconfigured');
+    if (getApi()?.ready && getApi()?.execute) return getApi();
+    if (!documentLike?.head) throw new Error('recaptcha_sdk_unavailable');
+    if (!loading) {
+      let script;
+      loading = withTimeout(new Promise((resolve, reject) => {
+        script = documentLike.createElement('script');
+        script.src = `https://www.google.com/recaptcha/enterprise.js?render=${encodeURIComponent(siteKey)}`;
+        script.async = true;
+        script.onerror = () => reject(new Error('recaptcha_script_unavailable'));
+        script.onload = () => {
+          const api = getApi();
+          // enterprise.js first installs a ready queue, then asynchronously
+          // loads the SDK from gstatic. Script load is not SDK readiness.
+          if (!api?.ready) return reject(new Error('recaptcha_sdk_unavailable'));
+          api.ready(() => {
+            const readyApi = getApi();
+            if (readyApi?.execute) resolve(readyApi);
+            else reject(new Error('recaptcha_sdk_unavailable'));
+          });
+        };
+        documentLike.head.appendChild(script);
+      })).catch((error) => {
+        script?.remove();
+        loading = null;
+        throw error;
       });
+    }
+    return loading;
+  }
 
-      return buildTurnstileProof(token);
+  async function prepare() {
+    const api = await loadApi();
+    await withTimeout(new Promise((resolve) => api.ready(resolve)));
+    return api;
+  }
+
+  return {
+    platform: WEB_RECAPTCHA_PLATFORM,
+    isAvailable() {
+      return Boolean(siteKey && (getApi()?.execute || documentLike?.head));
+    },
+    prepare,
+    async execute(action) {
+      const api = await prepare();
+      try {
+        const token = await withTimeout(Promise.resolve().then(() => api.execute(siteKey, { action })));
+        return buildRecaptchaProof(token);
+      } catch (error) {
+        if (String(error?.message).startsWith('recaptcha_')) throw error;
+        throw new Error('recaptcha_execution_failed');
+      }
     },
   };
 }

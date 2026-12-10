@@ -21,15 +21,7 @@ defmodule AnsibleRelay.Web.V3ReadPlaneTest do
 
     Application.put_env(:ansible_relay, :client_integrity,
       enabled: true,
-      web_turnstile: [
-        secret_key: "test-turnstile-secret",
-        allowed_hostnames: ["forum.elix.cool"],
-        http_client: fn _url, payload ->
-          if payload["response"] == "ok",
-            do: {:ok, %{"success" => true, "hostname" => "forum.elix.cool"}},
-            else: {:ok, %{"success" => false}}
-        end
-      ]
+      web_recaptcha: AnsibleRelay.RecaptchaFixture.config("ok")
     )
 
     on_exit(fn ->
@@ -62,7 +54,7 @@ defmodule AnsibleRelay.Web.V3ReadPlaneTest do
         "auth_method" => "passkey",
         "auth_subject" => subject,
         "client_type" => "ios",
-        "client_integrity" => %{"platform" => "web_turnstile", "token" => "ok"}
+        "client_integrity" => %{"platform" => "web_recaptcha", "token" => "ok"}
       })
 
     assert conn.status == 201
@@ -86,7 +78,7 @@ defmodule AnsibleRelay.Web.V3ReadPlaneTest do
           "title" => "開放廣場",
           "description" => "測試看板",
           "min_post_tier" => 0,
-          "client_integrity" => %{"platform" => "web_turnstile", "token" => "ok"}
+          "client_integrity" => %{"platform" => "web_recaptcha", "token" => "ok"}
         },
         human_auth
       )

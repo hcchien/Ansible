@@ -397,3 +397,26 @@ delivery can be exercised first with curated follower inbox rows.
 - [ ] Add rendered-content verification tools for raw Op comparison.
 - [ ] Define append-only hash chain and moderation/tombstone Ops.
 - [ ] Enforce double verification for Forum ingestion: valid signature and active DID anchor.
+
+## Web integrity: Google Cloud reCAPTCHA Enterprise
+
+Web Passkey verification requires a `web_recaptcha` token bound to
+`auth_register` or `auth_login`. Configure a production Web SCORE key for the
+frontend hostname, then set:
+
+- `RECAPTCHA_PROJECT_ID`: project containing the key.
+- `RECAPTCHA_SITE_KEY`: public key, also configured on the frontend.
+- `RECAPTCHA_ALLOWED_HOSTNAMES`: comma-separated exact frontend hostnames.
+- `RECAPTCHA_MIN_SCORE`: number greater than 0 and at most 1; default `0.5`.
+
+Enable `recaptchaenterprise.googleapis.com` and grant the attached Cloud Run
+service account `roles/recaptchaenterprise.agent`. Authentication uses the fixed
+Google metadata endpoint and reCAPTCHA API through dedicated HTTP/1 pools;
+TLS peer verification remains enabled, and APNs retains HTTP/2. No static Google credential or Cloudflare secret is used.
+
+The backend requires a valid, unused token with matching hostname/action,
+a creation age of at most 120 seconds and a passing risk score. Missing
+configuration and service errors fail closed with reason codes. Keep
+`CLIENT_INTEGRITY_ENABLED=true` in production. Never use test keys or dummy
+tokens for production authentication. Browser SDK execution happens after the
+user's Passkey ceremony so a slow ceremony does not consume token lifetime.

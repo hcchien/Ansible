@@ -1,7 +1,7 @@
 defmodule AnsibleRelay.ClientIntegrity.ChallengeStore do
   @moduledoc """
   Single-use, short-lived cryptographic challenge store for P0 client integrity
-  gates (`ios_app_attest`, `android_play_integrity`, `web_turnstile`).
+  gates (`ios_app_attest`, `android_play_integrity`, `web_recaptcha`).
 
   Each challenge is bound to a specific `(platform, action)` pair, expires after
   5 minutes by default, and is atomically consumed on first verification attempt
@@ -10,7 +10,7 @@ defmodule AnsibleRelay.ClientIntegrity.ChallengeStore do
 
   use GenServer
 
-  @valid_platforms ~w(ios_app_attest android_play_integrity web_turnstile)
+  @valid_platforms ~w(ios_app_attest android_play_integrity web_recaptcha)
   @valid_actions ~w(auth_register auth_login bind_phone verify_document create_board)
   @default_ttl_seconds 300
   @default_sweep_interval_ms 60_000
