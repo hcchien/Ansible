@@ -35,17 +35,22 @@ void main() {
     final dark = AnsibleDesign.darkTheme();
 
     expect(AnsibleDesign.paper, const Color(0xFFFFFFFF));
-    expect(AnsibleDesign.ink, const Color(0xFF222222));
-    expect(AnsibleDesign.accent, const Color(0xFF78900D));
+    expect(AnsibleDesign.ink, const Color(0xFF1D211C));
+    expect(AnsibleDesign.accent, const Color(0xFF526B16));
     expect(AnsibleDesign.moss, const Color(0xFF5D645E));
     expect(AnsibleDesign.highlight, const Color(0xFFD94EE8));
-    expect(AnsibleDesign.darkPaper, const Color(0xFF222222));
-    expect(AnsibleDesign.darkOchre, const Color(0xFF9AC02E));
+    expect(AnsibleDesign.darkPaper, const Color(0xFF1D211C));
+    expect(AnsibleDesign.darkOchre, const Color(0xFFB2D477));
     expect(light.scaffoldBackgroundColor, AnsibleDesign.paper);
     expect(dark.scaffoldBackgroundColor, AnsibleDesign.darkPaper);
     expect(light.colorScheme.secondary, AnsibleDesign.accent);
     expect(dark.colorScheme.secondary, AnsibleDesign.darkOchre);
-    expect(light.colorScheme.onSecondary, AnsibleDesign.ink);
+    expect(light.colorScheme.onSecondary, AnsibleDesign.paperWhite);
+    for (final theme in [light, dark]) {
+      final a = theme.colorScheme.secondary.computeLuminance() + 0.05;
+      final b = theme.colorScheme.onSecondary.computeLuminance() + 0.05;
+      expect(a > b ? a / b : b / a, greaterThanOrEqualTo(4.5));
+    }
     expect(dark.colorScheme.onSecondary, AnsibleDesign.darkPaper);
     expect(light.textTheme.bodyMedium?.fontFamily, AnsibleDesign.serif);
     expect(dark.textTheme.bodyMedium?.fontFamily, AnsibleDesign.serif);

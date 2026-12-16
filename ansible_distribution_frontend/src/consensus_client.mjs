@@ -1,0 +1,506 @@
+import { displayTime, esc, results, summary, base } from './consensus_view.mjs';
+import { keypair, seal, open } from './consensus_crypto.mjs';
+import { loginV3Passkey } from './v3_hosted_auth_client.mjs';
+import { createRecaptchaIntegrityProvider } from './v3_client_integrity.mjs';
+const $ = (s) => document.querySelector(s);
+const work = $('#work'),
+  reader = $('#reader'),
+  notice = $('#notice');
+const url = new URL(location.href),
+  parts = url.pathname.split('/');
+const path = '/api/v3' + url.pathname;
+const cohort =
+  url.searchParams.get('cohort') === 'all_accounts' ? 'all_accounts' : 'verified_human';
+const source = url.searchParams.get('source') || '';
+const uid = () => crypto.randomUUID();
+const options = ['同意', '不同意', '跳過'];
+const reasons = {
+  login_required: '請先登入',
+  reauth_required: '請重新驗證同一帳號',
+  board_restricted: '權限不足或已被禁言',
+  tier_required: '未達看板驗證門檻',
+  duplicate_statement: '已有相同觀點，請對原句表態',
+  stale_vote_intent: '其他裝置已更新，請重新載入我的回應',
+  stale_version: '議題已更新，請重新整理',
+  independent_review_required: '需由另一位板主複核',
+  deliberation_closed: '已停止收件',
+  pilot_paused: '試辦暫停此操作，仍可撤回',
+  rate_limited: '操作太頻繁',
+  analysis_key_unavailable: '加密服務暫不可用',
+  invalid_statement: '請檢查陳述、來源及期限',
+  not_settled: '等待統計完成',
+};
+let topic,
+  viewer,
+  mine = {},
+  busy = false,
+  draft,
+  queue = [],
+  accepted = false,
+  pending,
+  previous = 0;
+const msg = (s) => (notice.textContent = s);
+const btn = (act, title, id = '', style = 'light') =>
+  `<button type="button" class="${style}" data-act="${act}" data-id="${esc(id)}">${esc(title)}</button>`;
+async function api(suffix = '', body, method = body ? 'POST' : 'GET', endpoint = path) {
+  const response = await fetch(endpoint + suffix, {
+    method,
+    cache: 'no-store',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await response.json();
+  if (!response.ok) throw data;
+  return data;
+}
+function download(data) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(
+    new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
+  );
+  a.download = 'elix.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+async function login() {
+  const channel = new BroadcastChannel('elix-consensus-login');
+  const promise = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error()), 120000);
+    channel.onmessage = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+  });
+  window.open('/deliberations/login', '_blank', 'noopener,noreferrer');
+  msg('請在新視窗完成登入，完成後會回到此題。');
+  notice.insertAdjacentHTML(
+    'beforeend',
+    '<a href="/deliberations/login" target="_blank" rel="noopener noreferrer">開啟登入視窗</a>',
+  );
+  try {
+    await promise;
+    msg('');
+  } finally {
+    channel.close();
+  }
+}
+async function identity() {
+  try {
+    viewer = await api('/viewer', {});
+  } catch (e) {
+    if (e.code !== 'login_required') throw e;
+    await login();
+    viewer = await api('/viewer', {});
+  }
+}
+function paint() {
+  reader.innerHTML = summary(topic) + '<div id="results">' + results(topic, mine) + '</div>';
+}
+const date = displayTime;
+function discussion() {
+  const select = $('#sort')?.value || 'time';
+  const replies = topic.replies.filter((r) => select !== 'only' || r.verified);
+  if (select === 'first') replies.sort((a, b) => Number(b.verified) - Number(a.verified));
+  $('#comments').innerHTML =
+    replies
+      .map(
+        (r) =>
+          `<article>${esc(r.handle)} · ${date(r.created)} ${r.verified ? ' · Lv.2' : ''}<p>${esc(topic.statements.find((s) => s.id === r.statement_id)?.text)}</p>${esc(r.text)}</article>`,
+      )
+      .join('') || '目前沒有回覆';
+}
+function panel() {
+  reader.hidden = false;
+  const items = topic.statements;
+  const openTopic = topic.status === 'collecting';
+  const ids = items
+    .filter((s) => s.kind === 'ordinary')
+    .map((s) => `<option value="${esc(s.id)}">${esc(s.text)}</option>`)
+    .join('');
+  const actions = (s) => `<article id="manage-${s.id}"><strong>${esc(s.text)}</strong>
+ ${mine[s.id] != null ? ' · 我的回應 ' + options[mine[s.id]] : ''}
+ ${s.created > previous && previous ? ' · 新增' : ''} ${viewer?.answered.includes(s.id) ? ' · 已回答' : ''}
+ <div>${openTopic ? btn('answer', viewer?.reconfirm.includes(s.id) ? '重新確認' : viewer?.answered.includes(s.id) ? '改答' : '表態', s.id) : ''}
+ ${viewer?.answered.includes(s.id) ? btn('withdraw', '撤回回答', s.id) : ''}
+ ${viewer?.own.includes(s.id) ? btn('delete', '撤回陳述', s.id) : ''}
+ ${btn('report', '檢舉', s.id)}
+ ${viewer?.moderator ? ['remove', 'reject_duplicate', 'mute'].map((a, i) => btn(a, ['移除', '標記重複', '禁言'][i], s.id)).join('') : ''}</div></article>`;
+  work.innerHTML = `<h2>我的回應</h2>${btn('viewer', '重新載入我的進度')} ${btn('mine', '重新驗證並比較')} ${btn('download', '下載本人 JSON')}
+ ${topic.export_mode === 'aggregates_only' ? btn('export', '下載安全彙總') : ''}
+ <p>${viewer ? viewer.answered.length + ' 項已回答。' : ''}重新驗證會開啟 Passkey 登入視窗。</p>
+ ${viewer?.queue_unavailable ? '<p>加密服務暫不可用，仍可撤回。</p>' : ''}
+ ${(viewer?.answered || [])
+   .filter((id) => !items.some((s) => s.id === id))
+   .map((id) => btn('withdraw', '撤回已隱藏項目的回答 · ' + id, id))
+   .join('')}
+ ${(viewer?.hidden || []).map((s) => '<p>已隱藏 · ' + esc(s.text) + (viewer.own.includes(s.id) ? btn('delete', '撤回陳述', s.id) : '') + '</p>').join('')}
+ <h2>所有觀點</h2>${items.map(actions).join('')}
+ ${
+   openTopic
+     ? `<section><h3>補充觀點</h3>公開假名陳述，主機可辨識作者。<label>一句可獨立判斷的觀點<textarea maxlength="500" id="proposal"></textarea></label>
+ <div id="similar"></div><label>同板公開討論串 ID（選填）<input id="source" value="${esc(source)}"></label>${btn('propose', '公開陳述')}</section>`
+     : ''
+ }
+ <h2 id="discussion">討論</h2><label>閱讀順序<select id="sort"><option value="time">最新優先</option><option value="first">強驗證作者優先</option><option value="only">只看強驗證作者</option></select></label><div id="comments"></div>
+ ${topic.locked ? '討論已鎖定' : openTopic && ids ? `<label>回應哪一句<select id="target">${ids}</select></label><label>具名公開回覆<textarea id="reply" maxlength="2000"></textarea></label>${btn('reply', '送出回覆')}` : ''}
+ <h2>板務與公開紀錄</h2>
+ ${
+   viewer?.moderator
+     ? `<label>重複項指向<select id="original">${ids}</select></label>${[
+         [topic.locked ? 'unlock' : 'lock', topic.locked ? '解除鎖定' : '鎖定討論'],
+         ['freeze', '凍結'],
+         ['publish', '結案'],
+         ['archive', '歸檔'],
+         ['review_release', '解除複核'],
+       ]
+         .map(([a, n]) => btn(a, n, topic.id))
+         .join('')}`
+     : ''
+ }
+ ${(viewer?.cases || [])
+   .filter((x) => x.status === 'open')
+   .map(
+     (x) => `<p>${esc(x.action)} · ${esc(x.reason_code)} · ${esc(x.target_id)}
+ ${viewer.moderator ? ['dismiss', 'restore', 'remove', 'unmute', 'uphold'].map((a, i) => btn(a, ['駁回', '復原', '移除', '解除禁言', '維持'][i], x.target_id + ':' + x.id)).join('') : ''}</p>`,
+   )
+   .join('')}
+ ${
+   topic.audit
+     .map(
+       (
+         e,
+       ) => `<article>${date(e.at)} · ${esc(e.action)} · ${esc(e.rule)} · ${esc(e.reason_code)}<br>${esc(e.target_id)} ${esc(e.original_id)}
+ ${['remove', 'mute', 'reject_duplicate'].includes(e.action) ? btn('appeal', '申訴', e.target_id) + (viewer?.moderator ? btn(e.action === 'mute' ? 'unmute' : 'restore', '復原', e.target_id) : '') : ''}</article>`,
+     )
+     .join('') || '尚無公開處置'
+ }`;
+  discussion();
+  $('#sort').onchange = discussion;
+  if ($('#proposal'))
+    $('#proposal').oninput = (e) => {
+      const s = e.target.value.trim();
+      $('#similar').innerHTML = s.length
+        ? items
+            .filter(
+              (i) =>
+                i.text.includes(s) || s.includes(i.text) || s.slice(0, 5) === i.text.slice(0, 5),
+            )
+            .map((i) => btn('answer', '相似項 · ' + i.text, i.id))
+            .join('')
+        : '';
+    };
+}
+function stage() {
+  if (!queue.length) {
+    panel();
+    paint();
+    msg('本輪已完成。');
+    return;
+  }
+  const s = topic.statements.find((x) => x.id === queue[0]);
+  if (!s) {
+    queue = [];
+    panel();
+    msg('這句已撤回');
+    return;
+  }
+  reader.hidden = true;
+  work.innerHTML = `<section><small>${s.kind === 'anchor' ? '立場題，可略過' : '盲答 · 本輪剩 ' + queue.length + ' 題'}</small><h2>${esc(s.text)}</h2>
+ ${accepted ? options.map((x, i) => btn('vote', x, i, 'primary')).join('') + (s.kind === 'anchor' ? btn('skip', '略過立場題') : '') : `<p>主機知道參與帳號，選項在裝置加密，僅供統計服務彙總。小樣本仍有推論風險。可在截止後 90 天內撤回，期滿銷毀個別回應。</p>${btn('consent', '了解並同意，開始回答')}`} ${btn('leave', '稍後繼續')}</section>`;
+  const title = work.querySelector('h2');
+  title.id = 'blind-question';
+  const prompt = work.querySelector('p');
+  if (prompt) prompt.id = 'blind-purpose';
+  for (const button of work.querySelectorAll('button'))
+    button.setAttribute(
+      'aria-describedby',
+      prompt ? 'blind-question blind-purpose' : 'blind-question',
+    );
+  work.querySelector('button').focus();
+}
+async function readMine(save) {
+  await identity();
+  const kp = await keypair();
+  const { nonce } = await api('/reauth', { receiver: kp.publicKey });
+  await login();
+  const { responses } = await api('/responses/mine', {
+    nonce,
+    receiver: kp.publicKey,
+    reauth_proof: 'new_session',
+  });
+  const out = {};
+  for (const r of responses)
+    out[r.statement_id] = await open(
+      kp.privateKey,
+      ['mine', topic.id, r.statement_id, nonce, r.version].join('/'),
+      r.box,
+    );
+  mine = out;
+  paint();
+  panel();
+  if (save)
+    download({
+      topic: topic.id,
+      statements: topic.statements.filter((s) => viewer.own.includes(s.id)),
+      responses: responses.map(({ box, ...r }) => ({
+        ...r,
+        answer: options[mine[r.statement_id]],
+      })),
+    });
+  msg('已讀取本人回應。');
+}
+function create() {
+  reader.hidden = true;
+  work.innerHTML = `<h1>發起議題</h1><p>${esc($('.board-rules')?.textContent)}</p><form><p>公開假名陳述，主機可識別作者。立場題定義甲乙，兩方均達門檻才顯示共識。發布後不可改題。</p>
+ ${[
+   ['title', '標題', 160],
+   ['prompt', '問題', 2000],
+   ['context', '背景與正反理由', 8000],
+   ['anchor_text', '立場題', 500],
+   ['one', '種子陳述一', 500],
+   ['two', '種子陳述二', 500],
+   ['three', '種子陳述三', 500],
+ ]
+   .map(
+     ([id, name, n]) =>
+       `<label>${name}<textarea required name="${id}" maxlength="${n}"></textarea></label>`,
+   )
+   .join('')}
+ <label>公開 HTTPS 來源（選填）<input type="url" name="source"></label>
+ <label>截止時間（90 天內）<input required type="datetime-local" name="end"></label><label>匯出<select name="export_mode"><option value="aggregates_only">僅安全彙總</option><option value="no_external_analysis">禁止外部匯出</option></select></label><button>預覽</button></form><section id="preview" hidden></section>`;
+  const form = work.querySelector('form');
+  form.oninput = () => {
+    $('#preview').hidden = true;
+    draft = null;
+  };
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const { source, end, one, two, three, ...v } = Object.fromEntries(new FormData(form));
+    draft = {
+      ...v,
+      mode: 'consensus_v1',
+      intent_id: uid(),
+      seed_statements: [one, two, three],
+      closes_at: new Date(end).toISOString(),
+      source_urls: source ? [source] : [],
+    };
+    const preview = $('#preview');
+    const sections = [
+      ['問題', v.prompt],
+      ['背景與正反理由', v.context],
+      ['立場題', v.anchor_text],
+      ['種子陳述一', one],
+      ['種子陳述二', two],
+      ['種子陳述三', three],
+      ['來源', source],
+      ['截止時間', displayTime(draft.closes_at)],
+      ['匯出', v.export_mode === 'aggregates_only' ? '僅安全彙總' : '禁止外部匯出'],
+    ];
+    preview.innerHTML =
+      '<h2 tabindex="-1">公開預覽 · ' +
+      esc(v.title) +
+      '</h2>' +
+      sections
+        .filter(([, value]) => value)
+        .map(([label, value]) => '<p><b>' + label + '</b><br>' + esc(value) + '</p>')
+        .join('') +
+      btn('publish-topic', '確認公開', '', '');
+    preview.hidden = false;
+    preview.querySelector('h2').focus();
+  };
+}
+async function refresh() {
+  topic = await api('?cohort=' + cohort);
+  if (viewer) await identity();
+  paint();
+  panel();
+}
+async function action(act, id) {
+  if (act === 'login') {
+    const provider = createRecaptchaIntegrityProvider({
+      siteKey: globalThis.__ELIX_RUNTIME_CONFIG__.recaptchaSiteKey,
+    });
+    await loginV3Passkey({
+      relayBaseUrl: location.origin,
+      getClientIntegrity: () => provider.execute('auth_login'),
+    });
+    new BroadcastChannel('elix-consensus-login').postMessage('ok');
+    msg('已登入，可以回到原題。');
+    window.close();
+    return;
+  }
+  if (act === 'publish-topic') {
+    try {
+      const t = await api('', draft);
+      location.assign(base(t.board) + '/' + t.id);
+    } catch (e) {
+      if (e.code !== 'login_required') throw e;
+      await login();
+      const t = await api('', draft);
+      location.assign(base(t.board) + '/' + t.id);
+    }
+    return;
+  }
+  if (act === 'share') {
+    await navigator.clipboard.writeText(location.origin + url.pathname);
+    msg('已複製公開網址');
+    return;
+  }
+  if (act === 'export') {
+    download(await api('/exports', { kind: 'aggregates', cohort, intent_id: uid() }));
+    return;
+  }
+  if (act === 'mine' || act === 'download') return readMine(act === 'download');
+  if (act === 'start' || act === 'answer') {
+    await identity();
+    if (viewer.queue_unavailable) throw { code: 'analysis_key_unavailable' };
+    const anchor = topic.statements.find((i) => i.kind === 'anchor');
+    queue = id
+      ? [id]
+      : [...(anchor && !viewer.answered.includes(anchor.id) ? [anchor.id] : []), ...viewer.queue];
+    return stage();
+  }
+  if (act === 'leave') {
+    queue = [];
+    panel();
+    return;
+  }
+  if (act === 'consent') {
+    accepted = true;
+    return stage();
+  }
+  if (act === 'skip') {
+    queue.shift();
+    return stage();
+  }
+  if (act === 'vote') {
+    const sid = queue[0],
+      v = viewer.versions[sid] || 0;
+    if (!pending || pending.sid !== sid || pending.choice !== id || pending.v !== v) {
+      const k = await api('/response-key', {});
+      const box = await seal(
+        k.peer,
+        [topic.id, sid, k.participant_key, v + 1, k.key_id].join('/'),
+        Number(id),
+      );
+      pending = {
+        sid,
+        choice: id,
+        v,
+        body: {
+          box,
+          key_id: k.key_id,
+          mode: 'consensus_v1',
+          supersedes: v,
+          consent: true,
+          intent_id: uid(),
+        },
+      };
+    }
+    await api('/statements/' + sid + '/vote', pending.body, 'PUT');
+    pending = null;
+    delete mine[sid];
+    queue.shift();
+    viewer.versions[sid] = v + 1;
+    if (!viewer.answered.includes(sid)) viewer.answered.push(sid);
+    viewer.reconfirm = viewer.reconfirm.filter((x) => x !== sid);
+    return stage();
+  }
+  if (!viewer || act === 'viewer') await identity();
+  if (act === 'withdraw' || act === 'delete') {
+    if (!confirm(act === 'delete' ? '永久撤回這句陳述？' : '撤回這一題的回答？')) return;
+    await api(
+      '/statements/' + id + (act === 'withdraw' ? '/vote' : ''),
+      {
+        intent_id: uid(),
+        ...(act === 'withdraw'
+          ? { supersedes: viewer.versions[id] }
+          : { expected_version: topic.version }),
+      },
+      'DELETE',
+    );
+    delete mine[id];
+  } else if (act === 'propose')
+    await api('/statements', {
+      intent_id: uid(),
+      text: $('#proposal').value,
+      source_thread_id: $('#source').value || undefined,
+    });
+  else if (act === 'reply')
+    await api('/replies', {
+      intent_id: uid(),
+      text: $('#reply').value,
+      statement_id: $('#target').value,
+    });
+  else if (act !== 'viewer') {
+    const [target_id, case_id] = id.split(':');
+    const reason_code = prompt(
+      '依看板討論規則，填入理由碼：spam、duplicate、harassment、off_topic、appeal、review、mistake、completed 或 policy',
+      act === 'appeal' ? 'appeal' : 'policy',
+    );
+    if (!reason_code) return;
+    await api('/moderation', {
+      action: act,
+      target_id,
+      case_id,
+      original_id: $('#original')?.value,
+      reason_code,
+      expected_version: topic.version,
+      intent_id: uid(),
+    });
+  }
+  await refresh();
+  msg('已更新');
+}
+document.addEventListener('click', async (e) => {
+  const button = e.target.closest('[data-act]');
+  if (!button || busy) return;
+  busy = true;
+  button.disabled = true;
+  msg('');
+  try {
+    await action(button.dataset.act, button.dataset.id);
+  } catch (err) {
+    msg(
+      (reasons[err.code] || '操作未完成，請重試') +
+        (err.retry_after ? ' · ' + err.retry_after + ' 秒' : ''),
+    );
+    if (err.statement_id)
+      notice.insertAdjacentHTML('beforeend', btn('answer', '前往原句', err.statement_id));
+  } finally {
+    busy = false;
+    button.disabled = false;
+  }
+});
+if (parts[4] && parts[3] === 'deliberations') {
+  try {
+    topic = await api('?cohort=' + cohort);
+    const key = 'consensus_seen_' + topic.id;
+    try {
+      previous = Number(localStorage.getItem(key));
+      localStorage.setItem(key, String(Math.floor(Date.now() / 1000)));
+    } catch {}
+    try {
+      viewer = await api('/viewer', {});
+    } catch {}
+    paint();
+    panel();
+    setInterval(async () => {
+      if (reader.hidden || busy) return;
+      try {
+        topic = await api('?cohort=' + cohort);
+        paint();
+      } catch {
+        reader.textContent = '暫時無法取得安全結果。';
+      }
+    }, 60000);
+  } catch {
+    msg('暫時無法載入議題。');
+  }
+} else if (parts[3] === 'deliberations' && url.searchParams.has('create') && $('.board-rules'))
+  create();
+else if (source)
+  document
+    .querySelectorAll('article a')
+    .forEach((a) => (a.href += '?source=' + encodeURIComponent(source)));

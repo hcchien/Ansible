@@ -1,0 +1,14 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --build-arg
+      - BASE_IMAGE=${_BASE_IMAGE}
+      - -t
+      - asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/ansible-relay:account-data-$BUILD_ID
+      - .
+images:
+  - asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/ansible-relay:account-data-$BUILD_ID
+timeout: 1200s
+options:
+  logging: CLOUD_LOGGING_ONLY

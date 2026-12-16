@@ -1,0 +1,126 @@
+{
+  "candidate_api_checks": [
+    {
+      "result": "passed",
+      "base": "https://progressive-preview---ansible-relay-prod-un73ay33jq-de.a.run.app",
+      "compared_targets": 10,
+      "home_items": 3,
+      "checks": [
+        {
+          "path": "/api/v1/explore",
+          "status": 200,
+          "server_timing": "read;dur=383.68",
+          "elapsed_ms": 6649
+        },
+        {
+          "path": "/api/v1/explore",
+          "status": 200,
+          "server_timing": "read;dur=820.47",
+          "elapsed_ms": 6625
+        },
+        {
+          "path": "/api/v1/engagement",
+          "status": 200,
+          "server_timing": "read;dur=705.4",
+          "elapsed_ms": 5640
+        },
+        {
+          "path": "/api/v1/engagement",
+          "status": 422,
+          "server_timing": null,
+          "elapsed_ms": 4842
+        },
+        {
+          "path": "/api/v1/engagement",
+          "status": 200,
+          "server_timing": "read;dur=4.81",
+          "elapsed_ms": 5964
+        },
+        {
+          "path": "/api/v1/home",
+          "status": 200,
+          "server_timing": "read;dur=245.27",
+          "elapsed_ms": 5544
+        }
+      ]
+    },
+    {
+      "result": "passed",
+      "base": "https://progressive-preview---ansible-web-prod-un73ay33jq-de.a.run.app",
+      "compared_targets": 10,
+      "home_items": 3,
+      "checks": [
+        {
+          "path": "/api/v1/explore",
+          "status": 200,
+          "server_timing": "read;dur=264.99",
+          "elapsed_ms": 5842
+        },
+        {
+          "path": "/api/v1/explore",
+          "status": 200,
+          "server_timing": "read;dur=642.67",
+          "elapsed_ms": 7762
+        },
+        {
+          "path": "/api/v1/engagement",
+          "status": 200,
+          "server_timing": "read;dur=708.42",
+          "elapsed_ms": 6334
+        },
+        {
+          "path": "/api/v1/engagement",
+          "status": 422,
+          "server_timing": null,
+          "elapsed_ms": 5283
+        },
+        {
+          "path": "/api/v1/engagement",
+          "status": 200,
+          "server_timing": "read;dur=4.16",
+          "elapsed_ms": 5375
+        },
+        {
+          "path": "/api/v1/home",
+          "status": 200,
+          "server_timing": "read;dur=230.79",
+          "elapsed_ms": 5439
+        }
+      ]
+    }
+  ],
+  "board_check": {
+    "board": "2026",
+    "root_count": 3,
+    "v3_root": 200,
+    "reply_page_size": 2,
+    "next_page_disjoint": true
+  },
+  "web_asset_sha256_verified": 7,
+  "production_public_checks": [
+    {
+      "url": "https://elix.cool/",
+      "status": 200,
+      "cache_control": "no-store",
+      "server_timing": null
+    },
+    {
+      "url": "https://elix.cool/src/page_routes.mjs",
+      "status": 200,
+      "cache_control": "no-store",
+      "server_timing": null
+    },
+    {
+      "url": "https://relay.elix.cool/readyz",
+      "status": 200,
+      "cache_control": "max-age=0, private, must-revalidate",
+      "server_timing": null
+    },
+    {
+      "url": "https://elix.cool/api/v1/explore?limit=3&include_engagement=false",
+      "status": 200,
+      "cache_control": "max-age=0, private, must-revalidate",
+      "server_timing": "read;dur=137.62"
+    }
+  ]
+}

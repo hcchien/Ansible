@@ -208,3 +208,52 @@ Apple sources:
 - https://www.apple.com/certificateauthority/private/
 - https://www.apple.com/certificateauthority/Apple_App_Attestation_Root_CA.pem
 - https://developer.apple.com/documentation/devicecheck/validating-apps-that-connect-to-your-server
+
+## Follow-up: Arc reported an expired session during Passkey sign-in
+
+Arc's console showed HTTP 401 from `/api/v3/auth/passkey/login/verify`, before
+session creation. Production Core request logs show two such failures at
+18:07:44 and 18:07:59 Asia/Taipei on `ansible-relay-prod-00077-foj`.
+The old response body was unavailable because DevTools was opened afterward;
+the exact Arc rejection reason is not yet established. It must not be assumed
+to be the same `unknown_credential` previously reported by the iPhone.
+
+The frontend classified every 401 except `session_expired` as unauthenticated,
+then displayed expired-session copy. Passkey lookup/signature failures and
+invalid, expired or consumed challenges now receive distinct semantic types
+and localized instructions. Actual session failures retain session-expiry copy.
+No credential is deleted, rebound, automatically registered or accepted by this
+change. A failed registration leaving an orphaned local Passkey is described as
+a possibility, not a confirmed diagnosis.
+
+Constitution Review: this is reason-coded error presentation for the existing
+hosted authentication path. It preserves all Passkey and integrity checks and
+does not change custody, account binding or trust tiers. The current compliance
+review's broader known gaps remain applicable.
+
+Validation: an end-to-end client error regression exercises actual HTTP response
+decoding, normalization and Chinese/English presentation for seven server
+rejection codes. It checks that no automatic registration or retry occurs.
+That test and the existing taxonomy, UI text, i18n and hosted auth client tests
+passed locally. Full local tests cannot bind loopback in the sandbox, so the
+complete suite runs during Cloud Build against the current production image.
+
+The production baseline is frontend `ansible-web-prod-00061-naj`, image
+`sha256:6924ab4cc9c13280f9d066f440be56f51070a880637e64ac81d6c892d6407c96`,
+from source `b5c80c8d525690c7d8fa38b6bf63e0a17bbc934f`. Before changes, all
+three modified modules matched the public production bytes by SHA-256.
+Build `f49b5e54-b3cc-49a5-ba99-acd89a97bc09` layers only these modules onto
+that immutable image and runs all frontend tests in a separate validation
+stage, preserving the newer production account/settings changes.
+
+Build succeeded with all frontend test files passing. Candidate revision
+`ansible-web-prod-00064-qun` served the expected three modules and HTTP 200;
+its container settings, environment and service identity matched the baseline
+apart from the image. A desktop/Cloud Shell disconnection interrupted the first
+traffic-switch attempt, leaving revision 00061 at 100%. After reconnecting,
+confirmed that state before completing the switch. Revision 00064 now receives
+100%, its three public `elix.cool` modules exactly match the tested bytes, and
+the temporary candidate tag has been removed. Final image:
+`sha256:62fa9b901fc223fa92a96e68e5bc29d2624a54d43468ccc1b5b48d50d307336b`.
+Arc was hard-reloaded and returned to sign-in mode. Actual Passkey sign-in and
+the precise rejection reason still require the user's system authentication.

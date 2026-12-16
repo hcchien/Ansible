@@ -224,3 +224,24 @@ const faqState = await faqController.loadCurrentRoute();
 assert.equal(faqState.route.pageId, PAGE_IDS.faq);
 assert.equal(faqState.viewModel.page.title, '認識 Elix');
 console.log('ok - loads FAQ without forum data');
+
+for (const loadNotifications of [
+  async () => { throw new Error('notification API failed'); },
+  () => new Promise(() => {}),
+]) {
+  const resilient = createPageController({
+    notificationTimeoutMs: 5,
+    sessionLifecycle: { restore: async () => ({ viewModel: authenticatedSession }) },
+    forumDataAdapter: {
+      loadForumHome: async () => ({ boards: [], publicFeed: { threads: [{id: 'retained'}] } }),
+      loadNotifications,
+    },
+  });
+  const settled = new Promise(resolve => resilient.subscribe(resolve));
+  const result = await resilient.loadRoute({pageId: PAGE_IDS.home, params: {}});
+  assert.equal(result.viewModel.publicFeed.threads[0].id, 'retained');
+  await resilient.refreshNotifications();
+  assert.equal((await settled).viewModel.notifications.unavailable, true);
+  assert.equal(result.session.authenticated, true);
+}
+console.log('ok - failed or stalled notifications do not block page content');

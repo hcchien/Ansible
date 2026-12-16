@@ -48,6 +48,9 @@ defmodule AnsibleRelay.Metrics do
   # even before the first event — making the metric discoverable and the later
   # phases' exit criteria queryable from day one.
   @metric_defs %{
+    "elix_consensus_read_seconds" => {:histogram, "Public snapshot read duration."},
+    "elix_consensus_snapshot_seconds" => {:gauge, "Latest successful recomputation duration."},
+    "elix_consensus_failures_total" => {:counter, "Failed scheduled consensus runs."},
     "elix_hosted_content_writes_total" =>
       {:counter, "Accepted direct V3 content writes by entity and action."},
     "relay_op_ingest_total" => {:counter, "Accepted op ingests by entity and op type."},

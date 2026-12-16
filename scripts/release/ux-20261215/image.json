@@ -1,0 +1,16 @@
+{
+  "results": {
+    "images": [
+      {
+        "artifactRegistryPackage": "projects/elix-498805/locations/asia-east1/repositories/ansible/packages/ansible-web/versions/sha256:618f269e7ad8c371d7efd8d22e5341e0620497da0781fad46009f6a964ca658a",
+        "digest": "sha256:618f269e7ad8c371d7efd8d22e5341e0620497da0781fad46009f6a964ca658a",
+        "name": "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web:ux-dec15-4730b4b0-855b-44c0-aebf-8cf8c01de071",
+        "pushTiming": {
+          "endTime": "2026-12-15T12:47:54.888838170Z",
+          "startTime": "2026-12-15T12:47:44.950653368Z"
+        }
+      }
+    ]
+  },
+  "status": "SUCCESS"
+}

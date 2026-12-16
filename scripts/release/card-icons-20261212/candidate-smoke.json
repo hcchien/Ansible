@@ -1,0 +1,18 @@
+[
+  {
+    "path": "/src/forum_page_renderers.mjs",
+    "status": 200,
+    "cache_control": "no-store",
+    "sha256": "0278fa9e9534a8e2fe522d8d9f4d2c1b27b6f85739f57e6697e0b2c511b7aeb1"
+  },
+  {
+    "path": "/src/styles.css",
+    "status": 200,
+    "cache_control": "no-store",
+    "sha256": "525afd2d1f7512009865bb7d3ba73d99aa2607a91cf7456c3c3e8ecbbffd221e"
+  },
+  {
+    "path": "/",
+    "status": 200
+  }
+]

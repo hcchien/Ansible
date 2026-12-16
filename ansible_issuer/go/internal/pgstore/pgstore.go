@@ -254,6 +254,12 @@ func EnsureSchema(ctx context.Context, pool *pgxpool.Pool) error {
 		// V3 Phase 2 — Isolated Nullifier Deduplication Engine (Constitution V2.0
 		// Base Rules 3 & 5). Stores ONLY domain-separated keyed HMAC hashes;
 		// zero raw phone numbers, passport numbers, or legal identity fields.
+		`CREATE TABLE IF NOT EXISTS oauth_verification_states (
+            state_hash text PRIMARY KEY, provider text NOT NULL,
+            account_id text NOT NULL, redirect_uri text NOT NULL,
+            code_verifier text NOT NULL, expires_at timestamptz NOT NULL
+        )`,
+		`CREATE INDEX IF NOT EXISTS oauth_verification_states_expiry ON oauth_verification_states (expires_at)`,
 		`CREATE TABLE IF NOT EXISTS verified_nullifiers (
 			nullifier_hash      text PRIMARY KEY,
 			source              text NOT NULL,

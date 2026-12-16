@@ -53,6 +53,21 @@ try {
   );
   assert.match(index.headers['content-type'], /text\/html/);
 
+  const callback = await request(`${baseUrl}/oauth/callback?code=ephemeral-code&state=test-state`);
+  assert.equal(callback.status, 200);
+  assert.equal(callback.headers['referrer-policy'], 'no-referrer');
+  assert.equal(callback.headers['cache-control'], 'no-store');
+  assert.match(callback.body, /<base href="\/"/);
+  assert.doesNotMatch(callback.body, /ephemeral-code|test-state|fonts.googleapis|recaptcha/);
+  assert.match(callback.body, /oauth_handoff_bootstrap.mjs/);
+  const nativeLaunch = await request(`${baseUrl}/oauth/native`);
+  assert.equal(nativeLaunch.status, 200);
+  assert.equal(nativeLaunch.headers['referrer-policy'], 'no-referrer');
+  assert.equal(nativeLaunch.headers['cache-control'], 'no-store');
+  for (const asset of ['/runtime-config.js', '/src/main.mjs', '/src/v3_oauth_verification_flow.mjs']) {
+    assert.equal((await request(`${baseUrl}${asset}`)).status, 200);
+  }
+
   for (const path of ['/', '/index.html', '/boards/general']) {
     const chinese = await request(`${baseUrl}${path}`, { headers: { 'accept-language': 'zh-TW,zh;q=0.9,en;q=0.7' } });
     assert.match(chinese.body, /<html lang="zh-Hant">/);

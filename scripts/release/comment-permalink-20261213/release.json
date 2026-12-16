@@ -1,0 +1,20 @@
+{
+  "status": "production",
+  "date": "2026-12-13",
+  "web": {
+    "revision": "ansible-web-prod-00114-sir",
+    "previous_revision": "ansible-web-prod-00112-ros",
+    "traffic_percent": 100,
+    "cloud_build": "18a730b1-3ad2-4925-8298-12303a538cd4",
+    "image": "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web@sha256:b6b9d98300c1dd12b7bdeb3f98e0fdf04e50fc05b80803a15ec8a30da718483b",
+    "production_checks": 5,
+    "candidate_checks": 5,
+    "observed_http_5xx": 0
+  },
+  "validation": {
+    "web_suite": "passed",
+    "exact_comment_api": "200",
+    "route_and_content_controller_regression": "passed"
+  },
+  "scope": "One-file Web route parser correction; no App/backend/migration changes."
+}

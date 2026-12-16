@@ -307,7 +307,7 @@ func (h *Handler) writeError(w http.ResponseWriter, err error) {
 
 	switch {
 	case errors.Is(err, ErrInvalidInput), errors.Is(err, ErrInvalidPhoneNumber),
-		errors.Is(err, ErrUnsupportedOAuthProvider):
+		errors.Is(err, ErrUnsupportedOAuthProvider), errors.Is(err, ErrOAuthTransferUnsupported):
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": err.Error()})
 	case errors.Is(err, ErrVoIPCarrierBlocked), errors.Is(err, ErrBindingSuspended),
 		errors.Is(err, ErrOAuthEmailNotVerified), errors.Is(err, ErrOAuthAccountTooNew):

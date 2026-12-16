@@ -1,0 +1,42 @@
+{
+  "steps": [
+    {
+      "id": "relay",
+      "name": "gcr.io/cloud-builders/docker",
+      "waitFor": [
+        "-"
+      ],
+      "args": [
+        "build",
+        "--build-arg",
+        "BASE_IMAGE=asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-relay@sha256:86ac483eb14bfa80c546e4808907660bc0ee248ca994b390451bcd99a348eda5",
+        "-t",
+        "asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/ansible-relay:api-latency-$BUILD_ID",
+        "relay"
+      ]
+    },
+    {
+      "id": "web",
+      "name": "gcr.io/cloud-builders/docker",
+      "waitFor": [
+        "-"
+      ],
+      "args": [
+        "build",
+        "--build-arg",
+        "BASE_IMAGE=asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web@sha256:24449a9bae33271308d7820262541a1b90d760a5e46eb7821b6dda70442e8ef0",
+        "-t",
+        "asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/ansible-web:api-latency-$BUILD_ID",
+        "web"
+      ]
+    }
+  ],
+  "images": [
+    "asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/ansible-relay:api-latency-$BUILD_ID",
+    "asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/ansible-web:api-latency-$BUILD_ID"
+  ],
+  "options": {
+    "logging": "CLOUD_LOGGING_ONLY"
+  },
+  "timeout": "1200s"
+}

@@ -1,0 +1,29 @@
+{
+  "displayName": "Elix user reports and blocks",
+  "combiner": "OR",
+  "enabled": true,
+  "conditions": [
+    {
+      "displayName": "New durable safety intake event",
+      "conditionMatchedLog": {
+        "filter": "resource.type=\"cloud_run_revision\" resource.labels.service_name=\"ansible-relay-prod\" textPayload:\"ELIX_SAFETY_REPORT_RECEIVED\"",
+        "labelExtractors": {
+          "event_id": "REGEXP_EXTRACT(textPayload, \"event_id=([0-9]+)\")"
+        }
+      }
+    }
+  ],
+  "notificationChannels": [
+    "projects/elix-498805/notificationChannels/15323359275553875187"
+  ],
+  "alertStrategy": {
+    "notificationRateLimit": {
+      "period": "300s"
+    },
+    "autoClose": "1800s"
+  },
+  "documentation": {
+    "mimeType": "text/markdown",
+    "content": "A user reported content or blocked an author in Elix. Intake event: ${log.extracted_label.event_id}.\n\nReview all open rows in the production safety_events queue, not only this event: alerts may be grouped/rate-limited by Cloud Monitoring. Resolve according to the Community Safety Rules. Record the reason and any host-scoped action. Do not change an account's verification level based on a report.\n\nPrivate notes and user identifiers are intentionally excluded from this notification. Use an authorized database/operator session to inspect the intake and referenced current content.\n\nRunbook: docs/deployment/ugc_safety_20261212.md. A notification test uses event_id=0 and creates no safety record."
+  }
+}

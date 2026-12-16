@@ -163,7 +163,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clear => 'Clear';
 
   @override
-  String get searchHint => 'Search murmurs, notes, discussions';
+  String get searchHint => 'Search ideas, notes, discussions';
 
   @override
   String get searchScopeAll => 'All';
@@ -192,7 +192,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String murmursSectionCount(int count) {
-    return 'Murmurs · $count';
+    return 'Ideas · $count';
   }
 
   @override
@@ -207,10 +207,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noMatchingNotes => 'No matching notes';
 
   @override
-  String get noMurmursYet => 'No murmurs yet';
+  String get noMurmursYet => 'No ideas yet';
 
   @override
-  String get noMatchingMurmurs => 'No matching murmurs';
+  String get noMatchingMurmurs => 'No matching ideas';
 
   @override
   String get noThreadsYet => 'No threads yet';
@@ -219,7 +219,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noMatchingThreads => 'No matching threads';
 
   @override
-  String get murmurTitle => 'MURMUR';
+  String get murmurTitle => 'IDEA';
 
   @override
   String get local => 'Local';
@@ -254,13 +254,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get looseMurmurs => 'Loose';
 
   @override
-  String get looseMurmursEmpty => 'Sent murmurs stay here first.';
+  String get looseMurmursEmpty => 'Sent ideas stay here first.';
 
   @override
   String get sent => 'Sent';
 
   @override
-  String get deletedMurmur => 'Murmur deleted';
+  String get deletedMurmur => 'Idea deleted';
 
   @override
   String get unused => 'Unused';
@@ -280,7 +280,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get publicIdentity => 'Public identity';
 
   @override
-  String get murmurTab => 'Murmur';
+  String get murmurTab => 'Idea';
 
   @override
   String get notesTab => 'Notes';
@@ -316,7 +316,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get drawInAction => '↗ Draw in';
 
   @override
-  String get noLooseMurmursYet => 'No loose murmurs yet.';
+  String get noLooseMurmursYet => 'No loose ideas yet.';
 
   @override
   String get lineage => 'Lineage';
@@ -340,7 +340,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noteTitleRequired => 'Enter a title';
 
   @override
-  String get noteBodyHint => 'Keep writing, or drag a murmur in from below...';
+  String get noteBodyHint => 'Keep writing, or drag a idea in from below...';
 
   @override
   String get noteBodyRequired => 'Enter note body';
@@ -352,11 +352,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get drawIn => 'Draw in';
 
   @override
-  String get noMurmursToDraw => 'No murmurs to draw in yet.';
+  String get noMurmursToDraw => 'No ideas to draw in yet.';
 
   @override
   String get noNotesDescription =>
-      'Murmurs stay loose locally first; when they start to connect, shape them into a note.';
+      'Ideas stay loose locally first; when they start to connect, shape them into a note.';
 
   @override
   String get noteUpdated => 'Note updated';
@@ -366,7 +366,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lineageDescription =>
-      'Notes shaped from murmurs keep their source lineage here.';
+      'Notes shaped from ideas keep their source lineage here.';
 
   @override
   String get notePrivateSummary => 'No one else can see this yet';
@@ -509,7 +509,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get feedSocialIdentitySubtitle =>
-      'Notes and Murmurs are personal posts. People who follow you see them in their feed; boards add shared discussions.';
+      'Notes and Ideas are personal posts. People who follow you see them in their feed; boards add shared discussions.';
 
   @override
   String get publicOpen => 'People + Boards';

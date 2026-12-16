@@ -29,8 +29,9 @@ assert.equal(migrated[0].posts[0].reactions[0].reactionType, 'happy');
 
 const session = { subjectDid: 'did:a', authenticated: true, capabilities: { canReact: true, canEdit: true, canDelete: true } };
 const html = renderReactions(threads[0].posts[0], 'post', { boardId: '1', session });
-assert.equal((html.match(/data-action="react"/g) ?? []).length, 5);
+assert.equal((html.match(/data-action="react"/g) ?? []).length, 4);
 assert.match(html, /data-target-id="p"/);
+assert.doesNotMatch(html, /data-reaction-type="remove"/);
 assert.match(html, /data-reaction-type="happy" aria-pressed="true"/);
 assert.match(html, /data-existing-id="r1" data-revision="op-2"/);
 assert.match(html, /#\/profiles\/did%3Aa/);

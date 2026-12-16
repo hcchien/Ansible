@@ -129,16 +129,23 @@ defmodule AnsibleRelay.Push.WakeScheduler do
     safely(fn ->
       alias AnsibleRelay.HostedContentStore
 
-      if content.entity_type in ["post", "comment"] do
+      if content.entity_type in ["post", "comment"] and content.visibility == "public" do
         schedule_mention_wakes(content.payload, content.author_did)
 
         content
         |> HostedContentStore.reply_recipients()
-        |> Enum.each(&schedule_wakes(&1, "reply"))
+        |> Enum.each(&schedule_public_wakes(&1, "reply", content.author_did))
       end
 
       if content.entity_type == "follow" and content.entity_id != content.author_did,
-        do: schedule_wakes(content.entity_id, "follow")
+        do: schedule_public_wakes(content.entity_id, "follow", content.author_did)
+
+      if content.entity_type == "reaction" do
+        case AnsibleRelay.AccountNotifications.reaction_recipient(content) do
+          nil -> :ok
+          did -> schedule_public_wakes(did, "reaction", content.author_did)
+        end
+      end
     end)
 
     {:noreply, state}
@@ -173,8 +180,10 @@ defmodule AnsibleRelay.Push.WakeScheduler do
   defp handle_op(%{entity_type: "post", op_type: "insert"} = op) do
     case decode_payload(op.payload) do
       {:ok, %{} = payload} ->
-        schedule_mention_wakes(payload, op.author_did)
-        schedule_reply_wake(payload, op.author_did)
+        if public_payload?(payload) do
+          schedule_mention_wakes(payload, op.author_did)
+          schedule_reply_wake(payload, op.author_did)
+        end
 
       _ ->
         :ok
@@ -184,8 +193,10 @@ defmodule AnsibleRelay.Push.WakeScheduler do
   defp handle_op(%{entity_type: "comment", op_type: "insert"} = op) do
     case decode_payload(op.payload) do
       {:ok, %{} = payload} ->
-        schedule_mention_wakes(payload, op.author_did)
-        schedule_reply_wake(payload, op.author_did)
+        if public_payload?(payload) do
+          schedule_mention_wakes(payload, op.author_did)
+          schedule_reply_wake(payload, op.author_did)
+        end
 
       _ ->
         :ok
@@ -195,13 +206,18 @@ defmodule AnsibleRelay.Push.WakeScheduler do
   defp handle_op(%{entity_type: "follow", op_type: "insert"} = op) do
     # Follow ops carry the target DID as entity_id (app CrdtOpBuilder convention).
     if is_binary(op.entity_id) and op.entity_id != op.author_did do
-      schedule_wakes(op.entity_id, "follow")
+      schedule_public_wakes(op.entity_id, "follow", op.author_did)
     else
       :ok
     end
   end
 
   defp handle_op(_op), do: :ok
+
+  defp public_payload?(payload),
+    do:
+      payload["visibility"] in [nil, "public"] and
+        payload["encrypted"] != true and not Map.has_key?(payload, "ciphertext")
 
   defp schedule_reply_wake(payload, reply_author_did) do
     target_id = payload["threadId"] || payload["thread_id"] || payload["targetId"]
@@ -219,14 +235,23 @@ defmodule AnsibleRelay.Push.WakeScheduler do
       (owners ++ [parent_author] ++ OpStore.discussion_participants(target_id))
       |> Enum.filter(&(is_binary(&1) and &1 != reply_author_did))
       |> Enum.uniq()
-      |> Enum.each(&schedule_wakes(&1, "reply"))
+      |> Enum.each(&schedule_public_wakes(&1, "reply", reply_author_did))
     end
   end
 
   defp schedule_mention_wakes(payload, author_did) do
     payload
     |> mention_recipients(author_did)
-    |> Enum.each(&schedule_wakes(&1, "mention"))
+    |> Enum.each(&schedule_public_wakes(&1, "mention", author_did))
+  end
+
+  # Data aliases are valid only for public notification routing. Messenger and
+  # credential alerts keep their original DID and device authorization boundary.
+  defp schedule_public_wakes(did, category, author) do
+    target = AnsibleRelay.LegacyFollowTargets.canonical(did)
+
+    unless target == AnsibleRelay.LegacyFollowTargets.canonical(author),
+      do: schedule_wakes(target, category)
   end
 
   defp schedule_wakes(subject_did, category) do
@@ -265,7 +290,7 @@ defmodule AnsibleRelay.Push.WakeScheduler do
         # a slow/hung push endpoint cannot back up the scheduler mailbox. The
         # debounce/coalesce bookkeeping above still runs on the GenServer, so
         # per-(DID, device) coalescing is unchanged.
-        dispatch_send(device, category)
+        if category in device.categories, do: dispatch_send(device, category)
         :ok
     end
   end

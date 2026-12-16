@@ -89,6 +89,22 @@ export function describeError(error) {
   if (!error) return null;
 
   const authCode = error.detail?.reason_code ?? error.code ?? error.message;
+  const oauthMessages = {
+    oauth_provider_unconfigured: 'account.oauthUnavailable',
+    oauth_cancelled: 'account.oauthCancelled',
+    oauth_state_invalid: 'account.oauthRetry',
+    oauth_state_expired: 'account.oauthRetry',
+    oauth_account_changed: 'account.oauthAccountChanged',
+    oauth_storage_unavailable: 'account.oauthRetry',
+    oauth_invalid_response: 'account.oauthRetry',
+    oauth_exchange_failed: 'account.oauthRetry',
+    oauth_email_not_verified: 'account.oauthEmailUnverified',
+    oauth_account_too_new: 'account.oauthAccountTooNew',
+    nullifier_already_bound: 'account.oauthAlreadyBound',
+  };
+  if (oauthMessages[authCode]) {
+    return { tone: 'warning', title: t('account.oauthError'), message: t(oauthMessages[authCode]) };
+  }
   if (authCode === 'recaptcha_site_key_unconfigured' || authCode === 'integrity_verifier_unavailable') {
     return { tone: 'warning', title: t('error.forum.title'), message: t('login.v3.unconfigured') };
   }
@@ -128,7 +144,16 @@ export function describeError(error) {
     };
   }
 
-  if (error.type === ERROR_TYPES.unauthenticated) {
+  if (error.type === ERROR_TYPES.passkeyUnknown) {
+    return { tone: 'warning', title: t('error.passkeyUnknown.title'), message: t('error.passkeyUnknown.message') };
+  }
+  if (error.type === ERROR_TYPES.passkeyRejected) {
+    return { tone: 'warning', title: t('error.passkeyRejected.title'), message: t('error.passkeyRejected.message') };
+  }
+  if (error.type === ERROR_TYPES.challengeExpired) {
+    return { tone: 'warning', title: t('error.challengeExpired.title'), message: t('error.challengeExpired.message') };
+  }
+  if ([ERROR_TYPES.unauthenticated, ERROR_TYPES.sessionExpired].includes(error.type)) {
     return {
       tone: 'danger',
       title: t('error.sessionUnavailable.title'),

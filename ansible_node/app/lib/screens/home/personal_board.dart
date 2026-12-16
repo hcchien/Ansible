@@ -265,8 +265,8 @@ class PersonalBoardView extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       context.uiCopy(
-                        zh: '從本機 murmur 找材料，替筆記接出下一段。',
-                        en: 'Find local murmurs and extend the next paragraph.',
+                        zh: '從本機構想找材料，替筆記接出下一段。',
+                        en: 'Find local ideas and extend the next paragraph.',
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -419,8 +419,8 @@ class PersonalBoardView extends StatelessWidget {
             foregroundColor: styleData.background,
             elevation: 0,
             tooltip: context.uiCopy(
-              zh: '新增 Note 或 Murmur',
-              en: 'New Note or Murmur',
+              zh: '新增 Note 或構想',
+              en: 'New Note or Idea',
             ),
             child: const Icon(Icons.add),
           ),

@@ -1,0 +1,22 @@
+{
+  "steps": [
+    {
+      "name": "gcr.io/cloud-builders/docker",
+      "args": [
+        "build",
+        "--build-arg",
+        "BASE_IMAGE=asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web@sha256:9d89a04a9329739f3181b4747840e5524d1f9b8f6b60161a1c27576bb78bef04",
+        "-t",
+        "asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/ansible-web:inline-replies-$BUILD_ID",
+        "web"
+      ]
+    }
+  ],
+  "images": [
+    "asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/ansible-web:inline-replies-$BUILD_ID"
+  ],
+  "options": {
+    "logging": "CLOUD_LOGGING_ONLY"
+  },
+  "timeout": "1200s"
+}

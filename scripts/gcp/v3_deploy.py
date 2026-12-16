@@ -87,10 +87,18 @@ def deploy(args):
         if revision != state['status']['latestCreatedRevisionName']:
             raise RuntimeError('Candidate revision is not ready')
         if health_path:
-            candidate = next(t['url'] for t in state['status']['traffic'] if t.get('tag') == tag)
+            tagged = next(t for t in state['status']['traffic'] if t.get('tag') == tag)
+            if (args.environment == 'dev' and args.component == 'issuer' and
+                    tagged.get('revisionName') != revision):
+                raise RuntimeError('Candidate tag does not identify the ready revision')
+            candidate = tagged['url']
             wait_for(candidate+health_path, expected)
             if args.component == 'core':
                 wait_for(candidate+'/readyz', {'status': 'ready'})
+            if args.component == 'issuer' and args.environment == 'dev':
+                # Test the candidate, not the old revision on the public origin.
+                wait_for(candidate+'/health', {'status': 'ok'})
+                wait_for(candidate+'/ready', {'status': 'ready', 'tw_provider': 'configured'})
         cloud('run', 'services', 'update-traffic', name, '--to-revisions='+revision+'=100')
         cloud('run', 'services', 'update-traffic', name, '--remove-tags='+tag)
 

@@ -1,0 +1,36 @@
+{
+  "status": "production_web_app_built",
+  "date": "2026-12-13",
+  "scope": "Inline reply editors on Web and App; no backend/database changes.",
+  "web": {
+    "status": "production",
+    "base_image": "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web@sha256:9d89a04a9329739f3181b4747840e5524d1f9b8f6b60161a1c27576bb78bef04",
+    "last_known_revision": "ansible-web-prod-00110-fes",
+    "staging": "/tmp/elix-inline-replies-20261213",
+    "deployed": true,
+    "previous_revision": "ansible-web-prod-00110-fes",
+    "cloud_build": "41961727-a58f-4dbd-9086-299ec4f974f5",
+    "build_status": "SUCCESS",
+    "image": "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web@sha256:ff65963689735889c09bd9f6e2c74774629404711dd9248b5f99e137d949d641",
+    "revision": "ansible-web-prod-00112-ros",
+    "traffic_percent": 100,
+    "candidate_checks": 16,
+    "observed_http_5xx": 0,
+    "production_checks": 16,
+    "public_domain": "https://elix.cool",
+    "asset_hashes_verified": true
+  },
+  "ios": {
+    "version": "1.0.17",
+    "build": "2026121301",
+    "status": "built_verified",
+    "analysis": "No issues found",
+    "tests_passed": 91,
+    "script": "scripts/release/elix_testflight_20261213_inline_replies.sh",
+    "built": true,
+    "uploaded": false,
+    "sha256": "e063d49e54c522c9753ab0a97743d12096b20e65a7cb5dc958b51e5a0efe9ca1",
+    "ipa": "deliverables/ios/1.0.17-2026121301/Elix.ipa",
+    "bytes": 50410405
+  }
+}

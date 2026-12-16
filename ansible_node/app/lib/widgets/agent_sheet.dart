@@ -136,8 +136,8 @@ class _AgentSheetState extends State<AgentSheet> {
                 Expanded(
                   child: Text(
                     context.uiCopy(
-                      zh: 'AI · 從你的 murmur 找',
-                      en: 'AI · Search your murmurs',
+                      zh: 'AI · 從你的構想找',
+                      en: 'AI · Search your ideas',
                     ),
                     style: const TextStyle(
                       fontFamily: AnsibleDesign.serif,

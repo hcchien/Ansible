@@ -166,6 +166,10 @@ func (h *Handler) Register(mux *http.ServeMux) {
 			writeJSON(w, http.StatusOK, card)
 		})
 	}
+	// Some Cloud Run paths ending in z are reserved. Keep the legacy routes
+	// for direct callers while exposing the same checks through safe aliases.
+	mux.HandleFunc("GET /health", h.healthz)
+	mux.HandleFunc("GET /ready", h.readyz)
 	mux.HandleFunc("GET /healthz", h.healthz)
 	mux.HandleFunc("GET /readyz", h.readyz)
 	mux.HandleFunc("GET /metrics", h.metrics.Handler())

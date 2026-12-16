@@ -1,0 +1,8 @@
+{
+  "Dockerfile": "1a440d63beaa45028aa56978abdca1f1ff736e8cd015cdd6d1836b68f563baab",
+  "baseline/forum_page_renderers.mjs": "f3dd0f2aa0df357ef38b82b5124ffac6d1b9d771286620b9a59e59acf80b9fd8",
+  "baseline/styles.css": "a8c08e5129fc707bfc2dfa99471e7e98e6151378ac663f8501334d7a8a9b9fa6",
+  "cloudbuild.json": "2ce22cc1901052572072af9f22f12cc574246bf06c9aeacf0dbc64efaa6d9921",
+  "forum_page_renderers.mjs": "57be3b7e9b3cb98ecc16d6b9dc7a67a9278a08107deb31d2972584558c1d82bb",
+  "styles.css": "40076051972cbe4baa5566678b48fbbf2ea03f021ca4289612c8f5b9f6ae8d04"
+}

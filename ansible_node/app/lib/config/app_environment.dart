@@ -32,6 +32,9 @@ class AppEnvironment {
 
   static bool get isProduction => name == AppEnvironmentName.prod;
 
+  // The production Relay does not yet serve the V3 pilot routes.
+  static bool get showDiscussionPilots => !isProduction;
+
   static const defaultRelayBaseUrl = String.fromEnvironment(
     'ANSIBLE_RELAY_BASE_URL',
     defaultValue: 'http://127.0.0.1:4001',
@@ -51,6 +54,13 @@ class AppEnvironment {
   /// effect on native traffic. Issuer/Wallet endpoints are independent.
   static String socialRelayBaseUrl = defaultRelayBaseUrl;
   static const useRelayFeed = true;
+
+  static const notificationPollInterval = Duration(
+    milliseconds: int.fromEnvironment(
+      'ANSIBLE_NOTIFICATION_POLL_INTERVAL_MS',
+      defaultValue: 300000,
+    ),
+  );
 
   /// V3 Pragmatic Low-Friction Thin Client mode (ARCHITECTURE_AND_ROADMAP_V3):
   /// reads public timelines/boards/threads directly from Elix Core Read Plane

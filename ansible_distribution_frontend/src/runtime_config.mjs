@@ -1,3 +1,4 @@
+import {normalizeNotificationPollInterval} from './notification_polling.mjs';
 import { DEFAULT_LOCALE, resolveLocale } from './web_i18n.mjs';
 
 const RELAY_BASE_URL_KEY = 'trisaura.relay_base_url';
@@ -31,6 +32,7 @@ export function resolveFrontendRuntimeConfig({
     relayOrigin,
     webOrigin: locationUrl.origin,
     recaptchaSiteKey,
+    notificationPollIntervalMs: normalizeNotificationPollInterval(globalThis.__ELIX_RUNTIME_CONFIG__?.notificationPollIntervalMs),
     locale: resolveLocale(locationUrl.searchParams.get('lang'), null)
       ?? resolveLocale(storage?.getItem?.(LOCALE_KEY), null)
       ?? resolveLocale(

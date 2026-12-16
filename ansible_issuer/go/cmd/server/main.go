@@ -833,6 +833,11 @@ func configureV3VerificationEngine(
 		mockMode,
 	)
 
+	oauthSvc.WithAllowedRedirectURIs(splitCSV(os.Getenv("OAUTH_ALLOWED_REDIRECT_URIS")))
+	if pgPool != nil {
+		oauthSvc.WithStateStore(nullifier.NewPostgresOAuthStateStore(pgPool))
+	}
+
 	var passportVerifier nullifier.PassportProofVerifier
 	if verifierURL := strings.TrimSpace(os.Getenv("PASSPORT_VERIFIER_URL")); verifierURL != "" {
 		httpVerifier, err := nullifier.NewHTTPPassportProofVerifier(verifierURL, issuerURL, nil)

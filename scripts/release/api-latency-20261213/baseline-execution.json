@@ -1,0 +1,158 @@
+{
+  "apiVersion": "run.googleapis.com/v1",
+  "kind": "Execution",
+  "metadata": {
+    "annotations": {
+      "run.googleapis.com/client-name": "gcloud",
+      "run.googleapis.com/client-version": "587.0.0",
+      "run.googleapis.com/cloudsql-instances": "elix-498805:asia-east1:elix-dev",
+      "run.googleapis.com/creator": "hcchien@reviz.tw",
+      "run.googleapis.com/execution-environment": "gen2",
+      "run.googleapis.com/lastModifier": "hcchien@reviz.tw",
+      "run.googleapis.com/operation-id": "07c18ad6-2cfd-477d-9f12-5d9ab981d795"
+    },
+    "creationTimestamp": "2026-12-13T15:15:57.246326Z",
+    "generation": 1,
+    "labels": {
+      "cloud.googleapis.com/location": "asia-east1",
+      "run.googleapis.com/job": "elix-api-notification-benchmark-baseline",
+      "run.googleapis.com/jobGeneration": "3",
+      "run.googleapis.com/jobResourceVersion": "1797174955651140",
+      "run.googleapis.com/jobUid": "51c8da69-ff4a-4bb8-b386-425c51fd1ffd"
+    },
+    "name": "elix-api-notification-benchmark-baseline-258b2",
+    "namespace": "943588706060",
+    "ownerReferences": [
+      {
+        "apiVersion": "serving.knative.dev/v1",
+        "blockOwnerDeletion": true,
+        "controller": true,
+        "kind": "Job",
+        "name": "elix-api-notification-benchmark-baseline",
+        "uid": "51c8da69-ff4a-4bb8-b386-425c51fd1ffd"
+      }
+    ],
+    "resourceVersion": "AAZihWbtB3Y",
+    "selfLink": "/apis/run.googleapis.com/v1/namespaces/943588706060/executions/elix-api-notification-benchmark-baseline-258b2",
+    "uid": "b162930a-a039-46c9-8e84-07e71d29e71e"
+  },
+  "spec": {
+    "parallelism": 1,
+    "taskCount": 1,
+    "template": {
+      "spec": {
+        "containers": [
+          {
+            "args": [
+              "eval",
+              "# Read-only production workload, emitting timings/counts only, never bodies.\nApplication.load(:ansible_relay)\nLogger.configure(level: :warning)\nfor table <- [:verified_did_cache, :did_account_cache, :handle_index, :nostr_binding_cache] do\n  :ets.new(table, [:set, :public, :named_table])\nend\nrepo = AnsibleRelay.Repo\n{:ok, _, _} = Ecto.Migrator.with_repo(repo, fn _ ->\n  {:ok, samples} = repo.transaction(fn ->\n    repo.query!(\"SET TRANSACTION READ ONLY\")\n    repo.query!(\"SET LOCAL statement_timeout = '90s'\")\n    parent = self()\n    handler = \"notification-benchmark\"\n    :telemetry.attach(handler, [:ansible_relay, :repo, :query], fn _, _, _, _ -> send(parent, :query) end, nil)\n    collect = fn collect, n -> receive do :query -> collect.(collect, n + 1) after 0 -> n end end\n    try do\n      for _ <- 1..3 do\n        {us, {:ok, page}} = :timer.tc(fn -> AnsibleRelay.AccountNotifications.list(System.fetch_env!(\"ELIX_BENCHMARK_DID\")) end)\n        %{microseconds: us, queries: collect.(collect, 0), items: length(page.items)}\n      end\n    after\n      :telemetry.detach(handler)\n    end\n  end, timeout: 180_000)\n  IO.puts(\"ELIX_NOTIFICATION_BENCHMARK \" <> Jason.encode!(samples))\nend)\n"
+            ],
+            "command": [
+              "/app/bin/ansible_relay"
+            ],
+            "env": [
+              {
+                "name": "ISSUER_DID",
+                "value": "did:web:issuer.elix.cool"
+              },
+              {
+                "name": "RELAY_ORIGIN",
+                "value": "https://relay.elix.cool"
+              },
+              {
+                "name": "FORUM_HOST_BASE_URL",
+                "value": "https://relay.elix.cool"
+              },
+              {
+                "name": "WEB_ALLOWED_ORIGINS",
+                "value": "https://www.elix.cool,https://elix.cool"
+              },
+              {
+                "name": "ISSUER_PUBLIC_KEY_HEX",
+                "value": "97bdc6243f4807a53c42963ecc6f3c1ad8783fc4df2c63b5abe8d67ff3897a84"
+              },
+              {
+                "name": "WEBAUTHN_RP_ID",
+                "value": "elix.cool"
+              },
+              {
+                "name": "WEBAUTHN_ORIGIN",
+                "value": "https://www.elix.cool"
+              },
+              {
+                "name": "WEBAUTHN_SYNC_CAPABILITY_REQUIRED",
+                "value": "false"
+              },
+              {
+                "name": "DATABASE_URL",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "latest",
+                    "name": "relay-prod-database-url"
+                  }
+                }
+              },
+              {
+                "name": "ANSIBLE_RELAY_SNAPSHOT_SIGNING_KEY_HEX",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "latest",
+                    "name": "relay-snapshot-signing-key"
+                  }
+                }
+              },
+              {
+                "name": "SYNC_CAPABILITY_SECRET",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "latest",
+                    "name": "relay-prod-sync-capability-secret"
+                  }
+                }
+              },
+              {
+                "name": "COMMUNITY_NOTES_RATER_HMAC_SECRET",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "latest",
+                    "name": "relay-prod-community-notes-rater-hmac"
+                  }
+                }
+              },
+              {
+                "name": "HOSTED_CUSTODY_MASTER_KEY",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "latest",
+                    "name": "relay-prod-hosted-custody-master-key"
+                  }
+                }
+              },
+              {
+                "name": "ELIX_MAINTENANCE_MODE",
+                "value": "false"
+              },
+              {
+                "name": "ELIX_BENCHMARK_DID",
+                "value": "did:elix:zr7ou5q4zw5jhhuvglya64bf5vtoyxbjkvrnhmxn3catxebwtxmwa"
+              }
+            ],
+            "image": "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-relay@sha256:86ac483eb14bfa80c546e4808907660bc0ee248ca994b390451bcd99a348eda5",
+            "resources": {
+              "limits": {
+                "cpu": "1000m",
+                "memory": "1Gi"
+              }
+            }
+          }
+        ],
+        "maxRetries": 0,
+        "serviceAccountName": "943588706060-compute@developer.gserviceaccount.com",
+        "timeoutSeconds": "300"
+      }
+    }
+  },
+  "status": {
+    "logUri": "https://console.cloud.google.com/logs/viewer?project=elix-498805&advancedFilter=resource.type%3D%22cloud_run_job%22%0Aresource.labels.job_name%3D%22elix-api-notification-benchmark-baseline%22%0Aresource.labels.location%3D%22asia-east1%22%0Alabels.%22run.googleapis.com/execution_name%22%3D%22elix-api-notification-benchmark-baseline-258b2%22"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "steps": [
+    {
+      "name": "gcr.io/cloud-builders/docker",
+      "args": [
+        "build",
+        "--build-arg",
+        "BASE_IMAGE=asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-relay@sha256:9ada3503fad603af71e19cabafeea1812485d87e2c74f5ea3c61b55ee9d5a4c0",
+        "-t",
+        "asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/ansible-relay:ugc-safety-$BUILD_ID",
+        "relay"
+      ]
+    }
+  ],
+  "images": [
+    "asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/ansible-relay:ugc-safety-$BUILD_ID"
+  ],
+  "options": {
+    "logging": "CLOUD_LOGGING_ONLY"
+  },
+  "timeout": "1200s"
+}

@@ -1,5 +1,4 @@
 const STORAGE_PREFIX = 'elix.notifications.read.v1';
-const MAX_READ_IDS = 1000;
 
 export function projectWebReplyNotifications({ feeds = [], subjectDids = [], readIds = [] }) {
   const localDids = new Set(
@@ -101,11 +100,22 @@ export function createWebNotificationReadStore({ storage }) {
   }
 
   function write(subjectDid, ids) {
-    const bounded = ids.slice(-MAX_READ_IDS);
-    storage.setItem(storageKey(subjectDid), JSON.stringify(bounded));
+    storage.setItem(storageKey(subjectDid), JSON.stringify(ids));
   }
 
-  return { readIds, markRead, markAllRead };
+  function migrateReadIds(subjectDid, sourceDids = []) {
+    const merged = new Set();
+    for (const did of sourceDids) {
+      if (typeof did === 'string' && did !== subjectDid) {
+        for (const id of readIds(did)) merged.add(id);
+      }
+    }
+    for (const id of readIds(subjectDid)) merged.add(id);
+    write(subjectDid, [...merged]);
+    return readIds(subjectDid);
+  }
+
+  return { readIds, markRead, markAllRead, migrateReadIds };
 }
 
 function storageKey(subjectDid) {

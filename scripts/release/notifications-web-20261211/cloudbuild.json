@@ -1,0 +1,52 @@
+{
+  "steps": [
+    {
+      "id": "web-tests",
+      "name": "node:22-alpine",
+      "dir": "frontend",
+      "entrypoint": "npm",
+      "args": [
+        "test"
+      ],
+      "waitFor": [
+        "-"
+      ]
+    },
+    {
+      "id": "web-build",
+      "name": "gcr.io/cloud-builders/docker",
+      "args": [
+        "build",
+        "-t",
+        "asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/ansible-web:notifications-$BUILD_ID",
+        "frontend"
+      ],
+      "waitFor": [
+        "web-tests"
+      ]
+    },
+    {
+      "id": "relay-build",
+      "name": "gcr.io/cloud-builders/docker",
+      "args": [
+        "build",
+        "--build-arg",
+        "BASE_IMAGE=asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-relay@sha256:c17f1a1e298161a9062f933320159226c51163d684b022fe9024ccf56eb70adb",
+        "-t",
+        "asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/ansible-relay:notifications-$BUILD_ID",
+        "relay"
+      ],
+      "waitFor": [
+        "-"
+      ]
+    }
+  ],
+  "images": [
+    "asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/ansible-web:notifications-$BUILD_ID",
+    "asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/ansible-relay:notifications-$BUILD_ID"
+  ],
+  "timeout": "1200s",
+  "options": {
+    "logging": "CLOUD_LOGGING_ONLY"
+  }
+}

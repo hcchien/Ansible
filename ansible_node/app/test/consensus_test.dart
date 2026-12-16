@@ -1,0 +1,189 @@
+import 'dart:convert';
+
+import 'package:ansible_node/screens/consensus_screen.dart';
+import 'package:ansible_node/services/consensus_crypto.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'v3_native_lifecycle_test.dart' as fixture;
+
+void main() {
+  late fixture.Harness h;
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    h = fixture.Harness();
+  });
+  tearDown(() => h.dispose());
+  Widget screen() => MaterialApp(
+    home: ConsensusScreen(service: h.service, board: 'general', topic: 'topic'),
+  );
+  final t = {
+    'title': '遠端協作',
+    'prompt': '遠端？',
+    'host': 'host',
+    'status': 'collecting',
+    'min_post_tier': 0,
+    'context': '背景',
+    'source_urls': [],
+    'statements': [
+      {'id': 'anchor', 'created': 1, 'text': '立場', 'kind': 'anchor'},
+      {'id': 's', 'created': 1, 'text': '公布時段', 'kind': 'ordinary'},
+    ],
+    'report': {'status': 'insufficient', 'items': [], 'reason_codes': []},
+    'replies': [],
+    'audit': [],
+  };
+  final viewer = {
+    'moderator': false,
+    'queue': ['s'],
+    'answered': [],
+    'versions': {},
+    'reconfirm': [],
+    'own': [],
+    'cases': [],
+  };
+  testWidgets('large text, dark and narrow discussion remains scrollable', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    h.override = (r) async =>
+        fixture.jsonResponse({...t, 'closes_at': '2026-12-31T08:00:00Z'});
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: ConsensusScreen(
+          service: h.service,
+          board: 'general',
+          topic: 'topic',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('16:00（台北時間）'), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -480));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('guest sees strong shortage and explicit sample switch', (
+    tester,
+  ) async {
+    h.override = (r) async => fixture.jsonResponse(t);
+    await tester.pumpWidget(screen());
+    await tester.pumpAndSettle();
+    expect(find.textContaining('強驗證回應不足'), findsOneWidget);
+    await tester.tap(find.text('全部帳號（含強驗證）'));
+    await tester.pumpAndSettle();
+    expect(h.requests.last.url.queryParameters['cohort'], 'all_accounts');
+    expect(h.requests.last.headers['authorization'], isNull);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets(
+    'blind answer encrypts, failed retry reuses envelope, no premature progress',
+    (tester) async {
+      await tester.runAsync(h.login);
+      final pair = (await tester.runAsync(ConsensusCrypto.x.newKeyPair))!;
+      final peer = await ConsensusCrypto.publicKey(pair);
+      final writes = <String>[];
+      h.override = (r) async {
+        if (r.url.path.endsWith('/viewer')) return fixture.jsonResponse(viewer);
+        if (r.url.path.endsWith('/response-key')) {
+          return fixture.jsonResponse({
+            'peer': peer,
+            'participant_key': 'user',
+            'key_id': 1,
+          });
+        }
+        if (r.method == 'PUT') {
+          writes.add(r.body);
+          if (writes.length == 1) {
+            return fixture.jsonResponse({
+              'code': 'analysis_key_unavailable',
+            }, 503);
+          }
+          return fixture.jsonResponse({'version': 1});
+        }
+        return fixture.jsonResponse(t);
+      };
+      await tester.pumpWidget(screen());
+      await tester.pumpAndSettle();
+      for (final label in ['回答幾題', '了解並同意，開始回答', '略過立場題', '不同意']) {
+        if (label == '不同意') {
+          expect(find.bySemanticsLabel(RegExp('公布時段')), findsOneWidget);
+          expect(find.bySemanticsLabel('不同意'), findsOneWidget);
+        }
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('公布時段'), findsOneWidget);
+      expect(find.textContaining('加密服務暫不可用'), findsOneWidget);
+      expect(find.text('遠端協作'), findsNothing);
+      await tester.tap(find.text('不同意'));
+      await tester.pumpAndSettle();
+      expect(writes.length, 2);
+      expect(writes.first, writes.last);
+      expect(writes.first, isNot(contains('stance')));
+      expect(
+        await tester.runAsync(
+          () => ConsensusCrypto.open(
+            pair,
+            'topic/s/user/1/1',
+            jsonDecode(writes.last)['box'],
+          ),
+        ),
+        1,
+      );
+      expect(find.text('遠端協作'), findsOneWidget);
+    },
+  );
+  testWidgets('creation preview survives authorization rejection', (
+    tester,
+  ) async {
+    await tester.runAsync(h.login);
+    h.override = (r) async => r.method == 'POST'
+        ? fixture.jsonResponse({'code': 'board_restricted'}, 403)
+        : fixture.jsonResponse({
+            'boards': [
+              {
+                'id': 'general',
+                'title': 'Open',
+                'min_post_tier': 0,
+                'topics': [],
+              },
+            ],
+          });
+    await tester.pumpWidget(
+      MaterialApp(home: ConsensusScreen(service: h.service)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('發起議題'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '保留標題');
+    await tester.scrollUntilVisible(
+      find.text('收件天數（1–90）'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(find.widgetWithText(TextField, '收件天數（1–90）'), '5');
+    for (final action in ['預覽', '確認公開']) {
+      await tester.scrollUntilVisible(
+        find.text(action),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(action));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('權限不足或已禁言'), findsOneWidget);
+    expect(find.text('保留標題'), findsWidgets);
+  });
+}

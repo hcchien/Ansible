@@ -126,3 +126,9 @@ function createStorage(entries = []) {
     },
   };
 }
+
+assert.equal(localConfig.notificationPollIntervalMs, 300000);
+const previousRuntime = globalThis.__ELIX_RUNTIME_CONFIG__;
+globalThis.__ELIX_RUNTIME_CONFIG__ = {notificationPollIntervalMs: 60000};
+assert.equal(resolveFrontendRuntimeConfig({location:new URL('https://elix.cool'),storage:null}).notificationPollIntervalMs,60000);
+globalThis.__ELIX_RUNTIME_CONFIG__ = previousRuntime;

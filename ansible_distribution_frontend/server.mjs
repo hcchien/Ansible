@@ -1,3 +1,5 @@
+import { renderConsensus } from './src/consensus_view.mjs';
+
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { createServer as createHttpServer, request as httpRequest } from 'node:http';
@@ -21,6 +23,8 @@ import {
 import { renderLegalPage } from './src/legal_pages.mjs';
 import { resolveLocale } from './src/web_i18n.mjs';
 
+const discussionPilots = process.env.ELIX_DISCUSSION_PILOTS === 'true' ||
+  (process.env.ELIX_DISCUSSION_PILOTS == null && process.env.NODE_ENV !== 'production' && !process.env.K_SERVICE);
 const DEFAULT_PORT = 5173;
 const DEFAULT_HOST = '127.0.0.1';
 const DEFAULT_RELAY_BASE_URL = 'http://localhost:4001';
@@ -37,7 +41,7 @@ const PROXY_UPSTREAM_TIMEOUT_MS = Number(process.env.PROXY_UPSTREAM_TIMEOUT_MS ?
 const DEFAULT_APPVIEW_BASE_URL = process.env.APPVIEW_URL ?? DEFAULT_RELAY_BASE_URL;
 // Requests on these paths are read-only timeline/feed content and route to the AppView
 // rather than the relay.
-const APPVIEW_PROXY_PATH = /^\/api\/v1\/(content\/(?:murmur|note)\/[^/]+|boards\/[^/]+\/external|board-feed|thread\/[^/]+|profiles\/[^/]+|timeline|home|suggest\/follows|explore|search|search\/actors)$/;
+const APPVIEW_PROXY_PATH = /^\/api\/v1\/(content\/(?:murmur|note)\/[^/]+|boards\/[^/]+\/external|board-feed|thread\/[^/]+|profiles\/[^/]+|timeline|engagement|home|suggest\/follows|explore|search|search\/actors)$/;
 const SERVER_ROOT = dirname(fileURLToPath(import.meta.url));
 
 // Observability baseline (service architecture plan, Phase 0 — closes G17).
@@ -119,6 +123,7 @@ const MIME_TYPES = Object.freeze({
   '.mjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.ttf': 'font/ttf',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
@@ -335,6 +340,16 @@ async function handleRequest(request, response, context) {
       : context.relayBaseUrl;
     await proxyRelayRequest(request, response, url, { relayBaseUrl: upstreamBaseUrl });
     return;
+  }
+
+  if (discussionPilots && ['GET','HEAD'].includes(request.method)) {
+    const page = await renderConsensus(url, context.relayBaseUrl);
+    if (page) {
+      response.writeHead(page.code, {...SECURITY_HEADERS, 'cache-control':'private, no-store',
+        'referrer-policy':'no-referrer','content-type':'text/html; charset=utf-8'});
+      response.end(request.method==='HEAD' ? undefined : page.html);
+      return;
+    }
   }
 
   // Legal / policy pages (/privacy, /terms, /about, /account-deletion): real
@@ -589,6 +604,12 @@ async function serveFrontendAsset(request, response, url, { rootDir }) {
   }
 
   const pathname = safeDecodePath(url.pathname);
+  if (pathname === '/oauth/native' || pathname === '/oauth/callback') {
+    const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><base href="/"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Elix verification</title><link rel="stylesheet" href="/src/styles.css"></head><body><main id="forum-root" class="settings-home">正在開啟驗證 / Opening verification…</main><script type="module" src="/src/oauth_handoff_bootstrap.mjs"></script></body></html>';
+    response.writeHead(200, { ...SECURITY_HEADERS, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
+    response.end(request.method === 'HEAD' ? undefined : html);
+    return;
+  }
   const requestedPath = pathname === '/' ? '/index.html' : pathname;
   const filePath = resolve(rootDir, `.${requestedPath}`);
 
@@ -606,12 +627,17 @@ async function serveFrontendAsset(request, response, url, { rootDir }) {
   }
 
   if (resolvedFilePath === resolve(rootDir, 'index.html')) {
-    const body = Buffer.from(localizeHtmlDocument(await readFile(resolvedFilePath, 'utf8'), request));
+    let html = localizeHtmlDocument(await readFile(resolvedFilePath, 'utf8'), request);
+    // OAuth returns to a nested path. Resolve the bootstrap assets at the root
+    // so the callback can load, remove its one-time code and restore the session.
+    if (pathname === '/oauth/callback') html = html.replace('<head>', '<head>\n    <base href="/" />');
+    const body = Buffer.from(html);
     response.writeHead(200, {
       ...SECURITY_HEADERS,
       'content-type': 'text/html; charset=utf-8',
       'content-length': body.length,
       'cache-control': 'no-store',
+      ...(pathname === '/oauth/callback' ? { 'referrer-policy': 'no-referrer' } : {}),
       vary: 'Accept-Language',
     });
     response.end(request.method === 'HEAD' ? undefined : body);
@@ -668,6 +694,7 @@ async function streamFile(response, filePath, headOnly) {
 
 function proxyRelayRequest(clientRequest, clientResponse, url, { relayBaseUrl }) {
   return new Promise((resolvePromise) => {
+    const upstreamStartedAt = performance.now();
     const relayUrl = new URL(`${url.pathname}${url.search}`, relayBaseUrl);
     const requestFn = relayUrl.protocol === 'https:' ? httpsRequest : httpRequest;
     const headers = filterProxyHeaders(clientRequest.headers);
@@ -708,12 +735,24 @@ function proxyRelayRequest(clientRequest, clientResponse, url, { relayBaseUrl })
         const proxiedHeaders = {
           ...filterProxyHeaders(relayResponse.headers),
           ...SECURITY_HEADERS,
+          'server-timing': `upstream;dur=${(performance.now() - upstreamStartedAt).toFixed(1)}`,
         };
         clientResponse.writeHead(status, proxiedHeaders);
         relayResponse.pipe(clientResponse);
         relayResponse.on('end', finishOnce);
+        relayResponse.on('error', (error) => {
+          if (!clientResponse.destroyed) clientResponse.destroy(error);
+          finishOnce();
+        });
       },
     );
+
+    // A timed-out browser request must not keep a slow upstream request and
+    // socket alive after navigation. Normal completed responses are untouched.
+    clientResponse.on('close', () => {
+      if (!clientResponse.writableFinished) relayRequest.destroy();
+      finishOnce();
+    });
 
     // Cap how long we wait on a hung/slow relay so the browser request can't be
     // held open forever. Applies to connect + response latency on this socket.
@@ -723,6 +762,10 @@ function proxyRelayRequest(clientRequest, clientResponse, url, { relayBaseUrl })
     });
 
     relayRequest.on('error', (error) => {
+      if (clientResponse.destroyed) {
+        finishOnce();
+        return;
+      }
       metrics.inc('frontend_upstream_errors_total', 'transport');
       // Headers may already be sent if the relay started responding; only write
       // a synthetic error status when nothing has been flushed yet.
@@ -778,6 +821,8 @@ function sendRuntimeConfig(response, relayOrigin, recaptchaSiteKey) {
   const config = {
     relayOrigin,
     recaptchaSiteKey: String(recaptchaSiteKey ?? '').trim(),
+    discussionPilots,
+    notificationPollIntervalMs: Number(process.env.NOTIFICATION_POLL_INTERVAL_MS ?? 300000),
   };
   const body =
     `globalThis.__ELIX_RUNTIME_CONFIG__ = Object.freeze(${JSON.stringify(config)});\n`;

@@ -1,0 +1,28 @@
+{
+  "status": "web_production_app_pending",
+  "web": {
+    "previous_revision": "ansible-web-prod-00108-puv",
+    "cloud_build": "d43ea4f8-ef9c-4005-9de1-b846d9170f7f",
+    "image": "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web@sha256:9d89a04a9329739f3181b4747840e5524d1f9b8f6b60161a1c27576bb78bef04",
+    "build_status": "SUCCESS",
+    "revision": "ansible-web-prod-00110-fes",
+    "traffic_percent": 100,
+    "candidate_checks": 16,
+    "observed_http_5xx": 0,
+    "production_checks": 16,
+    "public_domain": "https://elix.cool",
+    "asset_hashes_verified": true
+  },
+  "ios": {
+    "version": "1.0.17",
+    "build": "2026121206",
+    "status": "built_verified_upload_blocked",
+    "tests_passed": 87,
+    "analysis": "No issues found",
+    "uploaded": false,
+    "sha256": "f08adc779e331da065713cedaf03b99e0c688e7765039df40555b6cde34aff45",
+    "upload_error": "Xcode keychain credentials unavailable: missing Xcode-Username; exportArchive Failed to Use Accounts",
+    "upload_log": "deliverables/ios/1.0.17-2026121206/upload.log"
+  },
+  "scope": "Compact subscription controls only; no backend or database migration."
+}

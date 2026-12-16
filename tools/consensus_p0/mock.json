@@ -1,0 +1,198 @@
+{
+  "create": {
+    "mode": "consensus_v1",
+    "title": "遠端工作",
+    "prompt": "是否應全面實施每週三天遠端工作？",
+    "context": "試辦合成資料",
+    "source_urls": [],
+    "anchor_text": "公司應全面實施每週三天遠端工作。",
+    "seed_statements": [
+      "各團隊應公開協作時段。",
+      "各團隊應自行決定遠端天數。",
+      "公司應保留固定座位。"
+    ],
+    "closes_at": "2026-12-31T08:00:00Z",
+    "export_mode": "aggregates_only",
+    "intent_id": "create-1"
+  },
+  "topic": {
+    "mode": "consensus_v1",
+    "title": "遠端工作",
+    "prompt": "是否應全面實施每週三天遠端工作？",
+    "context": "試辦合成資料",
+    "source_urls": [],
+    "closes_at": "2026-12-31T08:00:00Z",
+    "export_mode": "aggregates_only",
+    "id": "demo",
+    "status": "collecting",
+    "version": 1,
+    "min_post_tier": 0,
+    "canonical_url": "https://elix.cool/boards/general/deliberations/demo",
+    "report": {
+      "mode": "consensus_v1",
+      "algorithm_version": "1.0",
+      "cohort": "verified_human",
+      "as_of": "2026-12-15T08:00:00Z",
+      "status": "ready",
+      "participant_count": 80,
+      "reason_codes": [],
+      "items": [
+        {
+          "statement_id": "s",
+          "classification": "cross_group_agree",
+          "agree": 60,
+          "disagree": 20,
+          "pass": 0,
+          "groups": [
+            {
+              "side": "agree",
+              "agree": 30,
+              "decisive": 40
+            },
+            {
+              "side": "disagree",
+              "agree": 30,
+              "decisive": 40
+            }
+          ],
+          "different": false,
+          "reason_codes": []
+        }
+      ]
+    },
+    "statements": [
+      {
+        "text": "公司應全面實施每週三天遠端工作。",
+        "id": "anchor",
+        "kind": "anchor",
+        "source_thread_id": null
+      },
+      {
+        "text": "各團隊應公開協作時段。",
+        "id": "s",
+        "kind": "ordinary",
+        "source_thread_id": null
+      },
+      {
+        "text": "各團隊應自行決定遠端天數。",
+        "id": "t",
+        "kind": "ordinary",
+        "source_thread_id": null
+      },
+      {
+        "text": "公司應保留固定座位。",
+        "id": "u",
+        "kind": "ordinary",
+        "source_thread_id": null
+      }
+    ]
+  },
+  "reports": {
+    "ready": {
+      "mode": "consensus_v1",
+      "algorithm_version": "1.0",
+      "cohort": "verified_human",
+      "as_of": "2026-12-15T08:00:00Z",
+      "status": "ready",
+      "participant_count": 80,
+      "reason_codes": [],
+      "items": [
+        {
+          "statement_id": "s",
+          "classification": "cross_group_agree",
+          "agree": 60,
+          "disagree": 20,
+          "pass": 0,
+          "groups": [
+            {
+              "side": "agree",
+              "agree": 30,
+              "decisive": 40
+            },
+            {
+              "side": "disagree",
+              "agree": 30,
+              "decisive": 40
+            }
+          ],
+          "different": false,
+          "reason_codes": []
+        }
+      ]
+    },
+    "insufficient": {
+      "mode": "consensus_v1",
+      "algorithm_version": "1.0",
+      "cohort": "verified_human",
+      "as_of": "2026-12-15T08:00:00Z",
+      "status": "insufficient",
+      "participant_count": null,
+      "reason_codes": [],
+      "items": [
+        {
+          "statement_id": "s",
+          "classification": null,
+          "agree": null,
+          "disagree": null,
+          "pass": null,
+          "groups": null,
+          "different": null,
+          "reason_codes": [
+            "privacy_suppressed"
+          ]
+        }
+      ]
+    },
+    "under_review": {
+      "mode": "consensus_v1",
+      "algorithm_version": "1.0",
+      "cohort": "verified_human",
+      "as_of": "2026-12-15T08:00:00Z",
+      "status": "under_review",
+      "participant_count": null,
+      "reason_codes": [
+        "surge_review"
+      ],
+      "items": []
+    },
+    "recomputing": {
+      "mode": "consensus_v1",
+      "algorithm_version": "1.0",
+      "cohort": "verified_human",
+      "as_of": "2026-12-15T08:00:00Z",
+      "status": "recomputing",
+      "participant_count": null,
+      "reason_codes": [
+        "qualification_pending"
+      ],
+      "items": []
+    },
+    "unavailable": {
+      "mode": "consensus_v1",
+      "algorithm_version": "1.0",
+      "cohort": "verified_human",
+      "as_of": "2026-12-15T08:00:00Z",
+      "status": "unavailable",
+      "participant_count": null,
+      "reason_codes": [
+        "analysis_key_unavailable"
+      ],
+      "items": []
+    }
+  },
+  "legacy": {
+    "code": "upgrade_required",
+    "canonical_url": "https://elix.cool/boards/general/deliberations/demo"
+  },
+  "conflict": {
+    "code": "stale_vote_intent",
+    "current_version": 3,
+    "retryable": false,
+    "next_action": "refresh_mine"
+  },
+  "plaintext": {
+    "code": "encrypted_response_required",
+    "retryable": false,
+    "next_action": "upgrade_client"
+  }
+}

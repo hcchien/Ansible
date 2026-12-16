@@ -1,3 +1,6 @@
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ansible_node/services/terms_acceptance_store.dart';
+
 import 'dart:convert';
 
 import 'package:ansible_domain/ansible_domain.dart';
@@ -38,6 +41,11 @@ class _FakeIntegrity implements ClientIntegrityPlatformAdapter {
 }
 
 void main() {
+  setUp(
+    () => SharedPreferences.setMockInitialValues({
+      TermsAcceptanceStore.preferenceKey: TermsAcceptanceStore.currentVersion,
+    }),
+  );
   test('V3ThinClientService completes Lv.1 SMS OTP & Lv.2 Passport NFC and updates session trust_tier', () async {
     final mockHttp = MockClient((request) async {
       final path = request.url.path;
@@ -191,6 +199,8 @@ void main() {
   testWidgets(
     'V3ThreadDetailScreen filters verified humans and displays distinct Lv.1 / Lv.2 badges',
     (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       final mockHttp = MockClient((request) async {
         if (request.url.path == '/api/v1/thread/thr_1') {
           return http.Response(
@@ -401,8 +411,11 @@ void main() {
           jsonEncode({
             'provider': 'google',
             'state': 'st_g_1',
-            'authorize_url':
-                'https://accounts.google.com/o/oauth2/v2/auth?state=st_g_1',
+            'authorize_url': 'https://accounts.google.com/o/oauth2/v2/auth?state=st_g_1&redirect_uri=https%3A%2F%2Felix.cool%2Foauth%2Fcallback&response_type=code&code_challenge_method=S256',
+            'expires_at': DateTime.now()
+                .toUtc()
+                .add(const Duration(minutes: 10))
+                .toIso8601String(),
           }),
           201,
         );
@@ -492,7 +505,7 @@ void main() {
     // 2. Upgrade to Lv.1 via Google OAuth ($0)
     final oauthStart = await service.startOAuthVerification(
       provider: 'google',
-      redirectUri: 'elix://oauth/callback',
+      redirectUri: V3ThinClientService.oauthRedirectUri,
     );
     expect(oauthStart.state, 'st_g_1');
     final oauthRes = await service.completeOAuthVerification(

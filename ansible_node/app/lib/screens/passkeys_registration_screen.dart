@@ -473,8 +473,8 @@ class _PasskeysRegistrationScreenState
                         const SizedBox(height: 18),
                         Text(
                           _copy(
-                            zh: 'Elix 是重視身分的社群 App。你追蹤的人、訂閱的板、以及你發出的 Note 與 Murmur，會一起形成動態。',
-                            en: 'Elix is an identity-centered social app. People you follow, boards you subscribe to, and your Notes and Murmurs form the feed together.',
+                            zh: 'Elix 是重視身分的社群 App。你追蹤的人、訂閱的板、以及你發出的 Note 與構想，會一起形成動態。',
+                            en: 'Elix is an identity-centered social app. People you follow, boards you subscribe to, and your Notes and Ideas form the feed together.',
                           ),
                           style: TextStyle(
                             fontSize: 14,
@@ -510,8 +510,8 @@ class _PasskeysRegistrationScreenState
                                 label: _copy(zh: '社群是首頁', en: 'Feed is home'),
                                 meta: 'FEED',
                                 body: _copy(
-                                  zh: 'Murmur 與 Note 是個人版發文類型；追蹤你的人會在他們的 feed 上看到。',
-                                  en: 'Murmur and Note are personal-board post types; followers see them in their feed.',
+                                  zh: '構想與 Note 是個人版發文類型；追蹤你的人會在他們的 feed 上看到。',
+                                  en: 'Idea and Note are personal-board post types; followers see them in their feed.',
                                 ),
                               ),
                               Padding(

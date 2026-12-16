@@ -43,6 +43,38 @@ defmodule AnsibleRelay.Release do
     :ok
   end
 
+  @doc "Dry-run or apply explicit legacy public content adoption; apply requires its dry-run fingerprint."
+  def migrate_legacy_content(opts \\ []) do
+    load_app()
+    {:ok, _} = Application.ensure_all_started(:ansible_relay)
+
+    case AnsibleRelay.LegacyContentMigration.run(opts) do
+      {:ok, summary} -> IO.puts("ELIX_LEGACY_MIGRATION " <> Jason.encode!(summary))
+      {:error, reason} -> raise "Legacy content migration stopped: #{inspect(reason)}"
+    end
+  end
+
+  def link_legacy_account(opts) do
+    load_app()
+    {:ok, _} = Application.ensure_all_started(:ansible_relay)
+
+    case AnsibleRelay.LegacyContentMigration.link_account(opts) do
+      {:ok, summary} -> IO.puts("ELIX_LEGACY_ACCOUNT_LINK " <> Jason.encode!(summary))
+      {:error, reason} -> raise "Legacy account link stopped: #{inspect(reason)}"
+    end
+  end
+
+  @doc "One-time public content/social mapping; v2_handle, v3_id and consent_ref are required."
+  def map_legacy_account_data(opts) do
+    load_app()
+    {:ok, _} = Application.ensure_all_started(:ansible_relay)
+
+    case AnsibleRelay.LegacyAccountDataMigration.run(opts) do
+      {:ok, summary} -> IO.puts("ELIX_LEGACY_ACCOUNT_DATA " <> Jason.encode!(summary))
+      {:error, reason} -> raise "Legacy account data mapping stopped: #{inspect(reason)}"
+    end
+  end
+
   defp repos do
     Application.fetch_env!(@app, :ecto_repos)
   end

@@ -11,7 +11,7 @@ defmodule AnsibleRelay.ClientIntegrity.ChallengeStore do
   use GenServer
 
   @valid_platforms ~w(ios_app_attest android_play_integrity web_recaptcha)
-  @valid_actions ~w(auth_register auth_login bind_phone verify_document create_board)
+  @valid_actions ~w(auth_register auth_login bind_phone verify_document create_board community_exchange)
   @default_ttl_seconds 300
   @default_sweep_interval_ms 60_000
   @consumed_retention_seconds 300

@@ -1,0 +1,5 @@
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+COPY --chown=node:node src/forum_page_renderers.mjs /app/src/forum_page_renderers.mjs
+COPY --chown=node:node src/styles.css /app/src/styles.css
+RUN node --check /app/src/forum_page_renderers.mjs

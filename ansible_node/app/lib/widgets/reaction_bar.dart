@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:ansible_domain/ansible_domain.dart';
 import 'package:ansible_store/ansible_store.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 
 import '../l10n/app_l10n.dart';
@@ -69,9 +70,8 @@ class _ReactionBarState extends State<ReactionBar> {
         return;
       }
       if (widget.boardId?.isNotEmpty == true) {
-        final board = await DriftHostedBoardRepository(
-          widget.db,
-        ).getProjectionByLocalBoardId(widget.boardId!);
+        final board = await DriftHostedBoardRepository(widget.db)
+            .getProjectionByLocalBoardId(widget.boardId!);
         if (board != null && board.contentVisibility != 'public') return;
       }
       var request = _requests[id];
@@ -115,9 +115,8 @@ class _ReactionBarState extends State<ReactionBar> {
     ) async {
       final latest = localDid == null
           ? null
-          : await DriftOpsQueueRepository(
-              db,
-            ).latestReactionForTarget(localDid, targetType.name, targetId);
+          : await DriftOpsQueueRepository(db)
+                .latestReactionForTarget(localDid, targetType.name, targetId);
       if (mounted &&
           widget.db == db &&
           widget.targetId == targetId &&
@@ -216,6 +215,7 @@ class _ReactionBarState extends State<ReactionBar> {
       return;
     }
     setState(() => _busy = true);
+    var savedLocally = false;
     try {
       final mine = _reactions
           .where((r) => r.userId == widget.localDid)
@@ -260,10 +260,15 @@ class _ReactionBarState extends State<ReactionBar> {
               boardId: widget.boardId,
             );
       // A cancelled/failed signing ceremony must not change the visible choice.
-      await widget.opsDispatchService!.signAndEnqueue(
-        op,
-        persistBeforeSigning: false,
-      );
+      try {
+        await widget.opsDispatchService!.signAndEnqueue(
+          op,
+          persistBeforeSigning: false,
+        );
+      } catch (error) {
+        if (mounted) _showReactionError(_signingErrorMessage(error));
+        return;
+      }
       if (choice.remove) {
         await _repo.delete(id);
         _overrides[widget.localDid!] = null;
@@ -279,25 +284,57 @@ class _ReactionBarState extends State<ReactionBar> {
         await _repo.create(reaction);
         _overrides[widget.localDid!] = reaction;
       }
+      savedLocally = true;
       if (mounted) setState(() {});
       _requests.remove(widget.publicThreadId);
       await widget.onFlushPendingOps?.call();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              context.uiCopy(
-                zh: '反應尚未同步，請重試',
-                en: 'Reaction has not synced. Please retry.',
-              ),
-            ),
-          ),
+        _showReactionError(
+          savedLocally
+              ? context.uiCopy(
+                  zh: '反應已保存在本機，尚未同步。請稍後同步。',
+                  en: 'Reaction saved on this device. Sync again later.',
+                )
+              : context.uiCopy(
+                  zh: '無法儲存反應，請重試',
+                  en: 'Could not save the reaction. Please retry.',
+                ),
         );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  String _signingErrorMessage(Object error) {
+    // Map known failures to safe copy; never display raw platform details.
+    if (error is PlatformException) {
+      if (error.code == 'hardware_key_failed' &&
+          error.message == 'Identity key not found') {
+        return context.uiCopy(
+          zh: '找不到此裝置的身分金鑰，請使用已設定身分金鑰的裝置。',
+          en: 'Identity key not found on this device. Use a device with your identity key.',
+        );
+      }
+      if (error.code == 'Unexpected security result code' &&
+          error.details == -25308) {
+        return context.uiCopy(
+          zh: '無法存取身分金鑰（R2-K-25308），請解鎖裝置後重試。',
+          en: 'Cannot access the identity key (R2-K-25308). Unlock your device and retry.',
+        );
+      }
+    }
+    return context.uiCopy(
+      zh: '無法簽署反應（R2-S2），原本的反應未變更。請重試。',
+      en: 'Could not sign the reaction (R2-S2). Your previous reaction is unchanged. Please retry.',
+    );
+  }
+
+  void _showReactionError(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Widget _person(Reaction reaction) {
@@ -382,10 +419,6 @@ class _ReactionBarState extends State<ReactionBar> {
     final count = reactions.isEmpty && _overrides.isEmpty
         ? widget.fallbackCount
         : reactions.length;
-    final summary = ReactionType.values
-        .where((type) => reactions.any((r) => r.reactionType == type))
-        .map(reactionEmoji)
-        .join('');
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -405,24 +438,23 @@ class _ReactionBarState extends State<ReactionBar> {
                   style: TextStyle(fontSize: 20, color: widget.color),
                 ),
         ),
-        if (count > 0)
-          TextButton(
-            onPressed: _showPeople,
-            style: TextButton.styleFrom(
-              foregroundColor: widget.color,
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              minimumSize: const Size(0, 40),
-            ),
-            child: Text(
-              summary.isEmpty ? '$count' : '$summary $count',
-              maxLines: 2,
-              style: const TextStyle(fontSize: 12),
-              semanticsLabel: context.uiCopy(
-                zh: '查看 $count 個反應及使用者',
-                en: 'View $count reactions and people',
-              ),
+        TextButton(
+          onPressed: _showPeople,
+          style: TextButton.styleFrom(
+            foregroundColor: widget.color,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            minimumSize: const Size(0, 40),
+          ),
+          child: Text(
+            '$count',
+            maxLines: 2,
+            style: const TextStyle(fontSize: 12),
+            semanticsLabel: context.uiCopy(
+              zh: '查看 $count 個反應及使用者',
+              en: 'View $count reactions and people',
             ),
           ),
+        ),
       ],
     );
   }

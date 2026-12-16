@@ -1,0 +1,10 @@
+{
+  "version": "1.0.17",
+  "build": "2026121303",
+  "bundle_id": "com.reviz.elix",
+  "artifact": "deliverables/ios/1.0.17-2026121303/Elix.ipa",
+  "sha256": "b71d7eb60ba6d5ef2d2c981fe1aad522351b3c7cfa9388c7614bb2f205fc13e8",
+  "uploaded": true,
+  "upload_status": "Upload succeeded; Apple processing",
+  "uploaded_at": "2026-12-13T22:49:47+08:00"
+}

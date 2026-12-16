@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-12",
+  "project": "elix-498805",
+  "region": "asia-east1",
+  "cloud_build": "e7eda99d-68da-4a6d-b9b0-5ae1c1749ee2",
+  "relay": {
+    "revision": "ansible-relay-prod-00104-ced",
+    "previous_revision": "ansible-relay-prod-00101-jad",
+    "traffic_percent": 100,
+    "image": "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-relay@sha256:149221d6097e36214474a18e84c9e42dfa153a5ad62300942afc600368de4c34"
+  },
+  "tests": {
+    "relay_passed": 614,
+    "native_cases_passed_across_runs": 83,
+    "analyzed_files": 27,
+    "diagnostics": 0,
+    "analyzer": "release_script_flutter_analyze_including_lints",
+    "lint_fix_regression_passed": 12
+  },
+  "notification": {
+    "channel": "projects/elix-498805/notificationChannels/15323359275553875187",
+    "policy": "projects/elix-498805/alertPolicies/9761154759537000783",
+    "recipient": "support@reviz.tw",
+    "delivery": "awaiting_confirmation"
+  },
+  "ios": {
+    "version": "1.0.17",
+    "build": "2026121203",
+    "status": "uploaded_processing_not_yet_verified",
+    "recording": "required_physical_device_not_yet_provided",
+    "resubmitted": false,
+    "upload_completed_at": "2026-12-12T19:39:40+08:00",
+    "upload_evidence": "deliverables/ios/1.0.17-2026121203/upload.log"
+  }
+}

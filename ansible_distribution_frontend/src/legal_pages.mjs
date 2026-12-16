@@ -230,7 +230,8 @@ const PRIVACY_ZH = `
       <h3>Issuer（身分驗證服務）</h3>
       <ul>
         <li>驗證期間的 email 與一次性驗證碼（OTP）僅存在記憶體中約數分鐘，驗證完成即丟棄。</li>
-        <li>為防止同一人重複註冊（Sybil 攻擊防護），僅保留一個「含金鑰、不可逆」的雜湊承諾（keyed hashed commitment）；它無法被還原成你的 email 或任何身分資料。</li>
+        <li>Google／GitHub 的 Lv.1 驗證會檢查來源帳號及服務商確認的電子郵件，避免跨平台替不同 Elix 帳號重複驗證。隔離驗證服務僅保存帶有密鑰的 HMAC 指紋與綁定紀錄，不保存原始電子郵件或個人檔案。Gmail 的點號及加號標籤別名會合併判斷；其他未知別名無法推定。Lv.1 不代表一人一號或真人身分驗證。</li>
+        <li>去重指紋不會因登出、資格到期或變更電子郵件自動釋放。帳號刪除或移轉申請須一併處理相關綁定，避免重複驗證或錯誤移轉；這些指紋不會公開或提供給討論服務。</li>
         <li>護照 NFC 晶片資料、台灣行動自然人憑證（MobileMoica）資料，僅在驗證過程中暫時處理，<strong>從不儲存</strong>。</li>
         <li>核發的可驗證憑證（VC）只存放在你裝置上的錢包中；我們保留憑證撤銷（revocation）機制。</li>
       </ul>
@@ -326,7 +327,8 @@ const PRIVACY_EN = `
         <h3>Issuer (identity verification)</h3>
         <ul>
           <li>During verification, your email and one-time passcode (OTP) are held in memory for a matter of minutes, then discarded.</li>
-          <li>To prevent duplicate sign-ups (Sybil resistance), only a keyed, irreversible hashed commitment is kept; it cannot be reversed into your email or identity data.</li>
+          <li>Google/GitHub Lv.1 verification checks provider accounts and provider-verified email addresses to prevent duplicate verification across providers for different Elix accounts. The isolated verification service retains keyed HMAC fingerprints and bindings, not raw email addresses or profiles. Gmail dots and plus tags are normalized; unknown aliases cannot be inferred. Lv.1 does not prove one account per person or legal identity.</li>
+          <li>Duplicate-prevention fingerprints are not automatically released by logout, qualification expiry, or an email change. Account deletion or transfer requests must also reconcile these bindings to prevent duplicate verification or unintended transfers. These fingerprints are not public or disclosed to the discussion service.</li>
           <li>Passport NFC chip data and Taiwan MobileMoica (mobile citizen certificate) data are processed transiently during verification and <strong>never stored</strong>.</li>
           <li>Issued Verifiable Credentials live only in the wallet on your device; credential revocation is supported.</li>
         </ul>

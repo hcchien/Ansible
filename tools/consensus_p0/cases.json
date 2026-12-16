@@ -1,0 +1,13 @@
+[
+  { "a": [16, 20, 20], "b": [15, 20, 20], "expect": "cross_group_agree" },
+  { "a": [5, 20, 20], "b": [3, 20, 20], "expect": "cross_group_disagree" },
+  { "a": [14, 20, 20], "b": [6, 20, 20], "expect": "polarized" },
+  { "a": [13, 20, 20], "b": [7, 20, 20], "expect": "overall_split" },
+  { "a": [19, 20, 20], "b": [10, 20, 20], "expect": "other" },
+  { "a": [20, 20, 20], "b": [9, 9, 20], "expect": "insufficient" },
+  { "a": [30, 31, 31], "b": [0, 9, 9], "expect": "other" },
+  { "a": [0, 0, 20], "b": [0, 0, 20], "expect": "insufficient" },
+  { "a": [30, 40, 40], "b": [30, 40, 40], "expect": "cross_group_agree" },
+  { "a": [20, 20, 20], "b": [20, 20, 20], "expect": "cross_group_agree" },
+  { "a": [19, 20, 20], "b": [20, 20, 20], "expect": "cross_group_agree" }
+]

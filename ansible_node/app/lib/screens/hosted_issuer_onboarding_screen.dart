@@ -228,11 +228,13 @@ class _CountPicker extends StatelessWidget {
       children: [
         Expanded(child: Text(label)),
         IconButton(
+          tooltip: context.uiCopy(zh: '減少 $label', en: 'Decrease $label'),
           onPressed: value > min ? () => onChanged(value - 1) : null,
           icon: const Icon(Icons.remove),
         ),
         Text('$value'),
         IconButton(
+          tooltip: context.uiCopy(zh: '增加 $label', en: 'Increase $label'),
           onPressed: value < max ? () => onChanged(value + 1) : null,
           icon: const Icon(Icons.add),
         ),

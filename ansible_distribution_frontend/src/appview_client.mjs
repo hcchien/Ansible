@@ -41,11 +41,19 @@ export async function fetchBoardFeed({
   appViewBaseUrl,
   fetchImpl = globalThis.fetch,
   boardId,
+  viewerDid = null,
+  includeEngagement = true,
+  contentOnly = false,
+  rootsOnly = false,
   cursor = null,
   limit = null,
 }) {
   const query = new URLSearchParams();
+  if (!includeEngagement) query.set('include_engagement', 'false');
+  if (contentOnly) query.set('content_only', 'true');
+  if (rootsOnly) query.set('roots_only', 'true');
   query.set('board_id', String(boardId));
+  if (viewerDid) query.set('viewer', viewerDid);
   if (cursor != null && cursor !== '') {
     query.set('cursor', String(cursor));
   }
@@ -63,10 +71,14 @@ export async function fetchThreadFeed({
   appViewBaseUrl,
   fetchImpl = globalThis.fetch,
   threadId,
+  includeEngagement = true,
+  contentOnly = false,
   cursor = null,
   limit = null,
 }) {
   const query = new URLSearchParams();
+  if (!includeEngagement) query.set('include_engagement', 'false');
+  if (contentOnly) query.set('content_only', 'true');
   if (cursor != null && cursor !== '') {
     query.set('cursor', String(cursor));
   }
@@ -128,6 +140,7 @@ export async function fetchAuthorTimeline({
   appViewBaseUrl,
   fetchImpl = globalThis.fetch,
   did,
+  includeEngagement = true,
   cursor = null,
   limit = 100,
 }) {
@@ -135,15 +148,40 @@ export async function fetchAuthorTimeline({
     '/api/v1/timeline',
     {
       dids: [did],
+      ...(!includeEngagement ? {include_engagement:false} : {}),
       ...(cursor == null || cursor === '' ? {} : { cursor }),
       limit,
     },
   );
 }
 
-export async function searchPublicContent({ appViewBaseUrl, fetchImpl = globalThis.fetch, query = '', limit = 30 }) {
+export async function searchPublicContent({ appViewBaseUrl, fetchImpl = globalThis.fetch, query = '', limit = 30, viewerDid = null, includeEngagement = true }) {
   const params = new URLSearchParams({ limit: String(limit) });
+  if (!includeEngagement) params.set('include_engagement', 'false');
+  if (viewerDid) params.set('viewer', viewerDid);
   if (query) params.set('q', query);
   const result = await createRelayApiClient({relayBaseUrl: appViewBaseUrl, fetchImpl}).getJson(`/api/v1/${query ? 'search' : 'explore'}?${params}`);
   return { ...result, items: query ? result.posts ?? [] : result.items ?? [] };
+}
+
+// Same public read contract and defaults as the native V3 timeline client.
+export async function fetchTimelineFeed({ appViewBaseUrl, fetchImpl = globalThis.fetch,
+  readerDid = null, authenticatedHome = false, viewerDid = null, includeEngagement = true, cursor = null, sort = 'chronological', minTrustTier = 0, limit = 50 }) {
+  const params = new URLSearchParams({limit: String(limit)});
+  if (!includeEngagement) params.set('include_engagement', 'false');
+  if (readerDid) params.set('reader', readerDid);
+  if (viewerDid && !readerDid) params.set('viewer', viewerDid);
+  if (cursor != null && cursor !== '') params.set('cursor', String(cursor));
+  if (sort === 'human_weighted') params.set('sort', sort);
+  if (minTrustTier === 2) params.set('min_trust_tier', '2');
+  return createRelayApiClient({relayBaseUrl: appViewBaseUrl, fetchImpl}).getJson(
+    `/api/${authenticatedHome ? 'v3/home' : `v1/${readerDid ? 'home' : 'explore'}`}?${params}`, {authenticated: authenticatedHome});
+}
+
+export async function fetchEngagement({appViewBaseUrl, fetchImpl = globalThis.fetch, targets, viewerDid = null}) {
+  if (!targets.length) return {items: []};
+  if (targets.length > 100) throw new RangeError('engagement_batch_too_large');
+  return createRelayApiClient({relayBaseUrl: appViewBaseUrl, fetchImpl}).postJson(
+    '/api/v1/engagement', {targets, ...(viewerDid ? {viewer: viewerDid} : {})},
+    {signal: AbortSignal.timeout(15000)});
 }

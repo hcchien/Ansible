@@ -11,7 +11,7 @@ defmodule AnsibleRelay.ReadModel.Projector do
   import Ecto.Query
 
   alias AnsibleRelay.{DidAccountCache, Repo, ReputationTier}
-  alias AnsibleRelay.Db.{ReadFeedItem, ReadFollowEdge}
+  alias AnsibleRelay.Db.ReadFeedItem
 
   @feed_entity_types ~w(thread post comment murmur note context_note)
   @relayable_visibilities ~w(public unlisted)
@@ -109,24 +109,13 @@ defmodule AnsibleRelay.ReadModel.Projector do
       not is_binary(target_did) or target_did == "" ->
         :ok
 
-      op.op_type == "delete" ->
-        from(e in ReadFollowEdge,
-          where: e.follower_did == ^op.author_did and e.author_did == ^target_did
-        )
-        |> Repo.delete_all()
-
-        :ok
-
       true ->
-        %ReadFollowEdge{}
-        |> ReadFollowEdge.changeset(%{
-          follower_did: op.author_did,
-          author_did: target_did,
-          created_at: DateTime.utc_now()
-        })
-        |> Repo.insert(on_conflict: :nothing, conflict_target: [:follower_did, :author_did])
-
-        :ok
+        AnsibleRelay.LegacyFollowTargets.project(
+          op.author_did,
+          target_did,
+          op.op_type == "delete",
+          DateTime.utc_now()
+        )
     end
   end
 

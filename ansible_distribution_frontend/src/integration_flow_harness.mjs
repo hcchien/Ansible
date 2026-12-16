@@ -1,3 +1,4 @@
+import * as appViewClient from './appview_client.mjs';
 import { createForumDataAdapter } from './forum_data_adapter.mjs';
 import { createPageController } from './page_routes.mjs';
 import { createSessionLifecycle } from './session_lifecycle.mjs';
@@ -32,8 +33,14 @@ export function createFrontendFlowHarness({
     relayBaseUrl,
     storage,
     forumHostClient,
+    appViewClient: {...appViewClient, fetchTimelineFeed: async () => ({items: [{
+      entity_type: 'thread', entity_id: 'fixture-thread', board_id: 'general',
+      author_did: 'did:elix:fixture', author_handle: 'fixture', sig_verified: true,
+      created_at: '2026-12-11T00:00:00Z', payload: {title: 'Fixture timeline', body: 'Public feed content'},
+    }], has_more: false})},
   });
   const pageController = createPageController({
+    progressive: false,
     getCurrentHash: () => routeHash,
     sessionLifecycle,
     forumDataAdapter,

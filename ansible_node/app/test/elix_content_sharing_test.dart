@@ -200,6 +200,9 @@ void main() {
         sharedText,
         'https://forum.elix.cool/boards/hosted-1/threads/thread-9',
       );
+      await tester.pumpWidget(const SizedBox.shrink());
+      // Let Drift close the reaction stream after the last listener leaves.
+      await tester.pump(const Duration(milliseconds: 1));
     });
 
     testWidgets('board share invokes the share API with the public board URL', (
@@ -257,6 +260,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(find.byKey(const Key('share_thread_button')), findsNothing);
+      expect(find.byKey(const Key('share_thread_action')), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
     });
   });
 

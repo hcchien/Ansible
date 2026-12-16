@@ -1,0 +1,71 @@
+{
+  "artifacts": {
+    "images": [
+      "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-relay:api-latency-b8e4ca7b-eddd-45d0-a0a6-dde30c9b15ab",
+      "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web:api-latency-b8e4ca7b-eddd-45d0-a0a6-dde30c9b15ab"
+    ]
+  },
+  "createTime": "2026-12-13T15:05:56.755540498Z",
+  "id": "b8e4ca7b-eddd-45d0-a0a6-dde30c9b15ab",
+  "images": [
+    "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-relay:api-latency-b8e4ca7b-eddd-45d0-a0a6-dde30c9b15ab",
+    "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web:api-latency-b8e4ca7b-eddd-45d0-a0a6-dde30c9b15ab"
+  ],
+  "logUrl": "https://console.cloud.google.com/cloud-build/builds/b8e4ca7b-eddd-45d0-a0a6-dde30c9b15ab?project=943588706060",
+  "name": "projects/943588706060/locations/global/builds/b8e4ca7b-eddd-45d0-a0a6-dde30c9b15ab",
+  "options": {
+    "logging": "CLOUD_LOGGING_ONLY",
+    "pool": {}
+  },
+  "projectId": "elix-498805",
+  "queueTtl": "3600s",
+  "serviceAccount": "projects/elix-498805/serviceAccounts/943588706060-compute@developer.gserviceaccount.com",
+  "source": {
+    "storageSource": {
+      "bucket": "elix-498805_cloudbuild",
+      "generation": "1797174355835357",
+      "object": "source/1797174354.935162-92d72751203b49c79dc5993b9c7ecb38.tgz"
+    }
+  },
+  "sourceProvenance": {
+    "resolvedStorageSource": {
+      "bucket": "elix-498805_cloudbuild",
+      "generation": "1797174355835357",
+      "object": "source/1797174354.935162-92d72751203b49c79dc5993b9c7ecb38.tgz"
+    }
+  },
+  "status": "QUEUED",
+  "steps": [
+    {
+      "args": [
+        "build",
+        "--build-arg",
+        "BASE_IMAGE=asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-relay@sha256:86ac483eb14bfa80c546e4808907660bc0ee248ca994b390451bcd99a348eda5",
+        "-t",
+        "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-relay:api-latency-b8e4ca7b-eddd-45d0-a0a6-dde30c9b15ab",
+        "relay"
+      ],
+      "id": "relay",
+      "name": "gcr.io/cloud-builders/docker",
+      "waitFor": [
+        "-"
+      ]
+    },
+    {
+      "args": [
+        "build",
+        "--build-arg",
+        "BASE_IMAGE=asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web@sha256:24449a9bae33271308d7820262541a1b90d760a5e46eb7821b6dda70442e8ef0",
+        "-t",
+        "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web:api-latency-b8e4ca7b-eddd-45d0-a0a6-dde30c9b15ab",
+        "web"
+      ],
+      "id": "web",
+      "name": "gcr.io/cloud-builders/docker",
+      "waitFor": [
+        "-"
+      ]
+    }
+  ],
+  "timeout": "1200s"
+}

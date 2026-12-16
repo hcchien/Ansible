@@ -1,0 +1,39 @@
+{
+  "spec": {
+    "template": {
+      "spec": {
+        "containers": [
+          {
+            "image": "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web@sha256:ff65963689735889c09bd9f6e2c74774629404711dd9248b5f99e137d949d641"
+          }
+        ]
+      }
+    }
+  },
+  "status": {
+    "latestReadyRevisionName": "ansible-web-prod-00112-ros",
+    "traffic": [
+      {
+        "revisionName": "ansible-web-prod-00106-lip",
+        "tag": "card-icons-20261212",
+        "url": "https://card-icons-20261212---ansible-web-prod-un73ay33jq-de.a.run.app"
+      },
+      {
+        "revisionName": "ansible-web-prod-00108-puv",
+        "tag": "board-subs-20261212",
+        "url": "https://board-subs-20261212---ansible-web-prod-un73ay33jq-de.a.run.app"
+      },
+      {
+        "revisionName": "ansible-web-prod-00110-fes",
+        "tag": "compact-subs-20261212",
+        "url": "https://compact-subs-20261212---ansible-web-prod-un73ay33jq-de.a.run.app"
+      },
+      {
+        "percent": 100,
+        "revisionName": "ansible-web-prod-00112-ros",
+        "tag": "inline-replies-20261213",
+        "url": "https://inline-replies-20261213---ansible-web-prod-un73ay33jq-de.a.run.app"
+      }
+    ]
+  }
+}

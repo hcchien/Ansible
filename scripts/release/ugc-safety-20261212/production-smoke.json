@@ -1,0 +1,14 @@
+[
+  {
+    "path": "/readyz",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/explore?limit=2&include_engagement=false",
+    "status": 200
+  },
+  {
+    "path": "/api/v3/safety/reports",
+    "status": 401
+  }
+]

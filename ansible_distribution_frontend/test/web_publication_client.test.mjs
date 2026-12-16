@@ -128,11 +128,13 @@ const result = await createPasskeySignedThread({
   boardId: 'general',
   boardPolicyVersion: 3,
   title: 'Signed in browser',
+  content: 'Reviewed body',
   now: fixedNow,
 });
 
 assert.equal(result.accepted, true);
 assert.equal(requests.length, 2);
+assert.equal(requests[1].body.operation.payload.content, 'Reviewed body');
 assert.equal(requests[0].init.credentials, 'same-origin');
 assert.equal(requests[1].body.challenge_id, 'wpc-1');
 assert.deepEqual(requests[1].body.credential.response, {

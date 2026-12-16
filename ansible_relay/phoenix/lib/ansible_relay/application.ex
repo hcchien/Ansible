@@ -28,6 +28,7 @@ defmodule AnsibleRelay.Application do
         abuse_limiter_children() ++
         [
           AnsibleRelay.Repo,
+          AnsibleRelay.Consensus.Clock,
           AnsibleRelay.Metrics,
           AnsibleRelay.IdentityCache,
           AnsibleRelay.DidAccountCache,

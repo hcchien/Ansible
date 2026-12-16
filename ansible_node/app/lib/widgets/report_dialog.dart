@@ -16,17 +16,20 @@ class ReportDraft {
 Future<ReportDraft?> showReportDialog(
   BuildContext context, {
   bool blockUser = false,
+  bool hostedAccount = false,
 }) {
   return showDialog<ReportDraft>(
     context: context,
-    builder: (context) => _ReportDialog(blockUser: blockUser),
+    builder: (context) =>
+        _ReportDialog(blockUser: blockUser, hostedAccount: hostedAccount),
   );
 }
 
 class _ReportDialog extends StatefulWidget {
-  const _ReportDialog({required this.blockUser});
+  const _ReportDialog({required this.blockUser, required this.hostedAccount});
 
   final bool blockUser;
+  final bool hostedAccount;
 
   @override
   State<_ReportDialog> createState() => _ReportDialogState();
@@ -80,7 +83,16 @@ class _ReportDialogState extends State<_ReportDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              widget.blockUser
+              widget.hostedAccount
+                  ? context.uiCopy(
+                      zh: widget.blockUser
+                          ? '封鎖後，對方內容會立即從這台裝置的動態與討論中隱藏。你的帳號、內容參照、理由與說明會傳送給管理者；離線時保留待送，連線後重試。可在「安全與封鎖」解除封鎖。'
+                          : '你的帳號、內容參照、理由與說明會傳送給管理者審查。離線時保留待送，連線後重試。',
+                      en: widget.blockUser
+                          ? 'Blocking immediately hides this author from feeds and conversations on this device. Your account, content reference, reason and note are sent to the operator. Offline reports are queued for retry. Unblock in Safety and blocked users.'
+                          : 'Your account, content reference, reason and note are sent to the operator for review. Offline reports are queued for retry.',
+                    )
+                  : widget.blockUser
                   ? context.uiCopy(
                       zh: '封鎖後，這位使用者的內容會立即從你的畫面移除；事件與理由會以你的身分簽章通知管理者。',
                       en: 'The user’s content will disappear immediately. The event and reason are signed with your identity and sent to the operator.',
@@ -120,6 +132,7 @@ class _ReportDialogState extends State<_ReportDialog> {
               key: const Key('report_note_field'),
               controller: _noteController,
               maxLines: 2,
+              maxLength: 2000,
               decoration: InputDecoration(
                 labelText: context.uiCopy(zh: '補充說明', en: 'Note'),
                 errorText: _noteMissing

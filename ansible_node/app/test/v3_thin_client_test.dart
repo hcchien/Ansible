@@ -109,7 +109,7 @@ void main() {
             .having(
               (e) => e.fallbackHint,
               'fallbackHint',
-              'web_turnstile_available',
+              'web_recaptcha_available',
             ),
       ),
     );
@@ -518,7 +518,7 @@ void main() {
       await tester.pumpWidget(V3ThinClientApp(service: service));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(Icons.forum_outlined));
+      await tester.tap(find.byKey(const Key('v3_nav_1')));
       await tester.pumpAndSettle();
 
       expect(find.text('2026九合一大選'), findsOneWidget);

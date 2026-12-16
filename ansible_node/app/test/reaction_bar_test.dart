@@ -21,11 +21,31 @@ class _Signer implements DidSigner {
   }
 }
 
+void _testWidgetsWithDatabase(
+  String description,
+  Future<void> Function(WidgetTester tester, AppDatabase db) body,
+) {
+  testWidgets(description, (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    try {
+      await body(tester, db);
+    } finally {
+      // addTearDown runs after Flutter checks for pending timers. Dispose here
+      // and drain Drift's zero-delay stream cleanup before that check instead.
+      try {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
+      } finally {
+        await tester.runAsync(db.close);
+      }
+    }
+  });
+}
+
 void main() {
-  testWidgets(
+  _testWidgetsWithDatabase(
     'reply selects switches removes and reselects one signed reaction',
-    (tester) async {
-      final db = AppDatabase(NativeDatabase.memory());
+    (tester, db) async {
       final signer = _Signer();
       final queue = DriftOpsQueueRepository(db);
       final repo = DriftReactionRepository(db);
@@ -69,7 +89,7 @@ void main() {
       expect(rows.single.reactionType, ReactionType.angry);
       await tester.tap(find.byType(IconButton).first);
       await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('移除我的'));
+      await tester.tap(find.widgetWithText(ChoiceChip, '😠'));
       await tester.pumpAndSettle();
       expect(await repo.listByTarget('post', 'reply'), isEmpty);
       await choose('😢');
@@ -115,14 +135,25 @@ void main() {
       await choose('👍');
       expect(find.textContaining('找不到此裝置的身分金鑰'), findsOneWidget);
       expect((await queue.listAll()).length, 5);
-      await tester.runAsync(db.close);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpAndSettle();
+      expect(
+        (await repo.listByTarget('post', 'reply')).single.reactionType,
+        ReactionType.sad,
+      );
+      signer.error = null;
+      await tester.pump(const Duration(seconds: 5));
+      await choose('👍');
+      expect(
+        (await repo.listByTarget('post', 'reply')).single.reactionType,
+        ReactionType.thumbsUp,
+      );
+      expect(await queue.listAll(), hasLength(6));
     },
   );
 
-  testWidgets('sync failure retains the signed local reaction', (tester) async {
-    final db = AppDatabase(NativeDatabase.memory());
+  _testWidgetsWithDatabase('sync failure retains the signed local reaction', (
+    tester,
+    db,
+  ) async {
     final queue = DriftOpsQueueRepository(db);
     await tester.pumpWidget(
       MaterialApp(
@@ -153,17 +184,16 @@ void main() {
       ).listByTarget('post', 'reply')).single.reactionType,
       ReactionType.heart,
     );
-    expect(await queue.listAll(), hasLength(1));
+    final queued = await queue.listAll();
+    expect(queued, hasLength(1));
+    expect(queued.single.signature, 'test-signature');
+    expect(queued.single.status, 'pending');
     expect(find.textContaining('反應已保存在本機'), findsOneWidget);
-    await tester.runAsync(db.close);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pumpAndSettle();
   });
 
-  testWidgets(
+  _testWidgetsWithDatabase(
     'reopened reply keeps a signed deletion over a stale AppView copy',
-    (tester) async {
-      final db = AppDatabase(NativeDatabase.memory());
+    (tester, db) async {
       final op = CrdtOpBuilder.deleteReaction(
         authorDid: 'did:test:me',
         entityId: 'old',
@@ -198,75 +228,69 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(TextButton), findsNothing);
+      expect(find.text('0'), findsOneWidget);
       expect(find.byIcon(Icons.favorite_border), findsOneWidget);
-      await tester.runAsync(db.close);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpAndSettle();
     },
   );
 
-  testWidgets('reaction types fit mobile and expand into attributable groups', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(320, 700);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final db = AppDatabase(NativeDatabase.memory());
-    final remote = [
-      for (final type in ReactionType.values)
-        AppViewTimelineItem(
-          entityType: 'reaction',
-          entityId: type.name,
-          authorDid: 'did:test:${type.name}',
-          payload: {
-            'targetType': 'post',
-            'targetId': 'reply',
-            'reactionType': type.name,
-          },
-        ),
-    ];
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(splashFactory: NoSplash.splashFactory),
-        home: Scaffold(
-          body: Row(
-            children: [
-              ReactionBar(
-                db: db,
-                targetId: 'reply',
-                targetType: TargetType.post,
-                remoteItems: remote,
-              ),
-              const SizedBox(width: 22),
-              const Icon(Icons.comment),
-              const SizedBox(width: 22),
-              const Icon(Icons.repeat),
-              const Spacer(),
-              const Icon(Icons.share),
-            ],
+  _testWidgetsWithDatabase(
+    'reaction types fit mobile and expand into attributable groups',
+    (tester, db) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final remote = [
+        for (final type in ReactionType.values)
+          AppViewTimelineItem(
+            entityType: 'reaction',
+            entityId: type.name,
+            authorDid: 'did:test:${type.name}',
+            payload: {
+              'targetType': 'post',
+              'targetId': 'reply',
+              'reactionType': type.name,
+            },
+          ),
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(splashFactory: NoSplash.splashFactory),
+          home: Scaffold(
+            body: Row(
+              children: [
+                ReactionBar(
+                  db: db,
+                  targetId: 'reply',
+                  targetType: TargetType.post,
+                  remoteItems: remote,
+                ),
+                const SizedBox(width: 22),
+                const Icon(Icons.comment),
+                const SizedBox(width: 22),
+                const Icon(Icons.repeat),
+                const Spacer(),
+                const Icon(Icons.share),
+              ],
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    await tester.tap(find.byType(TextButton));
-    await tester.pumpAndSettle();
-    for (final type in ReactionType.values) {
-      await tester.scrollUntilVisible(
-        find.byKey(ValueKey('reaction_person_did:test:${type.name}')),
-        100,
-        scrollable: find.byType(Scrollable).last,
       );
-      expect(
-        find.byKey(ValueKey('reaction_person_did:test:${type.name}')),
-        findsOneWidget,
-      );
-    }
-    await tester.runAsync(db.close);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pumpAndSettle();
-  });
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byType(TextButton));
+      await tester.pumpAndSettle();
+      for (final type in ReactionType.values) {
+        await tester.scrollUntilVisible(
+          find.byKey(ValueKey('reaction_person_did:test:${type.name}')),
+          100,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(
+          find.byKey(ValueKey('reaction_person_did:test:${type.name}')),
+          findsOneWidget,
+        );
+      }
+    },
+  );
 }

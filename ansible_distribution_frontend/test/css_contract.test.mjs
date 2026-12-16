@@ -11,7 +11,7 @@ assert.match(
   /\[hidden\]\s*\{[^}]*display:\s*none\s*!important;/s,
   'hidden elements must stay hidden even when component classes define display',
 );
-// Palette contract — top-level Threads-style Elix handoff.
+// Palette contract — accessible Apple-inspired Elix presentation.
 assert.match(
   css,
   /--background:\s*#FFFFFF;/,
@@ -24,7 +24,7 @@ assert.match(
 );
 assert.match(
   css,
-  /--surface-raised:\s*#F3F5F1;/,
+  /--surface-raised:\s*#F2F4F0;/,
   'Elix Web soft surface token is required',
 );
 assert.match(
@@ -44,12 +44,12 @@ assert.match(
 );
 assert.match(
   css,
-  /--accent:\s*#78900D;/,
+  /--accent:\s*#526B16;/,
   'Elix lichen-green identity token is required',
 );
 assert.match(
   css,
-  /--lavender:\s*#222222;/,
+  /--lavender:\s*#1D211C;/,
   'Elix true-ink compatibility token is required',
 );
 assert.match(
@@ -74,7 +74,7 @@ assert.match(
 );
 assert.match(
   css,
-  /--text:\s*#222222;/,
+  /--text:\s*#1D211C;/,
   'Elix Web ink text token is required',
 );
 assert.match(
@@ -85,7 +85,7 @@ assert.match(
 // Ink (dark) ground.
 assert.match(
   css,
-  /--background:\s*#222222;/,
+  /--background:\s*#1D211C;/,
   'Elix dark background token is required',
 );
 // Design anatomy: the post card is a lane + body grid with an icon action row.

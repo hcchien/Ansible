@@ -1137,10 +1137,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             ),
             ComposeActionItem(
               icon: Icons.mic_outlined,
-              title: context.uiCopy(zh: '碎念', en: 'Murmur'),
+              title: context.uiCopy(zh: '構想', en: 'Idea'),
               subtitle: context.uiCopy(
-                zh: 'MURMUR · 文字或語音',
-                en: 'MURMUR · text or voice',
+                zh: '構想 · 文字或語音',
+                en: 'IDEA · text or voice',
               ),
               onTap: () {
                 Navigator.pop(context);
@@ -2759,6 +2759,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
+                      tooltip: context.uiCopy(zh: '編輯看板', en: 'Edit board'),
                       icon: const Icon(Icons.edit),
                       onPressed: () async {
                         final result = await showDialog<Map<String, String?>>(
@@ -2792,6 +2793,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                       },
                     ),
                     IconButton(
+                      tooltip: context.uiCopy(zh: '刪除看板', en: 'Delete board'),
                       icon: Icon(
                         Icons.delete,
                         color: Theme.of(context).colorScheme.error,

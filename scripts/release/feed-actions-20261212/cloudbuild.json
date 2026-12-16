@@ -1,0 +1,40 @@
+{
+  "steps": [
+    {
+      "name": "gcr.io/cloud-builders/docker",
+      "args": [
+        "build",
+        "--build-arg",
+        "BASE_IMAGE=asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web@sha256:93e646a66db9d7a138794fbb96156ced928bc19368cd04d07848de99ccabfbff",
+        "-t",
+        "asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/ansible-web:engagement-$BUILD_ID",
+        "web"
+      ],
+      "waitFor": [
+        "-"
+      ]
+    },
+    {
+      "name": "gcr.io/cloud-builders/docker",
+      "args": [
+        "build",
+        "--build-arg",
+        "BASE_IMAGE=asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-relay@sha256:d83085658d9197cd071b4b825c49ce8abd373ca497a56504153ffd4885624d66",
+        "-t",
+        "asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/ansible-relay:engagement-$BUILD_ID",
+        "relay"
+      ],
+      "waitFor": [
+        "-"
+      ]
+    }
+  ],
+  "images": [
+    "asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/ansible-web:engagement-$BUILD_ID",
+    "asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/ansible-relay:engagement-$BUILD_ID"
+  ],
+  "options": {
+    "logging": "CLOUD_LOGGING_ONLY"
+  },
+  "timeout": "1200s"
+}

@@ -32,11 +32,29 @@ defmodule AnsibleRelay.Web.Controllers.ForumHostDeliberationController do
          {:ok, deliberation} <- Deliberations.detail(board, deliberation_id) do
       send_json(conn, 200, %{deliberation: deliberation})
     else
-      {:halted, halted_conn} -> halted_conn
-      nil -> send_json(conn, 404, %{error: "board_not_found"})
-      {:error, reason} -> send_error(conn, reason)
+      {:halted, halted_conn} ->
+        halted_conn
+
+      nil ->
+        send_json(conn, 404, %{error: "board_not_found"})
+
+      {:error, :deliberation_not_found} ->
+        case AnsibleRelay.Consensus.legacy(board_id, deliberation_id) do
+          nil -> send_error(conn, :deliberation_not_found)
+          upgrade -> send_json(put_resp_header(conn, "cache-control", "no-store"), 426, upgrade)
+        end
+
+      {:error, reason} ->
+        send_error(conn, reason)
     end
   end
+
+  # Do not silently discard the new mode and create a plaintext topic.
+  def create(conn, _, %{"deliberation" => %{"mode" => "consensus_v1"}}),
+    do: send_json(conn, 422, %{error: "unsupported_deliberation_mode"})
+
+  def create(conn, _, %{"mode" => "consensus_v1"}),
+    do: send_json(conn, 422, %{error: "unsupported_deliberation_mode"})
 
   def create(conn, board_id, params) do
     if params["signature"],
@@ -133,6 +151,11 @@ defmodule AnsibleRelay.Web.Controllers.ForumHostDeliberationController do
       {:error, reason} -> send_error(conn, reason)
     end
   end
+
+  def vote(conn, _, _, _, params)
+      when is_map_key(params, "box") or is_map_key(params, "key_id") or
+             :erlang.map_get("mode", params) == "consensus_v1",
+      do: send_json(conn, 422, %{error: "unsupported_deliberation_mode"})
 
   def vote(conn, board_id, deliberation_id, statement_id, params) do
     if params["signature"],
@@ -238,9 +261,20 @@ defmodule AnsibleRelay.Web.Controllers.ForumHostDeliberationController do
          {:ok, report} <- Deliberations.report(board, deliberation_id) do
       send_json(conn, 200, %{report: report})
     else
-      {:halted, halted_conn} -> halted_conn
-      nil -> send_json(conn, 404, %{error: "board_not_found"})
-      {:error, reason} -> send_error(conn, reason)
+      {:halted, halted_conn} ->
+        halted_conn
+
+      nil ->
+        send_json(conn, 404, %{error: "board_not_found"})
+
+      {:error, :deliberation_not_found} ->
+        case AnsibleRelay.Consensus.legacy(board_id, deliberation_id) do
+          nil -> send_error(conn, :deliberation_not_found)
+          upgrade -> send_json(put_resp_header(conn, "cache-control", "no-store"), 426, upgrade)
+        end
+
+      {:error, reason} ->
+        send_error(conn, reason)
     end
   end
 

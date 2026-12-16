@@ -25,7 +25,12 @@ class NativeWebAuthnPlatform implements WebAuthnPlatform {
     Map<String, dynamic> options,
   ) async {
     final result = await _authenticator.authenticate(
-      AuthenticateRequestType.fromJson(options),
+      AuthenticateRequestType.fromJson(
+        options,
+        // This is an explicit sign-in, not a silent credential availability
+        // probe. Allow the system picker and cross-device authentication.
+        preferImmediatelyAvailableCredentials: false,
+      ),
     );
     return result.toJson();
   }

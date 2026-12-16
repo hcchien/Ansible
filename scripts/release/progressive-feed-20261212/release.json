@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-12",
+  "project": "elix-498805",
+  "region": "asia-east1",
+  "cloud_build": "03154275-76be-414b-a815-801a6b86afd0",
+  "migration_execution": "ansible-relay-prod-migrate-dgq7t",
+  "migration_version": 20261212000000,
+  "migration_indexes_valid": true,
+  "relay": {
+    "revision": "ansible-relay-prod-00101-jad",
+    "image": "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-relay@sha256:9ada3503fad603af71e19cabafeea1812485d87e2c74f5ea3c61b55ee9d5a4c0",
+    "previous_revision": "ansible-relay-prod-00098-rum",
+    "traffic_percent": 100
+  },
+  "web": {
+    "revision": "ansible-web-prod-00103-luk",
+    "image": "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web@sha256:4606d2202f79115dbff734d98496f9704a7d3b95025a7a64c8b0e475e6686809",
+    "previous_revision": "ansible-web-prod-00100-cam",
+    "traffic_percent": 100
+  },
+  "ios": {
+    "version": "1.0.17",
+    "build": "2026121202",
+    "status": "app_store_rejected",
+    "release_tests_passed": 71,
+    "build_id": "3f1cf437-df95-46b7-a097-fcadce11a16a",
+    "submission_id": "de96b45e-26a6-4956-834f-716967735723",
+    "submitted_at": "2026-12-12T13:26:00+08:00",
+    "localizations": [
+      "zh-Hant",
+      "ja",
+      "es-ES",
+      "es-MX",
+      "fr-FR",
+      "en-CA",
+      "en-US",
+      "en-GB",
+      "en-AU",
+      "it",
+      "de-DE",
+      "ko"
+    ],
+    "release_notes_theme": "UI redesign",
+    "review_notes": "Existing passport NFC feature; current passkey sign-up and verification requirements documented.",
+    "release_mode": "automatic_after_approval",
+    "rejection_guideline": "1.2",
+    "remediation": "docs/deployment/ugc_safety_20261212.md"
+  },
+  "browser_verification": "Signed-in home, board cards, discussion and existing replies/counts visible; no writes.",
+  "post_cutover_error_logs": {
+    "since": "2026-12-12T05:04:00Z",
+    "error_or_http_5xx_entries": 0
+  }
+}

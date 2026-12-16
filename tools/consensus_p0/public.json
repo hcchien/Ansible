@@ -1,0 +1,47 @@
+{
+  "ready": {
+    "mode": "consensus_v1",
+    "algorithm_version": "1.0",
+    "cohort": "verified_human",
+    "as_of": "2026-12-15T08:00:00Z",
+    "status": "ready",
+    "participant_count": 80,
+    "reason_codes": [],
+    "items": [
+      {
+        "statement_id": "s",
+        "classification": "cross_group_agree",
+        "agree": 60,
+        "disagree": 20,
+        "pass": 0,
+        "groups": [
+          { "side": "agree", "agree": 30, "decisive": 40 },
+          { "side": "disagree", "agree": 30, "decisive": 40 }
+        ],
+        "different": false,
+        "reason_codes": []
+      }
+    ]
+  },
+  "hidden": {
+    "mode": "consensus_v1",
+    "algorithm_version": "1.0",
+    "cohort": "verified_human",
+    "as_of": "2026-12-15T08:00:00Z",
+    "status": "insufficient",
+    "participant_count": null,
+    "reason_codes": [],
+    "items": [
+      {
+        "statement_id": "s",
+        "classification": null,
+        "agree": null,
+        "disagree": null,
+        "pass": null,
+        "groups": null,
+        "different": null,
+        "reason_codes": ["privacy_suppressed"]
+      }
+    ]
+  }
+}

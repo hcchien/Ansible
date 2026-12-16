@@ -38,9 +38,24 @@ class _TermsAcceptanceScreenState extends State<TermsAcceptanceScreen> {
   Future<void> _accept() async {
     if (!_agreed || _saving) return;
     setState(() => _saving = true);
-    await widget.store.acceptCurrent();
-    if (!mounted) return;
-    widget.onAccepted();
+    try {
+      await widget.store.acceptCurrent();
+      if (!mounted) return;
+      widget.onAccepted();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.uiCopy(
+              zh: '無法儲存同意紀錄，請重試。',
+              en: 'Could not save your agreement. Please retry.',
+            ),
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -53,6 +68,7 @@ class _TermsAcceptanceScreenState extends State<TermsAcceptanceScreen> {
     final accent = dark ? AnsibleDesign.darkOchre : AnsibleDesign.accent;
 
     return Scaffold(
+      appBar: Navigator.of(context).canPop() ? AppBar() : null,
       backgroundColor: background,
       body: SafeArea(
         child: Center(

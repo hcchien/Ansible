@@ -215,6 +215,49 @@ defmodule AnsibleRelay.V3DirectContentTest do
            }).status == 422
   end
 
+  test "personal content replies are signed, readable and reject deleted or ambiguous roots",
+       ctx do
+    for type <- ["note", "murmur"] do
+      id = "personal-#{type}"
+      assert create(ctx.token, type, id, %{"content" => "Public parent"}).status == 201
+
+      reply =
+        create(ctx.other_token, "post", "reply-#{type}", %{"threadId" => id, "content" => "Reply"})
+
+      assert reply.status == 201
+      assert_signature(body(reply))
+      stored = HostedContentStore.get("post", "reply-#{type}")
+      assert stored.thread_id == id
+      assert is_nil(stored.board_id)
+      assert ctx.account.did in HostedContentStore.reply_recipients(stored)
+      feed = request(:get, "/api/v1/thread/#{id}", %{})
+      assert feed.status == 200
+      assert Enum.any?(body(feed)["items"], &(&1["entity_id"] == "reply-#{type}"))
+      assert request(:delete, path(type, id), %{}, ctx.token).status == 200
+
+      assert create(ctx.other_token, "post", "deleted-#{type}", %{
+               "threadId" => id,
+               "content" => "No"
+             }).status == 422
+    end
+  end
+
+  test "personal reply roots reject ambiguity and missing content", ctx do
+    for type <- ["note", "murmur"] do
+      assert create(ctx.token, type, "ambiguous-root", %{"content" => "Parent"}).status == 201
+    end
+
+    assert create(ctx.other_token, "post", "ambiguous-reply", %{
+             "threadId" => "ambiguous-root",
+             "content" => "No"
+           }).status == 422
+
+    assert create(ctx.other_token, "post", "missing-reply", %{
+             "threadId" => "missing-root",
+             "content" => "No"
+           }).status == 422
+  end
+
   test "follow targets are scoped to followers; reactions and poll reads use current content",
        ctx do
     {target, target_token} = account()
@@ -302,5 +345,68 @@ defmodule AnsibleRelay.V3DirectContentTest do
     assert {:error, :draft_already_published} = StagedDrafts.cancel(ctx.account, draft.handoff_id)
     assert Repo.aggregate(Op, :count) == 0
     assert Repo.aggregate(ReadFeedItem, :count) == 0
+  end
+
+  test "V3 cookie and bearer see current board rules but cannot authorize v1 deliberations",
+       ctx do
+    b = board(ctx.account, ["twn_citizen"])
+    base = "/api/v1/forum-host/boards/#{b.hosted_board_id}/deliberations"
+    assert request(:get, base, %{}).status == 200
+
+    for payload <- [%{"mode" => "consensus_v1"}, %{"deliberation" => %{"mode" => "consensus_v1"}}] do
+      assert request(:post, base, payload).status == 422
+    end
+
+    assert request(:put, base <> "/i/statements/s/vote", %{"stance" => "pass", "box" => %{}}).status ==
+             422
+
+    {:ok, web} = HostedCustody.create_session(ctx.other, "web", "test")
+
+    for {expected, header} <- [
+          {ctx.other.did, {"cookie", "elix_session=#{web.token}"}},
+          {ctx.account.did, {"authorization", "Bearer #{ctx.token}"}}
+        ] do
+      call = fn method, path, payload ->
+        {name, value} = header
+
+        conn(method, path, Jason.encode!(payload))
+        |> put_req_header("content-type", "application/json")
+        |> put_req_header(name, value)
+        |> Router.call(@opts)
+      end
+
+      assert %{"did" => did, "trust_tier" => 0} =
+               body(call.(:get, "/api/v3/auth/me", %{}))["account"]
+
+      assert did == expected
+
+      thread = %{
+        "entity_type" => "thread",
+        "entity_id" => Ecto.UUID.generate(),
+        "payload" => %{"boardId" => b.hosted_board_id, "title" => "Probe"}
+      }
+
+      assert call.(:post, "/api/v3/content", thread).status == 403
+
+      {:ok, _} =
+        HostedQualifications.grant(did, "passport_nfc", 2, verified_attributes: ["twn_citizen"])
+
+      assert body(call.(:get, "/api/v3/auth/me", %{}))["account"]["trust_tier"] == 2
+      assert call.(:post, "/api/v3/content", thread).status == 201
+      item = base <> "/" <> Ecto.UUID.generate()
+      vote = item <> "/statements/" <> Ecto.UUID.generate() <> "/vote"
+
+      for {method, path} <- [post: base, put: vote, post: item <> "/responses/mine", delete: vote] do
+        assert call.(method, path, %{}).status == 401
+      end
+
+      {:ok, _} = HostedQualifications.invalidate(did, "passport_nfc", "revoked", "twn_citizen")
+
+      assert call.(:post, "/api/v3/content", Map.put(thread, "entity_id", Ecto.UUID.generate())).status ==
+               403
+
+      assert call.(:delete, vote, %{}).status == 401
+      {:ok, _} = HostedQualifications.invalidate(did, "passport_nfc", "revoked")
+    end
   end
 end

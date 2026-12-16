@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:ansible_store/ansible_store.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:uuid/uuid.dart';
+
 import '../config/app_environment.dart';
 import '../services/ops_dispatch_service.dart';
 import '../l10n/app_l10n.dart';
@@ -32,13 +33,13 @@ import 'user_profile_screen.dart';
 
 /// Fetches a board's curated external items. Mirrors the AppView client method
 /// signature so tests can inject a fake without a real HTTP client.
-typedef BoardExternalFetcher =
-    Future<AppViewExternalPage> Function(String boardId);
+typedef BoardExternalFetcher = Future<AppViewExternalPage> Function(
+  String boardId,
+);
 
-typedef BoardDeliberationsLoader =
-    Future<List<Map<String, dynamic>>> Function(
-      HostedBoardProjection projection,
-    );
+typedef BoardDeliberationsLoader = Future<List<Map<String, dynamic>>> Function(
+  HostedBoardProjection projection,
+);
 
 enum _BoardCreateAction { discussion, poll, deliberation }
 
@@ -47,10 +48,12 @@ Future<void> _defaultBoardShareSheet(
   String? subject,
   Rect? sharePositionOrigin,
 }) {
-  return Share.share(
-    text,
-    subject: subject,
-    sharePositionOrigin: sharePositionOrigin,
+  return SharePlus.instance.share(
+    ShareParams(
+      text: text,
+      subject: subject,
+      sharePositionOrigin: sharePositionOrigin,
+    ),
   );
 }
 
@@ -196,15 +199,13 @@ class _ThreadsListScreenState extends State<ThreadsListScreen> {
     if (!mounted) return;
     final epoch = ++_loadEpoch;
     final threads = await _threadRepo.list(boardId: widget.board.id);
-    final projection = await DriftHostedBoardRepository(
-      widget.db,
-    ).getProjectionByLocalBoardId(widget.board.id);
+    final projection = await DriftHostedBoardRepository(widget.db)
+        .getProjectionByLocalBoardId(widget.board.id);
     final postingBlocked = await _checkPostingGate(projection);
     final remoteRemoval = projection == null
         ? null
-        : await DriftRemoteTombstoneRepository(
-            widget.db,
-          ).get(projection.forumHostId, 'board', projection.hostedBoardId);
+        : await DriftRemoteTombstoneRepository(widget.db)
+              .get(projection.forumHostId, 'board', projection.hostedBoardId);
     final moderationEntries = await DriftHostModerationStateRepository(
       widget.db,
     ).listForBoard(widget.board.id);
@@ -219,9 +220,9 @@ class _ThreadsListScreenState extends State<ThreadsListScreen> {
     final reactionCountByThread = <String, int>{};
     final lastActivityByThread = <String, DateTime>{};
     for (final t in threads) {
-      final posts = (await _postRepo.list(
-        threadId: t.id,
-      )).where((post) => !post.isDeleted).toList();
+      final posts = (await _postRepo.list(threadId: t.id))
+          .where((post) => !post.isDeleted)
+          .toList();
       firstPostByThread[t.id] = posts.isNotEmpty ? posts.first : null;
       // Replies = posts after the opening post.
       replyCountByThread[t.id] = posts.isEmpty ? 0 : posts.length - 1;
@@ -280,9 +281,8 @@ class _ThreadsListScreenState extends State<ThreadsListScreen> {
     int epoch,
   ) async {
     try {
-      final items = await _loadDeliberations(
-        projection,
-      ).timeout(const Duration(seconds: 15));
+      final items = await _loadDeliberations(projection)
+          .timeout(const Duration(seconds: 15));
       if (mounted && epoch == _loadEpoch) {
         setState(() => _deliberations = items);
       }
@@ -296,9 +296,8 @@ class _ThreadsListScreenState extends State<ThreadsListScreen> {
     int epoch,
   ) async {
     try {
-      final items = await _loadExternalItems(
-        projection,
-      ).timeout(const Duration(seconds: 15));
+      final items = await _loadExternalItems(projection)
+          .timeout(const Duration(seconds: 15));
       if (mounted && epoch == _loadEpoch) {
         setState(() => _externalItems = items);
       }
@@ -313,9 +312,8 @@ class _ThreadsListScreenState extends State<ThreadsListScreen> {
     if (projection == null) return const [];
     final injected = widget.deliberationsLoader;
     if (injected != null) return injected(projection);
-    final host = await DriftRemoteNodeRepository(
-      widget.db,
-    ).getById(projection.forumHostId);
+    final host = await DriftRemoteNodeRepository(widget.db)
+        .getById(projection.forumHostId);
     if (host == null) return const [];
     final path =
         '/api/v1/forum-host/boards/${Uri.encodeComponent(projection.hostedBoardId)}/deliberations';
@@ -612,9 +610,9 @@ class _ThreadsListScreenState extends State<ThreadsListScreen> {
                 ),
                 style: TextStyle(color: _muted),
               ),
-              onTap: () => Navigator.of(
-                sheetContext,
-              ).pop(_BoardCreateAction.deliberation),
+              onTap: () =>
+                  Navigator.of(sheetContext)
+                      .pop(_BoardCreateAction.deliberation),
             ),
           ],
         ),
@@ -652,9 +650,8 @@ class _ThreadsListScreenState extends State<ThreadsListScreen> {
     final projection = _hostedProjection;
     final localDid = widget.localDid;
     if (projection == null || localDid == null || localDid.isEmpty) return;
-    final host = await DriftRemoteNodeRepository(
-      widget.db,
-    ).getById(projection.forumHostId);
+    final host = await DriftRemoteNodeRepository(widget.db)
+        .getById(projection.forumHostId);
     if (host == null || !mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -718,9 +715,8 @@ class _ThreadsListScreenState extends State<ThreadsListScreen> {
   }) async {
     final dispatchService = widget.opsDispatchService;
     if (dispatchService == null) {
-      await DriftOpsQueueRepository(
-        widget.db,
-      ).enqueue(entry.copyWith(status: 'awaiting_authorization'));
+      await DriftOpsQueueRepository(widget.db)
+          .enqueue(entry.copyWith(status: 'awaiting_authorization'));
       return;
     }
     try {

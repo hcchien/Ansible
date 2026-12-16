@@ -1,0 +1,209 @@
+export const esc = (x) =>
+  String(x ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
+export function displayTime(value) {
+  if (value == null || value === '') return '尚未提供';
+  const date = new Date(typeof value === 'number' ? value * 1000 : value);
+  if (!Number.isFinite(date.getTime())) return '尚未提供';
+  const taipei = new Date(date.getTime() + 8 * 60 * 60 * 1000);
+  return taipei.toISOString().slice(0, 16).replaceAll('-', '/').replace('T', ' ') + '（台北時間）';
+}
+export const base = (b) => '/boards/' + encodeURIComponent(b) + '/deliberations';
+export const labels = {
+  cross_group_agree: '共同認同',
+  cross_group_disagree: '共同反對',
+  polarized: '跨立場歧異',
+  overall_split: '整體接近各半',
+  other: '其他觀點',
+  insufficient: '仍需更多回應',
+};
+const status = {
+  ready: '階段結果',
+  insufficient: '回應不足或未達公開門檻',
+  under_review: '短時間參與增加，結果複核中',
+  recomputing: '資料變動，重新統計中',
+  unavailable: '統計暫不可用',
+};
+const stages = { collecting: '收集中', frozen: '已凍結', published: '已結案', archived: '已歸檔' };
+const num = (a, e) => (e ? Math.round((100 * a) / e) + '%' : '—');
+const score = (i) => {
+  const q = i.agree / (i.agree + i.disagree);
+  const [a, b] = (i.groups || []).map((g) => g.agree / g.decisive);
+  return (
+    {
+      cross_group_agree: Math.min(a, b),
+      cross_group_disagree: 1 - Math.max(a, b),
+      polarized: Math.abs(a - b),
+      overall_split: -Math.abs(0.5 - q),
+    }[i.classification] ?? 0
+  );
+};
+export function rules(t) {
+  const r = t.rules;
+  const role =
+    { posters: '可發文者', moderators: '板主', owners: '看板擁有者' }[r?.creation] || '可發文者';
+  return (
+    'Lv.' +
+    esc(t.min_post_tier) +
+    ' 可參與 · ' +
+    role +
+    ' 可發起 · 最低 ' +
+    esc(r?.min_participants ?? 30) +
+    ' 人，兩方各 ' +
+    esc(r?.min_group ?? 10) +
+    ' 人。' +
+    esc((r?.attributes ?? []).join('、'))
+  );
+}
+export function summary(t) {
+  const r = t.report,
+    v = r.cohort === 'verified_human',
+    path = base(t.board) + '/' + encodeURIComponent(t.id);
+  const shown = r.status === 'under_review' && t.last_safe ? t.last_safe : r;
+  const items = shown.items
+    .filter((i) => i.classification)
+    .sort(
+      (a, b) =>
+        score(b) - score(a) ||
+        b.agree + b.disagree - (a.agree + a.disagree) ||
+        a.statement_id.localeCompare(b.statement_id),
+    );
+  const text = (i) => esc(t.statements.find((s) => s.id === i.statement_id)?.text);
+  const sample = v ? '強驗證帳號' : '全部帳號（含強驗證）';
+  const example = (test, empty) => {
+    const i = items.find(test);
+    return i
+      ? '<a href="#s-' +
+          esc(i.statement_id) +
+          '"><strong>' +
+          labels[i.classification] +
+          '</strong>　' +
+          text(i) +
+          '</a>'
+      : empty;
+  };
+  return `<header><span class="tag">${stages[t.status]} · Lv.${esc(t.min_post_tier)} 可參與</span><h1>${esc(t.title)}</h1>
+ <p>${esc(t.prompt)}</p><small>由 ${esc(t.host)} 發起<br>截止 ${displayTime(t.closes_at)}</small>
+ <nav aria-label="比較參與帳號"><a aria-current="${v}" href="${path}">強驗證帳號</a><a aria-current="${!v}" href="${path}?cohort=all_accounts">全部帳號（含強驗證）</a></nav>
+ <p role="status">${v && r.status === 'insufficient' ? '強驗證回應不足 · ' : ''}${status[r.status]} · ${sample}${shown.participant_count ? ' ' + shown.participant_count + ' 人' : ''}</p>
+ <small>${shown !== r ? '上次安全結果' : '統計時間'} ${displayTime(shown.as_of)} · 方法 v${esc(r.algorithm_version)}${shown.reason_codes.includes('pending_changes') ? ' · 未含最後一批變動' : ''}</small>
+ <div class="pair"><section><b>交集</b>${example((i) => i.classification.startsWith('cross_group'), '目前沒有符合條件的共識')}</section>
+ <section><b>歧異</b>${example((i) => i.classification === 'polarized', '目前沒有符合條件的歧異')}</section></div>
+ ${t.status === 'collecting' ? '<button data-act="start">回答幾題</button>' : ''} <button class="light" data-act="share">複製公開連結</button>
+ <details><summary>背景、原始來源與計算方式</summary><p>${rules(t)}</p><p>${esc(t.context)}</p>
+ ${t.source_urls.map((u) => '<a rel="noreferrer" href="' + esc(u) + '">' + esc(u) + '</a>').join('<br>')}
+ <p>立場題「${esc(t.statements.find((s) => s.kind === 'anchor')?.text ?? '已撤回')}」同意者為甲，不同意者為乙。未答或跳過者只計整體。兩樣本重疊，不能相加。每人每句計一次，強驗證需作答與統計時都達 Lv.2。同意率排除跳過。統計每 15 分鐘更新，可能因隱私門檻隱藏。</p></details></header>
+ <aside>結果來自主動參與這場討論的帳號。驗證可減少重複參與，無法排除集體動員。結果不代表全體民意。</aside>`;
+}
+export function results(t, mine = {}) {
+  const r = t.report.status === 'under_review' && t.last_safe ? t.last_safe : t.report;
+  const groups = [
+    ['跨立場共識', 'cross_group_agree', 'cross_group_disagree'],
+    ['歧異', 'polarized', 'overall_split'],
+    ['其他觀點', 'other'],
+    ['仍需更多回應', null],
+  ];
+  const rows = t.statements
+    .filter((s) => s.kind === 'ordinary')
+    .map((s) => ({
+      s,
+      i: r.items.find((i) => i.statement_id === s.id) ?? { classification: null },
+    }));
+  function card({ s, i }) {
+    const e = i.agree + i.disagree;
+    return `<article id="s-${esc(s.id)}"><b>${labels[i.classification] ?? '尚無可公開分析'}</b><h3>${esc(s.text)}</h3>
+   ${
+     i.classification
+       ? `<p>整體同意率 ${num(i.agree, e)}（${i.agree}/${e}） · 跳過 ${i.pass}</p>
+   ${i.classification.startsWith('cross_group') || i.classification === 'polarized' ? i.groups.map((g, n) => `<span class="tag">${n ? '乙' : '甲'} ${num(g.agree, g.decisive)}（${g.agree}/${g.decisive}）</span>`).join(' ') : ''}
+   ${i.different ? '<p>兩組樣本結果不同，相差至少 15 個百分點。強驗證及全部有效回答數 ' + esc((i.denominators ?? []).join(' / ')) + '。</p>' : ''}${i.reason_codes.length ? '<p>跨立場比較未涵蓋所有人。</p>' : ''}`
+       : ''
+   }
+   ${mine[s.id] != null ? '<p>我的回應 · ' + ['同意', '不同意', '跳過'][mine[s.id]] + '</p>' : ''}
+   ${s.source_thread_id ? '<a href="/#/boards/' + encodeURIComponent(t.board) + '/threads/' + encodeURIComponent(s.source_thread_id) + '">原討論串</a>' : ''}
+   <a href="#discussion">討論</a></article>`;
+  }
+  return groups
+    .map(([title, ...kinds]) => {
+      const list = rows
+        .filter(({ i }) => kinds.includes(i.classification))
+        .sort(
+          (a, b) =>
+            score(b.i) - score(a.i) ||
+            b.i.agree + b.i.disagree - (a.i.agree + a.i.disagree) ||
+            a.s.id.localeCompare(b.s.id),
+        );
+      if (!list.length) return '';
+      return (
+        '<h2>' +
+        title +
+        '</h2>' +
+        list.slice(0, 3).map(card).join('') +
+        (list.length > 3
+          ? '<details><summary>查看全部 ' +
+            list.length +
+            ' 項</summary>' +
+            list.slice(3).map(card).join('') +
+            '</details>'
+          : '')
+      );
+    })
+    .join('');
+}
+export function directory(data, board) {
+  return (
+    '<h1>共識與歧異</h1>' +
+    (data.boards
+      .filter((b) => !board || b.id === board)
+      .map(
+        (b) => `<section><h2>${esc(b.title)}</h2><small class="board-rules">${rules(b)}</small>
+ <a class="button" href="${base(b.id)}?create=1">發起議題</a>
+ ${b.topics.map((t) => `<article><a href="${base(b.id)}/${esc(t.id)}"><h3>${esc(t.title)}</h3>${esc(t.prompt)}</a><p>${stages[t.status]} · ${status[t.report.status]}</p></article>`).join('') || '<p>目前沒有議題</p>'}</section>`,
+      )
+      .join('') || '<p>目前沒有開放的試辦看板。</p>')
+  );
+}
+export async function renderConsensus(url, origin) {
+  const match = /^\/boards\/([A-Za-z0-9_-]+)\/deliberations(?:\/([a-f0-9-]{36}))?$/.exec(
+    url.pathname,
+  );
+  if (!match && url.pathname !== '/deliberations' && url.pathname !== '/deliberations/login')
+    return null;
+  const login = url.pathname.endsWith('/login');
+  let body = '',
+    title = '共識與歧異',
+    code = 200;
+  if (login)
+    body =
+      '<h1>登入 Elix</h1><p>使用 Passkey 登入託管帳號。Google reCAPTCHA 將處理安全訊號以保護登入。</p><button data-act="login">以 Passkey 登入</button>';
+  else
+    try {
+      const path = match?.[2]
+        ? '/api/v3' +
+          url.pathname +
+          (url.searchParams.get('cohort') === 'all_accounts' ? '?cohort=all_accounts' : '')
+        : '/api/v3/deliberations';
+      const res = await fetch(new URL(path, origin), {
+        signal: AbortSignal.timeout(5000),
+        redirect: 'error',
+      });
+      if (!res.ok) {
+        code = res.status;
+        throw Error();
+      }
+      const data = await res.json();
+      if (match?.[2]) {
+        title = data.title;
+        body = summary(data) + '<div id="results">' + results(data) + '</div>';
+      } else body = directory(data, match?.[1]);
+    } catch {
+      if (code === 200) code = 503;
+      body = '<h1>議題暫不可用</h1><a href="/deliberations">回到議題列表</a>';
+    }
+  return {
+    code,
+    html: `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)} · Elix</title><link rel="stylesheet" href="/src/consensus.css"><script src="/runtime-config.js"></script><script type="module" src="/src/consensus_client.mjs"></script></head><body><main><nav aria-label="主要導覽"><a href="/">Elix</a><a href="/deliberations">共識與歧異</a></nav><div id="notice" role="status"></div><div id="reader">${body}</div><div id="work"></div></main></body></html>`,
+  };
+}

@@ -4,6 +4,7 @@ import 'package:ansible_did/ansible_did.dart';
 import 'package:ansible_store/ansible_store.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_l10n.dart';
 import '../services/board_access_presentation_service.dart';
@@ -96,13 +97,11 @@ class _DeliberationsScreenState extends State<DeliberationsScreen> {
   Future<void> _load() async {
     if (mounted) setState(() => _loading = true);
     try {
-      final projection = await DriftHostedBoardRepository(
-        widget.db,
-      ).getProjectionByLocalBoardId(widget.board.id);
+      final projection = await DriftHostedBoardRepository(widget.db)
+          .getProjectionByLocalBoardId(widget.board.id);
       if (projection == null) throw StateError('board_not_hosted');
-      final host = await DriftRemoteNodeRepository(
-        widget.db,
-      ).getById(projection.forumHostId);
+      final host = await DriftRemoteNodeRepository(widget.db)
+          .getById(projection.forumHostId);
       if (host == null) throw StateError('forum_host_unavailable');
       final client = ForumHostClient(baseUrl: host.url);
       try {
@@ -398,7 +397,11 @@ class _DeliberationsScreenState extends State<DeliberationsScreen> {
       appBar: AppBar(
         title: Text(context.uiCopy(zh: '共識討論', en: 'Deliberations')),
         actions: [
-          IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+          IconButton(
+            tooltip: context.uiCopy(zh: '重新整理議題', en: 'Refresh discussions'),
+            onPressed: _load,
+            icon: const Icon(Icons.refresh),
+          ),
         ],
       ),
       floatingActionButton: _projection == null
@@ -500,6 +503,7 @@ class _DeliberationDetailScreenState extends State<DeliberationDetailScreen> {
   String? _error;
   BuildContext? _routeContext;
 
+  Uri? _upgrade;
   String get _basePath =>
       '/api/v1/forum-host/boards/${Uri.encodeComponent(widget.projection.hostedBoardId)}/deliberations/${Uri.encodeComponent(widget.deliberationId)}';
 
@@ -553,6 +557,18 @@ class _DeliberationDetailScreenState extends State<DeliberationDetailScreen> {
         _error = null;
       });
     } catch (error) {
+      if (error is ForumHostException && error.error == 'upgrade_required') {
+        final uri = Uri.tryParse(error.body['canonical_url']?.toString() ?? '');
+        if (uri != null &&
+            uri.scheme == 'https' &&
+            const [
+              'elix.cool',
+              'www.elix.cool',
+              'forum.elix.cool',
+            ].contains(uri.host)) {
+          _upgrade = uri;
+        }
+      }
       if (mounted) setState(() => _error = error.toString());
     } finally {
       client?.close();
@@ -959,6 +975,23 @@ class _DeliberationDetailScreenState extends State<DeliberationDetailScreen> {
   Widget _buildThemed(BuildContext context) {
     if (_loading && _deliberation == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_upgrade != null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(
+          child: TextButton(
+            onPressed: () =>
+                launchUrl(_upgrade!, mode: LaunchMode.externalApplication),
+            child: Text(
+              context.uiCopy(
+                zh: '請更新 App 或在網頁查看新版議題',
+                en: 'Update the app or open this topic on the web',
+              ),
+            ),
+          ),
+        ),
+      );
     }
     if (_error != null && _deliberation == null) {
       return Scaffold(body: Center(child: Text(_error!)));
@@ -1458,12 +1491,20 @@ class _DeliberationDetailScreenState extends State<DeliberationDetailScreen> {
     Map<String, dynamic> deliberation,
     Map<String, dynamic> report,
   ) {
+    final aggregate = report['cluster_status'] == 'aggregate_only';
     final consensus = (report['consensus'] as List? ?? const [])
         .whereType<Map>()
-        .take(5)
+        .where((item) => aggregate && item['agree_ratio'] is num)
+        .take(1)
         .toList();
     final disagreement = (report['disagreement'] as List? ?? const [])
         .whereType<Map>()
+        .where((item) {
+          final a = item['agree'];
+          final d = item['disagree'];
+          if (!aggregate || a is! int || d is! int || a + d == 0) return false;
+          return a * 5 >= 2 * (a + d) && a * 5 <= 3 * (a + d);
+        })
         .take(3)
         .toList();
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -1555,12 +1596,12 @@ class _DeliberationDetailScreenState extends State<DeliberationDetailScreen> {
                 Text(
                   report['cluster_status'] == 'aggregate_only'
                       ? context.uiCopy(
-                          zh: '目前先提供可驗證的陳述彙總；意見群組分析尚未啟用。',
-                          en: 'Verified statement aggregates are available; opinion-group analysis is not enabled yet.',
+                          zh: '僅顯示各陳述的整體統計，未進行分組分析。',
+                          en: 'Only overall responses are shown. No groups were analyzed.',
                         )
                       : context.uiCopy(
-                          zh: '參與人數尚不足以產生意見群組。',
-                          en: 'There are not enough participants to form opinion groups.',
+                          zh: '參與人數不足，暫不顯示排行。',
+                          en: 'Too few participants to display rankings.',
                         ),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: muted, fontSize: 12.5, height: 1.5),
@@ -1583,8 +1624,8 @@ class _DeliberationDetailScreenState extends State<DeliberationDetailScreen> {
                 children: [
                   Text(
                     context.uiCopy(
-                      zh: '跨群組共識 · CONSENSUS',
-                      en: 'SHARED GROUND · CONSENSUS',
+                      zh: '整體同意率（不含跳過）',
+                      en: 'Overall agreement (excluding passes)',
                     ),
                     style: TextStyle(
                       color: accent,
@@ -1596,7 +1637,7 @@ class _DeliberationDetailScreenState extends State<DeliberationDetailScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    consensus.first['text']?.toString() ?? '',
+                    "${consensus.first['text'] ?? ''} · ${((consensus.first['agree_ratio'] as num) * 100).round()}%",
                     style: TextStyle(
                       color: foreground,
                       fontFamily: AnsibleDesign.serif,
@@ -1611,7 +1652,10 @@ class _DeliberationDetailScreenState extends State<DeliberationDetailScreen> {
           if (disagreement.isNotEmpty) ...[
             const SizedBox(height: 18),
             Text(
-              context.uiCopy(zh: '最具分歧的陳述', en: 'Most divisive statements'),
+              context.uiCopy(
+                zh: '整體接近各半的陳述',
+                en: 'Statements close to a 50/50 split',
+              ),
               style: TextStyle(
                 color: foreground,
                 fontFamily: AnsibleDesign.sans,

@@ -9,6 +9,8 @@ export const ERROR_TYPES = Object.freeze({
   rateLimited: 'rate_limited',
   challengeExpired: 'challenge_expired',
   sessionExpired: 'session_expired',
+  passkeyUnknown: 'passkey_unknown',
+  passkeyRejected: 'passkey_rejected',
   networkUnavailable: 'network_unavailable',
   invalidRequest: 'invalid_request',
   notFound: 'not_found',
@@ -90,6 +92,15 @@ function detailForRelayFailure(type, error) {
 }
 
 function errorTypeForRelayFailure(error) {
+  // Authentication failures happen before a session exists. Classify the
+  // reason before HTTP 401 so they do not masquerade as an expired session.
+  if (error.code === 'unknown_credential') return ERROR_TYPES.passkeyUnknown;
+  if (['credential_account_mismatch', 'sign_count_replay', 'invalid_assertion'].includes(error.code)) {
+    return ERROR_TYPES.passkeyRejected;
+  }
+  if (['invalid_challenge', 'expired_challenge', 'consumed_challenge'].includes(error.code)) {
+    return ERROR_TYPES.challengeExpired;
+  }
   if (error.status === 401) {
     if (error.code === 'session_expired') {
       return ERROR_TYPES.sessionExpired;
@@ -154,6 +165,8 @@ function retryableForType(type) {
     ERROR_TYPES.rateLimited,
     ERROR_TYPES.challengeExpired,
     ERROR_TYPES.sessionExpired,
+    ERROR_TYPES.passkeyUnknown,
+    ERROR_TYPES.passkeyRejected,
     ERROR_TYPES.networkUnavailable,
     ERROR_TYPES.relayError,
     ERROR_TYPES.unknown,

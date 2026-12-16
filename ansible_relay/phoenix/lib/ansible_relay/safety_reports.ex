@@ -8,27 +8,49 @@ defmodule AnsibleRelay.SafetyReports do
   """
 
   import Ecto.Query
+  require Logger
 
   alias AnsibleRelay.Db.SafetyEvent
   alias AnsibleRelay.ForumHost.ReportReason
   alias AnsibleRelay.Repo
 
-  def create(attrs) do
+  def create(attrs, opts \\ []) do
     with :ok <- ReportReason.validate(attrs[:reason_code], attrs[:note]),
          :ok <- validate_distinct_users(attrs[:reporter_did], attrs[:subject_did]),
          :ok <- validate_shape(attrs) do
-      changeset = SafetyEvent.changeset(%SafetyEvent{}, Map.put(attrs, :status, "open"))
+      case open_duplicate(attrs) do
+        %SafetyEvent{} = existing ->
+          {:ok, :duplicate, existing}
 
-      case Repo.insert(changeset) do
-        {:ok, event} ->
-          {:ok, :created, event}
-
-        {:error, changeset} ->
-          case open_duplicate(attrs) do
-            %SafetyEvent{} = existing -> {:ok, :duplicate, existing}
-            nil -> {:error, changeset}
+        nil ->
+          with :ok <- check_rate(attrs, opts) do
+            insert(attrs)
           end
       end
+    end
+  end
+
+  defp check_rate(attrs, opts) do
+    if Keyword.get(opts, :rate_limit, false),
+      do: AnsibleRelay.ForumHost.ReportRateLimiter.check_reporter(attrs[:reporter_did]),
+      else: :ok
+  end
+
+  defp insert(attrs) do
+    changeset = SafetyEvent.changeset(%SafetyEvent{}, Map.put(attrs, :status, "open"))
+
+    case Repo.insert(changeset, log: false) do
+      {:ok, event} ->
+        # Cloud Logging routes this signal to the operator's notification
+        # channel. The durable intake row holds details; logs contain no PII.
+        Logger.warning("ELIX_SAFETY_REPORT_RECEIVED event_id=#{event.id}")
+        {:ok, :created, event}
+
+      {:error, changeset} ->
+        case open_duplicate(attrs) do
+          %SafetyEvent{} = existing -> {:ok, :duplicate, existing}
+          nil -> {:error, changeset}
+        end
     end
   end
 

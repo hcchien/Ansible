@@ -1,0 +1,1013 @@
+defmodule AnsibleRelay.ConsensusTest do
+  use ExUnit.Case, async: false
+  import Plug.Test
+  import Plug.Conn
+  alias AnsibleRelay.{Repo, HostedCustody, HostedQualifications, Consensus}
+  alias AnsibleRelay.Consensus.Clock
+  alias AnsibleRelay.Web.Router
+  alias AnsibleRelay.ForumHost.Store
+  defp uuid, do: Ecto.UUID.generate()
+
+  defp account do
+    id = System.unique_integer([:positive])
+
+    {:ok, a} =
+      HostedCustody.register(%{
+        handle: "p1_#{id}",
+        auth_method: "email",
+        auth_subject: "p1-#{id}@example.test"
+      })
+
+    {:ok, s} = HostedCustody.create_session(a, "ios", "test")
+    {a, s.token}
+  end
+
+  defp board(a) do
+    {:ok, b} =
+      Store.create_board(%{
+        intent_id: uuid(),
+        author_did: a.did,
+        title: "P1 #{uuid()}",
+        description: "",
+        tags: [],
+        posting_policy: %{"min_post_tier" => 0}
+      })
+
+    b
+  end
+
+  defp request(method, path, token, p \\ %{}, status \\ 200) do
+    c = conn(method, path, Jason.encode!(p)) |> put_req_header("content-type", "application/json")
+    c = if token, do: put_req_header(c, "authorization", "Bearer " <> token), else: c
+    r = Router.call(c, Router.init([]))
+
+    assert r.status == status,
+           "#{method} #{path} expected #{status}, got #{r.status}"
+
+    Jason.decode!(r.resp_body)
+  end
+
+  defp draft do
+    %{
+      mode: "consensus_v1",
+      intent_id: uuid(),
+      title: "Working together",
+      prompt: "Remote?",
+      context: "",
+      source_urls: [],
+      export_mode: "aggregates_only",
+      closes_at: DateTime.add(DateTime.utc_now(), 3600),
+      anchor_text: "Remote",
+      seed_statements: ["a", "b", "c"]
+    }
+  end
+
+  setup_all do
+    folder = Path.join(System.tmp_dir!(), "p1-" <> uuid())
+    File.mkdir_p!(folder)
+    socket = Path.join("/tmp", uuid() <> ".sock")
+    prev = System.get_env("CONSENSUS_SOCKET")
+    System.put_env("CONSENSUS_SOCKET", socket)
+
+    port =
+      Port.open({:spawn_executable, System.find_executable("node")}, [
+        :binary,
+        :exit_status,
+        args: ["../../tools/consensus_p1/service.mjs", "--test-parent"],
+        env: [{~c"CONSENSUS_KEYS", String.to_charlist(folder)}]
+      ])
+
+    on_exit(fn ->
+      if Port.info(port), do: Port.close(port)
+
+      if prev,
+        do: System.put_env("CONSENSUS_SOCKET", prev),
+        else: System.delete_env("CONSENSUS_SOCKET")
+
+      File.rm(socket)
+      File.rm_rf!(folder)
+    end)
+
+    Enum.reduce_while(1..100, nil, fn _, _ ->
+      if File.exists?(socket), do: {:halt, :ok}, else: {:cont, Process.sleep(20)}
+    end)
+
+    assert File.exists?(socket)
+    %{key_dir: folder}
+  end
+
+  setup do
+    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo, ownership_timeout: 600_000)
+    Ecto.Adapters.SQL.Sandbox.mode(Repo, {:shared, self()})
+    {a, token} = account()
+    b = board(a)
+    other = board(a)
+
+    vars = %{
+      "TASTE_BOARDS" => b.hosted_board_id <> "," <> other.hosted_board_id,
+      "CONSENSUS_BOARDS" => b.hosted_board_id <> "," <> other.hosted_board_id,
+      "CONSENSUS_INDEX_KEY" => Base.encode16(:crypto.strong_rand_bytes(32))
+    }
+
+    previous = Map.new(vars, fn {k, _} -> {k, System.get_env(k)} end)
+    System.put_env(vars)
+
+    on_exit(fn ->
+      for {k, v} <- previous, do: if(v, do: System.put_env(k, v), else: System.delete_env(k))
+    end)
+
+    base = "/api/v3/boards/#{b.hosted_board_id}/deliberations"
+    %{a: a, b: b, other: other, base: base, token: token}
+  end
+
+  test "taste signed reviews, closed schema, author rights, review and withdrawal", c do
+    {a, token} = account()
+    id = c.b.hosted_board_id
+    base = "/api/v3/boards/#{id}/taste"
+    post = "taste-" <> uuid()
+    path = base <> "/reviews/" <> post
+
+    request(
+      :post,
+      "/api/v3/content",
+      token,
+      %{
+        entity_type: "thread",
+        entity_id: post,
+        payload: %{boardId: id, title: "A review", content: "First visit"}
+      },
+      201
+    )
+
+    assert request(:get, path, nil)["author"] == a.did
+
+    request(
+      :get,
+      "/api/v3/boards/#{c.other.hosted_board_id}/taste/reviews/" <> post,
+      nil,
+      %{},
+      404
+    )
+
+    request(:get, base <> "/catalog?domain=politics", nil, %{}, 422)
+    request(:get, base <> "/candidates?domain=film&reader=bad", nil, %{}, 422)
+    get = fn -> request(:get, base <> "/candidates?domain=food", nil)["reviews"] end
+    assert get.() == []
+
+    body = %{
+      intent_id: uuid(),
+      version: 0,
+      revision: 1,
+      domain: "food",
+      item_id: "food0",
+      sentiment: "like",
+      matching_opt_in: true,
+      experienced: true,
+      disclosure: "self",
+      confirmed_aspects: %{"flavor" => "like"}
+    }
+
+    request(:put, path, c.token, body, 403)
+    request(:put, path, token, Map.put(body, :reader, []), 422)
+    request(:put, path, token, %{body | domain: "film"}, 422)
+    for _ <- 1..2, do: assert(request(:put, path, token, body)["version"] == 1)
+    request(:put, path, token, %{body | intent_id: uuid()}, 409)
+    [row] = get.()
+    assert row["signature"] && row["signed_document"]["author"] == a.did
+
+    review = fn action, t, v ->
+      request(:post, base <> "/moderation/" <> post, t, %{
+        action: action,
+        reason: "disclosure",
+        intent_id: uuid(),
+        version: v,
+        revision: 1
+      })
+    end
+
+    review.("hold", c.token, 1)
+    assert hd(get.())["pending"]
+    review.("appeal", token, 2)
+
+    request(
+      :post,
+      base <> "/moderation/" <> post,
+      c.token,
+      %{action: "release", reason: "correction", intent_id: uuid(), version: 3, revision: 1},
+      403
+    )
+
+    request(:put, path, token, %{body | version: 3, intent_id: uuid(), disclosure: "gift"})
+    assert hd(get.())["disclosure"] == "gift"
+    request(:delete, path, token, %{version: 4, revision: 1, intent_id: uuid()})
+    assert get.() == []
+    request(:put, path, token, %{body | version: 4, intent_id: uuid()}, 409)
+    assert get.() == []
+
+    paused("TASTE_ASSIST", fn ->
+      assert request(:get, base <> "/candidates?domain=food", nil)["assist"]["ambience"]
+    end)
+
+    assert request(:get, base <> "/candidates?domain=food", nil)["assist"] == nil
+    assert request(:get, path, nil)["review"] == nil
+  end
+
+  defp topic(c) do
+    t = request(:post, c.base, c.token, draft(), 201)
+    {t, c.base <> "/" <> t["id"]}
+  end
+
+  defp cipher(peer, scope, value) do
+    {pk, sk} = :crypto.generate_key(:ecdh, :x25519)
+    shared = :crypto.compute_key(:ecdh, Base.decode64!(peer), sk, :x25519)
+    prk = :crypto.mac(:hmac, :sha256, <<0::256>>, shared)
+    aad = "elix:consensus:v1:" <> scope
+    k = :crypto.mac(:hmac, :sha256, prk, aad <> <<1>>)
+    iv = :crypto.strong_rand_bytes(12)
+    {ct, tag} = :crypto.crypto_one_time_aead(:aes_256_gcm, k, iv, <<value>>, aad, true)
+    %{iv: Base.encode64(iv), ciphertext: Base.encode64(ct <> tag), epk: Base.encode64(pk)}
+  end
+
+  defp vote(t, sid, k, choice, v \\ 0) do
+    scope = Enum.join([t["id"], sid, k["participant_key"], v + 1, 1], "/")
+
+    %{
+      mode: "consensus_v1",
+      consent: true,
+      key_id: 1,
+      intent_id: uuid(),
+      supersedes: v,
+      box: cipher(k["peer"], scope, choice)
+    }
+  end
+
+  test "atomic creation, board isolation, idempotency, sources and signed tombstone", c do
+    d = draft()
+    request(:post, c.base, c.token, %{d | seed_statements: ["a", "a", "b"]}, 409)
+    assert request(:get, c.base, nil) == []
+    t = request(:post, c.base, c.token, d, 201)
+    assert request(:post, c.base, c.token, d, 201) == t
+    request(:post, c.base, c.token, %{d | title: "changed"}, 409)
+    assert length(t["statements"]) == 4
+    path = c.base <> "/" <> t["id"]
+
+    request(
+      :get,
+      String.replace(path, c.b.hosted_board_id, c.other.hosted_board_id),
+      nil,
+      %{},
+      404
+    )
+
+    for suffix <- ["", "/report"] do
+      legacy =
+        request(
+          :get,
+          String.replace(path, "v3/boards", "v1/forum-host/boards") <> suffix,
+          nil,
+          %{},
+          426
+        )
+
+      assert legacy == %{"error" => "upgrade_required", "canonical_url" => t["canonical_url"]}
+    end
+
+    assert request(:get, path <> "/legacy", nil)["code"] == "upgrade_required"
+    request(:post, path <> "/statements", c.token, %{text: " a ", intent_id: uuid()}, 409)
+
+    request(
+      :post,
+      path <> "/statements",
+      c.token,
+      %{text: "new", source_thread_id: uuid(), intent_id: uuid()},
+      422
+    )
+
+    sid = hd(t["statements"])["id"]
+
+    request(:delete, path <> "/statements/" <> sid, c.token, %{
+      expected_version: 1,
+      intent_id: uuid()
+    })
+
+    assert request(:get, path, nil)["status"] == "frozen"
+
+    [[state]] =
+      Repo.query!("SELECT state FROM consensus_topics WHERE id=$1", [t["id"]], log: false).rows
+
+    tomb = hd(state["items"])
+    assert tomb["deleted"] && tomb["proof"]["signature"]
+    refute tomb["text"]
+  end
+
+  test "WebAuthn registration, fresh assertion and receiver-bound readback", c do
+    import AnsibleRelay.PasskeyFixture
+    original = Application.get_env(:ansible_relay, :client_integrity)
+
+    on_exit(fn ->
+      if original,
+        do: Application.put_env(:ansible_relay, :client_integrity, original),
+        else: Application.delete_env(:ansible_relay, :client_integrity)
+    end)
+
+    Application.put_env(:ansible_relay, :client_integrity, enabled: false, allow_dev_bypass: true)
+    {t, path} = topic(c)
+    base = "/api/v3/auth/passkey/"
+
+    opts =
+      request(:post, base <> "register/options", nil, %{
+        handle: "p1_test_#{System.unique_integer([:positive])}"
+      })
+
+    credential = build_registration_credential(opts["publicKey"]["challenge"])
+
+    reg =
+      request(
+        :post,
+        base <> "register/verify",
+        nil,
+        %{
+          challenge_id: opts["challenge_id"],
+          credential: credential.credential,
+          client_type: "ios"
+        },
+        201
+      )
+
+    token = reg["session"]["session_token"]
+    k = request(:post, path <> "/response-key", token)
+    sid = Enum.at(t["statements"], 1)["id"]
+    request(:put, path <> "/statements/" <> sid <> "/vote", token, vote(t, sid, k, 0))
+    {pk, _} = :crypto.generate_key(:ecdh, :x25519)
+    receiver = Base.encode64(pk)
+    challenge = request(:post, path <> "/reauth", token, %{receiver: receiver})
+    body = Map.merge(challenge, %{"receiver" => receiver, "reauth_proof" => "new_session"})
+    login = request(:post, base <> "login/options", nil)
+
+    proof =
+      build_assertion_credential(
+        credential.cred_id,
+        credential.priv_key,
+        login["publicKey"]["challenge"],
+        1
+      )
+
+    fresh =
+      request(:post, base <> "login/verify", nil, %{
+        challenge_id: login["challenge_id"],
+        credential: proof,
+        client_type: "ios"
+      })["session"]["session_token"]
+
+    request(
+      :post,
+      path <> "/responses/mine",
+      fresh,
+      Map.put(body, "receiver", Base.encode64(:crypto.strong_rand_bytes(32))),
+      403
+    )
+
+    assert [%{"statement_id" => ^sid, "box" => _}] =
+             request(:post, path <> "/responses/mine", fresh, body)["responses"]
+  end
+
+  test "encrypted voting, version conflicts, reauthorization, reclassification and withdrawal",
+       c do
+    {t, path} = topic(c)
+    k = request(:post, path <> "/response-key", c.token)
+    sid = Enum.at(t["statements"], 1)["id"]
+    vpath = path <> "/statements/" <> sid <> "/vote"
+    p = vote(t, sid, k, 1)
+    request(:put, vpath, c.token, Map.put(p, :stance, "agree"), 422)
+    receipt = request(:put, vpath, c.token, p)
+    assert request(:put, vpath, c.token, p) == receipt
+    request(:put, vpath, c.token, vote(t, sid, k, 0), 409)
+    {:ok, _} = HostedQualifications.grant(c.a.did, "passport_nfc", 2)
+    viewer = request(:post, path <> "/viewer", c.token)
+    assert viewer["reconfirm"] == [sid]
+    refute sid in viewer["queue"]
+    request(:put, vpath, c.token, vote(t, sid, k, 2, 1))
+    {pk, _} = :crypto.generate_key(:ecdh, :x25519)
+    receiver = Base.encode64(pk)
+    challenge = request(:post, path <> "/reauth", c.token, %{receiver: receiver})
+    body = Map.merge(challenge, %{"receiver" => receiver, "reauth_proof" => "new_session"})
+    request(:post, path <> "/responses/mine", c.token, body, 403)
+    {:ok, new} = HostedCustody.create_session(c.a, "ios", "test")
+
+    assert [%{"box" => %{"ciphertext" => _}, "version" => 2}] =
+             request(:post, path <> "/responses/mine", new.token, body)["responses"]
+
+    request(:post, path <> "/responses/mine", new.token, body, 403)
+    Consensus.tick(System.system_time(:second) + 901)
+    assert request(:get, path <> "/report", nil)["status"] == "insufficient"
+    {:ok, _} = HostedQualifications.invalidate(c.a.did, "passport_nfc", "suspended")
+    assert request(:get, path <> "/report", nil)["status"] == "recomputing"
+    request(:put, vpath, c.token, vote(t, sid, k, 1, 2), 403)
+    request(:delete, vpath, c.token, %{supersedes: 2, intent_id: uuid()})
+    assert request(:put, vpath, c.token, p) == receipt
+    assert request(:post, path <> "/viewer", new.token)["answered"] == []
+  end
+
+  test "surge thresholds, quiet rearm and time limit" do
+    start = 10_000
+    history = for i <- 1..8, _ <- 1..10, do: start - 900 * i
+    assert Clock.surge?(history ++ List.duplicate(start, 40), 0, start)
+    refute Clock.surge?(history ++ List.duplicate(start, 39), 0, start)
+    refute Clock.surge?(List.duplicate(start, 59), start - 60, start)
+    burst = Map.new(1..60, &{&1, start})
+
+    t = %{
+      "created" => start - 60,
+      "first" => %{"all_accounts" => burst},
+      "armed" => true,
+      "quiet" => 0,
+      "audit" => []
+    }
+
+    review = Clock.review(t, start)
+    assert Clock.review(review, start + 300)["review"] == start
+    ended = Clock.review(review, start + 86400)
+    refute ended["review"]
+    refute Clock.review(ended, start + 86700)["armed"]
+
+    assert Clock.review(ended, start + 86700)
+           |> Clock.review(start + 87000)
+           |> Map.fetch!("armed")
+  end
+
+  test "limits, duplicate review, independent appeal and close", c do
+    {t, path} = topic(c)
+    {other, token} = account()
+
+    for n <- 1..3,
+        do:
+          request(
+            :post,
+            path <> "/statements",
+            token,
+            %{intent_id: uuid(), text: "idea #{n}"},
+            201
+          )
+
+    {:ok, second} = HostedCustody.create_session(other, "web", "test")
+    request(:post, path <> "/statements", second.token, %{intent_id: uuid(), text: "fourth"}, 429)
+    topic = request(:get, path, nil)
+    target = List.last(topic["statements"])["id"]
+
+    act = fn who, action, id, extra, status ->
+      version = request(:get, path, nil)["version"]
+
+      request(
+        :post,
+        path <> "/moderation",
+        who,
+        Map.merge(
+          %{
+            action: action,
+            target_id: id,
+            expected_version: version,
+            intent_id: uuid(),
+            reason_code: "policy"
+          },
+          extra
+        ),
+        status
+      )
+    end
+
+    act.(token, "remove", target, %{}, 403)
+    act.(c.token, "remove", target, %{}, 200)
+    appeal = act.(token, "appeal", target, %{}, 200)
+    act.(c.token, "restore", target, %{case_id: appeal["id"]}, 403)
+    {moderator, mod_token} = account()
+
+    Repo.update!(
+      Ecto.Changeset.change(c.b, moderation_policy: %{"moderators" => [moderator.did]})
+    )
+
+    act.(mod_token, "restore", target, %{case_id: appeal["id"]}, 200)
+    act.(c.token, "freeze", t["id"], %{}, 200)
+    request(:post, path <> "/response-key", token, %{}, 409)
+    Consensus.tick()
+    act.(c.token, "publish", t["id"], %{}, 200)
+    act.(c.token, "archive", t["id"], %{}, 200)
+    final = request(:get, path, nil)
+    assert final["status"] == "archived"
+    refute String.contains?(Jason.encode!(final), "did:elix")
+  end
+
+  test "safe report shared by list, detail and export; single withdrawal invalidates it", c do
+    {t, path} = topic(c)
+    [anchor, s | _] = t["statements"]
+
+    voters =
+      for n <- 0..119 do
+        {a, token} = account()
+        {:ok, _} = HostedQualifications.grant(a.did, "passport_nfc", 2)
+        k = request(:post, path <> "/response-key", token)
+
+        for {i, ch} <- [{anchor, div(n, 60)}, {s, if(rem(n, 60) < 45, do: 0, else: 1)}] do
+          request(
+            :put,
+            path <> "/statements/" <> i["id"] <> "/vote",
+            token,
+            vote(t, i["id"], k, ch)
+          )
+        end
+
+        token
+      end
+
+    Consensus.tick(System.system_time(:second) + 300)
+    assert request(:get, path <> "/report", nil)["status"] == "under_review"
+
+    request(:post, path <> "/moderation", c.token, %{
+      action: "review_release",
+      target_id: t["id"],
+      intent_id: uuid(),
+      expected_version: 1,
+      reason_code: "review"
+    })
+
+    Consensus.tick(System.system_time(:second) + 901)
+    report = request(:get, path <> "/report", nil)
+    assert report["status"] == "ready"
+    assert Enum.any?(report["items"], &(&1["classification"] == "cross_group_agree"))
+    assert report == hd(request(:get, c.base, nil))["report"]
+
+    assert report ==
+             request(:post, path <> "/exports", c.token, %{
+               kind: "aggregates",
+               cohort: "verified_human"
+             })
+
+    changed = List.last(voters)
+    key = request(:post, path <> "/response-key", changed)
+
+    request(
+      :put,
+      path <> "/statements/" <> s["id"] <> "/vote",
+      changed,
+      vote(t, s["id"], key, 0, 1)
+    )
+
+    Consensus.tick(System.system_time(:second) + 1802)
+    held = request(:get, path <> "/report", nil)
+    assert held["as_of"] == report["as_of"]
+    assert held["items"] == report["items"]
+    assert held["reason_codes"] == ["pending_changes"]
+
+    request(:delete, path <> "/statements/" <> s["id"] <> "/vote", hd(voters), %{
+      intent_id: uuid(),
+      supersedes: 1
+    })
+
+    assert request(:get, path, nil)["report"]["status"] == "recomputing"
+    Consensus.tick(System.system_time(:second) + 2703)
+    assert request(:get, path, nil)["report"]["status"] == "insufficient"
+  end
+
+  test "outage denies new votes, keeps withdrawal and version-only tombstones", c do
+    {t, path} = topic(c)
+    sid = Enum.at(t["statements"], 1)["id"]
+    k = request(:post, path <> "/response-key", c.token)
+    vote_path = path <> "/statements/" <> sid <> "/vote"
+    request(:put, vote_path, c.token, vote(t, sid, k, 1))
+    socket = System.fetch_env!("CONSENSUS_SOCKET")
+
+    try do
+      System.delete_env("CONSENSUS_SOCKET")
+      assert request(:post, path <> "/viewer", c.token)["queue_unavailable"]
+      request(:put, vote_path, c.token, vote(t, sid, k, 0, 1), 503)
+      request(:delete, vote_path, c.token, %{supersedes: 1, intent_id: uuid()})
+
+      assert [[nil, nil, 2]] ==
+               Repo.query!(
+                 "SELECT box,tier,version FROM consensus_responses WHERE topic=$1",
+                 [t["id"]],
+                 log: false
+               ).rows
+
+      Consensus.tick(System.system_time(:second) + 901)
+      assert request(:get, path <> "/report", nil)["status"] == "unavailable"
+    after
+      System.put_env("CONSENSUS_SOCKET", socket)
+    end
+
+    assert File.exists?(Path.join(c.key_dir, t["id"]))
+    System.delete_env("CONSENSUS_BOARDS")
+    Consensus.tick(System.system_time(:second) + 86400 * 91)
+    refute File.exists?(Path.join(c.key_dir, t["id"]))
+
+    assert Repo.query!("SELECT count(*) FROM consensus_responses WHERE topic=$1", [t["id"]]).rows ==
+             [[0]]
+  end
+
+  test "multiple authors, cross-device caps, pass exclusion, retry and freeze boundary", c do
+    {t, path} = topic(c)
+
+    tokens =
+      for _ <- 1..2 do
+        {_, token} = account()
+
+        for n <- 1..3,
+            do:
+              request(
+                :post,
+                path <> "/statements",
+                token,
+                %{intent_id: uuid(), text: "idea #{n} #{uuid()}"},
+                201
+              )
+
+        token
+      end
+
+    {:ok, second} = HostedCustody.create_session(c.a, "ios", "test")
+
+    for n <- 1..2,
+        do:
+          request(
+            :post,
+            path <> "/statements",
+            c.token,
+            %{intent_id: uuid(), text: "mine #{n}"},
+            201
+          )
+
+    # Shared sandbox serializes SQL on one connection, just like the topic lock.
+    attempts =
+      for token <- [c.token, second.token],
+          do:
+            Task.async(fn ->
+              conn(
+                :post,
+                path <> "/statements",
+                Jason.encode!(%{intent_id: uuid(), text: uuid()})
+              )
+              |> put_req_header("content-type", "application/json")
+              |> put_req_header("authorization", "Bearer " <> token)
+              |> Router.call(Router.init([]))
+              |> Map.fetch!(:status)
+            end)
+
+    assert Enum.sort(Task.await_many(attempts)) == [201, 429]
+
+    [[state]] =
+      Repo.query!("SELECT state FROM consensus_topics WHERE id=$1", [t["id"]], log: false).rows
+
+    queue = request(:post, path <> "/viewer", c.token)["queue"]
+    assert length(Enum.uniq(for i <- state["items"], i["id"] in queue, do: i["author"])) == 3
+    sid = hd(queue)
+    k = request(:post, path <> "/response-key", c.token)
+    vp = path <> "/statements/" <> sid <> "/vote"
+
+    for n <- 0..11 do
+      p = vote(t, sid, k, 2, n)
+      result = request(:put, vp, c.token, p)
+      assert result == request(:put, vp, second.token, p)
+    end
+
+    request(:put, vp, second.token, vote(t, sid, k, 1, 12), 429)
+    refute sid in request(:post, path <> "/viewer", c.token)["queue"]
+    Consensus.tick(state["end"])
+    request(:post, path <> "/statements", hd(tokens), %{intent_id: uuid(), text: "late"}, 409)
+    request(:delete, vp, c.token, %{intent_id: uuid(), supersedes: 12})
+    assert request(:get, path, nil)["status"] == "frozen"
+  end
+
+  defp paused(name, fun) do
+    previous = System.get_env(name)
+    System.put_env(name, "1")
+
+    try do
+      fun.()
+    after
+      if previous, do: System.put_env(name, previous), else: System.delete_env(name)
+    end
+  end
+
+  test "P2 rollback controls remain independent and preserve withdrawal", c do
+    {t, path} = topic(c)
+    sid = Enum.at(t["statements"], 1)["id"]
+    vp = path <> "/statements/" <> sid <> "/vote"
+    {:ok, _} = HostedQualifications.grant(c.a.did, "passport_nfc", 2)
+    k = request(:post, path <> "/response-key", c.token)
+
+    paused("CONSENSUS_PAUSE_CREATE", fn ->
+      assert request(:post, c.base, c.token, draft(), 503)["code"] == "pilot_paused"
+      request(:put, vp, c.token, vote(t, sid, k, 1))
+    end)
+
+    paused("CONSENSUS_PAUSE_RESPONSES", fn ->
+      request(:put, vp, c.token, vote(t, sid, k, 0, 1), 503)
+      request(:post, path <> "/response-key", c.token, %{}, 503)
+      request(:post, path <> "/statements", c.token, %{intent_id: uuid(), text: "new"}, 503)
+      request(:delete, vp, c.token, %{intent_id: uuid(), supersedes: 1})
+    end)
+
+    count = fn ->
+      Repo.query!("SELECT count(*) FROM consensus_cache WHERE topic=$1", [t["id"]], log: false).rows
+    end
+
+    time = System.system_time(:second) + 901
+
+    paused("CONSENSUS_PAUSE_PUBLISH", fn ->
+      request(:put, vp, c.token, vote(t, sid, k, 1, 2))
+      Consensus.tick(time)
+      assert count.() == [[0]]
+    end)
+
+    Consensus.tick(time)
+    assert count.() == [[1]]
+    result = request(:get, path <> "/report", nil)
+
+    paused("TASTE_PAUSE_MATCHING", fn ->
+      assert %{"paused" => true, "reviews" => []} =
+               request(
+                 :get,
+                 "/api/v3/boards/#{c.b.hosted_board_id}/taste/candidates?domain=food",
+                 nil
+               )
+
+      assert result == request(:get, path <> "/report", nil)
+      assert count.() == [[1]]
+    end)
+
+    {:ok, _} = HostedQualifications.invalidate(c.a.did, "passport_nfc", "revoked")
+    assert count.() == [[0]]
+    assert request(:get, path <> "/report", nil)["status"] == "recomputing"
+    Consensus.tick(time + 901)
+    assert count.() == [[1]]
+
+    paused("CONSENSUS_PAUSE_PUBLISH", fn ->
+      assert {:ok, :ok} = Consensus.purge(c.b.hosted_board_id)
+      assert count.() == [[0]]
+      assert request(:get, path <> "/report", nil)["items"] == []
+      request(:delete, vp, c.token, %{intent_id: uuid(), supersedes: 3})
+    end)
+
+    assert request(:post, path <> "/viewer", c.token)["answered"] == []
+
+    assert AnsibleRelay.Metrics.render() |> IO.iodata_to_binary() =~
+             "elix_consensus_snapshot_seconds"
+  end
+
+  test "P2 private calls are no-store and public, logs and exports omit private material", c do
+    import ExUnit.CaptureLog
+    {t, path} = topic(c)
+    sid = Enum.at(t["statements"], 1)["id"]
+    k = request(:post, path <> "/response-key", c.token)
+    v = vote(t, sid, k, 1)
+    text = "synthetic-" <> uuid()
+
+    logs =
+      capture_log(fn ->
+        request(:put, path <> "/statements/" <> sid <> "/vote", c.token, v)
+
+        request(:post, path <> "/replies", c.token, %{
+          statement_id: sid,
+          text: text,
+          intent_id: uuid()
+        })
+
+        r =
+          conn(:post, path <> "/viewer", "{}")
+          |> put_req_header("content-type", "application/json")
+          |> put_req_header("authorization", "Bearer " <> c.token)
+          |> Router.call(Router.init([]))
+
+        assert "private, no-store" in get_resp_header(r, "cache-control")
+
+        request(
+          :post,
+          path <> "/exports",
+          c.token,
+          %{kind: "matrix", cohort: "all_accounts"},
+          403
+        )
+
+        for public <- [
+              request(:get, path, nil),
+              request(:get, c.base, nil),
+              request(:post, path <> "/exports", c.token, %{
+                kind: "aggregates",
+                cohort: "all_accounts"
+              })
+            ] do
+          refute String.contains?(Jason.encode!(public), [
+                   k["participant_key"],
+                   v.box.ciphertext,
+                   c.token,
+                   "participant_key",
+                   "ciphertext"
+                 ])
+        end
+      end)
+
+    refute String.contains?(logs, [text, k["participant_key"], v.box.ciphertext, c.token])
+  end
+
+  def stop_before_commit(_, _, _, parent) do
+    send(parent, {:prepared, self()})
+
+    receive do
+      :resume -> :ok
+    after
+      5000 -> raise "missing release"
+    end
+  end
+
+  test "P2 withdrawal between calculation and publication defeats the stale worker", c do
+    {t, path} = topic(c)
+    sid = Enum.at(t["statements"], 1)["id"]
+    vp = path <> "/statements/" <> sid <> "/vote"
+    key = request(:post, path <> "/response-key", c.token)
+    request(:put, vp, c.token, vote(t, sid, key, 1))
+    name = make_ref()
+
+    :ok =
+      :telemetry.attach(
+        name,
+        [:elix, :consensus, :before_commit],
+        &__MODULE__.stop_before_commit/4,
+        self()
+      )
+
+    on_exit(fn -> :telemetry.detach(name) end)
+    worker = Task.async(fn -> Consensus.tick(System.system_time(:second) + 901) end)
+    assert_receive {:prepared, pid}, 3000
+    request(:delete, vp, c.token, %{intent_id: uuid(), supersedes: 1})
+    send(pid, :resume)
+    Task.await(worker)
+    assert request(:get, path <> "/report", nil)["status"] == "recomputing"
+
+    assert Repo.query!("SELECT count(*) FROM consensus_snapshots WHERE topic=$1", [t["id"]]).rows ==
+             [[0]]
+
+    assert Repo.query!("SELECT count(*) FROM consensus_cache WHERE topic=$1", [t["id"]]).rows == [
+             [0]
+           ]
+  end
+
+  if System.get_env("CONSENSUS_LOAD") == "1" do
+    @tag timeout: 600_000
+    test "P2 full encrypted workload", c do
+      {topic, path} = topic(c)
+      id = topic["id"]
+      [[t]] = Repo.query!("SELECT state FROM consensus_topics WHERE id=$1", [id], log: false).rows
+      [anchor, first | _] = t["items"]
+      items = [anchor | for(i <- 1..200, do: %{first | "id" => uuid(), "text" => "item #{i}"})]
+      # Non-login synthetic accounts. Only current grants and sealed responses enter the workload.
+      assert Repo.query!(
+               """
+               INSERT INTO hosted_accounts(id,did,handle,auth_method,auth_subject_hash,custody_class,trust_tier,verified_attributes,verification_grants,public_key_hex,key_version,genesis_commitment,inserted_at,updated_at)
+               SELECT gen_random_uuid(),'did:p2:'||i,'p2_load_'||i,'email','p2_load_'||i,'hosted_custody',2,'{}',
+               '{"passport_nfc":{"tier":2,"status":"active","expires_at":null}}'::jsonb,'fixture',1,'{}',now(),now()
+               FROM generate_series(1,10000) i
+               """,
+               [],
+               log: false
+             ).num_rows == 10000
+
+      keys =
+        for i <- 1..10000 do
+          did = "did:p2:#{i}"
+
+          k =
+            :crypto.mac(
+              :hmac,
+              :sha256,
+              System.fetch_env!("CONSENSUS_INDEX_KEY"),
+              "elix:consensus:v1:" <> id <> ":" <> did
+            )
+            |> Base.encode16(case: :lower)
+
+          {k, did}
+        end
+
+      Repo.query!(
+        "UPDATE consensus_topics SET state=$1 WHERE id=$2",
+        [%{t | "items" => items, "members" => Map.new(keys)}, id],
+        log: false
+      )
+
+      all = List.to_tuple(Enum.map(items, & &1["id"]))
+
+      keys
+      |> Enum.with_index()
+      |> Enum.chunk_every(50)
+      |> Task.async_stream(
+        fn batch ->
+          for {{key, _}, n} <- batch, j <- 0..49 do
+            index = if j <= 30, do: j, else: 31 + rem(n * 19 + j - 31, 170)
+            sid = elem(all, index)
+            choice = if j == 0, do: rem(n, 2), else: if(rem(div(n, 2), 4) == 0, do: 1, else: 0)
+            box = cipher(t["peer"], Enum.join([id, sid, key, 1, 1], "/"), choice)
+            %{topic: id, participant: key, sid: sid, version: 1, tier: 2, box: box}
+          end
+        end,
+        timeout: 60_000,
+        max_concurrency: 6,
+        ordered: false
+      )
+      |> Enum.each(fn {:ok, rows} ->
+        {2500, nil} = Repo.insert_all("consensus_responses", rows, log: false)
+      end)
+
+      IO.puts("P2 seeded")
+      {us, _} = :timer.tc(fn -> Consensus.tick(System.system_time(:second) + 901) end)
+      [[1]] = Repo.query!("SELECT count(*) FROM consensus_cache WHERE topic=$1", [id]).rows
+
+      times =
+        for _round <- 1..3, reduce: [] do
+          acc ->
+            tasks =
+              for _ <- 1..50 do
+                Task.async(fn ->
+                  receive do
+                    :go ->
+                      {elapsed, r} = :timer.tc(fn -> request(:get, path <> "/report", nil) end)
+
+                      assert r["participant_count"] == 10000 && length(r["items"]) == 200 &&
+                               r["status"] == "ready"
+
+                      elapsed
+                  end
+                end)
+              end
+
+            Enum.each(tasks, &send(&1.pid, :go))
+            Task.await_many(tasks, 30000) ++ acc
+        end
+
+      p95 = Enum.at(Enum.sort(times), 142)
+
+      IO.puts(
+        "P2 recompute_ms=#{us / 1000} p95_ms=#{p95 / 1000} max_ms=#{Enum.max(times) / 1000}"
+      )
+
+      assert us <= 300_000_000 && p95 <= 500_000
+    end
+  end
+
+  if System.get_env("CONSENSUS_CHROME") == "1" do
+    test "Chrome SSR, encrypted web writes and native session share one account", c do
+      {_, path} = topic(c)
+      {:ok, web} = HostedCustody.create_session(c.a, "web", "test")
+      prev = System.get_env("CONSENSUS_WEB_ORIGIN")
+
+      on_exit(fn ->
+        if prev,
+          do: System.put_env("CONSENSUS_WEB_ORIGIN", prev),
+          else: System.delete_env("CONSENSUS_WEB_ORIGIN")
+      end)
+
+      port =
+        Port.open({:spawn_executable, System.find_executable("node")}, [
+          :binary,
+          :exit_status,
+          {:line, 4096},
+          args: ["../../tools/consensus_p1/e2e.mjs"]
+        ])
+
+      relay = "http://127.0.0.1:#{Application.fetch_env!(:ansible_relay, :port)}"
+
+      Port.command(
+        port,
+        Jason.encode!(%{
+          relay: relay,
+          token: web.token,
+          path: String.replace_prefix(path, "/api/v3", "")
+        }) <> "\n"
+      )
+
+      assert_receive {^port, {:data, {:eol, origin}}}, 5000
+      System.put_env("CONSENSUS_WEB_ORIGIN", origin)
+      Port.command(port, "go\n")
+      assert_receive {^port, {:data, {:eol, "ok"}}}, 15000
+      assert_receive {^port, {:exit_status, 0}}, 5000
+      assert length(request(:post, path <> "/viewer", c.token)["answered"]) == 3
+
+      native =
+        Port.open({:spawn_executable, System.find_executable("dart")}, [
+          :binary,
+          :exit_status,
+          {:line, 4096},
+          cd: "../../ansible_node/app",
+          args: ["tool/consensus_p1.dart"]
+        ])
+
+      Port.command(native, Jason.encode!(%{relay: relay, path: path, token: c.token}) <> "\n")
+      assert_receive {^native, {:data, {:eol, "reauth"}}}, 8000
+      {:ok, fresh} = HostedCustody.create_session(c.a, "ios", "test")
+      Port.command(native, fresh.token <> "\n")
+      assert_receive {^native, {:data, {:eol, "ok"}}}, 8000
+      assert_receive {^native, {:exit_status, 0}}, 5000
+
+      assert request(:post, path <> "/viewer", web.token)["versions"]
+             |> Map.values()
+             |> Enum.sort() == [1, 1, 2]
+    end
+  end
+end

@@ -1,0 +1,160 @@
+[
+  {
+    "domain": "food",
+    "item_id": "food0",
+    "name": "小川麵屋・信義店",
+    "family": "food0",
+    "aliases": [
+      "小川麵屋 信義店"
+    ]
+  },
+  {
+    "domain": "food",
+    "item_id": "food1",
+    "name": "暮光食堂",
+    "family": "food1",
+    "aliases": []
+  },
+  {
+    "domain": "food",
+    "item_id": "food2",
+    "name": "阿福飯糰",
+    "family": "food2",
+    "aliases": []
+  },
+  {
+    "domain": "food",
+    "item_id": "food3",
+    "name": "木桌咖哩",
+    "family": "food3",
+    "aliases": []
+  },
+  {
+    "domain": "food",
+    "item_id": "food4",
+    "name": "晴天豆花",
+    "family": "food4",
+    "aliases": []
+  },
+  {
+    "domain": "food",
+    "item_id": "food5",
+    "name": "風城小館",
+    "family": "food5",
+    "aliases": []
+  },
+  {
+    "domain": "food",
+    "item_id": "food6",
+    "name": "季節便當",
+    "family": "food6",
+    "aliases": []
+  },
+  {
+    "domain": "food",
+    "item_id": "food7",
+    "name": "月亮茶室",
+    "family": "food7",
+    "aliases": []
+  },
+  {
+    "domain": "food",
+    "item_id": "food8",
+    "name": "小川麵屋・中山店",
+    "family": "food0",
+    "aliases": [
+      "小川麵屋 中山店"
+    ]
+  },
+  {
+    "domain": "food",
+    "item_id": "food9",
+    "name": "北港米糕",
+    "family": "food9",
+    "aliases": []
+  },
+  {
+    "domain": "food",
+    "item_id": "food10",
+    "name": "海街食舖",
+    "family": "food10",
+    "aliases": []
+  },
+  {
+    "domain": "film",
+    "item_id": "film0",
+    "name": "回聲（1994）",
+    "family": "film0",
+    "aliases": []
+  },
+  {
+    "domain": "film",
+    "item_id": "film1",
+    "name": "晨光（2020）",
+    "family": "film1",
+    "aliases": []
+  },
+  {
+    "domain": "film",
+    "item_id": "film2",
+    "name": "花火之間（2003）",
+    "family": "film2",
+    "aliases": []
+  },
+  {
+    "domain": "film",
+    "item_id": "film3",
+    "name": "浪（2006）",
+    "family": "film3",
+    "aliases": []
+  },
+  {
+    "domain": "film",
+    "item_id": "film4",
+    "name": "白色的夏天（2022）",
+    "family": "film4",
+    "aliases": []
+  },
+  {
+    "domain": "film",
+    "item_id": "film5",
+    "name": "十字路（2024）",
+    "family": "film5",
+    "aliases": []
+  },
+  {
+    "domain": "film",
+    "item_id": "film6",
+    "name": "山中（2023）",
+    "family": "film6",
+    "aliases": []
+  },
+  {
+    "domain": "film",
+    "item_id": "film7",
+    "name": "草原（2010）",
+    "family": "film7",
+    "aliases": []
+  },
+  {
+    "domain": "film",
+    "item_id": "film8",
+    "name": "回聲（2026翻拍）",
+    "family": "film0",
+    "aliases": []
+  },
+  {
+    "domain": "film",
+    "item_id": "film9",
+    "name": "早安（2021）",
+    "family": "film9",
+    "aliases": []
+  },
+  {
+    "domain": "film",
+    "item_id": "film10",
+    "name": "天際線（2005）",
+    "family": "film10",
+    "aliases": []
+  }
+]

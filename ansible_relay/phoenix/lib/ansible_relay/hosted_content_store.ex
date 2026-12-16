@@ -10,10 +10,12 @@ defmodule AnsibleRelay.HostedContentStore do
     ReputationTier
   }
 
-  alias AnsibleRelay.Db.{HostedAccount, HostedContent, ReadFollowEdge}
+  alias AnsibleRelay.Db.{HostedAccount, HostedContent}
+  alias AnsibleRelay.LegacyFollowTargets
 
   @types ~w(thread post comment murmur note context_note reaction follow profile)
   @feed_types ~w(thread post comment murmur note context_note)
+  @reaction_targets ~w(thread post comment murmur note)
 
   def feed_types, do: @feed_types
 
@@ -49,11 +51,20 @@ defmodule AnsibleRelay.HostedContentStore do
     query(type, id, author) |> Repo.one()
   end
 
-  defp query("follow", id, author),
-    do:
-      from(c in HostedContent,
-        where: c.entity_type == "follow" and c.entity_id == ^id and c.author_did == ^author
-      )
+  defp query("follow", id, author) do
+    canonical = LegacyFollowTargets.canonical(id)
+    targets = LegacyFollowTargets.aliases(canonical)
+
+    from(c in HostedContent,
+      where: c.entity_type == "follow" and c.entity_id in ^targets and c.author_did == ^author,
+      order_by: [
+        desc: fragment("? = ?", c.entity_id, ^canonical),
+        desc: c.updated_at,
+        desc: c.sequence
+      ],
+      limit: 1
+    )
+  end
 
   defp query(type, id, _),
     do: from(c in HostedContent, where: c.entity_type == ^type and c.entity_id == ^id)
@@ -70,6 +81,8 @@ defmodule AnsibleRelay.HostedContentStore do
          {:ok, payload} <- normalize_keys(payload) do
       result =
         Repo.transaction(fn ->
+          if type == "follow", do: Repo.query!("LOCK TABLE legacy_account_mappings IN SHARE MODE")
+          id = if type == "follow", do: LegacyFollowTargets.canonical(id), else: id
           # Lock the account as well as the entity: a qualification invalidation
           # cannot commit between the authorization decision and this write.
           current =
@@ -150,14 +163,17 @@ defmodule AnsibleRelay.HostedContentStore do
   defp normalize_context("reaction", _, _, payload, _) do
     type = payload["targetType"]
     id = payload["targetId"]
-    target = if type in ["thread", "post"] and is_binary(id), do: get(type, id)
+    target = if type in @reaction_targets and is_binary(id), do: get(type, id)
 
     case target do
       %HostedContent{deleted: false} = target ->
         {:ok,
          payload
          |> Map.put("boardId", target.board_id)
-         |> Map.put("threadId", if(type == "thread", do: id, else: target.thread_id))}
+         |> Map.put(
+           "threadId",
+           if(type in ["thread", "note", "murmur"], do: id, else: target.thread_id)
+         )}
 
       _ ->
         {:error, :invalid_reaction_target}
@@ -169,7 +185,7 @@ defmodule AnsibleRelay.HostedContentStore do
   end
 
   defp normalize_context("follow", id, _, payload, _) do
-    target = payload["targetDid"] || payload["target_did"] || id
+    target = LegacyFollowTargets.canonical(payload["targetDid"] || payload["target_did"] || id)
 
     if target == id and String.starts_with?(id, "did:"),
       do: {:ok, Map.put(payload, "targetDid", id)},
@@ -179,7 +195,7 @@ defmodule AnsibleRelay.HostedContentStore do
   defp normalize_context(type, _, _, payload, _) when type in ["post", "comment"] do
     thread_id = payload["threadId"] || payload["thread_id"]
 
-    case thread_id && get("thread", thread_id) do
+    case thread_id && reply_parent(thread_id) do
       nil when is_nil(thread_id) ->
         {:ok, payload}
 
@@ -200,6 +216,21 @@ defmodule AnsibleRelay.HostedContentStore do
 
   defp normalize_context(_, _, _, payload, _), do: {:ok, payload}
 
+  defp reply_parent(id) do
+    # Preserve existing thread identity (including deleted threads). Personal
+    # notes and murmurs are also discussion roots, using the same thread feed.
+    get("thread", id) ||
+      case Repo.all(
+             from(c in HostedContent,
+               where: c.entity_id == ^id and c.entity_type in ["note", "murmur"],
+               limit: 2
+             )
+           ) do
+        [parent] -> parent
+        _ -> nil
+      end
+  end
+
   defp same_board?(a, a), do: true
 
   defp same_board?(a, b) do
@@ -215,7 +246,7 @@ defmodule AnsibleRelay.HostedContentStore do
     target_type = payload["targetType"]
     target_id = payload["targetId"]
 
-    with true <- target_type in ["thread", "post"] and is_binary(target_id),
+    with true <- target_type in @reaction_targets and is_binary(target_id),
          %HostedContent{deleted: false} <- get(target_type, target_id) do
       lock("reaction:#{did}:#{target_type}:#{target_id}")
 
@@ -306,20 +337,7 @@ defmodule AnsibleRelay.HostedContentStore do
   end
 
   defp update_follow(%{entity_type: "follow"} = row) do
-    if row.deleted do
-      from(e in ReadFollowEdge,
-        where: e.follower_did == ^row.author_did and e.author_did == ^row.entity_id
-      )
-      |> Repo.delete_all()
-    else
-      %ReadFollowEdge{}
-      |> ReadFollowEdge.changeset(%{
-        follower_did: row.author_did,
-        author_did: row.entity_id,
-        created_at: row.created_at
-      })
-      |> Repo.insert!(on_conflict: :nothing, conflict_target: [:follower_did, :author_did])
-    end
+    LegacyFollowTargets.project(row.author_did, row.entity_id, row.deleted, row.created_at)
   end
 
   defp update_follow(_), do: :ok

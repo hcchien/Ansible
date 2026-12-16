@@ -17,8 +17,11 @@ import 'package:ansible_node/services/v3_verification_client.dart';
 const origin = 'https://relay.elix.cool';
 const alice = 'did:elix:zalice';
 const bob = 'did:elix:zbob';
-http.Response jsonResponse(Object data, [int code = 200]) =>
-    http.Response(jsonEncode(data), code);
+http.Response jsonResponse(Object data, [int code = 200]) => http.Response(
+  jsonEncode(data),
+  code,
+  headers: const {'content-type': 'application/json; charset=utf-8'},
+);
 Map<String, dynamic> account(String did, int tier) => {
   'did': did,
   'handle': did == alice ? 'alice' : 'bob',
@@ -75,6 +78,8 @@ class Harness {
                   .toIso8601String(),
             },
           });
+        case '/api/v3/board-subscriptions':
+          return jsonResponse({'board_ids': []});
         case '/api/v3/auth/me':
           return jsonResponse({'account': account(did, tier)});
         case '/api/v3/auth/logout':
@@ -83,8 +88,11 @@ class Harness {
           return jsonResponse({
             'provider': 'google',
             'state': 'state',
-            'authorize_url':
-                'https://accounts.google.com/o/oauth2/v2/auth?state=state',
+            'authorize_url': 'https://accounts.google.com/o/oauth2/v2/auth?state=state&redirect_uri=https%3A%2F%2Felix.cool%2Foauth%2Fcallback&response_type=code&code_challenge_method=S256',
+            'expires_at': DateTime.now()
+                .toUtc()
+                .add(const Duration(minutes: 10))
+                .toIso8601String(),
           });
         case '/api/v3/verify/oauth/complete':
           tier = 1;
@@ -144,6 +152,7 @@ class Harness {
       clientTypeOverride: clientType,
       openExternalUrl: (uri) async {
         opened = uri;
+        if (!openedReady.isCompleted) openedReady.complete(uri);
         return true;
       },
     );
@@ -158,6 +167,7 @@ class Harness {
   int tier = 2;
   int logins = 0;
   Uri? opened;
+  final openedReady = Completer<Uri>();
   Future<void> login() async {
     await service.verifyEmailAuth(
       email: 'test@example.test',
@@ -568,7 +578,9 @@ void main() {
     h.tier = 0;
     await h.login();
     await h.service.launchOAuthVerification(provider: 'google');
-    expect(h.opened!.host, 'accounts.google.com');
+    expect(h.opened!.origin, 'https://elix.cool');
+    expect(h.opened!.path, '/oauth/native');
+    expect(h.opened!.fragment, isNot(contains('token-')));
     await expectLater(
       h.service.handleOAuthCallback(
         Uri.parse('elix://oauth/callback?code=x&state=wrong'),

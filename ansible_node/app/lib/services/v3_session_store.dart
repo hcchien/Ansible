@@ -189,8 +189,9 @@ class InMemoryV3Store implements V3SecureKeyValueStore {
   Future<void> delete(String key) async => _values.remove(key);
 }
 
-/// Persists ONLY the V3 session token + lightweight account summary in
-/// Keychain/Keystore. No local business database; Level 3 credentials use a separate scoped store.
+/// Persists the V3 session and account-scoped safety preferences/report outbox
+/// in Keychain/Keystore. No local content database; Level 3 credentials use a
+/// separate scoped store. Safety preferences survive logout.
 class V3SessionStore {
   V3SessionStore({V3SecureKeyValueStore? storage, String? coreOrigin})
     : _storage = storage ?? const FlutterSecureV3Store(),
@@ -237,7 +238,35 @@ class V3SessionStore {
     await _storage.write(_sessionKey, jsonEncode(session.toJson()));
   }
 
+  Future<Map<String, dynamic>?> loadOAuthPending() async {
+    final raw = await _storage.read('${_sessionKey}_oauth');
+    if (raw == null) return null;
+    try {
+      return Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    } catch (_) {
+      await clearOAuthPending();
+      return null;
+    }
+  }
+
+  Future<void> saveOAuthPending(Map<String, dynamic> value) =>
+      _storage.write('${_sessionKey}_oauth', jsonEncode(value));
+  Future<void> clearOAuthPending() => _storage.delete('${_sessionKey}_oauth');
+
+  String _safetyKey(String owner) =>
+      '${_sessionKey}_safety_${base64Url.encode(utf8.encode(owner))}';
+  Future<Map<String, dynamic>?> loadSafety(String owner) async {
+    final raw = await _storage.read(_safetyKey(owner));
+    if (raw == null) return null;
+    // Do not silently discard corrupted blocks or pending reports.
+    return Map<String, dynamic>.from(jsonDecode(raw) as Map);
+  }
+
+  Future<void> saveSafety(String owner, Map<String, dynamic> data) =>
+      _storage.write(_safetyKey(owner), jsonEncode(data));
+
   Future<void> clear() async {
+    await clearOAuthPending();
     await _storage.delete(_sessionKey);
   }
 }

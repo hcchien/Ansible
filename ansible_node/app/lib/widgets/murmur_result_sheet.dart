@@ -295,8 +295,8 @@ class _MurmurResultSheetState extends State<MurmurResultSheet> {
                       // Intro
                       Text(
                         context.uiCopy(
-                          zh: '主題：${widget.query}。從你的 murmur 找到 $count 段。要編入哪些？',
-                          en: 'Topic: ${widget.query}. Found $count matching murmurs. Which ones should be inserted?',
+                          zh: '主題：${widget.query}。從你的構想找到 $count 段。要編入哪些？',
+                          en: 'Topic: ${widget.query}. Found $count matching ideas. Which ones should be inserted?',
                         ),
                         style: const TextStyle(
                           fontFamily: AnsibleDesign.serif,
@@ -314,8 +314,8 @@ class _MurmurResultSheetState extends State<MurmurResultSheet> {
                           padding: const EdgeInsets.symmetric(vertical: 20),
                           child: Text(
                             context.uiCopy(
-                              zh: '沒有找到相關的 murmur。',
-                              en: 'No related murmurs found.',
+                              zh: '沒有找到相關的構想。',
+                              en: 'No related ideas found.',
                             ),
                             style: const TextStyle(
                               fontFamily: AnsibleDesign.serif,
@@ -430,8 +430,8 @@ class _MurmurResultSheetState extends State<MurmurResultSheet> {
                       // Footer note
                       Text(
                         context.uiCopy(
-                          zh: '原本的 murmur 不會被刪除。',
-                          en: 'Original murmurs will not be deleted.',
+                          zh: '原本的構想不會被刪除。',
+                          en: 'Original ideas will not be deleted.',
                         ),
                         style: const TextStyle(
                           fontFamily: AnsibleDesign.serif,
@@ -612,8 +612,8 @@ class _DraftBox extends StatelessWidget {
             )
           : Text(
               context.uiCopy(
-                zh: '選擇 murmur 後自動草擬。',
-                en: 'Choose murmurs to draft automatically.',
+                zh: '選擇構想後自動草擬。',
+                en: 'Choose ideas to draft automatically.',
               ),
               style: const TextStyle(
                 fontFamily: AnsibleDesign.serif,

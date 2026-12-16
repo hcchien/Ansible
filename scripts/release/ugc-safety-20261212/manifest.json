@@ -1,0 +1,17 @@
+{
+  "base_image": "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-relay@sha256:9ada3503fad603af71e19cabafeea1812485d87e2c74f5ea3c61b55ee9d5a4c0",
+  "files": [
+    {
+      "source": "ansible_relay/phoenix/lib/ansible_relay/safety_reports.ex",
+      "sha256": "bf8a5e1513c9d51993d27bb673ccfc27c48b4fdec7aa867a90f8b7a475f324a1"
+    },
+    {
+      "source": "ansible_relay/phoenix/lib/ansible_relay/web/controllers/safety_report_controller.ex",
+      "sha256": "3c9f1d22fb7514f30228ccca23a1121e27daf6d22d20da3f6a8b1d4f742bb2ab"
+    },
+    {
+      "source": "ansible_relay/phoenix/lib/ansible_relay/web/router.ex",
+      "sha256": "c0fe1458fe5a97371acf7b2385ee61e3eb95c1388f98fc763e3376e5bc6a6be0"
+    }
+  ]
+}

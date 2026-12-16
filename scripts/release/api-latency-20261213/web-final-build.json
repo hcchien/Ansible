@@ -1,0 +1,54 @@
+{
+  "artifacts": {
+    "images": [
+      "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web:api-latency-d64666ba-8854-4635-80df-bfa0098878f6"
+    ]
+  },
+  "createTime": "2026-12-13T15:13:51.439828941Z",
+  "id": "d64666ba-8854-4635-80df-bfa0098878f6",
+  "images": [
+    "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web:api-latency-d64666ba-8854-4635-80df-bfa0098878f6"
+  ],
+  "logUrl": "https://console.cloud.google.com/cloud-build/builds/d64666ba-8854-4635-80df-bfa0098878f6?project=943588706060",
+  "name": "projects/943588706060/locations/global/builds/d64666ba-8854-4635-80df-bfa0098878f6",
+  "options": {
+    "logging": "CLOUD_LOGGING_ONLY",
+    "pool": {}
+  },
+  "projectId": "elix-498805",
+  "queueTtl": "3600s",
+  "serviceAccount": "projects/elix-498805/serviceAccounts/943588706060-compute@developer.gserviceaccount.com",
+  "source": {
+    "storageSource": {
+      "bucket": "elix-498805_cloudbuild",
+      "generation": "1797174830914557",
+      "object": "source/1797174829.642598-b65193f61f0c494fb58f80769a48253b.tgz"
+    }
+  },
+  "sourceProvenance": {
+    "resolvedStorageSource": {
+      "bucket": "elix-498805_cloudbuild",
+      "generation": "1797174830914557",
+      "object": "source/1797174829.642598-b65193f61f0c494fb58f80769a48253b.tgz"
+    }
+  },
+  "status": "QUEUED",
+  "steps": [
+    {
+      "args": [
+        "build",
+        "--build-arg",
+        "BASE_IMAGE=asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web@sha256:24449a9bae33271308d7820262541a1b90d760a5e46eb7821b6dda70442e8ef0",
+        "-t",
+        "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web:api-latency-d64666ba-8854-4635-80df-bfa0098878f6",
+        "web"
+      ],
+      "id": "web",
+      "name": "gcr.io/cloud-builders/docker",
+      "waitFor": [
+        "-"
+      ]
+    }
+  ],
+  "timeout": "1200s"
+}

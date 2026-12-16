@@ -1,0 +1,17 @@
+{
+  "baseline/appview_client.mjs": "deeed2d76891bc418f0cee31509dc018752c72d2a9a41ddc5f262350bc9aa63b",
+  "baseline/forum_data_adapter.mjs": "c35bb440f5cf66d5750a5e876f0d68da59e65f86ff67e97f516ddd6cdd3dd35a",
+  "baseline/forum_page_renderers.mjs": "57be3b7e9b3cb98ecc16d6b9dc7a67a9278a08107deb31d2972584558c1d82bb",
+  "baseline/styles.css": "40076051972cbe4baa5566678b48fbbf2ea03f021ca4289612c8f5b9f6ae8d04",
+  "cloudbuild.json": "bdd1fceca9f10c707791d755bb83cab349c1c0cdf0930d2122d09e3a197e923c",
+  "relay/Dockerfile": "19e1ca4642b51cb27e974d08bd81a952d2a95f001985fade842e1f16f371fe71",
+  "relay/compile.exs": "a3c447e322380ebd28f5df539896fae20ac935ad97b6f6f21c476b0153613d28",
+  "relay/hosted_content_store.ex": "dc9d18282d2e99ed7b183472e19d0fd8002ad06a3524cde9612399b612cd329b",
+  "relay/queries.ex": "d8fe4e71edba565d5c3f8fa86eefe9667ccc69485a0607c2a8986f92374895d6",
+  "relay/read_plane_controller.ex": "e18697a5a74da521410bf81da2289667ac645c7579056c19c5d548a55994564b",
+  "web/Dockerfile": "95d82394d3f7deaa89cc80568f3f22b61d3c3a56c7ab1b489a1e63f3fc05b0d0",
+  "web/appview_client.mjs": "fcfaaa72759da96a2202c17cf6f1b74bc36c7fe1a0970310274dbcf19cf72bbb",
+  "web/forum_data_adapter.mjs": "4189b587775bdc4b93c35108683c4f7aabd4d90b4d7c764dccfd90e2ae249d13",
+  "web/forum_page_renderers.mjs": "89078fde61357a77ab28837c5235a62c6b19c0c9c0b7055955ee009899ec39c3",
+  "web/styles.css": "21a785bfc30ecd96f0f723f4e9f272e855e274c1dc00bed564069f3a19262c42"
+}

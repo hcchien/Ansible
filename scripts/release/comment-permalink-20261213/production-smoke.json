@@ -1,0 +1,31 @@
+{
+  "base": "https://elix.cool",
+  "result": "passed",
+  "checks": [
+    {
+      "path": "/",
+      "status": 200,
+      "cache_control": "no-store"
+    },
+    {
+      "path": "/src/page_routes.mjs",
+      "status": 200,
+      "cache_control": "no-store"
+    },
+    {
+      "path": "/src/forum_page_renderers.mjs",
+      "status": 200,
+      "cache_control": "no-store"
+    },
+    {
+      "path": "/src/forum_ui_app.mjs",
+      "status": 200,
+      "cache_control": "no-store"
+    },
+    {
+      "path": "/api/v3/content/comment/f62c47d9-daa8-4951-9e74-68cf2dba65c2",
+      "status": 200,
+      "cache_control": "max-age=0, private, must-revalidate"
+    }
+  ]
+}

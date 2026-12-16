@@ -1,0 +1,21 @@
+{
+  "cloudbuild.json": "e800bc45a342e0ff37309f4d390c41003f13ddaada400cff8a5cedbbe5c233ea",
+  "relay/Dockerfile": "b3478fe4b45795928c774b14585640bc13adecacd7240ac2e060a28e196ad52f",
+  "relay/compile.exs": "5727fdb0ae101a0c31ea45be2a392a093b3bb73c27cbf66cf7fd6c3afda5b2a0",
+  "relay/legacy_content_migration.ex": "edff1718bad19ee2f8ad8c90d9245ace01b6385bf5c48709b4e18f9fca00ee86",
+  "relay/migrations/20261212000000_index_engagement_targets.exs": "7449edb42457a881dbdcab59c5fe42cff45b12796a66e06599af49dc733bd598",
+  "relay/progressive_migrate.exs": "c5bf48927929542dd84f14b0e0a59109bc941f0815a8dcfd4af57423ac5f124e",
+  "relay/public_reads.ex": "1cbdf05b41ae359ed7db717763a794bcfb6d7b893cdd2d156fc559100de6bcf2",
+  "relay/queries.ex": "b121a1498b90859b29d9498892cd364efebbac7a218e29bf22cc468162c494c1",
+  "relay/read_plane_controller.ex": "9c6caf41a4835e98b8b796a40844486465cc3e6d57f73d15e827106ad728f475",
+  "relay/router.ex": "71009248cb1b7f91a76f0384dd3c3c080abfd6b4518a1221ee2f6d3afa3b032d",
+  "web/Dockerfile": "371682a4edca7d647f2a743151d300d077076cca400cae9edf5a45d42dca2732",
+  "web/server.mjs": "ac36f76b3de8103a653efbfdfb18090ca32b29ba2b205ef89c72ac95000843c7",
+  "web/src/appview_client.mjs": "4007b8964c14180890b3365895a27147a64e2b558e6e85771468ae95bd8b4362",
+  "web/src/forum_data_adapter.mjs": "ea16ced5b36a2c35290eff07d8cf0d0fa4773330f682cae03ece28c013ee0317",
+  "web/src/forum_page_renderers.mjs": "766288126e5bd569b8cb16fd116b6b8dff3f8a016f98e0b963a93ed14a5600c0",
+  "web/src/forum_ui_app.mjs": "b2a1908f2e66a96e46efac808f10995d8a65813508d12353048e41f13352df1e",
+  "web/src/page_routes.mjs": "f827af427173ab9169c0353b32823ddf68d3453617305f0b5194b79648d58331",
+  "web/src/relay_api_client.mjs": "34533619cb49c62a6e4e18789a84a3b252a5475769d74ad332e1c48aadddcac7",
+  "web/src/state_model.mjs": "ee8fb2143575b33f720c3da04624eaa1c67a45f188530282335e60928db6c39a"
+}

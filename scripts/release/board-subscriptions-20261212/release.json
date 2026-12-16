@@ -1,0 +1,63 @@
+{
+  "date": "2026-12-12",
+  "project": "elix-498805",
+  "region": "asia-east1",
+  "status": "production",
+  "cloud_build": "fcf3493e-2cef-4473-9b29-2483a280fb2f",
+  "backup": {
+    "instance": "elix-dev",
+    "id": "1797079542100",
+    "status": "SUCCESSFUL"
+  },
+  "migration": {
+    "database": "ansible_relay_prod",
+    "version": 20261212000001,
+    "execution": "ansible-relay-prod-migrate-t7fl8",
+    "status": "SUCCEEDED",
+    "rows_after_migration": 0,
+    "legacy_device_subscriptions_imported": false
+  },
+  "preferences_verification": {
+    "execution": "ansible-relay-prod-migrate-7nclq",
+    "status": "SUCCEEDED",
+    "transaction_rolled_back": true
+  },
+  "relay": {
+    "revision": "ansible-relay-prod-00107-xey",
+    "previous_revision": "ansible-relay-prod-00104-ced",
+    "image": "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-relay@sha256:86ac483eb14bfa80c546e4808907660bc0ee248ca994b390451bcd99a348eda5",
+    "traffic_percent": 100
+  },
+  "web": {
+    "revision": "ansible-web-prod-00108-puv",
+    "previous_revision": "ansible-web-prod-00106-lip",
+    "image": "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web@sha256:a92684ae722fe7b44badcfce69e181e11b3d19556113df38faa09d82dbaf03b2",
+    "traffic_percent": 100
+  },
+  "ios": {
+    "version": "1.0.17",
+    "build": "2026121205",
+    "status": "uploaded_apple_processing",
+    "uploaded": true,
+    "verification": "ios-verification.json",
+    "upload_attempt": {
+      "result": "initial_agent_attempt_failed_then_user_upload_succeeded",
+      "error": "exportArchive Failed to Use Accounts; Xcode keychain credentials missing Xcode-Username",
+      "log": "deliverables/ios/1.0.17-2026121205/upload.log"
+    },
+    "upload_completed_at": "2026-12-12T21:12:19+08:00",
+    "internal_group_availability": "not_yet_verified"
+  },
+  "validation": {
+    "relay_tests_passed": 618,
+    "web_test_files_passed": 50,
+    "native_release_tests_passed": 87,
+    "flutter_analysis": "No issues found",
+    "production_http_5xx_observed": 0,
+    "public_domain_smoke": "passed"
+  },
+  "resolved_pre_rollout_issues": [
+    "PostgreSQL 18 records NOT NULL constraints separately; migration verification now checks each required constraint explicitly.",
+    "Embedded OTP boot lists must include new modules; both boot instructions and application metadata are extended. Failed preview revision received no production traffic."
+  ]
+}

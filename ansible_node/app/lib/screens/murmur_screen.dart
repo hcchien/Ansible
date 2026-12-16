@@ -130,7 +130,7 @@ class _MurmurScreenState extends State<MurmurScreen> {
         visibility: _visibility,
         distributionPreference: _distributionPreference,
       ),
-      subjectLabel: context.uiCopy(zh: '這條 murmur', en: 'this murmur'),
+      subjectLabel: context.uiCopy(zh: '這條構想', en: 'this idea'),
       authorDid: widget.authorDid,
     );
     if (choice == null || !mounted) return;
@@ -301,7 +301,7 @@ class _MurmurScreenState extends State<MurmurScreen> {
                   ],
                 ),
                 const SizedBox(height: 22),
-                AnsibleSectionHead(zh: l10n.looseMurmurs, en: 'LOOSE MURMURS'),
+                AnsibleSectionHead(zh: l10n.looseMurmurs, en: 'LOOSE IDEAS'),
                 if (widget.recentMurmurs.isEmpty)
                   Text(
                     l10n.looseMurmursEmpty,
@@ -567,8 +567,8 @@ Future<bool?> showMurmurReferenceDeleteSheet({
             en: 'Disconnect these references?',
           ),
           body: context.uiCopy(
-            zh: '這條 murmur 已經被 $referenceCount 篇 note 引用。刪除後，note 會保留文字，但來源會標記為已移除。',
-            en: 'This murmur is referenced by $referenceCount notes. After deletion, notes keep the text but mark the source as removed.',
+            zh: '這條構想已經被 $referenceCount 篇 note 引用。刪除後，note 會保留文字，但來源會標記為已移除。',
+            en: 'This idea is referenced by $referenceCount notes. After deletion, notes keep the text but mark the source as removed.',
           ),
           cancelLabel: context.uiCopy(zh: '返回', en: 'Back'),
           actionLabel: context.uiCopy(zh: '仍然刪除', en: 'Delete anyway'),
@@ -599,15 +599,15 @@ class _MurmurDeleteSheet extends StatelessWidget {
     final colors = ElixScreenStyleData.of(context);
     return _BottomActionSheet(
       label: context.uiCopy(zh: '刪除 · DELETE', en: 'DELETE'),
-      title: context.uiCopy(zh: '把這條 murmur 拔掉？', en: 'Delete this murmur?'),
+      title: context.uiCopy(zh: '把這條構想拔掉？', en: 'Delete this idea?'),
       body: referenceCount == 0
           ? context.uiCopy(
               zh: '還沒被任何 note 用過。刪掉之後不留痕跡。',
               en: 'No notes reference it yet. Deleting it leaves no trace.',
             )
           : context.uiCopy(
-              zh: '這條 murmur 已經被 $referenceCount 篇 note 引用。',
-              en: 'This murmur is referenced by $referenceCount notes.',
+              zh: '這條構想已經被 $referenceCount 篇 note 引用。',
+              en: 'This idea is referenced by $referenceCount notes.',
             ),
       preview: Container(
         margin: const EdgeInsets.fromLTRB(0, 14, 0, 12),
@@ -637,8 +637,8 @@ class _MurmurDeleteSheet extends StatelessWidget {
         child: Center(
           child: Text(
             context.uiCopy(
-              zh: '被引用過的 murmur 會多問一次——不會直接消失。',
-              en: 'Referenced murmurs require one extra confirmation.',
+              zh: '被引用過的構想會多問一次——不會直接消失。',
+              en: 'Referenced ideas require one extra confirmation.',
             ),
             textAlign: TextAlign.center,
             style: TextStyle(

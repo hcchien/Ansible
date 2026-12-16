@@ -1,0 +1,10 @@
+{
+  "CFBundleIdentifier": "com.reviz.elix",
+  "CFBundleShortVersionString": "1.0.17",
+  "CFBundleVersion": "2026121205",
+  "ipa": "deliverables/ios/1.0.17-2026121205/Elix.ipa",
+  "bytes": 50405792,
+  "sha256": "1288ca6818fdfba3a40b4b7144aa23b9336e173dc116f08e698e596d7f110b46",
+  "verification": "release script --verify-only passed; archive matches, production signature and APNs verified",
+  "uploaded": true
+}

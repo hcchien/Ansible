@@ -162,7 +162,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get clear => '清除';
 
   @override
-  String get searchHint => '搜尋 murmur、筆記、討論';
+  String get searchHint => '搜尋 構想、筆記、討論';
 
   @override
   String get searchScopeAll => '全部';
@@ -191,7 +191,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String murmursSectionCount(int count) {
-    return '碎念 · MURMURS · $count';
+    return '構想 · $count';
   }
 
   @override
@@ -206,10 +206,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noMatchingNotes => '沒有符合的筆記';
 
   @override
-  String get noMurmursYet => '目前沒有碎念';
+  String get noMurmursYet => '目前沒有構想';
 
   @override
-  String get noMatchingMurmurs => '沒有符合的碎念';
+  String get noMatchingMurmurs => '沒有符合的構想';
 
   @override
   String get noThreadsYet => '目前沒有討論串';
@@ -218,7 +218,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noMatchingThreads => '沒有符合的討論串';
 
   @override
-  String get murmurTitle => 'MURMUR · 碎念';
+  String get murmurTitle => '構想';
 
   @override
   String get local => '本地';
@@ -251,13 +251,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get looseMurmurs => '散落';
 
   @override
-  String get looseMurmursEmpty => '送出的碎念會先留在這裡。';
+  String get looseMurmursEmpty => '送出的構想會先留在這裡。';
 
   @override
   String get sent => '已送出';
 
   @override
-  String get deletedMurmur => '已刪除碎念';
+  String get deletedMurmur => '已刪除構想';
 
   @override
   String get unused => '未使用';
@@ -277,7 +277,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get publicIdentity => '公開身分';
 
   @override
-  String get murmurTab => '碎念';
+  String get murmurTab => '構想';
 
   @override
   String get notesTab => '筆記';
@@ -313,7 +313,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get drawInAction => '↗ 編入';
 
   @override
-  String get noLooseMurmursYet => '還沒有散落的碎念。';
+  String get noLooseMurmursYet => '還沒有散落的構想。';
 
   @override
   String get lineage => '來源 · LINEAGE';
@@ -337,7 +337,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noteTitleRequired => '請輸入標題';
 
   @override
-  String get noteBodyHint => '繼續寫下去，或從下方拖一個 murmur 進來……';
+  String get noteBodyHint => '繼續寫下去，或從下方拖一個 構想 進來……';
 
   @override
   String get noteBodyRequired => '請輸入內文';
@@ -349,10 +349,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get drawIn => '編入 · DRAW IN';
 
   @override
-  String get noMurmursToDraw => '還沒有可以編入的 murmur。';
+  String get noMurmursToDraw => '還沒有可以編入的構想。';
 
   @override
-  String get noNotesDescription => '碎念會先散落在本地；等它們慢慢靠近，再編成一篇筆記。';
+  String get noNotesDescription => '構想會先散落在本地；等它們慢慢靠近，再編成一篇筆記。';
 
   @override
   String get noteUpdated => '已更新筆記';
@@ -361,7 +361,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get visibilityUpdated => '可見性已更新';
 
   @override
-  String get lineageDescription => '由 murmur 編成的筆記會在這裡保留來源。';
+  String get lineageDescription => '由 構想 編成的筆記會在這裡保留來源。';
 
   @override
   String get notePrivateSummary => '還沒讓任何人看見';
@@ -500,7 +500,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get feedSocialIdentitySubtitle =>
-      'Note 與 Murmur 是個人版發文類型；追蹤你的人會在他們的 feed 上看到，訂閱的看板則帶入公共討論。';
+      'Note 與 構想 是個人版發文類型；追蹤你的人會在他們的 feed 上看到，訂閱的看板則帶入公共討論。';
 
   @override
   String get publicOpen => '追蹤 + 看板';

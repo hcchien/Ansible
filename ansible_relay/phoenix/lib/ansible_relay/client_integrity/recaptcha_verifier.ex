@@ -154,3 +154,4 @@ defmodule AnsibleRelay.ClientIntegrity.RecaptchaVerifier do
     Keyword.merge(base, Keyword.get(opts, :web_recaptcha, []))
   end
 end
+

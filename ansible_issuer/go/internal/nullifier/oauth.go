@@ -7,13 +7,11 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -25,6 +23,7 @@ var (
 	ErrOAuthExchangeFailed       = errors.New("oauth_exchange_failed")
 	ErrOAuthEmailNotVerified     = errors.New("oauth_email_not_verified")
 	ErrOAuthAccountTooNew        = errors.New("oauth_account_too_new")
+	ErrOAuthTransferUnsupported  = errors.New("oauth_transfer_unsupported")
 )
 
 const (
@@ -54,12 +53,14 @@ func (c OAuthProviderConfig) Configured() bool {
 }
 
 // OAuthIdentity is the minimal ephemeral identity returned by an OAuth provider
-// exchange. ProviderUserID is hashed into a domain-separated nullifier and
-// zeroed in memory; raw emails or profile names are NEVER persisted.
+// exchange. ProviderUserID and verified emails are hashed inside the isolated
+// service; raw identifiers are never persisted or logged. Go strings are
+// ephemeral but do not provide a guaranteed memory-erasure primitive.
 type OAuthIdentity struct {
 	Provider       string
 	ProviderUserID string
 	EmailVerified  bool
+	VerifiedEmails []string
 	AccountCreated time.Time
 }
 
@@ -93,8 +94,8 @@ type OAuthService struct {
 	mockMode  bool
 	now       func() time.Time
 
-	mu     sync.Mutex
-	states map[string]oauthStateRecord
+	stateStore       OAuthStateStore
+	allowedRedirects map[string]bool
 }
 
 func NewOAuthService(
@@ -134,12 +135,13 @@ func NewOAuthService(
 		exchanger = &HTTPOAuthExchanger{Client: &http.Client{Timeout: 15 * time.Second}}
 	}
 	return &OAuthService{
-		engine:    engine,
-		providers: normalized,
-		exchanger: exchanger,
-		mockMode:  mockMode,
-		now:       func() time.Time { return time.Now().UTC() },
-		states:    make(map[string]oauthStateRecord),
+		engine:           engine,
+		providers:        normalized,
+		exchanger:        exchanger,
+		mockMode:         mockMode,
+		now:              func() time.Time { return time.Now().UTC() },
+		stateStore:       NewMemoryOAuthStateStore(),
+		allowedRedirects: map[string]bool{"https://elix.cool/oauth/callback": true},
 	}
 }
 
@@ -151,7 +153,6 @@ func (s *OAuthService) WithClock(clock func() time.Time) *OAuthService {
 }
 
 func (s *OAuthService) Start(ctx context.Context, provider, accountID, redirectURI string) (OAuthStartResult, error) {
-	_ = ctx
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	accountID = strings.TrimSpace(accountID)
 	redirectURI = strings.TrimSpace(redirectURI)
@@ -164,6 +165,9 @@ func (s *OAuthService) Start(ctx context.Context, provider, accountID, redirectU
 	cfg, ok := s.providers[provider]
 	if (!ok || !cfg.Configured()) && !s.mockMode {
 		return OAuthStartResult{}, ErrOAuthProviderUnconfigured
+	}
+	if !s.allowedRedirects[redirectURI] {
+		return OAuthStartResult{}, ErrOAuthStateInvalid
 	}
 	if cfg.ClientID == "" && s.mockMode {
 		cfg.ClientID = "mock-" + provider + "-client-id"
@@ -188,22 +192,22 @@ func (s *OAuthService) Start(ctx context.Context, provider, accountID, redirectU
 	codeChallenge := base64.RawURLEncoding.EncodeToString(challengeSum[:])
 
 	expiresAt := s.now().Add(oauthStateTTL)
-	s.mu.Lock()
-	s.pruneExpiredStatesLocked(s.now())
-	s.states[state] = oauthStateRecord{
+	rec := oauthStateRecord{
 		Provider:     provider,
 		AccountID:    accountID,
 		RedirectURI:  redirectURI,
 		CodeVerifier: codeVerifier,
 		ExpiresAt:    expiresAt,
 	}
-	s.mu.Unlock()
 
 	authURL, err := buildOAuthAuthorizeURL(provider, cfg, state, codeChallenge, redirectURI)
 	if err != nil {
 		return OAuthStartResult{}, err
 	}
 
+	if err := s.stateStore.Put(ctx, state, rec, s.now()); err != nil {
+		return OAuthStartResult{}, err
+	}
 	return OAuthStartResult{
 		Provider:     provider,
 		State:        state,
@@ -225,12 +229,15 @@ func (s *OAuthService) Complete(
 	if accountID == "" || code == "" || state == "" {
 		return BindResult{}, ErrInvalidInput
 	}
+	if allowTransfer {
+		return BindResult{}, ErrOAuthTransferUnsupported
+	}
 	source, err := oauthSourceForProvider(provider)
 	if err != nil {
 		return BindResult{}, err
 	}
 
-	rec, err := s.consumeState(state, provider, accountID)
+	rec, err := s.stateStore.Consume(ctx, state, provider, accountID, s.now())
 	if err != nil {
 		return BindResult{}, err
 	}
@@ -250,6 +257,7 @@ func (s *OAuthService) Complete(
 			Provider:       provider,
 			ProviderUserID: "mock-" + provider + "-sub-" + code,
 			EmailVerified:  true,
+			VerifiedEmails: []string{"mock-" + code + "@example.invalid"},
 			AccountCreated: s.now().Add(-90 * 24 * time.Hour),
 		}
 	} else {
@@ -273,37 +281,26 @@ func (s *OAuthService) Complete(
 		}
 	}
 
-	// Zero the working subject bytes immediately after hashing.
-	rawBytes := []byte(subjectID)
-	defer clear(rawBytes)
-
-	return s.engine.BindRaw(ctx, source, TierLv1AntiBot, subjectID, accountID, allowTransfer)
+	return s.engine.bindOAuthIdentity(ctx, source, subjectID, accountID, identity.VerifiedEmails)
 }
 
-func (s *OAuthService) consumeState(state, provider, accountID string) (oauthStateRecord, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	now := s.now()
-	rec, ok := s.states[state]
-	if !ok {
-		return oauthStateRecord{}, ErrOAuthStateInvalid
-	}
-	delete(s.states, state)
-	if now.After(rec.ExpiresAt) {
-		return oauthStateRecord{}, ErrOAuthStateExpired
-	}
-	if rec.Provider != provider || rec.AccountID != accountID {
-		return oauthStateRecord{}, ErrOAuthStateInvalid
-	}
-	return rec, nil
+func (s *OAuthService) WithStateStore(store OAuthStateStore) *OAuthService {
+	s.stateStore = store
+	return s
 }
 
-func (s *OAuthService) pruneExpiredStatesLocked(now time.Time) {
-	for k, rec := range s.states {
-		if now.After(rec.ExpiresAt) {
-			delete(s.states, k)
+func (s *OAuthService) WithAllowedRedirectURIs(uris []string) *OAuthService {
+	if len(uris) == 0 {
+		return s
+	}
+	s.allowedRedirects = make(map[string]bool)
+	for _, raw := range uris {
+		u, err := url.Parse(strings.TrimSpace(raw))
+		if err == nil && u.Scheme == "https" && u.Host != "" && u.User == nil && u.RawQuery == "" && u.Fragment == "" {
+			s.allowedRedirects[u.String()] = true
 		}
 	}
+	return s
 }
 
 func oauthSourceForProvider(provider string) (Source, error) {
@@ -327,13 +324,13 @@ func buildOAuthAuthorizeURL(provider string, cfg OAuthProviderConfig, state, cod
 	q.Set("redirect_uri", redirectURI)
 	q.Set("response_type", "code")
 	q.Set("state", state)
+	q.Set("code_challenge", codeChallenge)
+	q.Set("code_challenge_method", "S256")
 	if provider == "google" {
 		q.Set("scope", "openid email")
-		q.Set("code_challenge", codeChallenge)
-		q.Set("code_challenge_method", "S256")
 		q.Set("prompt", "select_account")
 	} else {
-		q.Set("scope", "read:user")
+		q.Set("scope", "read:user user:email")
 	}
 	parsed.RawQuery = q.Encode()
 	return parsed.String(), nil
@@ -363,17 +360,21 @@ func (x *HTTPOAuthExchanger) Exchange(
 	if client == nil {
 		client = &http.Client{Timeout: 15 * time.Second}
 	}
+	// Do not follow redirects with provider tokens or client credentials.
+	safeClient := *client
+	safeClient.CheckRedirect = func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }
+	client = &safeClient
 
 	form := url.Values{}
 	form.Set("client_id", cfg.ClientID)
 	form.Set("client_secret", cfg.ClientSecret)
 	form.Set("code", code)
 	form.Set("redirect_uri", redirectURI)
+	if codeVerifier != "" {
+		form.Set("code_verifier", codeVerifier)
+	}
 	if provider == "google" {
 		form.Set("grant_type", "authorization_code")
-		if codeVerifier != "" {
-			form.Set("code_verifier", codeVerifier)
-		}
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.TokenURL, strings.NewReader(form.Encode()))
@@ -385,7 +386,7 @@ func (x *HTTPOAuthExchanger) Exchange(
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return OAuthIdentity{}, fmt.Errorf("%w: %v", ErrOAuthExchangeFailed, err)
+		return OAuthIdentity{}, ErrOAuthExchangeFailed
 	}
 	defer resp.Body.Close()
 	tokenRaw, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
@@ -425,6 +426,7 @@ func (x *HTTPOAuthExchanger) Exchange(
 	case "google":
 		var u struct {
 			Sub           string `json:"sub"`
+			Email         string `json:"email"`
 			EmailVerified bool   `json:"email_verified"`
 		}
 		if err := json.Unmarshal(userRaw, &u); err != nil || strings.TrimSpace(u.Sub) == "" {
@@ -434,6 +436,7 @@ func (x *HTTPOAuthExchanger) Exchange(
 			Provider:       "google",
 			ProviderUserID: strings.TrimSpace(u.Sub),
 			EmailVerified:  u.EmailVerified,
+			VerifiedEmails: verifiedGoogleEmails(u.Email, u.EmailVerified),
 		}, nil
 
 	case "github":
@@ -448,14 +451,81 @@ func (x *HTTPOAuthExchanger) Exchange(
 		if u.CreatedAt != "" {
 			createdAt, _ = time.Parse(time.RFC3339, u.CreatedAt)
 		}
+		if createdAt.IsZero() {
+			return OAuthIdentity{}, ErrOAuthExchangeFailed
+		}
+		emails, err := fetchGitHubVerifiedEmails(ctx, client, cfg.UserInfoURL, tokenPayload.AccessToken)
+		if err != nil {
+			return OAuthIdentity{}, err
+		}
 		return OAuthIdentity{
 			Provider:       "github",
 			ProviderUserID: strconv.FormatInt(u.ID, 10),
 			EmailVerified:  true,
+			VerifiedEmails: emails,
 			AccountCreated: createdAt,
 		}, nil
 
 	default:
 		return OAuthIdentity{}, ErrUnsupportedOAuthProvider
 	}
+}
+
+func verifiedGoogleEmails(email string, verified bool) []string {
+	if !verified || email == "" {
+		return nil
+	}
+	return []string{email}
+}
+
+func fetchGitHubVerifiedEmails(ctx context.Context, client *http.Client, userURL, token string) ([]string, error) {
+	endpoint, err := url.Parse(userURL)
+	if err != nil {
+		return nil, ErrOAuthExchangeFailed
+	}
+	endpoint.Path = strings.TrimRight(endpoint.Path, "/") + "/emails"
+	var verified []string
+	for page := 1; page <= 5; page++ {
+		q := url.Values{"per_page": {"100"}, "page": {strconv.Itoa(page)}}
+		endpoint.RawQuery = q.Encode()
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
+		if err != nil {
+			return nil, ErrOAuthExchangeFailed
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Accept", "application/vnd.github+json")
+		req.Header.Set("User-Agent", "elix-verification-service/3.1")
+		resp, err := client.Do(req)
+		if err != nil {
+			return nil, ErrOAuthExchangeFailed
+		}
+		raw, readErr := io.ReadAll(io.LimitReader(resp.Body, (64<<10)+1))
+		resp.Body.Close()
+		if readErr != nil || resp.StatusCode != http.StatusOK || len(raw) > 64<<10 {
+			clear(raw)
+			return nil, ErrOAuthExchangeFailed
+		}
+		var entries []struct {
+			Email    string `json:"email"`
+			Verified bool   `json:"verified"`
+		}
+		err = json.Unmarshal(raw, &entries)
+		clear(raw)
+		if err != nil {
+			return nil, ErrOAuthExchangeFailed
+		}
+		for _, entry := range entries {
+			if entry.Verified {
+				verified = append(verified, entry.Email)
+			}
+		}
+		if len(entries) < 100 {
+			if len(verified) == 0 {
+				return nil, ErrOAuthEmailNotVerified
+			}
+			return verified, nil
+		}
+	}
+	// Never silently verify using a partial list.
+	return nil, ErrOAuthExchangeFailed
 }

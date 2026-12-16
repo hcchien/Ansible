@@ -1,0 +1,202 @@
+{
+  "@type": "type.googleapis.com/google.cloud.run.v1.Service",
+  "apiVersion": "serving.knative.dev/v1",
+  "kind": "Service",
+  "metadata": {
+    "annotations": {
+      "run.googleapis.com/client-name": "gcloud",
+      "run.googleapis.com/client-version": "587.0.0",
+      "run.googleapis.com/ingress": "all",
+      "run.googleapis.com/ingress-status": "all",
+      "run.googleapis.com/invoker-iam-disabled": "true",
+      "run.googleapis.com/maxScale": "1",
+      "run.googleapis.com/operation-id": "29521856-6cdc-40b2-8118-5017006b9305",
+      "run.googleapis.com/urls": "[\"https://ansible-web-prod-943588706060.asia-east1.run.app\",\"https://ansible-web-prod-un73ay33jq-de.a.run.app\"]",
+      "serving.knative.dev/creator": "hcchien@reviz.tw",
+      "serving.knative.dev/lastModifier": "hcchien@reviz.tw"
+    },
+    "creationTimestamp": "2026-07-29T00:24:11.381538Z",
+    "generation": 116,
+    "labels": {
+      "architecture": "v3",
+      "cloud.googleapis.com/location": "asia-east1",
+      "commit-sha": "b5c80c8d525690c7d8fa38b6bf63e0a17bbc934f",
+      "gcb-build-id": "f2de781e-3600-4b27-9ba0-65e8afd17b58",
+      "gcb-trigger-id": "79fb5b62-5ce4-40ec-866f-34aaecaf8cb0",
+      "gcb-trigger-region": "global",
+      "managed-by": "elix-v3"
+    },
+    "name": "ansible-web-prod",
+    "namespace": "943588706060",
+    "resourceVersion": "AAZie1+aK1c",
+    "selfLink": "/apis/serving.knative.dev/v1/namespaces/943588706060/services/ansible-web-prod",
+    "uid": "341795ed-3a49-4bfc-b641-a5057b62f075"
+  },
+  "spec": {
+    "template": {
+      "metadata": {
+        "annotations": {
+          "autoscaling.knative.dev/maxScale": "100",
+          "run.googleapis.com/client-name": "gcloud",
+          "run.googleapis.com/client-version": "587.0.0",
+          "run.googleapis.com/startup-cpu-boost": "true"
+        },
+        "labels": {
+          "architecture": "v3",
+          "commit-sha": "b5c80c8d525690c7d8fa38b6bf63e0a17bbc934f",
+          "gcb-build-id": "f2de781e-3600-4b27-9ba0-65e8afd17b58",
+          "gcb-trigger-id": "79fb5b62-5ce4-40ec-866f-34aaecaf8cb0",
+          "gcb-trigger-region": "global",
+          "managed-by": "elix-v3",
+          "run.googleapis.com/startupProbeType": "Default"
+        },
+        "name": "ansible-web-prod-00116-pey"
+      },
+      "spec": {
+        "containerConcurrency": 80,
+        "containers": [
+          {
+            "env": [
+              {
+                "name": "RELAY_BASE_URL",
+                "value": "https://ansible-relay-prod-un73ay33jq-de.a.run.app"
+              },
+              {
+                "name": "PUBLIC_RELAY_ORIGIN",
+                "value": "https://relay.elix.cool"
+              },
+              {
+                "name": "APPVIEW_URL",
+                "value": "https://ansible-relay-prod-un73ay33jq-de.a.run.app"
+              },
+              {
+                "name": "UNIVERSAL_LINK_IOS_APP_IDS",
+                "value": "K3X2X4CL3H.com.reviz.elix"
+              },
+              {
+                "name": "APP_LINK_ANDROID_PACKAGE",
+                "value": "com.reviz.elix"
+              },
+              {
+                "name": "RECAPTCHA_SITE_KEY",
+                "value": "6LfA30MuAAAAADGVGF6iPwzcpNuL2hBbRE29E2TK"
+              }
+            ],
+            "image": "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web@sha256:3006b205e1f009315b64ebbb5ec2d72f78f796599b8a07c8dcc7a5ac1588f0a3",
+            "ports": [
+              {
+                "containerPort": 8080,
+                "name": "http1"
+              }
+            ],
+            "resources": {
+              "limits": {
+                "cpu": "1000m",
+                "memory": "512Mi"
+              }
+            },
+            "startupProbe": {
+              "failureThreshold": 1,
+              "periodSeconds": 240,
+              "tcpSocket": {
+                "port": 8080
+              },
+              "timeoutSeconds": 240
+            }
+          }
+        ],
+        "serviceAccountName": "943588706060-compute@developer.gserviceaccount.com",
+        "timeoutSeconds": 300
+      }
+    },
+    "traffic": [
+      {
+        "percent": 100,
+        "revisionName": "ansible-web-prod-00114-sir"
+      },
+      {
+        "revisionName": "ansible-web-prod-00106-lip",
+        "tag": "card-icons-20261212"
+      },
+      {
+        "revisionName": "ansible-web-prod-00108-puv",
+        "tag": "board-subs-20261212"
+      },
+      {
+        "revisionName": "ansible-web-prod-00110-fes",
+        "tag": "compact-subs-20261212"
+      },
+      {
+        "revisionName": "ansible-web-prod-00112-ros",
+        "tag": "inline-replies-20261213"
+      },
+      {
+        "revisionName": "ansible-web-prod-00114-sir",
+        "tag": "comment-link-20261213"
+      },
+      {
+        "revisionName": "ansible-web-prod-00116-pey",
+        "tag": "board-context-20261213"
+      }
+    ]
+  },
+  "status": {
+    "address": {
+      "url": "https://ansible-web-prod-un73ay33jq-de.a.run.app"
+    },
+    "conditions": [
+      {
+        "lastTransitionTime": "2026-12-13T03:18:04.701290Z",
+        "status": "True",
+        "type": "Ready"
+      },
+      {
+        "lastTransitionTime": "2026-12-13T03:17:59.765608Z",
+        "status": "True",
+        "type": "ConfigurationsReady"
+      },
+      {
+        "lastTransitionTime": "2026-12-13T03:18:04.663821Z",
+        "status": "True",
+        "type": "RoutesReady"
+      }
+    ],
+    "latestCreatedRevisionName": "ansible-web-prod-00116-pey",
+    "latestReadyRevisionName": "ansible-web-prod-00116-pey",
+    "observedGeneration": 116,
+    "traffic": [
+      {
+        "revisionName": "ansible-web-prod-00106-lip",
+        "tag": "card-icons-20261212",
+        "url": "https://card-icons-20261212---ansible-web-prod-un73ay33jq-de.a.run.app"
+      },
+      {
+        "revisionName": "ansible-web-prod-00108-puv",
+        "tag": "board-subs-20261212",
+        "url": "https://board-subs-20261212---ansible-web-prod-un73ay33jq-de.a.run.app"
+      },
+      {
+        "revisionName": "ansible-web-prod-00110-fes",
+        "tag": "compact-subs-20261212",
+        "url": "https://compact-subs-20261212---ansible-web-prod-un73ay33jq-de.a.run.app"
+      },
+      {
+        "revisionName": "ansible-web-prod-00112-ros",
+        "tag": "inline-replies-20261213",
+        "url": "https://inline-replies-20261213---ansible-web-prod-un73ay33jq-de.a.run.app"
+      },
+      {
+        "percent": 100,
+        "revisionName": "ansible-web-prod-00114-sir",
+        "tag": "comment-link-20261213",
+        "url": "https://comment-link-20261213---ansible-web-prod-un73ay33jq-de.a.run.app"
+      },
+      {
+        "revisionName": "ansible-web-prod-00116-pey",
+        "tag": "board-context-20261213",
+        "url": "https://board-context-20261213---ansible-web-prod-un73ay33jq-de.a.run.app"
+      }
+    ],
+    "url": "https://ansible-web-prod-un73ay33jq-de.a.run.app"
+  }
+}

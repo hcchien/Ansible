@@ -1,0 +1,119 @@
+{
+  "artifacts": {
+    "images": [
+      "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web:board-context-1adab963-3aaa-4118-ab53-9e989a366ff9"
+    ]
+  },
+  "createTime": "2026-12-13T03:17:04.008260983Z",
+  "finishTime": "2026-12-13T03:17:19.994255Z",
+  "id": "1adab963-3aaa-4118-ab53-9e989a366ff9",
+  "images": [
+    "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web:board-context-1adab963-3aaa-4118-ab53-9e989a366ff9"
+  ],
+  "logUrl": "https://console.cloud.google.com/cloud-build/builds;region=asia-east1/1adab963-3aaa-4118-ab53-9e989a366ff9?project=943588706060",
+  "name": "projects/943588706060/locations/asia-east1/builds/1adab963-3aaa-4118-ab53-9e989a366ff9",
+  "options": {
+    "logging": "CLOUD_LOGGING_ONLY",
+    "pool": {}
+  },
+  "projectId": "elix-498805",
+  "queueTtl": "3600s",
+  "results": {
+    "buildStepImages": [
+      "sha256:3aec31447a9396fe31802f3fcc2f12ce5898070fc501bb6a2b91932d6686b8b0"
+    ],
+    "buildStepOutputs": [
+      ""
+    ],
+    "images": [
+      {
+        "artifactRegistryPackage": "projects/elix-498805/locations/asia-east1/repositories/ansible/packages/ansible-web/versions/sha256:3006b205e1f009315b64ebbb5ec2d72f78f796599b8a07c8dcc7a5ac1588f0a3",
+        "digest": "sha256:3006b205e1f009315b64ebbb5ec2d72f78f796599b8a07c8dcc7a5ac1588f0a3",
+        "name": "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web:board-context-1adab963-3aaa-4118-ab53-9e989a366ff9",
+        "pushTiming": {
+          "endTime": "2026-12-13T03:17:19.198347573Z",
+          "startTime": "2026-12-13T03:17:17.444591347Z"
+        }
+      }
+    ],
+    "resourceUsage": {
+      "averageCpuUtilization": 0.53508127,
+      "averageMemoryUtilization": 0.08627338,
+      "peakCpuUtilization": 0.8923312,
+      "peakMemoryUtilization": 0.09066965,
+      "totalCpuDuration": "13.460s"
+    }
+  },
+  "serviceAccount": "projects/elix-498805/serviceAccounts/943588706060-compute@developer.gserviceaccount.com",
+  "source": {
+    "storageSource": {
+      "bucket": "elix-498805_cloudbuild",
+      "generation": "1797131816968929",
+      "object": "source/1797131805.269488-988e7814d4d84d049f421f8d5bbfbf23.tgz"
+    }
+  },
+  "sourceProvenance": {
+    "fileHashes": {
+      "gs://elix-498805_cloudbuild/source/1797131805.269488-988e7814d4d84d049f421f8d5bbfbf23.tgz#1797131816968929": {
+        "fileHash": [
+          {
+            "type": "MD5",
+            "value": "3p-dCsyuN15mBeaPeL3YIw=="
+          },
+          {
+            "type": "SHA256",
+            "value": "alQKbe_jRPuiEhRvOHnhK6BURq8GAsPVV44D73N1d-k="
+          }
+        ]
+      }
+    },
+    "resolvedStorageSource": {
+      "bucket": "elix-498805_cloudbuild",
+      "generation": "1797131816968929",
+      "object": "source/1797131805.269488-988e7814d4d84d049f421f8d5bbfbf23.tgz"
+    }
+  },
+  "startTime": "2026-12-13T03:17:05.882202367Z",
+  "status": "SUCCESS",
+  "steps": [
+    {
+      "args": [
+        "build",
+        "--build-arg",
+        "BASE_IMAGE=asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web@sha256:b6b9d98300c1dd12b7bdeb3f98e0fdf04e50fc05b80803a15ec8a30da718483b",
+        "-t",
+        "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web:board-context-1adab963-3aaa-4118-ab53-9e989a366ff9",
+        "web"
+      ],
+      "name": "gcr.io/cloud-builders/docker",
+      "pullTiming": {
+        "endTime": "2026-12-13T03:17:07.719181956Z",
+        "startTime": "2026-12-13T03:17:07.712369799Z"
+      },
+      "status": "SUCCESS",
+      "timing": {
+        "endTime": "2026-12-13T03:17:17.414533422Z",
+        "startTime": "2026-12-13T03:17:07.712369799Z"
+      }
+    }
+  ],
+  "timeout": "1200s",
+  "timing": {
+    "BUILD": {
+      "endTime": "2026-12-13T03:17:17.444429939Z",
+      "startTime": "2026-12-13T03:17:07.708313235Z"
+    },
+    "FETCHSOURCE": {
+      "endTime": "2026-12-13T03:17:07.707878162Z",
+      "startTime": "2026-12-13T03:17:05.688482486Z"
+    },
+    "PUSH": {
+      "endTime": "2026-12-13T03:17:19.202880535Z",
+      "startTime": "2026-12-13T03:17:17.444589343Z"
+    },
+    "STORAGE_SOURCE": {
+      "endTime": "2026-12-13T03:17:07.707878162Z",
+      "startTime": "2026-12-13T03:17:05.688482486Z"
+    }
+  }
+}

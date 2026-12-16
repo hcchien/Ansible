@@ -1,8 +1,9 @@
+import {createNotificationPoller} from './notification_polling.mjs';
 import { normalizeFrontendError } from './error_taxonomy.mjs';
 import { renderPageBody } from './forum_page_renderers.mjs';
 import { renderAppShell } from './forum_shell_renderer.mjs';
 import { moderationActionLabel, reasonCodeLabel } from './forum_ui_text.mjs';
-import { buildAppViewModel } from './state_model.mjs';
+import { buildAppViewModel, initialAppState, PAGE_IDS } from './state_model.mjs';
 import { t } from './web_i18n.mjs';
 import { buildRecaptchaProof } from './v3_client_integrity.mjs';
 import {
@@ -34,23 +35,40 @@ export function createForumUiApp({
   sessionLifecycle,
   forumDataAdapter = null,
   integrityProvider = null,
+  oauthVerification = null,
   storage,
   windowLike = globalThis.window,
+  notificationPollIntervalMs,
 }) {
-  let state = null;
+  let state = initialAppState();
   let loginState = null;
   let uiError = null;
   let uiNotice = null;
   let threadDraft = null;
+  let composeBody = '';
+  let composeAuthor;
   let replyDraft = null;
+  let replyDraftSequence = 0;
   let mentionSearchRequest = 0;
   let deliberationResponses = {};
   let uiPreferences = readUiPreferences(storage);
   let pollTimer = null;
   let bound = false;
+  let unsubscribePage = null;
   let pendingHashLoad = null;
   let swipeStartX = null;
   let accountBusy = false;
+  let subscriptionSaving = false;
+  let routeLoads = 0;
+  const notificationPoller = createNotificationPoller({
+    intervalMs: notificationPollIntervalMs,
+    timers: windowLike,
+    refresh: () => {
+      if (routeLoads > 0) return;
+      if (state?.route?.pageId === PAGE_IDS.notifications && state.route.params?.cursor) return;
+      return pageController.refreshNotifications?.();
+    },
+  });
 
   const handleClick = async (event) => {
     const actionElement = findActionElement(event.target, root);
@@ -62,7 +80,29 @@ export function createForumUiApp({
     }
 
     try {
-      if (action === 'start-login') {
+      if (action === 'refresh-notifications') {
+        await pageController.refreshNotifications?.({cursor: state.route.params?.cursor ?? null});
+        return;
+      }
+      if (action === 'toggle-board-subscription') {
+        if (subscriptionSaving) return;
+        subscriptionSaving = true;
+        actionElement.disabled = true;
+        const session = currentSessionViewModel();
+        try {
+          await forumDataAdapter.setBoardSubscription({boardId:actionElement.dataset.boardId,
+            subscribed:actionElement.dataset.subscribed !== 'true', sessionViewModel:session});
+          if (currentSessionViewModel()?.subjectDid !== session?.subjectDid) return;
+          const loaded = await pageController.loadCurrentRoute();
+          state = pageController.getState?.() ?? loaded;
+          uiError = null;
+          render();
+        } finally { subscriptionSaving = false; actionElement.disabled = false; }
+      } else if (action === 'reload-board-subscriptions') {
+        const loaded = await pageController.loadCurrentRoute();
+        state = pageController.getState?.() ?? loaded;
+        render();
+      } else if (action === 'start-login') {
         await startLogin();
       } else if (action === 'toggle-v3-auth-mode') {
         if (loginState?.v3Submitting) return;
@@ -80,6 +120,8 @@ export function createForumUiApp({
         await signOut();
       } else if (action === 'refresh-account') {
         await refreshAccount();
+      } else if (action === 'verify-oauth') {
+        await startOAuthVerification(actionElement.dataset.provider);
       } else if (action === 'select-scene') {
         selectScene(actionElement.dataset.scene);
       } else if (action === 'set-scene-theme') {
@@ -88,18 +130,27 @@ export function createForumUiApp({
         setMotionMode(actionElement.dataset.motion);
       } else if (action === 'dismiss-swipe-coachmark') {
         dismissSwipeCoachmark();
+      } else if (action === 'new-personal-post') {
+        if (!currentSessionViewModel()?.authenticated) { await navigate('#/login'); return; }
+        openThreadDraft(actionElement, { type: actionElement.dataset.postType === 'note' ? 'note' : 'murmur' });
       } else if (action === 'new-thread') {
         openThreadDraft(actionElement);
       } else if (action === 'new-poll') {
         openThreadDraft(actionElement, { type: 'poll' });
       } else if (action === 'add-poll-option') {
-        addPollOption(actionElement);
+        addPollOption();
+      } else if (action === 'edit-thread-draft') {
+        if (!threadDraft?.reviewing || threadDraft.submitting) return;
+        threadDraft = {...threadDraft, reviewing: false};
+        uiError = null;
+        render();
+        focusDraft();
       } else if (action === 'cancel-thread-draft') {
         cancelThreadDraft();
       } else if (action === 'submit-thread-draft') {
         reviewThreadDraft(actionElement);
       } else if (action === 'confirm-thread-draft') {
-        await submitThreadDraft(actionElement);
+        await submitThreadDraft();
       } else if (action === 'open-reply-draft') {
         openReplyDraft(actionElement);
       } else if (action === 'cancel-reply-draft') {
@@ -110,6 +161,8 @@ export function createForumUiApp({
         selectReplyMention(actionElement);
       } else if (action === 'submit-reply-draft') {
         await submitReplyDraft(actionElement);
+      } else if (action === 'retry-replies') {
+        await loadCurrentRoute();
       } else if (action === 'react') {
         await submitReaction(actionElement);
       } else if (action === 'cast-poll-vote') {
@@ -239,9 +292,38 @@ export function createForumUiApp({
 
   const handleInput = (event) => {
     const element = event.target;
-    if (!root?.contains?.(element) || !replyDraft) return;
+    if (!root?.contains?.(element)) return;
+    if (element?.dataset?.composeBody !== undefined) {
+      composeAuthor = currentSessionViewModel()?.subjectDid;
+      composeBody = String(element.value ?? '');
+      return;
+    }
+    if (threadDraft?.invalid && (element?.dataset?.threadDraftTitle !== undefined ||
+        element?.dataset?.threadDraftBody !== undefined || element?.dataset?.threadDraftPollOption !== undefined)) {
+      threadDraft.invalid = null;
+      root.querySelector?.('.draft-validation')?.remove();
+    }
+    if (threadDraft?.type === 'poll' && element?.dataset?.threadDraftPollOption !== undefined) {
+      threadDraft.options[Number(element.dataset.threadDraftPollOption)] = element.value;
+      return;
+    }
+    if (threadDraft?.type === 'poll' && element?.dataset?.threadDraftPollDuration !== undefined) {
+      threadDraft.duration = element.value;
+      return;
+    }
+    if (threadDraft && element?.dataset?.threadDraftTitle !== undefined) {
+      threadDraft = { ...threadDraft, title: String(element.value ?? '') };
+      return;
+    }
+    if (threadDraft && element?.dataset?.threadDraftBody !== undefined) {
+      threadDraft = { ...threadDraft, body: String(element.value ?? '') };
+      return;
+    }
+    if (!replyDraft) return;
     if (element?.dataset?.replyBody !== undefined) {
       const body = String(element.value ?? '');
+      const submit = root.querySelector?.('[data-action="submit-reply-draft"]');
+      if (submit) submit.disabled = replyDraft.submitting || !body.trim();
       const cursor = Number(element.selectionStart);
       const typedMentionTrigger = Number.isInteger(cursor) && cursor > 0 &&
         body[cursor - 1] === '@' && (cursor === 1 || /\s/.test(body[cursor - 2]));
@@ -298,7 +380,40 @@ export function createForumUiApp({
 
   async function start() {
     bindEvents();
-    return loadCurrentRoute();
+    state = { ...state, loading: true, viewModel: { ...state.viewModel, loading: true } };
+    render();
+    await loadCurrentRoute();
+    if (oauthVerification?.hasCallback()) {
+      accountBusy = true;
+      render();
+      try {
+        await oauthVerification.complete({ accountDid: currentSessionViewModel()?.subjectDid });
+        await loadCurrentRoute();
+        uiNotice = { tone: 'success', title: t('account.oauthSuccess'), message: t('account.oauthSuccessMessage') };
+      } catch (error) {
+        uiError = normalizeFrontendError(error);
+      } finally {
+        accountBusy = false;
+        render();
+      }
+    }
+    notificationPoller.start();
+    return state;
+  }
+
+  async function startOAuthVerification(provider) {
+    if (accountBusy) return;
+    accountBusy = true;
+    uiError = null;
+    render();
+    try {
+      if (!oauthVerification) throw new Error('oauth_provider_unconfigured');
+      await oauthVerification.start({ provider,
+        accountDid: currentSessionViewModel()?.subjectDid, integrityProvider });
+    } catch (error) {
+      accountBusy = false;
+      renderUiError(error);
+    }
   }
 
   async function openNotification(actionElement) {
@@ -317,7 +432,7 @@ export function createForumUiApp({
         (notification) => notification.id,
       ),
     });
-    await loadCurrentRoute();
+    await pageController.refreshNotifications?.({cursor: state.route.params?.cursor ?? null});
   }
 
   async function navigate(hash) {
@@ -344,25 +459,23 @@ export function createForumUiApp({
   }
 
   async function loadCurrentRoute() {
+    routeLoads++;
     try {
       const routeHash = windowLike?.location?.hash ?? '#/';
       if (!currentSessionViewModel()?.authenticated && routeHash.startsWith('#/') && !routeHash.startsWith('#/login')) {
         storage?.setItem?.('elix.login.return_route', routeHash);
       }
-      state = await pageController.loadCurrentRoute();
-      if (
-        replyDraft &&
-        String(state?.route?.params?.threadId ?? '') !== String(replyDraft.threadId)
-      ) {
-        replyDraft = null;
-        mentionSearchRequest += 1;
-      }
+      const loaded = await pageController.loadCurrentRoute();
+      state = pageController.getState?.() ?? loaded;
       uiError = null;
       render();
       return state;
     } catch (error) {
+      state = { ...state, viewModel: { ...state.viewModel, loadFailed: true } };
       renderUiError(error);
       throw error;
+    } finally {
+      routeLoads--;
     }
   }
 
@@ -416,6 +529,7 @@ export function createForumUiApp({
       await sessionLifecycle.revokeCurrentSession();
       loginState = null;
       threadDraft = null;
+      composeBody = '';
       replyDraft = null;
       deliberationResponses = {};
       uiError = null;
@@ -444,91 +558,151 @@ export function createForumUiApp({
   }
 
   function openThreadDraft(actionElement, { type = 'discussion' } = {}) {
+    const personal = ['note', 'murmur'].includes(type);
+    const boardId = personal ? '' : currentBoardId(actionElement);
+    if (threadDraft?.submitting) return;
+    if (threadDraft?.type === type && threadDraft.boardId === boardId) {
+      focusDraft();
+      return;
+    }
+    if (!canDiscardDraft()) return;
     threadDraft = {
-      boardId: currentBoardId(actionElement),
-      title: '',
-      type,
+      boardId, title: '', body: personal ? composeBody : '',
+      authorDid: currentSessionViewModel()?.subjectDid, type,
+      ...(type === 'poll' ? {options: ['', ''], duration: '3'} : {}),
     };
+    if (personal) composeBody = '';
+    if (type === 'murmur' && threadDraft.body.trim()) threadDraft.reviewing = true;
     uiError = null;
     render();
+    focusDraft();
   }
 
-  function addPollOption(actionElement) {
-    const form = findThreadDraftForm(actionElement, root);
-    const optionList = form?.querySelector?.('[data-poll-option-list]');
-    if (!optionList || optionList.querySelectorAll('[data-thread-draft-poll-option]').length >= 12) return;
-    const number = optionList.querySelectorAll('[data-thread-draft-poll-option]').length + 1;
-    optionList.insertAdjacentHTML('beforeend', `<label class="poll-draft-option"><input data-thread-draft-poll-option type="text" placeholder="選項 ${number}" autocomplete="off" /><span aria-hidden="true">×</span></label>`);
-    const count = form.querySelector?.('[data-poll-option-count]');
-    if (count) count.textContent = `${number} 個選項`;
+  function focusDraft() {
+    const selector = threadDraft.reviewing ? '#thread-draft-title'
+      : threadDraft.type === 'murmur' ? '[data-thread-draft-body]' : '[data-thread-draft-title]';
+    root.querySelector?.(selector)?.focus();
+  }
+
+  function canDiscardDraft() {
+    if (threadDraft?.submitting) return false;
+    const dirty = threadDraft?.title.trim() || threadDraft?.body.trim() ||
+      threadDraft?.options?.some(value => value.trim());
+    return !dirty || !windowLike.confirm || windowLike.confirm(t('compose.discard'));
+  }
+
+  function addPollOption() {
+    if (threadDraft?.type !== 'poll' || threadDraft.reviewing || threadDraft.options.length >= 12) return;
+    threadDraft.options.push('');
+    render();
+    root.querySelector?.(`[data-thread-draft-poll-option="${threadDraft.options.length - 1}"]`)?.focus();
   }
 
   function cancelThreadDraft() {
+    if (!canDiscardDraft()) return;
     threadDraft = null;
+    uiError = null;
     render();
   }
 
   function reviewThreadDraft(actionElement) {
+    if (!threadDraft || threadDraft.reviewing) return;
     const title = String(readThreadDraftTitle(actionElement)).trim();
-    if (!title) return;
-
-    threadDraft = {
-      ...threadDraft,
-      boardId: currentBoardId(actionElement),
-      title,
-      reviewing: true,
-    };
+    const form = findThreadDraftForm(actionElement, root);
+    const body = String(form?.querySelector?.('[data-thread-draft-body]')?.value ?? threadDraft.body);
+    const poll = readThreadDraftPoll();
+    let invalid;
+    if (threadDraft.type !== 'murmur' && !title) invalid = ['title', 'compose.needTitle'];
+    else if (['note','murmur'].includes(threadDraft.type) && !body.trim()) invalid = ['body', 'compose.needBody'];
+    else if (threadDraft.type === 'poll' && !poll) invalid = ['poll-option', 'compose.needOptions'];
+    threadDraft = {...threadDraft, title, body, poll, reviewing: !invalid, invalid};
     uiError = null;
     render();
-  }
-
-  async function submitThreadDraft(actionElement) {
-    if (!forumDataAdapter?.submitThreadDraft) return;
-
-    try {
-      const title = threadDraft?.title ?? readThreadDraftTitle(actionElement);
-      const trimmedTitle = String(title).trim();
-      if (!trimmedTitle) return;
-
-      await forumDataAdapter.submitThreadDraft({
-        title: trimmedTitle,
-        boardId: currentBoardId(actionElement),
-        poll: readThreadDraftPoll(actionElement),
-        sessionViewModel: currentSessionViewModel(),
-      });
-
-      uiError = null;
-      threadDraft = null;
-      uiNotice = {
-        tone: 'success',
-        title: t('compose.threadSubmitted.title'),
-        message: t('compose.threadSubmitted.message'),
-      };
-      state = await pageController.loadCurrentRoute();
-      render();
-    } catch (error) {
-      renderUiError(error);
+    if (invalid) {
+      const selector = invalid[0] === 'poll-option'
+        ? `[data-thread-draft-poll-option="${threadDraft.options.findIndex(v => !v.trim())}"]`
+        : `[data-thread-draft-${invalid[0]}]`;
+      root.querySelector?.(selector)?.focus();
+    } else {
+      focusDraft();
     }
   }
 
-  function openReplyDraft(actionElement) {
-    replyDraft = {
-      boardId: actionElement.dataset.boardId || currentBoardId(actionElement),
-      threadId: actionElement.dataset.threadId || state?.viewModel?.thread?.id || '',
-      body: '',
-      selections: [],
-      mentionPickerOpen: false,
-      mentionQuery: '',
-      mentionResults: [],
-      mentionLoading: false,
-      mentionError: false,
-      submitting: false,
-    };
+  async function submitThreadDraft() {
+    if (!threadDraft?.reviewing || threadDraft.submitting || !forumDataAdapter?.submitThreadDraft) return;
+    const draft = threadDraft;
+    const personal = ['note', 'murmur'].includes(draft.type);
+    draft.submitting = true;
     uiError = null;
+    render();
+    try {
+      if (draft.authorDid !== currentSessionViewModel()?.subjectDid) throw new Error('oauth_account_changed');
+      const result = await forumDataAdapter.submitThreadDraft({
+        title: draft.title, content: draft.body, type: personal ? draft.type : 'thread',
+        boardId: draft.boardId, poll: draft.poll, sessionViewModel: currentSessionViewModel(),
+      });
+      if (!result?.accepted) throw new Error('publication_not_accepted');
+    } catch (error) {
+      if (threadDraft !== draft) return;
+      draft.submitting = false;
+      renderUiError(error);
+      return;
+    }
+    if (threadDraft !== draft) return;
+    threadDraft = null;
+    const notice = {
+      tone: 'success',
+      title: t(personal ? 'compose.personalSubmitted.title' : 'compose.threadSubmitted.title'),
+      message: t(personal ? 'compose.personalSubmitted.message' : 'compose.threadSubmitted.message'),
+    };
+    try {
+      const loaded = await pageController.loadCurrentRoute();
+      state = pageController.getState?.() ?? loaded;
+    } catch {
+      notice.message = t('compose.refreshFailed');
+    }
+    if (currentSessionViewModel()?.subjectDid === draft.authorDid) uiNotice = notice;
     render();
   }
 
+  function syncInlineReplyDraft(viewModel) {
+    const session = viewModel.session;
+    const item = viewModel.content;
+    const thread = viewModel.thread;
+    const isThread = viewModel.route?.pageId === PAGE_IDS.thread;
+    const isContent = viewModel.route?.pageId === PAGE_IDS.content;
+    const threadId = isThread ? thread?.id
+      : isContent ? (item?.thread_id || item?.payload?.threadId || item?.entity_id) : null;
+    const boardId = isThread ? (viewModel.board?.id || viewModel.route?.params?.boardId || null)
+      : (item?.board_id || item?.payload?.boardId || null);
+    const locked = isThread ? thread?.locked : (item?.locked || item?.payload?.locked);
+    const permitted = isThread ? viewModel.actions?.canReply : session?.capabilities?.canReply;
+    const authorDid = session?.subjectDid || session?.did;
+    const scope = JSON.stringify([viewModel.route?.pageId, isContent ? item?.entity_id : threadId, boardId, threadId, authorDid]);
+    if (!threadId || !session?.authenticated || !permitted || locked || !authorDid) {
+      if (replyDraft) mentionSearchRequest++;
+      replyDraft = null;
+      return;
+    }
+    if (replyDraft?.scope === scope) return;
+    mentionSearchRequest++;
+    replyDraft = {
+      id: ++replyDraftSequence, scope, authorDid, boardId, threadId,
+      body: '', selections: [], mentionPickerOpen: false, mentionQuery: '',
+      mentionResults: [], mentionLoading: false, mentionError: false, submitting: false,
+    };
+  }
+
+  function openReplyDraft() {
+    syncInlineReplyDraft(viewModelForRender());
+    uiError = null;
+    render();
+    root?.querySelector?.('[data-reply-body]')?.focus?.();
+  }
+
   function cancelReplyDraft() {
+    if (replyDraft?.submitting) return;
+    if (replyDraft?.body.trim() && windowLike.confirm && !windowLike.confirm(t('compose.discard'))) return;
     replyDraft = null;
     mentionSearchRequest += 1;
     render();
@@ -626,7 +800,10 @@ export function createForumUiApp({
   }
 
   async function submitReplyDraft(actionElement) {
-    if (!replyDraft || !forumDataAdapter?.submitReplyDraft) return;
+    const draftId = replyDraft?.id;
+    syncInlineReplyDraft(viewModelForRender());
+    if (!replyDraft || replyDraft.id !== draftId || replyDraft.submitting || !forumDataAdapter?.submitReplyDraft) return;
+    const authorDid = replyDraft.authorDid;
     const form = actionElement.closest?.('[data-reply-form]');
     const body = String(form?.querySelector?.('[data-reply-body]')?.value ?? replyDraft.body ?? '').trim();
     if (!body) return;
@@ -649,28 +826,30 @@ export function createForumUiApp({
         }),
         sessionViewModel: currentSessionViewModel(),
       });
+      if (replyDraft?.id !== draftId || currentSessionViewModel()?.subjectDid !== authorDid) return;
       replyDraft = null;
+      mentionSearchRequest++;
       uiError = null;
       uiNotice = {
         tone: 'success',
         title: t('thread.replySubmittedTitle'),
         message: t('thread.replySubmittedMessage'),
       };
-      state = await pageController.loadCurrentRoute();
+      const loaded = await pageController.loadCurrentRoute();
+      state = pageController.getState?.() ?? loaded;
       render();
     } catch (error) {
-      if (replyDraft) replyDraft = { ...replyDraft, submitting: false };
+      if (replyDraft?.id !== draftId || currentSessionViewModel()?.subjectDid !== authorDid) return;
+      replyDraft = { ...replyDraft, submitting: false };
       renderUiError(error);
     }
   }
 
-  function readThreadDraftPoll(actionElement) {
-    const form = findThreadDraftForm(actionElement, root);
+  function readThreadDraftPoll() {
     if (threadDraft?.type !== 'poll') return null;
-    const lines = Array.from(form?.querySelectorAll?.('[data-thread-draft-poll-option]') ?? [])
-      .map((input) => String(input.value ?? '').trim()).filter(Boolean).slice(0, 12);
+    const lines = threadDraft.options.map(value => value.trim()).filter(Boolean).slice(0, 12);
     if (lines.length < 2) return null;
-    const durationDays = Number(form?.querySelector?.('[data-thread-draft-poll-duration]')?.value ?? 0);
+    const durationDays = Number(threadDraft.duration);
     const closesAt = durationDays > 0 ? new Date(Date.now() + durationDays * 86400000).toISOString() : null;
     return { options: lines.map((label, index) => ({ id: `option-${index + 1}`, label })), ...(closesAt ? { closes_at: closesAt } : {}) };
   }
@@ -684,12 +863,13 @@ export function createForumUiApp({
       await forumDataAdapter.submitReaction({
         boardId: element.dataset.boardId, targetId: element.dataset.targetId,
         targetType: element.dataset.targetType,
-        reactionType: element.dataset.reactionType === 'remove' ? null : element.dataset.reactionType,
+        reactionType: element.getAttribute('aria-pressed') === 'true' ? null : element.dataset.reactionType,
         existingId: element.dataset.existingId || null,
         expectedPreviousRevision: element.dataset.revision || null,
         sessionViewModel: currentSessionViewModel(),
       });
-      state = await pageController.loadCurrentRoute();
+      const loaded = await pageController.loadCurrentRoute();
+      state = pageController.getState?.() ?? loaded;
       uiError = null;
       render();
     } finally { reactionSubmitting = false; element.disabled = false; }
@@ -836,7 +1016,7 @@ export function createForumUiApp({
     return (
       form?.querySelector?.('[data-thread-draft-title]')?.value ??
       actionElement?.dataset?.title ??
-      ''
+      threadDraft?.title ?? ''
     );
   }
 
@@ -955,7 +1135,8 @@ export function createForumUiApp({
           reason: reasonCodeLabel(recorded?.reasonCode ?? dataset.reasonCode),
         }),
       };
-      state = await pageController.loadCurrentRoute();
+      const loaded = await pageController.loadCurrentRoute();
+      state = pageController.getState?.() ?? loaded;
       render();
     } catch (error) {
       renderUiError(error);
@@ -987,21 +1168,38 @@ export function createForumUiApp({
     if (!root || !state?.viewModel) return;
 
     const viewModel = viewModelForRender();
+    const previousDraftId = replyDraft?.id;
+    const active = root.ownerDocument?.activeElement;
+    const focusedReply = active && root.contains?.(active) && active?.dataset?.replyBody !== undefined
+      ? { start: active.selectionStart, end: active.selectionEnd, scroll: active.scrollTop } : null;
+    syncInlineReplyDraft(viewModel);
+    if (composeAuthor !== viewModel.session?.subjectDid) composeBody = '';
+    if (threadDraft && threadDraft.authorDid !== viewModel.session?.subjectDid) threadDraft = null;
     const login = loginStateForRender();
     const bodyHtml = renderPageBody(viewModel, {
       login,
       preferences: uiPreferences,
       notice: uiNotice,
       threadDraft,
+      composeBody,
       replyDraft,
       deliberationResponses,
       accountBusy,
     });
     root.innerHTML = renderAppShell({ viewModel, bodyHtml, uiPreferences });
+    if (focusedReply && previousDraftId === replyDraft?.id && !replyDraft?.submitting) {
+      const field = root.querySelector?.('[data-reply-body]');
+      field?.focus?.({ preventScroll: true });
+      field?.setSelectionRange?.(focusedReply.start, focusedReply.end);
+      if (field) field.scrollTop = focusedReply.scroll;
+    }
     uiNotice = null;
   }
 
   function stop() {
+    notificationPoller.stop();
+    unsubscribePage?.();
+    unsubscribePage = null;
     if (pollTimer) {
       windowLike.clearInterval(pollTimer);
       pollTimer = null;
@@ -1020,6 +1218,21 @@ export function createForumUiApp({
 
   function bindEvents() {
     if (bound) return;
+    unsubscribePage = pageController.subscribe?.((updated, change) => {
+      const previousDraftId = replyDraft?.id;
+      state = updated;
+      if (change?.kind === 'notifications' && state?.route?.pageId !== PAGE_IDS.notifications) {
+        updateNotificationBadges();
+        return;
+      }
+      syncInlineReplyDraft(viewModelForRender());
+      const replyScopeChanged = previousDraftId !== replyDraft?.id;
+      // A background badge refresh must not replace an active text field.
+      const active = windowLike.document?.activeElement;
+      if (root?.querySelector?.('.reaction-picker[open]')) return;
+      if (!replyScopeChanged && active && root?.contains?.(active) && active.matches?.('input, textarea, select, [contenteditable="true"]')) return;
+      render();
+    });
 
     root?.addEventListener?.('click', handleClick);
     root?.addEventListener?.('input', handleInput);
@@ -1028,6 +1241,18 @@ export function createForumUiApp({
     root?.addEventListener?.('pointerup', handlePointerUp);
     windowLike?.addEventListener?.('hashchange', handleHashChange);
     bound = true;
+  }
+
+  function updateNotificationBadges() {
+    const count = Number(state?.viewModel?.notifications?.unreadCount ?? 0);
+    for (const badge of root.querySelectorAll?.('[data-notification-count]') ?? []) {
+      badge.textContent = count > 99 ? '99+' : String(count);
+      badge.hidden = count <= 0;
+    }
+    for (const dot of root.querySelectorAll?.('[data-notification-dot]') ?? []) dot.hidden = count <= 0;
+    for (const indicator of root.querySelectorAll?.('[data-notification-indicator]') ?? []) {
+      indicator.classList.toggle('has-unread', count > 0);
+    }
   }
 
   function viewModelForRender() {
@@ -1072,6 +1297,7 @@ export function createForumUiApp({
     uiError = normalizeFrontendError(error);
     uiNotice = null;
     state = state ?? pageController.getState?.() ?? null;
+    if (state) state = { ...state, loading: false, viewModel: { ...state.viewModel, loading: false } };
     render();
   }
 

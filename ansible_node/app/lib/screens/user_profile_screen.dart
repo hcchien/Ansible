@@ -1039,7 +1039,7 @@ class _PublicProfilePostCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final typeLabel = switch (entry.type) {
       'note' => 'NOTE',
-      'murmur' => 'MURMUR',
+      'murmur' => 'IDEA',
       _ => context.uiCopy(zh: '討論', en: 'DISCUSSION'),
     };
     final date = entry.createdAt?.toLocal();

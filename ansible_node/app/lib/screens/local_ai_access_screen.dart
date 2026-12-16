@@ -190,7 +190,7 @@ class _LocalAiAccessScreenState extends State<LocalAiAccessScreen> {
         key: const Key('local_ai_murmurs_switch'),
         contentPadding: EdgeInsets.zero,
         title: Text(
-          context.uiCopy(zh: '包含 murmur / 筆記', en: 'Include murmurs / notes'),
+          context.uiCopy(zh: '包含構想 / 筆記', en: 'Include ideas / notes'),
         ),
         subtitle: Text(
           context.uiCopy(

@@ -1,0 +1,13 @@
+{
+  "component": "frontend",
+  "project": "elix-498805",
+  "environment": "prod",
+  "revision": "ansible-web-prod-00118-zif",
+  "rollback_revision": "ansible-web-prod-00116-pey",
+  "build_id": "fe53e67d-2930-4e3a-9a13-2f1028fd1ba7",
+  "image_digest": "sha256:24449a9bae33271308d7820262541a1b90d760a5e46eb7821b6dda70442e8ef0",
+  "url": "https://elix.cool",
+  "candidate_checks": 7,
+  "production_checks": 7,
+  "traffic_percent": 100
+}

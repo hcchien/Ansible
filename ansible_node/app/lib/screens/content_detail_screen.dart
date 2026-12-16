@@ -26,8 +26,9 @@ import 'user_profile_screen.dart';
 import '../services/composer_draft_store.dart';
 import '../widgets/composer_draft_boundary.dart';
 
-typedef ContentThreadFetcher =
-    Future<AppViewTimelinePage> Function({required String threadId});
+typedef ContentThreadFetcher = Future<AppViewTimelinePage> Function({
+  required String threadId,
+});
 
 /// Detail view for a standalone content item (murmur/note): the full content as
 /// the head, plus a comment thread. Comments are `post` ops keyed by the
@@ -90,6 +91,7 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
   final MentionDraft _mentions = MentionDraft();
   late final DriftPostRepository _postRepo;
   List<AppViewTimelineItem> _remoteReactionItems = const [];
+  final _deletedCommentIds = <String>{};
   List<_Comment> _comments = const [];
   bool _loading = true;
   bool _posting = false;
@@ -146,6 +148,10 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
     final byId = <String, _Comment>{};
     final blockedAuthors = await _safetyActions.blockedAuthors(widget.localDid);
     for (final p in await _postRepo.list(threadId: widget.contentId)) {
+      if (p.isDeleted) {
+        _deletedCommentIds.add(p.id);
+        continue;
+      }
       if (blockedAuthors.contains(p.authorId)) continue;
       byId[p.id] = _Comment(
         id: p.id,
@@ -166,13 +172,15 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
     try {
       final page = widget.threadFetcher != null
           ? await widget.threadFetcher!(threadId: widget.contentId)
-          : await AppViewTimelineClient(
-              baseUrl: _appViewBaseUrl,
-            ).fetchCompleteThread(threadId: widget.contentId);
+          : await AppViewTimelineClient(baseUrl: _appViewBaseUrl)
+                .fetchCompleteThread(threadId: widget.contentId);
       for (final i in page.items) {
         if (i.entityType == 'reaction') continue;
         if (i.entityType != 'comment') continue;
-        if (blockedAuthors.contains(i.authorDid)) continue;
+        if (_deletedCommentIds.contains(i.entityId) ||
+            blockedAuthors.contains(i.authorDid)) {
+          continue;
+        }
         final remoteMentionDids = _parseMentionDids(i.payload['mentionDids']);
         final remote = _Comment(
           id: i.entityId,
@@ -195,6 +203,7 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
       }
       if (mounted) {
         setState(() {
+          byId.removeWhere((id, _) => _deletedCommentIds.contains(id));
           _comments = _sorted(byId.values);
           _remoteReactionItems = page.items
               .where((i) => i.entityType == 'reaction')
@@ -411,6 +420,7 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
     );
     if (confirmed != true) return;
     await _postRepo.delete(c.id);
+    _deletedCommentIds.add(c.id);
     await widget.opsDispatchService.signAndEnqueue(
       CrdtOpBuilder.deleteComment(authorDid: widget.localDid, entityId: c.id),
     );
@@ -665,8 +675,9 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          // Threads-style actions.
-          Row(
+          Wrap(
+            spacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               ReactionBar(
                 key: const Key('content_detail_reactions'),
@@ -679,17 +690,20 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
                 remoteItems: _remoteReactionItems,
                 color: _muted,
               ),
-              const SizedBox(width: 26),
               _detailAction(
                 Icons.mode_comment_outlined,
+                label: context.uiCopy(zh: '回覆', en: 'Reply'),
                 key: const Key('content_detail_comments'),
                 count: _comments.length,
                 onTap: () => _composerFocus.requestFocus(),
               ),
-              const SizedBox(width: 26),
-              _detailAction(Icons.repeat, onTap: _share),
-              const Spacer(),
-              _detailAction(Icons.send_outlined, onTap: _share),
+              Builder(
+                builder: (anchor) => _detailAction(
+                  Icons.ios_share_outlined,
+                  label: context.uiCopy(zh: '分享', en: 'Share'),
+                  onTap: () => _share(anchor),
+                ),
+              ),
             ],
           ),
         ],
@@ -697,13 +711,22 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
     );
   }
 
-  void _share() {
+  void _share(BuildContext anchor) {
     final kind = widget.contentKind;
     final base = AppEnvironment.forumWebBaseUrl.replaceAll(RegExp(r'/+$'), '');
     final text = kind == null
         ? (widget.body.isNotEmpty ? widget.body : (widget.title ?? ''))
         : '$base/#/content/$kind/${Uri.encodeComponent(widget.contentId)}';
-    if (text.isNotEmpty) Share.share(text);
+    if (text.isEmpty) return;
+    final box = anchor.findRenderObject() as RenderBox?;
+    SharePlus.instance.share(
+      ShareParams(
+        text: text,
+        sharePositionOrigin: box == null
+            ? null
+            : box.localToGlobal(Offset.zero) & box.size,
+      ),
+    );
   }
 
   Widget _detailAvatar(String did) {
@@ -734,33 +757,20 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
 
   Widget _detailAction(
     IconData icon, {
+    required String label,
     Key? key,
     int? count,
-    bool active = false,
     VoidCallback? onTap,
   }) {
-    final tint = active ? _accent : _muted;
-    return GestureDetector(
+    return TextButton.icon(
       key: key,
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 19, color: tint),
-          if (count != null && count > 0) ...[
-            const SizedBox(width: 6),
-            Text(
-              '$count',
-              style: TextStyle(
-                fontFamily: AnsibleDesign.sans,
-                fontSize: 13,
-                color: _muted,
-              ),
-            ),
-          ],
-        ],
+      onPressed: onTap,
+      icon: Icon(icon, size: 20),
+      style: TextButton.styleFrom(
+        foregroundColor: _muted,
+        minimumSize: const Size(44, 44),
       ),
+      label: Text(count != null && count > 0 ? '$label $count' : label),
     );
   }
 
@@ -935,6 +945,7 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
               ),
             ),
             IconButton(
+              tooltip: context.uiCopy(zh: '送出回覆', en: 'Send reply'),
               onPressed: _posting ? null : _send,
               icon: Icon(Icons.send, size: 20, color: _fg),
             ),

@@ -26,6 +26,8 @@ import { TRUST_TIERS, meetsMinPostTier } from './web_session_client.mjs';
 import { renderElixFaq } from './faq_page.mjs';
 
 export function renderPageBody(viewModel, uiState = {}) {
+  if (viewModel?.loading) return `<section class="card" role="status" aria-live="polite" aria-busy="true"><p>${escapeHtml(t('common.loading'))}</p></section>`;
+  if (viewModel?.loadFailed) return `${renderError(viewModel.error)}<button type="button" class="secondary-action" data-action="retry-current-page">${escapeHtml(t('content.retry'))}</button>`;
   const pageId = viewModel?.page?.id ?? viewModel?.route?.pageId;
   let bodyHtml;
 
@@ -49,7 +51,7 @@ export function renderPageBody(viewModel, uiState = {}) {
       bodyHtml = renderDeliberationDetail(viewModel, uiState);
       break;
     case PAGE_IDS.content:
-      bodyHtml = renderStandaloneContent(viewModel);
+      bodyHtml = renderStandaloneContent(viewModel, uiState);
       break;
     case PAGE_IDS.profile:
       bodyHtml = renderProfile(viewModel);
@@ -73,7 +75,14 @@ export function renderPageBody(viewModel, uiState = {}) {
       bodyHtml = renderNotFound(viewModel);
   }
 
-  return `${renderThreadDraftForm(uiState.threadDraft)}${bodyHtml}`;
+  const draftHtml = renderThreadDraftForm(uiState.threadDraft, viewModel?.session?.authRail === 'v3_hosted');
+  if (draftHtml) {
+    const feed = /<section class="feed[^"]*"[^>]*>/;
+    bodyHtml = feed.test(bodyHtml)
+      ? bodyHtml.replace(feed, opening => opening + draftHtml)
+      : draftHtml + bodyHtml;
+  }
+  return `${bodyHtml}${viewModel?.engagementUnavailable ? `<button type="button" class="secondary-action" data-action="retry-current-page">${escapeHtml(t('content.retry'))}</button>` : ''}`;
 }
 
 function renderProfile(viewModel) {
@@ -92,7 +101,7 @@ function renderProfile(viewModel) {
 
   return `
     <section class="cols profile-layout" aria-labelledby="profile-title">
-      ${renderLeftRail(viewModel, 'you')}
+      ${renderLeftRail(viewModel, 'sessions')}
       <section class="feed profile-feed" aria-labelledby="profile-title">
         <header class="public-profile-head">
           <span class="public-profile-avatar" aria-hidden="true">${escapeHtml(initial)}</span>
@@ -118,7 +127,7 @@ function renderProfile(viewModel) {
           ${viewModel.profilePostsUnavailable
             ? `<p class="empty-state">${escapeHtml(t('profile.postsUnavailable'))}</p>`
             : posts.length
-              ? posts.map(renderProfilePost).join('')
+              ? posts.map(post => renderProfilePost(post, viewModel)).join('')
               : `<p class="empty-state">${escapeHtml(t('profile.noPosts'))}</p>`}
         </div>
       </section>
@@ -163,29 +172,20 @@ function publicCredentialLabel(credential) {
   }
 }
 
-function renderProfilePost(post) {
-  const typeLabel = post.type === 'note'
-    ? t('common.note')
-    : post.type === 'murmur'
-      ? t('common.murmur')
-      : t('profile.discussion');
+function renderProfilePost(post, viewModel) {
   const href = post.type === 'discussion' && post.boardId && post.threadId
     ? `#/boards/${encodeURIComponent(post.boardId)}/threads/${encodeURIComponent(post.threadId)}`
     : ['murmur', 'note'].includes(post.type) && post.id ? `#/content/${encodeURIComponent(post.type)}/${encodeURIComponent(post.id)}` : null;
-  const title = post.title ? `<h3>${escapeHtml(post.title)}</h3>` : '';
-  const body = post.body ? `<p>${escapeHtml(post.body)}</p>` : '';
-  const inner = `
-    <span class="profile-post-source">${escapeHtml(typeLabel)}</span>
-    ${post.createdAt ? renderThreadTime(post.createdAt, 'profile-post-time') : ''}
-    ${title}${body}
-  `;
-  return href
-    ? `<a class="profile-post-card" href="${escapeAttribute(href)}">${inner}<span class="profile-post-arrow" aria-hidden="true">→</span></a>`
-    : `<article class="profile-post-card">${inner}</article>`;
+  return renderPostCard({
+    identity: renderProfileAuthorLink({author:threadAuthor(post), label:authorDisplayName(post), className: 'did-handle'}), time: post.createdAt, href,
+    title: post.title, body: post.body,
+    source: renderBoardSource(post.boardId, viewModel.boards),
+  });
 }
 
 function renderNotifications(viewModel) {
   const notifications = viewModel.notifications?.items ?? [];
+  const {loading, unavailable, hasMore, nextCursor} = viewModel.notifications ?? {};
   const hasUnread = notifications.some((notification) => !notification.isRead);
   return `
     <section class="cols" aria-labelledby="notifications-title">
@@ -200,7 +200,15 @@ function renderNotifications(viewModel) {
           ${hasUnread ? `<button class="secondary-action" type="button" data-action="mark-all-notifications-read">${escapeHtml(t('notifications.markAllRead'))}</button>` : ''}
         </div>
         <section class="card notification-list">
-          ${notifications.length === 0 ? `<p class="notification-empty">${escapeHtml(t('notifications.empty'))}</p>` : notifications.map(renderNotificationRow).join('')}
+          ${loading ? `<p class="notification-empty" role="status">${escapeHtml(t('common.loading'))}</p>` : ''}
+          ${unavailable ? `<p class="notification-empty" role="status">${escapeHtml(t('notifications.unavailable'))}</p>` : ''}
+          ${!loading && !unavailable && !notifications.length ? `<p class="notification-empty" role="status">${escapeHtml(t('notifications.empty'))}</p>` : ''}
+          ${notifications.map(renderNotificationRow).join('')}
+          <div class="notification-actions">
+            ${!loading ? `<button class="secondary-action" type="button" data-action="refresh-notifications">${escapeHtml(t(unavailable ? 'content.retry' : 'notifications.refresh'))}</button>` : ''}
+            ${viewModel.route?.params?.cursor ? `<a class="secondary-action" href="#/notifications">${escapeHtml(t('notifications.latest'))}</a>` : ''}
+            ${hasMore && nextCursor ? `<a class="secondary-action" href="#/notifications?cursor=${encodeURIComponent(nextCursor)}">${escapeHtml(t('notifications.older'))}</a>` : ''}
+          </div>
         </section>
       </section>
       ${renderRightRail(viewModel, viewModel.boards ?? [])}
@@ -213,18 +221,26 @@ function renderNotificationRow(notification) {
     String(notification.actorDisplayName ?? '').trim() ||
     notification.actorHandle ||
     shortIdentity(notification.actorDid);
-  const label = notification.type === 'mention'
+  const label = notification.type === 'new_follower'
+    ? t('notifications.follow')
+    : notification.type === 'reaction'
+    ? t('notifications.reaction')
+    : notification.type === 'mention'
     ? t('notifications.mention')
     : notification.type === 'reply_to_post'
       ? t('notifications.replyToPost')
       : t('notifications.replyToThread');
-  const href = `#/boards/${encodeURIComponent(notification.boardId)}/threads/${encodeURIComponent(notification.threadId)}`;
+  const href = notification.targetType === 'profile'
+    ? `#/profiles/${encodeURIComponent(notification.targetId)}`
+    : ['murmur', 'note'].includes(notification.targetType)
+    ? `#/content/${encodeURIComponent(notification.targetType)}/${encodeURIComponent(notification.targetId)}`
+    : `#/boards/${encodeURIComponent(notification.boardId)}/threads/${encodeURIComponent(notification.threadId)}`;
   return `
     <a class="notification-row${notification.isRead ? '' : ' is-unread'}" href="${escapeAttribute(href)}" data-action="open-notification" data-notification-id="${escapeAttribute(notification.id)}">
       <span class="notification-avatar" aria-hidden="true">${escapeHtml((actor || 'E').charAt(0).toUpperCase())}</span>
       <span class="notification-copy"><strong>${escapeHtml(actor)}</strong><span>${escapeHtml(label)}</span></span>
       ${renderThreadTime(notification.createdAt, 'notification-time')}
-      ${notification.isRead ? '' : '<span class="notification-unread-dot" aria-hidden="true"></span>'}
+      ${notification.isRead ? '' : `<span class="notification-unread-dot"><span class="visually-hidden">${escapeHtml(t('notifications.unread'))}</span></span>`}
     </a>
   `;
 }
@@ -238,16 +254,38 @@ function renderHome(viewModel, uiState = {}) {
     <section class="cols social-home mobile-focus-home" aria-labelledby="feed-title">
       ${renderLeftRail(viewModel, 'feed')}
       <section class="feed focus-feed" aria-labelledby="feed-title">
-        <!-- The handoff's feed column carries no page heading — it opens
-             straight into the composer and the stream. The heading stays for
-             assistive tech, and the read-only state is already shown by the
-             session pill in the header. -->
-        <h1 id="feed-title" class="visually-hidden">${escapeHtml(t('home.publicScopeTitle'))}</h1>
-        ${renderMobileFocusStage(viewModel, boards, preferences)}
+        <!-- Keep a visible page heading above the stream and its controls. -->
+        <h1 id="feed-title" class="page-title">${escapeHtml(t(viewModel.publicFeed?.items ? 'feed.title' : 'home.publicScopeTitle'))}</h1>
+        <elix-consensus></elix-consensus>
+        ${renderMobileFocusStage(viewModel, boards, preferences, uiState)}
       </section>
       ${renderRightRail(viewModel, boards)}
     </section>
   `;
+}
+
+function isBoardSubscribed(board, viewModel) {
+  return (viewModel.subscriptions?.boardIds ?? []).includes(board.legacyHostedBoardId || board.id);
+}
+
+function renderSubscriptionControl(board, viewModel) {
+  const selected = isBoardSubscribed(board, viewModel);
+  const status = viewModel.subscriptions?.status;
+  const guest = !viewModel.session?.authenticated || status === 'signed_out';
+  const retry = !guest && status === 'error';
+  const loading = !guest && !retry && status !== 'ready';
+  const label = t(retry ? 'content.retry' : selected ? 'boards.subscribed' : 'boards.subscribe');
+  const description = t(retry ? 'boards.subscriptionRetry' : loading ? 'boards.subscriptionLoading' : selected ? 'boards.unsubscribe' : 'boards.subscribe');
+  const glyph = retry ? '<path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/>'
+    : selected ? '<path d="m5 12 4 4L19 6"/>' : '<path d="M12 5v14M5 12h14"/>';
+  const content = `<span class="board-subscription-pill"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyph}</svg><span>${escapeHtml(label)}</span></span>`;
+  const common = `class="board-subscription-button${selected && !guest ? ' is-subscribed' : ''}" title="${escapeAttribute(description)}" aria-label="${escapeAttribute(description)}"`;
+  if (guest) return `<a ${common} href="#/login">${content}</a>`;
+  if (retry) return `<button ${common} type="button" data-action="reload-board-subscriptions">${content}</button>`;
+  if (loading) return `<button ${common} type="button" disabled aria-busy="true">${content}</button>`;
+  return `<button ${common} type="button" data-action="toggle-board-subscription"
+    data-board-id="${escapeAttribute(board.legacyHostedBoardId || board.id)}"
+    data-subscribed="${selected}" aria-pressed="${selected}">${content}</button>`;
 }
 
 function renderBoards(viewModel) {
@@ -264,9 +302,15 @@ function renderBoards(viewModel) {
           </div>
           <a class="primary-action" href="#/">${escapeHtml(t('common.backToFeed'))}</a>
         </div>
-        ${renderBoardDirectory(viewModel.boards ?? [], {
-          title: t('boards.directoryTitle'),
-          emptyText: t('boards.directoryEmpty'),
+        ${viewModel.session?.authenticated ? `<p class="subscription-note">${escapeHtml(t('boards.subscriptionPrivacy'))}</p>` : ''}
+        ${viewModel.subscriptions?.status === 'error' ? `<button type="button" data-action="reload-board-subscriptions">${escapeHtml(t('boards.subscriptionRetry'))}</button>` : ''}
+        ${viewModel.subscriptions?.status === 'ready' ? [true, false].map(selected => renderBoardDirectory(
+          (viewModel.boards ?? []).filter(b => isBoardSubscribed(b, viewModel) === selected), {
+            title:t(selected ? 'home.subscribedBoards' : 'boards.other'),
+            emptyText:t(selected ? 'boards.noSubscriptions' : 'boards.directoryEmpty'),
+            viewModel, id:selected ? 'subscribed-boards-title' : 'other-boards-title',
+          })).join('') : renderBoardDirectory(viewModel.boards ?? [], {
+          title: t('boards.directoryTitle'), emptyText: t('boards.directoryEmpty'), viewModel,
         })}
       </section>
       ${renderRightRail(viewModel, viewModel.boards ?? [])}
@@ -291,6 +335,8 @@ function renderBoard(viewModel, uiState = {}) {
     boardSlug: board.slug ?? board.id ?? '',
     boardTitle: board.title ?? board.slug ?? board.id ?? '',
     canReply: Boolean(viewModel.actions?.canReply),
+    boards: viewModel.boards,
+    showBoardSource: false,
   };
 
   return `
@@ -302,10 +348,19 @@ function renderBoard(viewModel, uiState = {}) {
         <section class="board-head" aria-labelledby="board-title">
           <div class="heading">
             <p class="section-label">${escapeHtml(t('board.kicker'))}</p>
-            <h1 id="board-title">${escapeHtml(boardTitle)}${gate.gated ? ` ${renderGateBadge(gate)}` : ''}</h1>
+            <div class="board-title-row">
+              <h1 id="board-title">${escapeHtml(boardTitle)}${gate.gated ? ` ${renderGateBadge(gate)}` : ''}</h1>
+              <button class="board-info-button" type="button" popovertarget="board-info-tooltip" aria-label="${escapeAttribute(t('board.info'))}">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".8" fill="currentColor" stroke="none"/></svg>
+              </button>
+              <div id="board-info-tooltip" class="board-info-tooltip" popover="auto" role="note" aria-label="${escapeAttribute(t('board.info'))}">
+                ${gate.gated ? `<p>${escapeHtml(gate.description)}</p>` : ''}
+                <p>${escapeHtml(t('board.description'))}</p>
+              </div>
+            </div>
             ${board.description ? `<p>${escapeHtml(board.description)}</p>` : ''}
-            ${gate.gated ? `<p class="gate-requirement">${escapeHtml(gate.description)}</p>` : ''}
-            <p>${escapeHtml(t('board.description'))}</p>
+            <elix-consensus board="${escapeAttribute(board.legacyHostedBoardId || board.id)}"></elix-consensus>
+            ${renderSubscriptionControl(board, viewModel)}
           </div>
           <div class="permission-state" aria-label="${escapeAttribute(t('common.permission'))}">
             <span class="lbl">${escapeHtml(t('common.permission'))}</span>
@@ -371,6 +426,12 @@ function renderDeliberationDetail(viewModel, uiState = {}) {
 
   const statements = deliberation.statements ?? [];
   const report = deliberation.report ?? {};
+  const aggregate = report.cluster_status === 'aggregate_only';
+  const top = aggregate && report.consensus?.find(item => Number.isFinite(item.agree_ratio));
+  const close = aggregate ? (report.disagreement ?? []).filter(item => {
+    const ratio = item.agree / (item.agree + item.disagree);
+    return ratio >= 0.4 && ratio <= 0.6;
+  }) : [];
   const gate = boardPostingGate(board, viewModel.session);
   const canParticipate = Boolean(
     viewModel.session?.authenticated &&
@@ -460,13 +521,13 @@ function renderDeliberationDetail(viewModel, uiState = {}) {
               : t('deliberation.insufficientParticipants'),
             )}</p>
           </div>
-          ${(report.consensus ?? []).length ? `<section class="opinion-consensus">
+          ${top ? `<section class="opinion-consensus">
             <span>${escapeHtml(t('deliberation.consensusLabel'))}</span>
-            <p>${escapeHtml(report.consensus[0]?.text ?? '')}</p>
+            <p>${escapeHtml(top.text ?? '')} · ${Math.round(top.agree_ratio * 100)}%</p>
           </section>` : ''}
-          ${(report.disagreement ?? []).length ? `<section class="opinion-disagreement">
+          ${close.length ? `<section class="opinion-disagreement">
             <h4>${escapeHtml(t('deliberation.mostDivisive'))}</h4>
-            ${(report.disagreement ?? []).slice(0, 3).map((item) => renderOpinionAggregate(item)).join('')}
+            ${close.slice(0, 3).map((item) => renderOpinionAggregate(item)).join('')}
           </section>` : ''}
           ${viewModel.session?.authenticated && deliberation.exportMode !== 'no_external_analysis'
             ? `<button class="btn small" data-action="export-deliberation" data-board-id="${escapeAttribute(boardId)}" data-deliberation-id="${escapeAttribute(deliberation.id)}">${escapeHtml(t('deliberation.exportAction'))}</button>`
@@ -590,9 +651,14 @@ function renderThreadDetail(viewModel, uiState = {}) {
           </header>
           <section class="thread-conversation" aria-labelledby="thread-replies-title">
             ${renderThreadOriginalPost(thread, context)}
+            <div class="thread-tools">
+              <elix-consensus board="${escapeAttribute(board.legacyHostedBoardId || boardId)}" thread="${escapeAttribute(thread.id)}"></elix-consensus>
+              <elix-taste board="${escapeAttribute(board.legacyHostedBoardId || boardId)}" thread="${escapeAttribute(thread.id)}"></elix-taste>
+            </div>
             ${renderCommunityNotes(viewModel.communityNotes ?? [], context)}
             ${renderThreadReplyComposer({ locked, context, draft: uiState.replyDraft })}
-            ${renderThreadReplies(posts, context)}
+            ${viewModel.repliesLoading ? '<p aria-busy="true">…</p>' : renderThreadReplies(posts, context)}
+            ${renderReplyPagination(viewModel)}
           </section>
         </article>
       </section>
@@ -682,6 +748,7 @@ function authorDisplayName(entity) {
 }
 
 function threadReplyCount(thread, posts = []) {
+  if (thread?.engagementLoaded === false) return '–';
   const rawCount = thread?.replyCount ?? thread?.replies;
   const count = Number(rawCount);
   return Number.isFinite(count) ? count : posts.length;
@@ -867,12 +934,12 @@ function renderThreadIconButton(kind, label) {
 
 function renderThreadReplyComposer({ locked, context = {}, draft = null } = {}) {
   const sessionIdentity = context.session?.subjectDid || context.session?.did || null;
-  const canReply = Boolean(context.canReply) && !locked;
+  const canReply = Boolean(context.session?.authenticated && context.canReply) && !locked;
   const label = canReply ? t('common.reply') : locked ? t('moderation.lockedNoReply') : t('thread.loginToReply');
-  const activeDraft = draft && draft.threadId === context.threadId ? draft : null;
-  if (canReply && activeDraft) {
+  const activeDraft = draft && draft.threadId === context.threadId ? draft : {};
+  if (canReply) {
     const results = activeDraft.mentionResults ?? [];
-    const picker = activeDraft.mentionPickerOpen ? `
+    const picker = activeDraft.mentionPickerOpen && !activeDraft.submitting ? `
       <section class="reply-mention-picker" aria-label="${escapeAttribute(t('thread.mentionTitle'))}">
         <label class="reply-mention-search">
           <span>${escapeHtml(t('thread.mentionTitle'))}</span>
@@ -886,12 +953,12 @@ function renderThreadReplyComposer({ locked, context = {}, draft = null } = {}) 
       <form class="thread-reply-composer is-expanded" data-reply-form data-board-id="${escapeAttribute(context.boardId)}" data-thread-id="${escapeAttribute(context.threadId)}">
         <div class="thread-reply-avatar">${escapeHtml(threadInitial(shortIdentity(sessionIdentity), sessionIdentity))}</div>
         <div class="thread-reply-editor">
-          <textarea class="thread-reply-textarea" data-reply-body maxlength="5000" placeholder="${escapeAttribute(t('thread.composerPlaceholder'))}">${escapeHtml(activeDraft.body ?? '')}</textarea>
+          <textarea class="thread-reply-textarea" aria-label="${escapeAttribute(t('common.reply'))}" data-reply-body maxlength="5000" ${activeDraft.submitting ? 'disabled' : ''} placeholder="${escapeAttribute(t('thread.composerPlaceholder'))}">${escapeHtml(activeDraft.body ?? '')}</textarea>
           <div class="thread-reply-toolbar">
-            <button class="reply-mention-toggle" type="button" data-action="toggle-reply-mention-picker">@ ${escapeHtml(t('thread.mentionAction'))}</button>
+            <button class="reply-mention-toggle" type="button" data-action="toggle-reply-mention-picker" ${activeDraft.submitting ? 'disabled' : ''}>@ ${escapeHtml(t('thread.mentionAction'))}</button>
             <span>${escapeHtml(t('thread.mentionPrivacy'))}</span>
-            <button class="secondary-action" type="button" data-action="cancel-reply-draft">${escapeHtml(t('common.cancel'))}</button>
-            <button class="thread-composer-send" type="button" data-action="submit-reply-draft" ${activeDraft.submitting ? 'disabled' : ''}>${escapeHtml(activeDraft.submitting ? t('thread.replySigning') : t('common.reply'))}</button>
+            <button class="secondary-action" type="button" data-action="cancel-reply-draft" ${activeDraft.submitting ? 'disabled' : ''}>${escapeHtml(t('common.cancel'))}</button>
+            <button class="thread-composer-send" type="button" data-action="submit-reply-draft" ${activeDraft.submitting || !activeDraft.body?.trim() ? 'disabled' : ''}>${escapeHtml(activeDraft.submitting ? t('compose.publishing') : t('common.reply'))}</button>
           </div>
           ${picker}
         </div>
@@ -935,21 +1002,36 @@ function renderThreadReplies(posts, context = {}) {
 }
 
 export function renderReactions(entity, targetType, context = {}) {
+  if (entity.engagementLoaded === false || entity.reactionCount != null) context = {...context, compact:true};
   const reactions = entity.reactions ?? [];
   const did = context.session?.subjectDid ?? context.session?.did;
-  const mine = reactions.find((r) => (r.signingAuthorDid || r.authorDid) === did);
+  const mine = entity.myReaction?.authorDid === did ? entity.myReaction
+    : reactions.find((r) => (r.signingAuthorDid || r.authorDid) === did);
   const common = ` data-board-id="${escapeAttribute(context.boardId ?? entity.boardId ?? '')}" data-target-id="${escapeAttribute(entity.id ?? '')}" data-target-type="${targetType}" data-existing-id="${escapeAttribute(mine?.id ?? '')}" data-revision="${escapeAttribute(mine?.revision ?? '')}"`;
   const types = [['thumbsUp', '👍'], ['happy', '😄'], ['sad', '😢'], ['angry', '😠']];
-  return `<div class="reaction-controls">
-    ${context.session?.capabilities?.canReact ? `<details class="reaction-picker"><summary aria-label="${escapeAttribute(t('reaction.choose'))}">${types.find(([type]) => type === mine?.reactionType)?.[1] ?? '♡'} ${escapeHtml(t('reaction.choose'))}</summary>
+  if (context.compact) {
+    const count = timelineCount(entity.engagementLoaded === false ? undefined : entity.reactionCount);
+    const label = `${t('reaction.choose')}: ${count}`;
+    const glyph = mine ? `<span class="timeline-reaction-emoji" aria-hidden="true">${types.find(([type]) => type === mine.reactionType)?.[1] ?? '♡'}</span>` : icon('heart', 20);
+    const content = `${glyph}<span class="c">${count}</span>`;
+    const canReact = context.session?.capabilities?.canReact &&
+      (context.session.authRail === 'v3_hosted' || ['thread', 'post'].includes(targetType));
+    if (entity.engagementLoaded === false) return `<div class="reaction-controls timeline-reactions"><span class="act" aria-busy="true">${content}</span></div>`;
+    return `<div class="reaction-controls timeline-reactions">${canReact ? `<details class="reaction-picker"><summary class="act${mine ? ' is-selected' : ''}" aria-label="${escapeAttribute(label)}" title="${escapeAttribute(t('reaction.choose'))}">${content}</summary>
       <div class="reaction-options">${types.map(([type, emoji]) => `<button type="button" data-action="react"${common} data-reaction-type="${type}" aria-pressed="${mine?.reactionType === type}" aria-label="${escapeAttribute(t(`reaction.${type}`))}">${emoji}</button>`).join('')}
-      ${mine ? `<button type="button" data-action="react"${common} data-reaction-type="remove">${escapeHtml(t('reaction.remove'))}</button>` : ''}</div></details>` : ''}
-    <details class="reaction-people"><summary>${types.filter(([type]) => reactions.some((r) => r.reactionType === type)).map(([type, emoji]) => `${emoji} ${reactions.filter((r) => r.reactionType === type).length}`).join(' · ') || '♡ 0'} <span>${escapeHtml(t('reaction.people'))}</span></summary>
+      </div></details>`
+      : `<a class="act" href="#/login" aria-label="${escapeAttribute(label)}" title="${escapeAttribute(t('reaction.choose'))}">${content}</a>`}</div>`;
+  }
+  return `<div class="reaction-controls">
+    ${context.session?.capabilities?.canReact ? `<details class="reaction-picker"><summary aria-label="${escapeAttribute(t('reaction.choose'))}"><span aria-hidden="true">${types.find(([type]) => type === mine?.reactionType)?.[1] ?? '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>'}</span></summary>
+      <div class="reaction-options">${types.map(([type, emoji]) => `<button type="button" data-action="react"${common} data-reaction-type="${type}" aria-pressed="${mine?.reactionType === type}" aria-label="${escapeAttribute(t(`reaction.${type}`))}">${emoji}</button>`).join('')}
+      </div></details>` : ''}
+    ${reactions.length ? `<details class="reaction-people"><summary aria-label="${escapeAttribute(t('reaction.people'))}: ${reactions.length}">${reactions.length}</summary>
       <div class="reaction-people-list">${reactions.length ? types.map(([type, emoji]) => {
         const people = reactions.filter((r) => r.reactionType === type);
         return people.length ? `<section><h4>${emoji} ${escapeHtml(t(`reaction.${type}`))} · ${people.length}</h4><ul>${people.map((person) => `<li>${renderProfileAuthorLink({ author: person.authorDid, label: authorDisplayName(person), className: 'reaction-person' })}</li>`).join('')}</ul></section>` : '';
       }).join('') : escapeHtml(t('reaction.empty'))}</div>
-    </details>
+    </details>` : ''}
   </div>`;
 }
 
@@ -1051,7 +1133,7 @@ function renderThreadContextRail(viewModel, board = {}) {
         <p class="thread-board-meta">${escapeHtml(permission)} · ${escapeHtml(t('common.trustTier'))}: ${escapeHtml(trustTier)}</p>
       </section>
       <section class="side-note">
-        ${escapeHtml(t('home.publicScopeNote'))}
+        ${escapeHtml(t(viewModel.publicFeed?.items ? 'feed.scope' : 'home.publicScopeNote'))}
       </section>
     </aside>
   `;
@@ -1117,7 +1199,7 @@ function renderBoardPostAction(viewModel, gate) {
   const boardAttribute = boardId ? ` data-board-id="${escapeAttribute(boardId)}"` : '';
 
   return viewModel.actions?.canCreateThread
-    ? `<div class="board-create-actions"><button class="secondary-action" type="button" data-action="new-thread"${boardAttribute}>${escapeHtml(t('common.newThread'))}</button><button class="primary-action board-new-poll" type="button" data-action="new-poll"${boardAttribute}>${escapeHtml('新增投票')}</button></div>`
+    ? `<div class="board-create-actions"><button class="secondary-action" type="button" data-action="new-thread"${boardAttribute}>${escapeHtml(t('common.newThread'))}</button><button class="primary-action board-new-poll" type="button" data-action="new-poll"${boardAttribute}>${escapeHtml(t('compose.pollTitle'))}</button></div>`
     : `<a class="primary-action" href="#/login">${escapeHtml(t('board.signInToPost'))}</a>`;
 }
 
@@ -1311,6 +1393,8 @@ function renderV3AccountSettings(viewModel, uiState) {
   const identity = session.handle || shortIdentity(session.subjectDid);
   return `
     ${renderError(viewModel.error)}
+    ${renderNotice(uiState.notice)}
+    <section class="cols account-layout">${renderLeftRail(viewModel, 'sessions')}
     <section class="settings-home account-settings" aria-labelledby="account-title">
       <div class="settings-topbar"><h1 id="account-title">${escapeHtml(t('account.title'))}</h1>
         <a href="#/" class="settings-done">${escapeHtml(t('settings.done'))}</a></div>
@@ -1327,7 +1411,10 @@ function renderV3AccountSettings(viewModel, uiState) {
           <p>${escapeHtml(t('account.validity'))}</p>
           <h3>${escapeHtml(t('account.tier1'))}</h3>
           <p>${escapeHtml(t('account.oauthDescription'))}</p>
-          <p class="account-unavailable">${escapeHtml(t('account.oauthUnavailable'))}</p>
+          ${tier >= 1 ? `<p>${escapeHtml(t('account.oauthVerified'))}</p>` : `
+          <button type="button" class="oauth-provider-button" data-action="verify-oauth" data-provider="google"${disabled}><img src="/assets/oauth/google.svg" width="20" height="20" alt="" aria-hidden="true"><span>${escapeHtml(t('account.verifyGoogle'))}</span></button>
+          <button type="button" class="oauth-provider-button" data-action="verify-oauth" data-provider="github"${disabled}><img src="/assets/oauth/github.svg" width="20" height="20" alt="" aria-hidden="true"><span>${escapeHtml(t('account.verifyGitHub'))}</span></button>
+          <p>${escapeHtml(t('account.oauthPrivacy'))}</p>`}
           <h3>${escapeHtml(t('account.tier2'))}</h3>
           <p>${escapeHtml(t('account.nfcDescription'))}</p>
           <details class="account-verification-guide"><summary>${escapeHtml(t('account.verifyOnPhone'))}</summary>
@@ -1355,7 +1442,7 @@ function renderV3AccountSettings(viewModel, uiState) {
           ${renderMotionOption('cube', t('settings.motion.cube.title'), t('settings.motion.cube.body'), preferences.motionMode)}
         </div>
       </section>
-    </section>`;
+    </section>${renderRightRail(viewModel, viewModel.boards ?? [])}</section>`;
 }
 
 function renderLanguagePicker() {
@@ -1378,10 +1465,10 @@ function renderLanguagePicker() {
 /// the feed, so this is a single chronological stream: compose, then posts
 /// carrying their own source labels. Board conversations stay reachable from
 /// the rail's boards destination.
-function renderMobileFocusStage(viewModel, boards, preferences) {
+function renderMobileFocusStage(viewModel, boards, preferences, uiState) {
   return `
     <section class="mobile-focus-stage" data-motion-mode="${escapeAttribute(preferences.motionMode)}" aria-label="${escapeAttribute(t('focus.mobileAria'))}">
-      ${renderPersonalScene(viewModel, boards, preferences)}
+      ${renderPersonalScene(viewModel, boards, preferences, uiState)}
     </section>
   `;
 }
@@ -1389,11 +1476,11 @@ function renderMobileFocusStage(viewModel, boards, preferences) {
 /// The stream itself: compose, then the posts. The scene label and meta row
 /// went with the switcher — each post carries its own source label, which is
 /// how the handoff explains why something is in the feed.
-function renderPersonalScene(viewModel, boards, preferences) {
+function renderPersonalScene(viewModel, boards, preferences, uiState) {
   return `
     <section class="scene-panel personal-scene" data-scene="personal" data-scene-theme="${escapeAttribute(preferences.personalTheme)}" aria-label="${escapeAttribute(t('focus.personal.title'))}">
       <div class="forum-list">
-        ${renderComposeCard(viewModel)}
+        ${renderComposeCard(viewModel, uiState)}
         ${renderRelayFeed(boards, viewModel)}
       </div>
     </section>
@@ -1495,56 +1582,69 @@ function renderNotice(notice) {
   `;
 }
 
-function renderThreadDraftForm(draft) {
+function renderThreadDraftForm(draft, hosted) {
   if (!draft) return '';
 
   const boardId = draft.boardId ?? '';
   const isPoll = draft.type === 'poll';
+  const isPersonal = ['note', 'murmur'].includes(draft.type);
+  const isIdea = draft.type === 'murmur';
   const review = draft.reviewing
     ? `
       <div class="thread-signing-review" role="note">
-        <strong>${escapeHtml(t('compose.signingReview.title'))}</strong>
-        <p>${escapeHtml(t('compose.signingReview.body'))}</p>
+        <strong>${escapeHtml(t(isPoll ? 'compose.reviewPoll' : isPersonal ? 'compose.personalReview.title' : 'compose.signingReview.title'))}</strong>
+        <p>${escapeHtml(t(isPersonal ? 'compose.personalReview.body' : hosted ? 'compose.hosted' : 'compose.signingReview.body'))}</p>
         <dl>
-          <div><dt>${escapeHtml(t('compose.signingReview.action'))}</dt><dd>${escapeHtml(t('compose.signingReview.publishThread'))}</dd></div>
-          <div><dt>${escapeHtml(t('common.board'))}</dt><dd>#${escapeHtml(boardId)}</dd></div>
-          <div><dt>${escapeHtml(t('compose.threadDraft.titleLabel'))}</dt><dd>${escapeHtml(draft.title ?? '')}</dd></div>
-          <div><dt>${escapeHtml(t('compose.signingReview.visibility'))}</dt><dd>${escapeHtml(t('compose.signingReview.publicFederated'))}</dd></div>
+          <div><dt>${escapeHtml(t('compose.signingReview.action'))}</dt><dd>${escapeHtml(t(isPoll ? 'compose.publishPoll' : isPersonal ? `common.${draft.type}` : 'compose.signingReview.publishThread'))}</dd></div>
+          ${isPersonal ? '' : `<div><dt>${escapeHtml(t('common.board'))}</dt><dd>#${escapeHtml(boardId)}</dd></div>`}
+          ${isIdea ? '' : `<div><dt>${escapeHtml(t(isPoll ? 'compose.question' : 'compose.threadDraft.titleLabel'))}</dt><dd>${escapeHtml(draft.title ?? '')}</dd></div>`}
+          ${isPoll && !draft.body?.trim() ? '' : `<div><dt>${escapeHtml(t(isPoll ? 'compose.pollBody' : 'compose.threadDraft.bodyLabel'))}</dt><dd class="draft-body-preview">${escapeHtml(draft.body ?? '')}</dd></div>`}
+          ${draft.poll ? `<div><dt>${escapeHtml(t('compose.options'))}</dt><dd><ol>${draft.poll.options.map(option => `<li>${escapeHtml(option.label)}</li>`).join('')}</ol></dd></div>
+          <div><dt>${escapeHtml(t('compose.duration'))}</dt><dd>${escapeHtml(draft.poll.closes_at ? new Date(draft.poll.closes_at).toLocaleString(getCurrentLocale(), {dateStyle: 'short', timeStyle: 'short'}) : t('compose.never'))}</dd></div>` : ''}
+          <div><dt>${escapeHtml(t('compose.signingReview.visibility'))}</dt><dd>${escapeHtml(t(isPersonal || hosted ? 'compose.personalReview.public' : 'compose.signingReview.publicFederated'))}</dd></div>
         </dl>
       </div>
     `
     : `
-      <label class="thread-draft-label">
-        <span>${escapeHtml(t('compose.threadDraft.titleLabel'))}</span>
-        <input type="text" data-thread-draft-title value="${escapeAttribute(draft.title ?? '')}" placeholder="${escapeAttribute(t('compose.threadDraft.titlePlaceholder'))}" autocomplete="off" />
-      </label>
-      ${isPoll ? renderPollDraftFields() : ''}
+      ${isIdea ? '' : `<label class="thread-draft-label">
+        <span>${escapeHtml(t(isPoll ? 'compose.question' : 'compose.threadDraft.titleLabel'))}</span>
+        <input type="text" data-thread-draft-title value="${escapeAttribute(draft.title ?? '')}" placeholder="${escapeAttribute(t(isPoll ? 'compose.question' : 'compose.threadDraft.titlePlaceholder'))}" autocomplete="off" />
+      </label>`}
+      <label class="thread-draft-label"><span>${escapeHtml(t(isPoll ? 'compose.pollBody' : 'compose.threadDraft.bodyLabel'))}</span><textarea data-thread-draft-body rows="${isPoll ? 2 : 5}" maxlength="100000">${escapeHtml(draft.body ?? '')}</textarea></label>
+      ${isPoll ? renderPollDraftFields(draft) : ''}
     `;
 
   return `
     <section class="card thread-draft-form" data-thread-draft-form data-board-id="${escapeAttribute(boardId)}" aria-labelledby="thread-draft-title">
       <div class="head">
-        <h3 id="thread-draft-title">${escapeHtml(isPoll ? '新投票 · POLL' : t('compose.threadDraft.title'))}</h3>
+        <h3 id="thread-draft-title" tabindex="-1">${escapeHtml(isPoll ? t('compose.pollTitle') : isPersonal ? t(`common.${draft.type}`) : t('compose.threadDraft.title'))}</h3>
         ${boardId ? `<span class="label-mono">#${escapeHtml(boardId)}</span>` : ''}
       </div>
       ${review}
+      ${draft.invalid ? `<p class="draft-validation" role="alert">${escapeHtml(t(draft.invalid[1]))}</p>` : ''}
       <div class="thread-draft-actions">
-        <button class="secondary-action" type="button" data-action="cancel-thread-draft">${escapeHtml(t('common.cancel'))}</button>
-        <button class="primary-action" type="button" data-action="${draft.reviewing ? 'confirm-thread-draft' : 'submit-thread-draft'}" data-board-id="${escapeAttribute(boardId)}">${escapeHtml(draft.reviewing ? t('compose.signingReview.confirm') : t('common.publish'))}</button>
+        ${draft.reviewing
+          ? `<button class="secondary-action" type="button" data-action="edit-thread-draft" ${draft.submitting ? 'disabled' : ''}>${escapeHtml(t('compose.edit'))}</button>`
+          : `<button class="secondary-action" type="button" data-action="cancel-thread-draft">${escapeHtml(t('common.cancel'))}</button>`}
+        <button class="primary-action" type="button" data-action="${draft.reviewing ? 'confirm-thread-draft' : 'submit-thread-draft'}" data-board-id="${escapeAttribute(boardId)}" ${draft.submitting ? 'disabled' : ''}>${escapeHtml(t(draft.submitting ? 'compose.publishing' : draft.reviewing ? 'compose.signingReview.confirm' : isPoll ? 'compose.previewPoll' : 'compose.preview'))}</button>
       </div>
     </section>
   `;
 }
 
-function renderPollDraftFields() {
-  return `<section class="poll-draft-fields" aria-label="投票選項">
-    <div class="poll-draft-heading"><div><strong>投票選項</strong><span>討論標題即為投票題目；至少兩項。</span></div><span data-poll-option-count>2 個選項</span></div>
+function renderPollDraftFields(draft) {
+  const options = draft.options ?? ['', ''];
+  return `<section class="poll-draft-fields" aria-label="${escapeAttribute(t('compose.options'))}">
+    <div class="poll-draft-heading"><div><strong>${escapeHtml(t('compose.options'))}</strong><span>${escapeHtml(t('compose.needOptions'))}</span></div><span>${options.length} / 12</span></div>
     <div data-poll-option-list>
-      <label class="poll-draft-option"><input data-thread-draft-poll-option type="text" placeholder="選項 1" autocomplete="off" /><span aria-hidden="true">×</span></label>
-      <label class="poll-draft-option"><input data-thread-draft-poll-option type="text" placeholder="選項 2" autocomplete="off" /><span aria-hidden="true">×</span></label>
+      ${options.map((value, index) => {
+        const label = escapeAttribute(t('compose.option', {n:index + 1}));
+        return `<label class="poll-draft-option"><input data-thread-draft-poll-option="${index}" type="text" aria-label="${label}" placeholder="${label}" value="${escapeAttribute(value)}" autocomplete="off" /></label>`;
+      }).join('')}
     </div>
-    <button class="poll-add-option" type="button" data-action="add-poll-option">＋ 新增選項</button>
-    <label class="poll-duration"><span>結束時間</span><select data-thread-draft-poll-duration><option value="">不設定</option><option value="1">1 天後</option><option value="3" selected>3 天後</option><option value="7">7 天後</option></select></label>
+    <button class="poll-add-option" type="button" data-action="add-poll-option" ${options.length >= 12 ? 'disabled' : ''}>＋ ${escapeHtml(t('compose.addOption'))}</button>
+    <label class="poll-duration"><span>${escapeHtml(t('compose.duration'))}</span><select data-thread-draft-poll-duration>${['','1','3','7'].map(n =>
+      `<option value="${n}" ${n === (draft.duration ?? '3') ? 'selected' : ''}>${escapeHtml(n ? t(n === '1' ? 'compose.tomorrow' : 'compose.days', {n}) : t('compose.never'))}</option>`).join('')}</select></label>
   </section>`;
 }
 
@@ -1563,13 +1663,14 @@ function renderError(error) {
   `;
 }
 
-function renderComposeCard(viewModel) {
+function renderComposeCard(viewModel, uiState) {
+  if (uiState?.threadDraft) return '';
   const audience = viewModel.session?.authenticated ? t('home.signedBySession') : t('home.loginRequiredForPosting');
   const boardId = viewModel.board?.id || viewModel.board?.slug || viewModel.boards?.[0]?.id || viewModel.boards?.[0]?.slug || '';
   const boardAttribute = boardId ? ` data-board-id="${escapeAttribute(boardId)}"` : '';
   const action = viewModel.actions?.showLogin
     ? `<a class="primary-action" href="#/login">${escapeHtml(t('home.loginToPost'))}</a>`
-    : `<button class="primary-action" type="button" data-action="new-thread"${boardAttribute}>${escapeHtml(t('common.publish'))}</button>`;
+    : `<button class="primary-action" type="button" data-action="new-personal-post" data-post-type="murmur">${escapeHtml(t('compose.preview'))}</button>`;
 
   // The design's compose row: avatar · italic prompt · publish pill, with the
   // post-type and audience affordances on a second line.
@@ -1577,12 +1678,14 @@ function renderComposeCard(viewModel) {
     <section class="compose" aria-label="${escapeAttribute(t('common.createPostAria'))}">
       <div class="compose-prompt">
         <span class="avatar av">${escapeHtml(sessionAvatarInitial(viewModel.session))}</span>
-        <p class="hint">${escapeHtml(t('home.composePrompt'))}</p>
+        ${viewModel.session?.authenticated
+          ? `<textarea class="compose-input" data-compose-body rows="2" aria-label="${escapeAttribute(t('compose.threadDraft.bodyLabel'))}" placeholder="${escapeAttribute(t('home.composePrompt'))}">${escapeHtml(uiState?.composeBody ?? '')}</textarea>`
+          : `<a class="compose-input" href="#/login">${escapeHtml(t('home.composePrompt'))}</a>`}
         ${action}
       </div>
       <div class="compose-actions">
-        <button type="button">${escapeHtml(t('common.note'))}</button>
-        <button type="button">${escapeHtml(t('common.murmur'))}</button>
+        <button type="button" data-action="new-personal-post" data-post-type="note">${escapeHtml(t('common.note'))}</button>
+        <button type="button" data-action="new-personal-post" data-post-type="murmur">${escapeHtml(t('common.murmur'))}</button>
         <a href="#/boards">${escapeHtml(t('home.composeBoardAction'))}</a>
         <span>${escapeHtml(audience)}</span>
       </div>
@@ -1625,7 +1728,8 @@ function renderLeftRail(viewModel, active) {
     });
   }
 
-  const boards = viewModel.boards ?? [];
+  const ready = authenticated && viewModel.subscriptions?.status === 'ready';
+  const boards = ready ? (viewModel.boards ?? []).filter(b => isBoardSubscribed(b, viewModel)) : (viewModel.boards ?? []);
 
   return `
     <aside class="rail" aria-label="${escapeAttribute(t('common.navigationAria'))}">
@@ -1634,7 +1738,7 @@ function renderLeftRail(viewModel, active) {
         ${navItems.map((item) => renderRailNavItem(item, active)).join('')}
       </nav>
       <div class="rail-block rail-boards">
-        <p class="rail-label">${escapeHtml(t('home.publicBoards'))} · ${escapeHtml(String(boards.length))}</p>
+        <p class="rail-label">${escapeHtml(t(ready ? 'home.subscribedBoards' : 'home.publicBoards'))} · ${escapeHtml(String(boards.length))}</p>
         ${
           boards.length
             ? boards.slice(0, 6).map((board) => renderRailBoardRow(board)).join('')
@@ -1654,7 +1758,7 @@ function renderRailNavItem(item, active) {
   }
 
   const current = item.id === active ? ' aria-current="page"' : '';
-  return `<a class="rail-item" href="${escapeAttribute(item.href)}"${current}>${glyph}${label}</a>`;
+  return `<a class="rail-item" href="${escapeAttribute(item.href)}" aria-label="${escapeAttribute(item.label)}"${current}>${glyph}${label}</a>`;
 }
 
 function renderRailBoardRow(board) {
@@ -1707,20 +1811,28 @@ function renderRightRail(viewModel, boards) {
         </div>
       </section>
       <section class="side-note">
-        ${escapeHtml(t('home.publicScopeNote'))}
+        ${escapeHtml(t(viewModel.publicFeed?.items ? 'feed.scope' : 'home.publicScopeNote'))}
       </section>
     </aside>
   `;
 }
 
 function renderRelayFeed(boards, viewModel) {
+  if (viewModel.publicFeed?.items) {
+    const feed = viewModel.publicFeed;
+    return `${renderFeedControls(viewModel)}<section class="home-timeline" aria-label="${escapeAttribute(t('common.feed'))}">
+      ${feed.unavailable ? `<p role="status">${escapeHtml(t('home.publicFeedUnavailable'))}<button data-action="retry-current-page">${escapeHtml(t('content.retry'))}</button></p>`
+        : feed.items.length ? feed.items.map(item => renderTimelineItem(item, viewModel)).join('') : `<p class="empty-state">${escapeHtml(t('feed.empty'))}</p>`}
+      ${renderFeedPagination(viewModel, feed)}
+    </section>`;
+  }
   let unavailableNotice = '';
   if (viewModel.publicFeed) {
     const threads = viewModel.publicFeed.threads ?? [];
     if (threads.length) {
       return `
         <section class="card thread-list home-public-feed" aria-label="${escapeAttribute(t('common.feed'))}">
-          ${renderThreadList(threads, { session: viewModel.session })}
+          ${renderThreadList(threads, { session: viewModel.session, boards: viewModel.boards })}
         </section>
       `;
     }
@@ -1785,30 +1897,30 @@ function renderBoardFeedPost(board, viewModel) {
   `;
 }
 
-function renderBoardDirectory(boards, { title, emptyText }) {
+function renderBoardDirectory(boards, { title, emptyText, viewModel, id = 'board-directory-title' }) {
   if (!boards.length) {
     return `
-      <section class="card directory board-directory" aria-labelledby="board-directory-title">
-        <h3 id="board-directory-title">${escapeHtml(title)}</h3>
+      <section class="card directory board-directory" aria-labelledby="${escapeAttribute(id)}">
+        <h3 id="${escapeAttribute(id)}">${escapeHtml(title)}</h3>
         <p>${escapeHtml(emptyText)}</p>
       </section>
     `;
   }
 
   return `
-    <section class="card directory board-directory" aria-labelledby="board-directory-title">
+    <section class="card directory board-directory" aria-labelledby="${escapeAttribute(id)}">
       <div class="directory-head">
-        <h3 id="board-directory-title">${escapeHtml(title)}</h3>
+        <h3 id="${escapeAttribute(id)}">${escapeHtml(title)}</h3>
         <span class="label-mono">${escapeHtml(t('common.publicCount', { count: boards.length }))}</span>
       </div>
       <ul>
-        ${boards.map(renderBoardDirectoryItem).join('')}
+        ${boards.map(board => renderBoardDirectoryItem(board, viewModel)).join('')}
       </ul>
     </section>
   `;
 }
 
-function renderBoardDirectoryItem(board) {
+function renderBoardDirectoryItem(board, viewModel) {
   const title = board.title || board.id || t('common.board');
   const href = `#/boards/${encodeURIComponent(board.id || '')}`;
   const gate = boardPostingGate(board, null);
@@ -1818,6 +1930,7 @@ function renderBoardDirectoryItem(board) {
       <a href="${escapeAttribute(href)}">${escapeHtml(title)}${gate.gated ? ` ${renderGateBadge(gate)}` : ''}</a>
       <span class="perm${board.permissions?.canWrite ? '' : ' read'}">${escapeHtml(board.permissions?.canWrite ? t('boards.posting') : t('boards.readOnly'))}</span>
       ${board.description ? `<p class="descr">${escapeHtml(board.description)}</p>` : ''}
+      ${viewModel ? renderSubscriptionControl(board, viewModel) : ''}
     </li>
   `;
 }
@@ -1835,55 +1948,30 @@ function renderThreadList(threads, context = {}) {
 }
 
 function renderThreadItem(thread, context = {}) {
-  const title = threadTitle(thread);
-  const author = threadAuthor(thread);
-  const signed = Boolean(author);
-  const initial = threadInitial(title, authorDisplayName(thread) || author);
-  const locked = Boolean(thread.locked);
-  const posts = thread.posts ?? [];
   const threadId = thread.id ?? '';
-  const authenticated = Boolean(context.session?.authenticated);
   const boardId = thread.boardId || context.boardId || '';
   const boardSlug = thread.boardSlug || context.boardSlug || boardId;
-  const boardTitle = thread.boardTitle || context.boardTitle || boardId;
   const href = threadId && boardSlug
     ? `#/boards/${encodeURIComponent(boardSlug)}/threads/${encodeURIComponent(threadId)}`
     : null;
-  const replyCount = threadReplyCount(thread, posts);
-  const status = locked ? t('error.threadLocked.title') : t('thread.statusActive');
-  const report = authenticated
-    ? renderReportControl({
-        targetKind: 'thread',
-        targetRef: threadId,
-        boardId,
-      })
-    : '';
-  const titleContent = `${escapeHtml(title)}${locked ? ` ${renderLockedBadge()}` : ''}`;
-  const rowBody = `
-    <span class="board-thread-avatar">${escapeHtml(initial)}</span>
-    <span class="board-thread-copy">
-      ${boardTitle ? `<span class="board-thread-board"><span aria-hidden="true">#</span>${escapeHtml(boardTitle)}</span>` : ''}
-      <span class="board-thread-status"><span class="d${replyCount === 0 ? ' new' : ''}" aria-hidden="true"></span>${escapeHtml(t('board.replyCount', { count: replyCount }))} · ${escapeHtml(status)}</span>
-      <span class="board-thread-title">${titleContent}</span>
-      ${thread.poll ? '<span class="label-mono">投票</span>' : ''}
-      <span class="board-thread-by">
-        ${renderThreadIdentity(thread)}
-        ${renderThreadTime(thread.updatedAt ?? thread.createdAt, 'board-thread-time')}
-      </span>
-      ${locked ? renderLockedBanner(thread.lockReasonCode) : ''}
-    </span>
-  `;
-
-  return `
-    <li class="board-thread-row${signed ? ' is-signed' : ''}${locked ? ' is-locked' : ''}"${locked ? ' data-locked="true"' : ''}${threadId ? ` data-thread-id="${escapeAttribute(threadId)}"` : ''}>
-      ${
-        href
-          ? `<a class="board-thread-link thread-title-link" href="${escapeAttribute(href)}">${rowBody}</a>`
-          : `<div class="board-thread-link">${rowBody}</div>`
-      }
-      <div class="board-thread-tools">${renderReactions(thread, 'thread', { ...context, boardId })}${report}</div>
-    </li>
-  `;
+  const locked = Boolean(thread.locked);
+  const body = thread.body || thread.content || '';
+  const report = context.session?.authenticated
+    ? renderReportControl({ targetKind: 'thread', targetRef: threadId, boardId }) : '';
+  return renderPostCard({
+    tag: 'li', className: `board-thread-row${locked ? ' is-locked' : ''}`,
+    attributes: `${locked ? ' data-locked="true"' : ''} data-thread-id="${escapeAttribute(threadId)}"`,
+    identity: renderThreadIdentity(thread), time: thread.updatedAt ?? thread.createdAt,
+    source: context.showBoardSource === false ? '' : renderBoardSource(boardId, context.boards),
+    href, title: thread.title || thread.subject || '', body,
+    titleSuffix: locked ? renderLockedBadge() : '',
+    extra: `${thread.poll ? '<span class="label-mono">投票</span>' : ''}${locked ? renderLockedBanner(thread.lockReasonCode) : ''}`,
+    actions: renderTimelineActions({
+      entity: { ...thread, reactionCount: thread.engagementLoaded === false ? undefined : thread.reactionCount ?? thread.reactions?.length ?? 0 },
+      targetType: 'thread', replyCount: thread.engagementLoaded === false ? undefined : threadReplyCount(thread, thread.posts ?? []), href,
+      context: { ...context, boardId }, extra: report,
+    }),
+  });
 }
 
 // Tombstone for a post removed from this board projection: the content is
@@ -1977,7 +2065,7 @@ function renderReportControl({ targetKind, targetRef, boardId }) {
 
   return `
     <details class="report-control">
-      <summary class="report-trigger">${escapeHtml(t('report.action'))}</summary>
+      <summary class="report-trigger" title="${escapeAttribute(t('report.action'))}" aria-label="${escapeAttribute(t('report.action'))}">${renderThreadActionIcon('flag')}</summary>
       <form class="report-form" aria-label="${escapeAttribute(t('report.formAria'))}" data-report-form ${targetData}>
         <label class="report-field">
           <span>${escapeHtml(t('report.reasonLabel'))}</span>
@@ -2264,6 +2352,7 @@ function renderThreadActionIcon(kind) {
     comment: '<path d="M5 5.5 H15 V12.5 H10.8 L7 15.5 V12.5 H5 Z"/>',
     repost: '<path d="M6 7 H14 L12 5 M14 13 H6 L8 15"/>',
     share: '<path d="M8.5 6.5 L10 5 L11.5 6.5 M10 5 V12"/><path d="M6 10 V15 H14 V10"/>',
+    flag: '<path d="M5 17 V3 M5 4 H14 L12 7 L14 10 H5"/>',
   };
 
   return `<svg class="thread-action-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">${paths[kind] ?? paths.heart}</svg>`;
@@ -2345,26 +2434,138 @@ function renderDiscovery(viewModel) {
   const query = viewModel.route?.params?.query ?? '';
   const actors = (discovery.actors ?? []).map(actor => `<li><a href="#/profiles/${encodeURIComponent(actor.did)}">${escapeHtml(actor.display_name || actor.displayName || actor.handle || shortIdentity(actor.did))}</a></li>`).join('');
   const boards = (discovery.boards ?? []).map(board => `<li><a href="#/boards/${encodeURIComponent(board.slug || board.id)}">${escapeHtml(board.title || board.name || board.id)}</a></li>`).join('');
-  const posts = (discovery.posts ?? []).map(post => {
-    const payload = typeof post.payload === 'object' && post.payload ? post.payload : {};
-    const board = post.board_id || payload.boardId;
-    const thread = post.thread_id || payload.threadId || (post.entity_type === 'thread' ? post.entity_id : null);
-    const href = board && thread ? `#/boards/${encodeURIComponent(board)}/threads/${encodeURIComponent(thread)}` : `#/content/${encodeURIComponent(post.entity_type)}/${encodeURIComponent(post.entity_id)}`;
-    return `<li><a href="${escapeAttribute(href)}">${escapeHtml(payload.title || payload.body || post.title || post.content || t('common.threadFallback'))}</a></li>`;
-  }).join('');
-  return `<section class="cols"><section class="feed discovery-page"><h1>${escapeHtml(t('home.discover'))}</h1>
+  const posts = (discovery.posts ?? []).map(item => renderTimelineItem(item, viewModel)).join('');
+  return `<section class="cols discovery-layout">${renderLeftRail(viewModel, 'discover')}<section class="feed discovery-page"><h1>${escapeHtml(t('home.discover'))}</h1>
     <form data-public-search role="search"><label>${escapeHtml(t('common.searchAria'))}<input name="q" type="search" maxlength="200" value="${escapeAttribute(query)}" /></label><button type="submit">${escapeHtml(t('discover.search'))}</button></form>
     <p>${escapeHtml(t('discover.publicOnly'))}</p>
+    ${!query ? renderFeedControls(viewModel) : ''}
     ${discovery.unavailable ? `<p role="status">${escapeHtml(t('discover.unavailable'))}</p>` : ''}
-    ${[['discover.people',actors],['common.boards',boards],['discover.posts',posts]].map(([title,items]) => `<section><h2>${escapeHtml(t(title))}</h2>${items ? `<ul>${items}</ul>` : `<p>${escapeHtml(t('discover.empty'))}</p>`}</section>`).join('')}
-    </section></section>`;
+    ${(query ? [['discover.people',actors],['common.boards',boards],['discover.posts',posts]] : [['discover.posts',posts]]).map(([title,items]) => `<section><h2>${escapeHtml(t(title))}</h2>${items ? (title === 'discover.posts' ? items : `<ul>${items}</ul>`) : `<p>${escapeHtml(t('discover.empty'))}</p>`}</section>`).join('')}
+    ${!query ? renderFeedPagination(viewModel, discovery) : ''}
+    </section>${renderRightRail(viewModel, viewModel.boards ?? [])}</section>`;
 }
 
-function renderStandaloneContent(viewModel) {
+function renderStandaloneContent(viewModel, uiState = {}) {
+  return `<section class="cols content-layout">${renderLeftRail(viewModel, 'feed')}
+    ${renderStandaloneContentBody(viewModel, uiState)}
+    ${renderRightRail(viewModel, viewModel.boards ?? [])}</section>`;
+}
+
+function renderStandaloneContentBody(viewModel, uiState = {}) {
   const item = viewModel.content;
   const retry = `<button type="button" class="secondary-action" data-action="retry-current-page">${escapeHtml(t('content.retry'))}</button>`;
   if (!item) return `<section class="feed standalone-content"><h1>${escapeHtml(t('discover.posts'))}</h1>${renderError(viewModel.error)}${retry}</section>`;
   const payload = item.payload ?? {};
+  const context = {
+    session: viewModel.session,
+    boardId: item.board_id || payload.boardId || '',
+    threadId: item.thread_id || payload.threadId || item.entity_id,
+    canReply: Boolean(viewModel.session?.capabilities?.canReply),
+  };
+  const composer = renderThreadReplyComposer({context, draft: uiState.replyDraft,
+    locked: Boolean(item.locked || payload.locked)});
   const href = `#/content/${encodeURIComponent(item.entity_type)}/${encodeURIComponent(item.entity_id)}`;
-  return `<section class="feed standalone-content"><article class="standalone-content-card"><a href="#/profiles/${encodeURIComponent(item.author_did)}">${escapeHtml(item.author_display_name || item.author_handle || shortIdentity(item.author_did))}</a>${item.sig_verified === true ? renderPkPill(t('thread.signedPk')) : ''}<h1>${escapeHtml(payload.title || item.entity_type)}</h1><p style="white-space:pre-wrap">${escapeHtml(payload.body || payload.content || '')}</p><a href="${escapeAttribute(href)}">${icon('link', 'icon')} ${escapeHtml(t('content.permalink'))}</a></article><section aria-label="${escapeAttribute(t('common.reply'))}"><h2>${escapeHtml(t('common.reply'))}</h2>${viewModel.error ? renderError(viewModel.error) + retry : ''}${(viewModel.contentReplies ?? []).map(reply => `<article class="standalone-content-card"><a href="#/profiles/${encodeURIComponent(reply.author_did)}">${escapeHtml(reply.author_display_name || reply.author_handle || shortIdentity(reply.author_did))}</a><p style="white-space:pre-wrap">${escapeHtml(reply.payload?.content || reply.payload?.body || '')}</p></article>`).join('')}</section></section>`;
+  return `${renderError(uiState.error)}${renderNotice(uiState.notice)}<section class="feed standalone-content"><article class="standalone-content-card"><a href="#/profiles/${encodeURIComponent(item.author_did)}">${escapeHtml(item.author_display_name || item.author_handle || shortIdentity(item.author_did))}</a>${item.sig_verified === true ? renderPkPill(t('thread.signedPk')) : ''}<h1>${escapeHtml(payload.title || item.entity_type)}</h1><p style="white-space:pre-wrap">${escapeHtml(payload.body || payload.content || '')}</p><a href="${escapeAttribute(href)}">${icon('link', 'icon')} ${escapeHtml(t('content.permalink'))}</a></article><section aria-label="${escapeAttribute(t('common.reply'))}"><h2>${escapeHtml(t('common.reply'))}</h2>${viewModel.error ? renderError(viewModel.error) + retry : ''}${composer}${viewModel.repliesLoading ? '<p aria-busy="true">…</p>' : ''}${(viewModel.contentReplies ?? []).map(reply => `<article class="standalone-content-card"><a href="#/profiles/${encodeURIComponent(reply.author_did)}">${escapeHtml(reply.author_display_name || reply.author_handle || shortIdentity(reply.author_did))}</a><p style="white-space:pre-wrap">${escapeHtml(reply.payload?.content || reply.payload?.body || '')}</p></article>`).join('')}${renderReplyPagination(viewModel)}</section></section>`;
+}
+
+function feedHref(viewModel, changes = {}) {
+  const params = {...(viewModel.route?.params ?? {}), ...changes};
+  const query = new URLSearchParams();
+  if (params.sort === 'human_weighted') query.set('sort', params.sort);
+  if (params.minTrustTier === 2) query.set('min_trust_tier', '2');
+  if (params.cursor != null) query.set('cursor', String(params.cursor));
+  const route = viewModel.route?.pageId === PAGE_IDS.discover ? '#/discover' : '#/';
+  return route + (query.size ? `?${query}` : '');
+}
+
+function renderFeedControls(viewModel) {
+  const params = viewModel.route?.params ?? {};
+  const weighted = params.sort === 'human_weighted';
+  const humans = params.minTrustTier === 2;
+  const link = (label, changes, selected, title = '') => `<a class="secondary-action${selected ? ' is-selected' : ''}" href="${escapeAttribute(feedHref(viewModel, {...changes, cursor: null}))}" aria-current="${selected ? 'true' : 'false'}"${title ? ` title="${escapeAttribute(title)}"` : ''}>${escapeHtml(label)}</a>`;
+  return `<nav class="feed-controls" aria-label="${escapeAttribute(t('feed.controls'))}">
+    ${link(t('feed.latest'), {sort: 'chronological'}, !weighted)}
+    ${link(t('feed.verifiedFirst'), {sort: 'human_weighted'}, weighted, t('feed.verifiedExplanation'))}
+    ${link(t('feed.humansOnly'), {minTrustTier: humans ? 0 : 2}, humans)}
+  </nav>`;
+}
+
+function renderFeedPagination(viewModel, page) {
+  return `<nav class="feed-pagination" aria-label="${escapeAttribute(t('feed.pages'))}">
+    ${page.hasMore && page.nextCursor != null ? `<a class="secondary-action" href="${escapeAttribute(feedHref(viewModel, {cursor: page.nextCursor}))}">${escapeHtml(t('feed.older'))}</a>` : ''}
+    ${viewModel.route?.params?.cursor != null ? `<a class="secondary-action" href="${escapeAttribute(feedHref(viewModel, {cursor: null}))}">${escapeHtml(t('feed.backToLatest'))}</a>` : ''}
+  </nav>`;
+}
+
+function renderReplyPagination(viewModel) {
+  const route = viewModel.route;
+  const p = route?.params ?? {};
+  const base = route?.pageId === 'thread'
+    ? `#/boards/${encodeURIComponent(p.boardId)}/threads/${encodeURIComponent(p.threadId)}`
+    : `#/content/${encodeURIComponent(p.type)}/${encodeURIComponent(p.id)}`;
+  return `<nav class="feed-pagination" aria-label="${escapeAttribute(t('feed.pages'))}">
+    ${viewModel.repliesUnavailable ? `<a href="${escapeAttribute(base)}" data-action="retry-replies">${escapeHtml(t('content.retry'))}</a>` : ''}
+    ${viewModel.repliesNextCursor != null ? `<a href="${escapeAttribute(base + '?cursor=' + encodeURIComponent(viewModel.repliesNextCursor))}">${escapeHtml(t('feed.older'))}</a>` : ''}
+    ${p.cursor != null ? `<a href="${escapeAttribute(base)}">${escapeHtml(t('feed.backToLatest'))}</a>` : ''}
+  </nav>`;
+}
+
+function timelineCount(value) {
+  return Number.isSafeInteger(value) && value >= 0 ? String(value) : '–';
+}
+
+function renderTimelineItem(item, viewModel = {}) {
+  const payload = item.payload && typeof item.payload === 'object' ? item.payload : {};
+  const type = String(item.entity_type ?? '');
+  const id = String(item.entity_id ?? '');
+  const board = item.board_id || payload.boardId || payload.board_id;
+  const thread = item.thread_id || payload.threadId || (type === 'thread' ? id : null);
+  const href = board && thread
+    ? `#/boards/${encodeURIComponent(board)}/threads/${encodeURIComponent(thread)}`
+    : `#/content/${encodeURIComponent(type)}/${encodeURIComponent(id)}`;
+  const author = item.canonical_author_did || item.author_did || '';
+  const label = item.author_display_name || item.author_handle || shortIdentity(author);
+  const body = String(payload.body || payload.content || item.content || '');
+  const title = String(payload.title || item.title || '');
+  return renderPostCard({
+    attributes: ` data-feed-id="${escapeAttribute(type + ':' + id)}"`,
+    identity: `${renderProfileAuthorLink({author, label, className:'did-handle'})}${item.sig_verified === true ? renderPkPill(t('thread.signedPk')) : ''}`,
+    time: item.created_at, source: renderBoardSource(board, viewModel.boards), href, title, body,
+    actions: renderTimelineActions({entity:{id, engagementLoaded:item.engagement_loaded !== false, reactionCount:item.reaction_count, myReaction:item.my_reaction},
+      targetType:type, replyCount:item.comment_count ?? item.reply_count, href,
+      context:{boardId:board, session:viewModel.session}}),
+  });
+}
+
+function renderBoardSource(boardId, boards = []) {
+  if (boardId == null || String(boardId).trim() === '') return '';
+  const id = String(boardId);
+  const board = (boards ?? []).find(b => [b.id, b.legacyHostedBoardId, b.slug].some(value => value != null && String(value) === id));
+  const label = board?.title || id;
+  const href = `#/boards/${encodeURIComponent(board?.id || id)}`;
+  return `<a class="post-board-source" href="${escapeAttribute(href)}">${icon('board',14)}<span>${escapeHtml(t('common.board'))} · ${escapeHtml(label)}</span></a>`;
+}
+
+function renderPostCard({tag = 'article', className = '', attributes = '', identity, time,
+  source = '', href, title = '', body = '', titleSuffix = '', extra = '', actions = ''}) {
+  const content = `${title ? `<h2>${escapeHtml(title)}${titleSuffix}</h2>` : titleSuffix}
+    ${body ? `<p>${escapeHtml(body)}</p>` : ''}`;
+  return `<${tag} class="${className ? className + ' ' : ''}standalone-content-card timeline-item"${attributes}>
+    <header>${identity}${renderThreadTime(time)}</header>
+    ${source}
+    ${href ? `<a class="timeline-item-body${tag === 'li' ? ' thread-title-link' : ''}" href="${escapeAttribute(href)}">${content}</a>` : `<div class="timeline-item-body">${content}</div>`}
+    ${extra}${actions}
+  </${tag}>`;
+}
+
+function renderTimelineActions({ entity, targetType, replyCount, href, context = {}, extra = '' }) {
+  const replies = timelineCount(replyCount);
+  const label = `${t('common.reply')}: ${replies}`;
+  const content = `${icon('comment', 20)}<span class="c">${replies}</span>`;
+  return `<div class="timeline-actions">
+    ${renderReactions(entity, targetType, {...context, compact:true})}
+    ${href ? `<a class="timeline-reply-link act" href="${escapeAttribute(href)}" aria-label="${escapeAttribute(label)}" title="${escapeAttribute(t('common.reply'))}">${content}</a>`
+      : `<span class="timeline-reply-link act" aria-label="${escapeAttribute(label)}">${content}</span>`}
+    ${extra ? `<div class="timeline-report">${extra}</div>` : ''}
+  </div>`;
 }

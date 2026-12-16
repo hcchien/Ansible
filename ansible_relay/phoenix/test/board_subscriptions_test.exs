@@ -1,0 +1,186 @@
+defmodule AnsibleRelay.BoardSubscriptionsTest do
+  use ExUnit.Case, async: false
+  use Plug.Test
+  import Ecto.Query
+  alias AnsibleRelay.{Repo, HostedCustody, HostedContentStore, BoardSubscriptions}
+  alias AnsibleRelay.Db.{ForumHostBoard, ReadFollowEdge, HostedContent}
+  alias AnsibleRelay.ForumHost.Store
+  alias AnsibleRelay.Web.Router
+
+  setup do
+    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    Ecto.Adapters.SQL.Sandbox.mode(Repo, {:shared, self()})
+    {a, token} = account()
+    {b, other_token} = account()
+
+    {:ok, board} =
+      Store.create_board(%{
+        intent_id: Ecto.UUID.generate(),
+        author_did: a.did,
+        title: "Subscriptions #{System.unique_integer([:positive])}",
+        description: "",
+        tags: [],
+        posting_policy: %{"min_post_tier" => 2}
+      })
+
+    %{account: a, token: token, other: b, other_token: other_token, board: board}
+  end
+
+  defp account do
+    id = System.unique_integer([:positive])
+
+    {:ok, a} =
+      HostedCustody.register(%{
+        handle: "subs_#{id}",
+        auth_method: "email",
+        auth_subject: "subs-#{id}@example.test"
+      })
+
+    {:ok, s} = HostedCustody.create_session(a, "ios", "test")
+    {a, s.token}
+  end
+
+  defp request(method, path, token, body \\ %{}) do
+    c =
+      conn(method, path, Jason.encode!(body))
+      |> put_req_header("content-type", "application/json")
+
+    c = if token, do: put_req_header(c, "authorization", "Bearer " <> token), else: c
+    Router.call(c, Router.init([]))
+  end
+
+  defp body(c), do: Jason.decode!(c.resp_body)
+
+  defp set(c, value, id \\ nil),
+    do:
+      request(:post, "/api/v3/board-subscriptions", c.token, %{
+        board_id: id || c.board.hosted_board_id,
+        subscribed: value,
+        account_id: c.other.id
+      })
+
+  test "owner-only, idempotent, aliases canonicalized and no posting qualification required", c do
+    assert c.account.trust_tier == 0
+    assert set(c, true, c.board.slug).status == 200
+    assert set(c, true, to_string(c.board.board_id)).status == 200
+    response = request(:get, "/api/v3/board-subscriptions?reader=#{c.other.did}", c.token)
+    assert body(response)["board_ids"] == [c.board.hosted_board_id]
+    assert get_resp_header(response, "cache-control") == ["private, no-store"]
+
+    assert body(
+             request(:get, "/api/v3/board-subscriptions?reader=#{c.account.did}", c.other_token)
+           )["board_ids"] == []
+
+    assert Repo.aggregate("hosted_board_subscriptions", :count) == 1
+    assert set(c, false).status == 200
+    assert set(c, false).status == 200
+    assert BoardSubscriptions.list(c.account.id) == []
+  end
+
+  test "anonymous and expired sessions cannot access preferences or private home", c do
+    for path <- ["/api/v3/board-subscriptions", "/api/v3/home?reader=#{c.account.did}"] do
+      assert request(:get, path, nil).status == 401
+      assert request(:get, path, "invalid").status == 401
+    end
+
+    assert request(:post, "/api/v3/board-subscriptions", nil, %{
+             board_id: c.board.hosted_board_id,
+             subscribed: true
+           }).status == 401
+  end
+
+  test "cookie writes require allowed origin; invalid booleans and nonpublic boards rejected",
+       c do
+    old = Application.get_env(:ansible_relay, :web_allowed_origins)
+    Application.put_env(:ansible_relay, :web_allowed_origins, ["https://elix.cool"])
+
+    on_exit(fn ->
+      if old,
+        do: Application.put_env(:ansible_relay, :web_allowed_origins, old),
+        else: Application.delete_env(:ansible_relay, :web_allowed_origins)
+    end)
+
+    for {origin, status} <- [
+          {nil, 403},
+          {"https://evil.example", 403},
+          {"https://elix.cool", 200}
+        ] do
+      conn =
+        conn(
+          :post,
+          "/api/v3/board-subscriptions",
+          Jason.encode!(%{board_id: c.board.hosted_board_id, subscribed: true})
+        )
+        |> put_req_header("content-type", "application/json")
+        |> put_req_header("cookie", "elix_session=#{c.token}")
+
+      conn = if origin, do: put_req_header(conn, "origin", origin), else: conn
+      assert Router.call(conn, Router.init([])).status == status
+    end
+
+    assert set(c, "true").status == 422
+    assert set(c, true, "missing-board").status == 404
+
+    Repo.update_all(
+      from(b in ForumHostBoard, where: b.hosted_board_id == ^c.board.hosted_board_id),
+      set: [content_visibility: "host_visible"]
+    )
+
+    assert set(c, true).status == 404
+    assert BoardSubscriptions.list(c.account.id) == []
+    assert set(c, false).status == 200
+    assert Repo.aggregate("hosted_board_subscriptions", :count) == 0
+  end
+
+  test "private home unions followed authors and board roots without duplicates; public reader reveals no subscriptions",
+       c do
+    {unfollowed, _} = account()
+
+    Repo.insert!(%ReadFollowEdge{
+      follower_did: c.account.did,
+      author_did: c.other.did,
+      created_at: DateTime.utc_now()
+    })
+
+    for {id, author, board} <- [
+          {"followed", c.other, nil},
+          {"both", c.other, c.board.hosted_board_id},
+          {"subscribed", unfollowed, to_string(c.board.board_id)},
+          {"unrelated", unfollowed, nil}
+        ] do
+      {:ok, _} =
+        HostedContentStore.write(nil, author, %{
+          "entity_type" => "note",
+          "entity_id" => id,
+          "action" => "insert",
+          "payload" => %{"content" => id}
+        })
+
+      if board,
+        do:
+          Repo.update_all(from(f in HostedContent, where: f.entity_id == ^id),
+            set: [board_id: board]
+          )
+    end
+
+    assert set(c, true).status == 200
+
+    response =
+      request(:get, "/api/v3/home?include_engagement=false&reader=#{unfollowed.did}", c.token)
+
+    rows = body(response)["items"]
+    assert Enum.sort(Enum.map(rows, & &1["entity_id"])) == ~w(both followed subscribed)
+    assert Enum.all?(rows, &(&1["engagement_loaded"] == false))
+    public = request(:get, "/api/v1/home?reader=#{c.account.did}", nil) |> body()
+    assert Enum.sort(Enum.map(public["items"], & &1["entity_id"])) == ~w(both followed)
+    page = request(:get, "/api/v3/home?limit=1", c.token) |> body()
+    assert page["has_more"]
+    next = request(:get, "/api/v3/home?limit=2&cursor=#{page["next_cursor"]}", c.token) |> body()
+    assert length(next["items"]) == 2
+    assert Enum.uniq_by(page["items"] ++ next["items"], & &1["entity_id"]) |> length() == 3
+    assert set(c, false).status == 200
+
+    assert request(:get, "/api/v3/home", c.token) |> body() |> Map.fetch!("items") |> length() ==
+             2
+  end
+end

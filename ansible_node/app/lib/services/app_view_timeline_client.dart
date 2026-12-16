@@ -80,6 +80,8 @@ class AppViewTimelineClient {
   Future<AppViewTimelinePage> fetch({
     required List<String> dids,
     int? cursor,
+    String? viewerDid,
+    bool includeEngagement = true,
     int limit = 50,
   }) async {
     final uri = Uri.parse(
@@ -93,7 +95,9 @@ class AppViewTimelineClient {
       },
       body: jsonEncode({
         'dids': dids,
+        if (viewerDid != null) 'viewer': viewerDid,
         if (cursor != null) 'cursor': cursor,
+        if (!includeEngagement) 'include_engagement': false,
         'limit': limit,
       }),
     );
@@ -105,22 +109,33 @@ class AppViewTimelineClient {
   /// V3 Core queries current content directly; no client projection is needed.
   Future<AppViewTimelinePage> fetchHome({
     required String readerDid,
+    String? sessionToken,
     int? cursor,
+    bool includeEngagement = true,
     int limit = 50,
     String sort = 'chronological',
     int minTrustTier = 0,
   }) async {
     final base = baseUrl.replaceAll(RegExp(r'/+$'), '');
-    final uri = Uri.parse('$base/api/v1/home').replace(
-      queryParameters: {
-        'reader': readerDid,
-        if (cursor != null) 'cursor': '$cursor',
-        'limit': '$limit',
-        if (sort != 'chronological') 'sort': sort,
-        if (minTrustTier > 0) 'min_trust_tier': '$minTrustTier',
+    final uri =
+        Uri.parse('$base/api/${sessionToken == null ? 'v1' : 'v3'}/home')
+            .replace(
+              queryParameters: {
+                'reader': readerDid,
+                if (cursor != null) 'cursor': '$cursor',
+                if (!includeEngagement) 'include_engagement': 'false',
+                'limit': '$limit',
+                if (sort != 'chronological') 'sort': sort,
+                if (minTrustTier > 0) 'min_trust_tier': '$minTrustTier',
+              },
+            );
+    final response = await _client.get(
+      uri,
+      headers: {
+        ...AnsibleProtocol.headers,
+        if (sessionToken != null) 'authorization': 'Bearer $sessionToken',
       },
     );
-    final response = await _client.get(uri, headers: AnsibleProtocol.headers);
     return _parse('home', response);
   }
 
@@ -129,6 +144,8 @@ class AppViewTimelineClient {
   /// other timeline endpoints.
   Future<AppViewTimelinePage> fetchExplore({
     int? cursor,
+    String? viewerDid,
+    bool includeEngagement = true,
     int limit = 50,
     String sort = 'chronological',
     int minTrustTier = 0,
@@ -136,7 +153,9 @@ class AppViewTimelineClient {
     final base = baseUrl.replaceAll(RegExp(r'/+$'), '');
     final uri = Uri.parse('$base/api/v1/explore').replace(
       queryParameters: {
+        if (viewerDid != null) 'viewer': viewerDid,
         if (cursor != null) 'cursor': '$cursor',
+        if (!includeEngagement) 'include_engagement': 'false',
         'limit': '$limit',
         if (sort != 'chronological') 'sort': sort,
         if (minTrustTier > 0) 'min_trust_tier': '$minTrustTier',
@@ -152,6 +171,8 @@ class AppViewTimelineClient {
   Future<AppViewTimelinePage> fetchThread({
     required String threadId,
     int? cursor,
+    String? viewerDid,
+    bool includeEngagement = true,
     int limit = 100,
     int minTrustTier = 0,
   }) async {
@@ -160,7 +181,10 @@ class AppViewTimelineClient {
         Uri.parse('$base/api/v1/thread/${Uri.encodeComponent(threadId)}')
             .replace(
               queryParameters: {
+                if (viewerDid != null) 'viewer': viewerDid,
                 if (cursor != null) 'cursor': '$cursor',
+                if (!includeEngagement) 'include_engagement': 'false',
+                if (!includeEngagement) 'content_only': 'true',
                 'limit': '$limit',
                 if (minTrustTier > 0) 'min_trust_tier': '$minTrustTier',
               },
@@ -172,6 +196,8 @@ class AppViewTimelineClient {
   Future<AppViewTimelinePage> fetchBoardFeed({
     required String boardId,
     int? cursor,
+    String? viewerDid,
+    bool includeEngagement = true,
     int limit = 50,
     String sort = 'chronological',
     int minTrustTier = 0,
@@ -179,8 +205,12 @@ class AppViewTimelineClient {
     final base = baseUrl.replaceAll(RegExp(r'/+$'), '');
     final uri = Uri.parse('$base/api/v1/board-feed').replace(
       queryParameters: {
+        if (viewerDid != null) 'viewer': viewerDid,
         'board_id': boardId,
         if (cursor != null) 'cursor': '$cursor',
+        if (!includeEngagement) 'include_engagement': 'false',
+        if (!includeEngagement) 'content_only': 'true',
+        if (!includeEngagement) 'roots_only': 'true',
         'limit': '$limit',
         'sort': sort,
         'min_trust_tier': '$minTrustTier',
@@ -194,11 +224,19 @@ class AppViewTimelineClient {
 
   Future<AppViewTimelinePage> search({
     required String query,
+    String? viewerDid,
+    bool includeEngagement = true,
     int limit = 20,
   }) async {
     final base = baseUrl.replaceAll(RegExp(r'/+$'), '');
-    final uri = Uri.parse('$base/api/v1/search')
-        .replace(queryParameters: {'q': query, 'limit': '$limit'});
+    final uri = Uri.parse('$base/api/v1/search').replace(
+      queryParameters: {
+        if (viewerDid != null) 'viewer': viewerDid,
+        'q': query,
+        if (!includeEngagement) 'include_engagement': 'false',
+        'limit': '$limit',
+      },
+    );
     return _parse(
       'search',
       await _client.get(uri, headers: AnsibleProtocol.headers),
@@ -249,6 +287,59 @@ class AppViewTimelineClient {
     return CommunityNotesBundle(target: target, notes: notes);
   }
 
+  Future<List<AppViewTimelineItem>> fetchEngagement(
+    List<AppViewTimelineItem> items, {
+    String? viewerDid,
+  }) async {
+    if (items.isEmpty) return items;
+    final stats = <String, Map<String, dynamic>>{};
+    final targets = {
+      for (final i in items.where(
+        (i) => const [
+          'thread',
+          'post',
+          'comment',
+          'murmur',
+          'note',
+        ].contains(i.entityType),
+      ))
+        '${i.entityType}:${i.entityId}': {
+          'entity_type': i.entityType,
+          'entity_id': i.entityId,
+        },
+    }.values.toList();
+    for (var offset = 0; offset < targets.length; offset += 100) {
+      final response = await _client
+          .post(
+            Uri.parse(
+              '${baseUrl.replaceAll(RegExp(r'/+$'), '')}/api/v1/engagement',
+            ),
+            headers: const {
+              'content-type': 'application/json',
+              ...AnsibleProtocol.headers,
+            },
+            body: jsonEncode({
+              'targets': targets.skip(offset).take(100).toList(),
+              if (viewerDid != null) 'viewer': viewerDid,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) {
+        throw StateError('Engagement unavailable');
+      }
+      final body =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      for (final row in (body['items'] as List? ?? const []).whereType<Map>()) {
+        final stat = Map<String, dynamic>.from(row);
+        stats['${stat['entity_type']}:${stat['entity_id']}'] = stat;
+      }
+    }
+    return items.map((item) {
+      final stat = stats['${item.entityType}:${item.entityId}'];
+      return stat == null ? item : item.withEngagement(stat);
+    }).toList();
+  }
+
   AppViewTimelinePage _parse(String label, http.Response response) {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw StateError('AppView $label failed: ${response.statusCode}');
@@ -256,48 +347,56 @@ class AppViewTimelineClient {
 
     final body =
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-    final items = (body['items'] as List<dynamic>? ?? const [])
-        .whereType<Map>()
-        .map((raw) {
-          final m = Map<String, dynamic>.from(raw);
-          return AppViewTimelineItem(
-            publicationId: m['publication_id'] as String?,
-            sequence: (m['sequence'] as num?)?.toInt(),
-            revision: (m['revision'] as num?)?.toInt(),
-            signature: m['signature'] as String?,
-            signatureFormat: m['signature_format'] as String?,
-            publicKeyHex: m['public_key_hex'] as String?,
-            keyVersion: (m['key_version'] as num?)?.toInt(),
-            signedDocument: m['signed_document'] is Map
-                ? Map<String, dynamic>.from(m['signed_document'] as Map)
-                : null,
-            signatureVerified: m['sig_verified'] == true,
-            entityType: m['entity_type'] as String? ?? '',
-            entityId: m['entity_id'] as String? ?? '',
-            authorDid: m['author_did'] as String? ?? '',
-            canonicalAuthorDid: m['canonical_author_did'] as String?,
-            authorDisplayName:
-                m['author_display_name'] as String? ??
-                m['authorDisplayName'] as String?,
-            authorHandle:
-                m['author_handle'] as String? ?? m['authorHandle'] as String?,
-            authorReputationTier:
-                m['reputation_tier'] as String? ??
-                m['author_reputation_tier'] as String?,
-            boardId: m['board_id'] as String?,
-            threadId: m['thread_id'] as String?,
-            visibility: m['visibility'] as String?,
-            createdAt: m['created_at'] is String
-                ? DateTime.tryParse(m['created_at'] as String)
-                : null,
-            reactionCount: (m['reaction_count'] as num?)?.toInt() ?? 0,
-            commentCount: (m['comment_count'] as num?)?.toInt() ?? 0,
-            payload: Map<String, dynamic>.from(
-              (m['payload'] as Map?) ?? const {},
-            ),
-          );
-        })
-        .toList();
+    final items =
+        ((label == 'search' ? body['posts'] ?? body['items'] : body['items'])
+                    as List<dynamic>? ??
+                const [])
+            .whereType<Map>()
+            .map((raw) {
+              final m = Map<String, dynamic>.from(raw);
+              return AppViewTimelineItem(
+                publicationId: m['publication_id'] as String?,
+                sequence: (m['sequence'] as num?)?.toInt(),
+                revision: (m['revision'] as num?)?.toInt(),
+                signature: m['signature'] as String?,
+                signatureFormat: m['signature_format'] as String?,
+                publicKeyHex: m['public_key_hex'] as String?,
+                keyVersion: (m['key_version'] as num?)?.toInt(),
+                signedDocument: m['signed_document'] is Map
+                    ? Map<String, dynamic>.from(m['signed_document'] as Map)
+                    : null,
+                signatureVerified: m['sig_verified'] == true,
+                entityType: m['entity_type'] as String? ?? '',
+                entityId: m['entity_id'] as String? ?? '',
+                authorDid: m['author_did'] as String? ?? '',
+                canonicalAuthorDid: m['canonical_author_did'] as String?,
+                authorDisplayName:
+                    m['author_display_name'] as String? ??
+                    m['authorDisplayName'] as String?,
+                authorHandle:
+                    m['author_handle'] as String? ??
+                    m['authorHandle'] as String?,
+                authorReputationTier:
+                    m['reputation_tier'] as String? ??
+                    m['author_reputation_tier'] as String?,
+                boardId: m['board_id'] as String?,
+                threadId: m['thread_id'] as String?,
+                visibility: m['visibility'] as String?,
+                createdAt: m['created_at'] is String
+                    ? DateTime.tryParse(m['created_at'] as String)
+                    : null,
+                engagementLoaded: m['engagement_loaded'] != false,
+                myReaction: m['my_reaction'] is Map
+                    ? Map<String, dynamic>.from(m['my_reaction'] as Map)
+                    : null,
+                reactionCount: (m['reaction_count'] as num?)?.toInt() ?? 0,
+                commentCount: (m['comment_count'] as num?)?.toInt() ?? 0,
+                payload: Map<String, dynamic>.from(
+                  (m['payload'] as Map?) ?? const {},
+                ),
+              );
+            })
+            .toList();
 
     return AppViewTimelinePage(
       items: items,

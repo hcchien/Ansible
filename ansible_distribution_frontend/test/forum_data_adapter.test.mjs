@@ -206,73 +206,34 @@ test('loads forum home data through the Forum Host client', async () => {
   assert.equal(home.capabilities.canCreateThread, false);
 });
 
-test('loads and merges anonymous-readable board threads for the public home feed', async () => {
-  const feedCalls = [];
+test('home uses one native-compatible timeline and preserves its order', async () => {
+  const calls = [];
+  const items = [{entity_type: 'note', entity_id: 'n', payload: {body: 'note'}},
+    {entity_type: 'thread', entity_id: 't', payload: {title: 'thread'}}];
   const adapter = createForumDataAdapter({
-    relayBaseUrl: 'http://localhost:4001',
-    appViewBaseUrl: 'http://localhost:5174',
+    relayBaseUrl: 'https://relay.example',
     forumHostClient: {
-      async fetchForumHostInfo() {
-        return { forum_host_id: 'host', display_name: 'Host' };
-      },
-      async fetchHostedBoards() {
-        return {
-          boards: [
-            {
-              board_id: 1,
-              hosted_board_id: 'public',
-              slug: 'public',
-              title: 'Public',
-              permissions: { read: true },
-              access_policy: {
-                content_visibility: 'public',
-                read: { requirement: 'public' },
-              },
-            },
-            {
-              board_id: 2,
-              hosted_board_id: 'members',
-              permissions: { read: true },
-              access_policy: {
-                content_visibility: 'restricted',
-                read: { requirement: 'member' },
-              },
-            },
-          ],
-        };
-      },
+      fetchForumHostInfo: async () => ({}),
+      fetchHostedBoards: async () => ({boards: []}),
     },
-    appViewClient: {
-      async fetchBoardFeed({ boardId }) {
-        feedCalls.push(boardId);
-        return {
-          items: [
-            {
-              entity_type: 'thread',
-              op_type: 'insert',
-              entity_id: 'thread-1',
-              board_id: 'legacy_public',
-              author_did: 'did:elix:author',
-              created_at: '2026-08-23T01:00:00Z',
-              payload: { title: 'Anonymous readers can see this' },
-            },
-          ],
-        };
-      },
-    },
+    appViewClient: {fetchTimelineFeed: async params => {
+      calls.push(params);
+      return {items, next_cursor: 123, has_more: true};
+    }},
   });
-
-  const home = await adapter.loadForumHome({
-    sessionViewModel: { authenticated: false },
-    includePublicFeed: true,
-  });
-
-  assert.deepEqual(feedCalls, ['1']);
-  assert.equal(home.publicFeed.unavailable, false);
-  assert.equal(home.publicFeed.threads.length, 1);
-  assert.equal(home.publicFeed.threads[0].boardId, '1');
-  assert.equal(home.publicFeed.threads[0].boardSlug, 'public');
-  assert.equal(home.publicFeed.threads[0].title, 'Anonymous readers can see this');
+  const home = await adapter.loadForumHome({includePublicFeed: true, sessionViewModel: AUTHENTICATED_SESSION,
+    cursor: 456, sort: 'human_weighted', minTrustTier: 2});
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].readerDid, AUTHENTICATED_SESSION.subjectDid);
+  assert.equal(calls[0].limit, 50);
+  assert.equal(calls[0].cursor, 456);
+  assert.equal(calls[0].minTrustTier, 2);
+  assert.equal(calls[0].sort, 'human_weighted');
+  assert.deepEqual(home.publicFeed.items, items);
+  assert.equal(home.publicFeed.nextCursor, 123);
+  assert.equal(home.publicFeed.hasMore, true);
+  await adapter.loadForumHome({includePublicFeed: true});
+  assert.equal(calls[1].readerDid, null);
 });
 
 test('loads only explicit public profile fields and public author posts', async () => {
@@ -387,14 +348,14 @@ test('reports a degraded public home feed instead of confusing failure with no p
       },
     },
     appViewClient: {
-      async fetchBoardFeed() {
+      async fetchTimelineFeed() {
         throw new Error('appview unavailable');
       },
     },
   });
 
   const home = await adapter.loadForumHome({ includePublicFeed: true });
-  assert.deepEqual(home.publicFeed, { threads: [], unavailable: true });
+  assert.deepEqual(home.publicFeed, { items: [], unavailable: true });
 });
 
 test('loads board data and marks missing boards with a semantic error', async () => {
@@ -1103,7 +1064,7 @@ test('hosted Web publishes, replies, reacts and edits with CRUD without a signin
         publication_id: 'pub_current', entity_id: 'content-1', author_did: session.subjectDid }) };
     },
   });
-  await adapter.submitThreadDraft({ boardId: 'board', title: 'Title', sessionViewModel: session });
+  await adapter.submitThreadDraft({ boardId: 'board', title: 'Title', content: 'Actual body', sessionViewModel: session });
   await adapter.submitReplyDraft({ boardId: 'board', threadId: 'thread', body: 'Reply', sessionViewModel: session });
   await adapter.submitReaction({ boardId: 'board', targetType: 'thread', targetId: 'thread', reactionType: 'thumbsUp', sessionViewModel: session });
   await adapter.submitContentMutation({ action: 'forum.edit', entityType: 'thread', entityId: 'thread',
@@ -1115,6 +1076,14 @@ test('hosted Web publishes, replies, reacts and edits with CRUD without a signin
   assert.ok(calls.every(c => c.credentials === 'same-origin' && !('op_type' in c.body) && !('signature' in c.body)));
   assert.equal(calls[1].body.payload.threadId, 'thread');
   assert.equal(calls[3].body.expected_revision, 'pub_old');
+  assert.equal(calls[0].body.payload.content, 'Actual body');
+  for (const type of ['murmur', 'note']) {
+    await adapter.submitThreadDraft({ type, title: 'Note title', content: 'Personal content', sessionViewModel: session });
+    assert.equal(calls.at(-1).body.entity_type, type);
+    assert.equal(calls.at(-1).body.payload.content, 'Personal content');
+    assert.equal(calls.at(-1).body.payload.visibility, 'public');
+    assert.equal('boardId' in calls.at(-1).body.payload, false);
+  }
 });
 
 test('current content snapshots render without Op insert/update records', () => {

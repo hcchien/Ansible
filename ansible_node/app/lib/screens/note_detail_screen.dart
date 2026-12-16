@@ -196,8 +196,8 @@ class _LineageRail extends StatelessWidget {
         const SizedBox(width: 10),
         Text(
           context.uiCopy(
-            zh: '由 $count 個 murmur 編成',
-            en: 'Built from $count murmurs',
+            zh: '由 $count 個構想編成',
+            en: 'Built from $count ideas',
           ),
           style: const TextStyle(fontSize: 11.5, color: AnsibleDesign.inkFaint),
         ),
@@ -258,8 +258,8 @@ class _SourceLineageSection extends StatelessWidget {
         if (sourceMurmurs.isEmpty)
           Text(
             context.uiCopy(
-              zh: '尚未連結 murmur 來源。',
-              en: 'No murmur sources linked yet.',
+              zh: '尚未連結構想來源。',
+              en: 'No idea sources linked yet.',
             ),
             style: const TextStyle(
               fontSize: 12,

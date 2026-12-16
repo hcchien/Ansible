@@ -1,0 +1,10 @@
+[
+  {
+    "revision": "ansible-web-prod-00106-lip",
+    "percent": 0
+  },
+  {
+    "revision": "ansible-web-prod-00108-puv",
+    "percent": 100
+  }
+]

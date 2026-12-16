@@ -1,0 +1,18 @@
+{
+  "base_image": "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web@sha256:4606d2202f79115dbff734d98496f9704a7d3b95025a7a64c8b0e475e6686809",
+  "previous_revision": "ansible-web-prod-00103-luk",
+  "files": [
+    {
+      "source": "ansible_distribution_frontend/src/forum_page_renderers.mjs",
+      "sha256": "0278fa9e9534a8e2fe522d8d9f4d2c1b27b6f85739f57e6697e0b2c511b7aeb1"
+    },
+    {
+      "source": "ansible_distribution_frontend/src/styles.css",
+      "sha256": "525afd2d1f7512009865bb7d3ba73d99aa2607a91cf7456c3c3e8ecbbffd221e"
+    }
+  ],
+  "native_card_source": {
+    "source": "ansible_node/app/lib/screens/v3_editorial_widgets.dart",
+    "sha256": "6aa1b214481c620c53cb81045e68ea386a916b768ee4f10396f944866228ee8f"
+  }
+}

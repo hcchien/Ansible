@@ -1,0 +1,6 @@
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+ENV ELIX_DISCUSSION_PILOTS=false
+COPY --chown=node:node src/ /app/src/
+COPY --chown=node:node server.mjs /app/server.mjs
+RUN for file in /app/server.mjs /app/src/*.mjs; do node --check "$file" || exit 1; done

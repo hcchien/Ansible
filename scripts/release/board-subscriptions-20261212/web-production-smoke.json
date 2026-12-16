@@ -1,0 +1,120 @@
+{
+  "base": "https://elix.cool",
+  "result": "passed",
+  "public_boards": 3,
+  "light_feed_items": 10,
+  "checks": [
+    {
+      "path": "/",
+      "method": "GET",
+      "status": 200,
+      "seconds": 5.305,
+      "cache_control": "no-store"
+    },
+    {
+      "path": "/src/appview_client.mjs",
+      "method": "GET",
+      "status": 200,
+      "seconds": 4.657,
+      "cache_control": "no-store"
+    },
+    {
+      "path": "/src/forum_data_adapter.mjs",
+      "method": "GET",
+      "status": 200,
+      "seconds": 5.127,
+      "cache_control": "no-store"
+    },
+    {
+      "path": "/src/forum_page_renderers.mjs",
+      "method": "GET",
+      "status": 200,
+      "seconds": 3.851,
+      "cache_control": "no-store"
+    },
+    {
+      "path": "/src/forum_ui_app.mjs",
+      "method": "GET",
+      "status": 200,
+      "seconds": 5.209,
+      "cache_control": "no-store"
+    },
+    {
+      "path": "/src/state_model.mjs",
+      "method": "GET",
+      "status": 200,
+      "seconds": 5.557,
+      "cache_control": "no-store"
+    },
+    {
+      "path": "/src/web_i18n.mjs",
+      "method": "GET",
+      "status": 200,
+      "seconds": 6.447,
+      "cache_control": "no-store"
+    },
+    {
+      "path": "/src/styles.css",
+      "method": "GET",
+      "status": 200,
+      "seconds": 7.245,
+      "cache_control": "no-store"
+    },
+    {
+      "path": "/api/v3/board-subscriptions",
+      "method": "GET",
+      "status": 401,
+      "seconds": 4.89,
+      "cache_control": "private, no-store"
+    },
+    {
+      "path": "/api/v3/home?reader=did:elix:release-check",
+      "method": "GET",
+      "status": 401,
+      "seconds": 4.919,
+      "cache_control": "private, no-store"
+    },
+    {
+      "path": "/api/v3/board-subscriptions",
+      "method": "POST",
+      "status": 401,
+      "seconds": 4.493,
+      "cache_control": "private, no-store"
+    },
+    {
+      "path": "/api/v1/forum-host/boards",
+      "method": "GET",
+      "status": 200,
+      "seconds": 4.553,
+      "cache_control": "max-age=0, private, must-revalidate"
+    },
+    {
+      "path": "/api/v1/board-feed?board_id=298&roots_only=true&content_only=true&include_engagement=false&limit=10",
+      "method": "GET",
+      "status": 200,
+      "seconds": 5.413,
+      "cache_control": "max-age=0, private, must-revalidate"
+    },
+    {
+      "path": "/api/v1/explore?include_engagement=false&limit=10",
+      "method": "GET",
+      "status": 200,
+      "seconds": 5.121,
+      "cache_control": "max-age=0, private, must-revalidate"
+    },
+    {
+      "path": "/api/v1/home?reader=did:elix:release-check&include_engagement=false&limit=10",
+      "method": "GET",
+      "status": 200,
+      "seconds": 4.888,
+      "cache_control": "max-age=0, private, must-revalidate"
+    },
+    {
+      "path": "/api/v1/engagement",
+      "method": "POST",
+      "status": 200,
+      "seconds": 5.141,
+      "cache_control": "private, no-store"
+    }
+  ]
+}

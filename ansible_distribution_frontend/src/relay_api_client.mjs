@@ -52,6 +52,7 @@ export function createRelayApiClient({
 
     const response = await fetchImpl(`${trimTrailingSlash(relayBaseUrl)}${path}`, {
       method,
+      ...(options.signal ? {signal: options.signal} : {}),
       credentials,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),

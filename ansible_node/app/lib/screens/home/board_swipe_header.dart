@@ -170,8 +170,8 @@ class BoardSwipeHeader extends StatelessWidget {
                                     HomeBoard.personal,
                                     context.uiCopy(zh: '個人版', en: 'Personal'),
                                     context.uiCopy(
-                                      zh: '個人版 · 你的 Note 和 Murmur',
-                                      en: 'Personal · your Notes and Murmurs',
+                                      zh: '個人版 · 你的 Note 和構想',
+                                      en: 'Personal · your Notes and Ideas',
                                     ),
                                     showMark: true,
                                   ),
@@ -373,7 +373,7 @@ class BoardSwipeHeader extends StatelessWidget {
                 ochreColor: ochreColor,
               ),
               _FocusHeaderChip(
-                label: context.uiCopy(zh: '短念', en: 'murmur'),
+                label: context.uiCopy(zh: '構想', en: 'idea'),
                 selected: personalFilter == PersonalFilter.murmur,
                 onTap: () => onPersonalFilterChanged(PersonalFilter.murmur),
                 fgColor: fgColor,

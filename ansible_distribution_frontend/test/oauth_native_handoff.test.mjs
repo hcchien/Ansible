@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {captureOAuthHandoff, NATIVE_OAUTH_KEY, takeWebOAuthCallback} from '../src/oauth_native_handoff.mjs';
+const now = Date.now();
+const values = new Map();
+const storage = {getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+let cleaned;
+const windowFor = href => ({location:{href},history:{replaceState:(_,__,url)=>{cleaned=url;}}});
+const auth = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+for (const [k,v] of Object.entries({state:'random-state',redirect_uri:'https://elix.cool/oauth/callback',response_type:'code',code_challenge_method:'S256'})) auth.searchParams.set(k,v);
+const launch = url => `https://elix.cool/oauth/native#${new URLSearchParams({authorize_url:url,state:'random-state',expires:String(now+600000)})}`;
+assert.throws(()=>captureOAuthHandoff({windowLike:windowFor(launch('https://evil.test/authorize')),storage,now}));
+assert.equal(captureOAuthHandoff({windowLike:windowFor(launch(auth.href)),storage,now}).url,auth.href);
+assert.equal(cleaned,'/oauth/native');
+assert.deepEqual(JSON.parse(values.get(NATIVE_OAUTH_KEY)),{state:'random-state',expires:now+600000});
+const result=captureOAuthHandoff({windowLike:windowFor('https://elix.cool/oauth/callback?code=one-use-code&state=random-state'),storage,now});
+assert.equal(result.kind,'app');
+assert.equal(new URL(result.url).origin,'null');
+assert.equal(new URL(result.url).protocol,'elix:');
+assert.equal(new URL(result.url).host,'oauth');
+assert.equal(new URL(result.url).searchParams.get('code'),'one-use-code');
+assert.equal(cleaned,'/#/sessions');
+assert.equal(values.size,0,'the browser never persists the code');
+assert.equal(captureOAuthHandoff({windowLike:windowFor('https://elix.cool/oauth/callback?code=web-code&state=web-state'),storage,now}).kind,'web');
+assert.equal(takeWebOAuthCallback().state,'web-state');
+assert.equal(takeWebOAuthCallback(),null);
+for(const query of ['code=a&code=b','code=a&error=access_denied']) {
+ storage.setItem(NATIVE_OAUTH_KEY,JSON.stringify({state:'random-state',expires:now+1}));
+ assert.throws(()=>captureOAuthHandoff({windowLike:windowFor(`https://elix.cool/oauth/callback?state=random-state&${query}`),storage,now}));
+ assert.equal(values.size,0);
+}
+storage.setItem(NATIVE_OAUTH_KEY,JSON.stringify({state:'random-state',expires:now-1}));
+assert.throws(()=>captureOAuthHandoff({windowLike:windowFor('https://elix.cool/oauth/callback?state=random-state&code=a'),storage,now}));
+storage.setItem(NATIVE_OAUTH_KEY,JSON.stringify({state:'random-state',expires:now+1}));
+assert.equal(new URL(captureOAuthHandoff({windowLike:windowFor('https://elix.cool/oauth/callback?state=random-state&error=access_denied'),storage,now}).url).searchParams.get('error'),'access_denied');
+console.log('ok - native handoff URL constraints, transient codes, cancellation, expiry and web separation');

@@ -228,6 +228,7 @@ export function createSessionLifecycle({
     return setPublicState('signed_out');
   }
 
+  const accountListeners = new Set();
   function getState() {
     return state;
   }
@@ -240,6 +241,7 @@ export function createSessionLifecycle({
       viewModel: DEFAULT_SESSION_VIEW_MODEL,
     };
 
+    for (const listener of accountListeners) listener();
     return state;
   }
 
@@ -251,6 +253,7 @@ export function createSessionLifecycle({
       viewModel: sessionViewModel(session),
     };
 
+    for (const listener of accountListeners) listener();
     return state;
   }
 
@@ -269,6 +272,7 @@ export function createSessionLifecycle({
       },
     };
 
+    for (const listener of accountListeners) listener();
     return state;
   }
 
@@ -281,6 +285,7 @@ export function createSessionLifecycle({
     startAppLogin,
     pollLoginChallenge,
     revokeCurrentSession,
+    onAccountChange(listener) { accountListeners.add(listener); return () => accountListeners.delete(listener); },
     getState,
   };
 }

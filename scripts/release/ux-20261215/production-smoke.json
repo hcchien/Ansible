@@ -1,0 +1,21 @@
+{
+  "base": "https://elix.cool",
+  "checks": [
+    "/",
+    "runtime-config.js",
+    "privacy",
+    "terms",
+    "api/v3/content/comment/f62c47d9-daa8-4951-9e74-68cf2dba65c2",
+    "src/main.mjs",
+    "src/styles.css",
+    "src/forum_page_renderers.mjs",
+    "src/session_lifecycle.mjs",
+    "src/web_i18n.mjs",
+    "src/taste_panel.mjs",
+    "src/consensus_view.mjs",
+    "src/community_badge.mjs",
+    "home",
+    "login"
+  ],
+  "errors": []
+}

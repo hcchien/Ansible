@@ -39,22 +39,24 @@ Future<ReactionPickerResult?> showReactionPicker(
           children: [
             for (final type in ReactionType.values)
               ChoiceChip(
-                label: Text(
-                  _reactionEmoji[type]!,
-                  style: const TextStyle(fontSize: 24),
-                  semanticsLabel: reactionLabel(context, type),
+                selectedColor: Theme.of(context).colorScheme.primaryContainer,
+                label: ColorFiltered(
+                  colorFilter: ColorFilter.mode(
+                    type == selected ? Colors.transparent : Colors.grey,
+                    BlendMode.saturation,
+                  ),
+                  child: Text(
+                    _reactionEmoji[type]!,
+                    style: const TextStyle(fontSize: 24),
+                    semanticsLabel: reactionLabel(context, type),
+                  ),
                 ),
                 selected: type == selected,
-                onSelected: (_) =>
-                    Navigator.pop(context, ReactionPickerResult.select(type)),
-              ),
-            if (selected != null)
-              TextButton.icon(
-                onPressed: () =>
-                    Navigator.pop(context, const ReactionPickerResult.remove()),
-                icon: const Icon(Icons.remove_circle_outline),
-                label: Text(
-                  context.uiCopy(zh: '移除我的反應', en: 'Remove my reaction'),
+                onSelected: (_) => Navigator.pop(
+                  context,
+                  type == selected
+                      ? const ReactionPickerResult.remove()
+                      : ReactionPickerResult.select(type),
                 ),
               ),
           ],

@@ -20,7 +20,9 @@ import {
   submitWebReport,
 } from './forum_host_client.mjs';
 import {
+  fetchEngagement,
   fetchAuthorTimeline,
+  fetchTimelineFeed,
   fetchBoardExternalContent,
   fetchBoardFeed,
   fetchPublicProfile,
@@ -102,7 +104,9 @@ export function createForumDataAdapter({
   },
   webPublicationClient = { createPasskeySignedThread, createPasskeySignedOperation },
   appViewClient = {
-    fetchAuthorTimeline,
+    fetchEngagement,
+  fetchAuthorTimeline,
+    fetchTimelineFeed,
     fetchBoardExternalContent,
     fetchBoardFeed,
     fetchPublicProfile,
@@ -117,6 +121,7 @@ export function createForumDataAdapter({
   // Accepted local writes bridge AppView indexing latency without pretending
   // that an unsigned or failed publication succeeded.
   const acceptedReactions = new Map();
+  let engagementGeneration = 0;
   function rememberReaction(response, targetType, targetId, reactionType, subjectDid) {
     const publication = response?.publication;
     if (response?.accepted && publication?.entity_id && publication?.operation_id) {
@@ -147,93 +152,183 @@ export function createForumDataAdapter({
   }
   const mentionProfileCache = new Map();
 
-  async function loadForumHome({ sessionViewModel, includePublicFeed = false } = {}) {
-    const [host, boardsResponse] = await Promise.all([
-      forumHostClient.fetchForumHostInfo({ relayBaseUrl, fetchImpl }),
-      forumHostClient.fetchHostedBoards({ relayBaseUrl, fetchImpl }),
-    ]);
+  async function loadCurrentContent(type, id) {
+    const api = createRelayApiClient({relayBaseUrl, fetchImpl});
+    const result = await api.getJson(`/api/v3/content/${encodeURIComponent(type)}/${encodeURIComponent(id)}`);
+    return {item: result.content};
+  }
 
-    const home = buildForumHomeViewModel({
-      host,
-      boards: boardsResponse.boards ?? [],
-      sessionViewModel,
-    });
+  async function loadSubscriptions(sessionViewModel) {
+    if (!sessionViewModel?.authenticated || sessionViewModel.authRail !== 'v3_hosted') return {status:'signed_out', boardIds:[]};
+    try {
+      const data = await createRelayApiClient({relayBaseUrl, fetchImpl}).getJson('/api/v3/board-subscriptions',
+        {authenticated:true, signal:AbortSignal.timeout(15000)});
+      if (!Array.isArray(data?.board_ids) || !data.board_ids.every(id => typeof id === 'string')) throw new Error('invalid_subscription_receipt');
+      return {status:'ready', boardIds:data.board_ids};
+    } catch { return {status:'error', boardIds:[]}; }
+  }
 
-    if (!includePublicFeed) return home;
+  async function setBoardSubscription({boardId, subscribed, sessionViewModel}) {
+    if (!sessionViewModel?.authenticated || sessionViewModel.authRail !== 'v3_hosted') throw new Error('hosted_session_required');
+    const receipt = await createRelayApiClient({relayBaseUrl, fetchImpl}).postJson('/api/v3/board-subscriptions',
+      {board_id:boardId, subscribed}, {authenticated:true, signal:AbortSignal.timeout(15000)});
+    if (typeof receipt?.board_id !== 'string' || receipt.subscribed !== subscribed) throw new Error('invalid_subscription_receipt');
+    return receipt;
+  }
 
-    const readableBoards = home.boards.filter(isAnonymousReadableBoard);
-    const feedResults = await Promise.all(
-      readableBoards.map(async (board) => {
-        try {
-          const response = await appViewClient.fetchBoardFeed({
-            appViewBaseUrl,
-            fetchImpl,
-            boardId: board.id,
-          });
-          return { board, items: response?.items ?? [], unavailable: false };
-        } catch {
-          return { board, items: [], unavailable: true };
+  function emptyHome(sessionViewModel) {
+    return {...buildForumHomeViewModel({host: null, boards: [], sessionViewModel}), subscriptions:{status:sessionViewModel?.authenticated ? 'loading' : 'signed_out', boardIds:[]}};
+  }
+  function metadataTask(sessionViewModel) {
+    return () => loadForumHome({sessionViewModel});
+  }
+  function engagementTask(items, sessionViewModel) {
+    const generation = engagementGeneration;
+    return async () => {
+      try {
+        const targets = [...new Map(items.filter(i => ['thread','post','comment','murmur','note'].includes(i.entity_type))
+          .map(i => [i.entity_type + ':' + i.entity_id, {entity_type:i.entity_type, entity_id:i.entity_id}])).values()];
+        const stats = new Map();
+        for (let offset = 0; offset < targets.length; offset += 100) {
+          const result = await (appViewClient.fetchEngagement ?? fetchEngagement)({appViewBaseUrl, fetchImpl,
+            targets: targets.slice(offset, offset + 100),
+            viewerDid: sessionViewModel?.authenticated ? sessionViewModel.subjectDid : null});
+          for (const row of result.items ?? []) stats.set(row.entity_type + ':' + row.entity_id, row);
         }
-      }),
-    );
-
-    const threads = feedResults
-      .flatMap(({ board, items }) =>
-        buildThreadsFromFeed(items).map((thread) => ({
-          ...thread,
-          boardId: board.id,
-          boardSlug: board.slug || board.id,
-          boardTitle: board.title || board.slug || board.id,
-        })),
-      )
-      .sort(compareThreadsNewestFirst);
-
-    await fillMissingAuthorHandles(threads);
-
-    return {
-      ...home,
-      publicFeed: {
-        threads,
-        unavailable: feedResults.some((result) => result.unavailable),
-      },
+        return current => {
+          if (generation !== engagementGeneration) return current;
+          const raw = i => i ? {...i, ...stats.get(i.entity_type + ':' + i.entity_id)} : i;
+          const thread = t => {
+            const stat = stats.get('thread:' + t.id);
+            return {...t, ...(stat ? {reactionCount:stat.reaction_count, myReaction:stat.my_reaction,
+              replyCount:stat.comment_count, engagementLoaded:true} : {}),
+              posts:(t.posts ?? []).map(p => {
+                const r = stats.get('post:' + p.id);
+                return r ? {...p, reactionCount:r.reaction_count, myReaction:r.my_reaction,
+                  engagementLoaded:true} : p;
+              })};
+          };
+          return {...current,
+            ...(current.publicFeed ? {publicFeed:{...current.publicFeed, items:current.publicFeed.items.map(raw)}} : {}),
+            ...(current.discovery ? {discovery:{...current.discovery, posts:current.discovery.posts.map(raw)}} : {}),
+            ...(current.content ? {content:raw(current.content)} : {}),
+            ...(current.threads ? {threads:current.threads.map(thread)} : {}),
+            ...(current.thread ? {thread:thread(current.thread)} : {}),
+            ...(current.contentReplies ? {contentReplies:current.contentReplies.map(raw)} : {})};
+        };
+      } catch { return {engagementUnavailable:true}; }
     };
   }
 
-  async function loadContentPage({type, id, sessionViewModel} = {}) {
-    const home = await loadForumHome({sessionViewModel});
+  async function loadForumHome({ sessionViewModel, includePublicFeed = false, progressive = false,
+    cursor = null, sort = 'chronological', minTrustTier = 0 } = {}) {
+    // Read metadata and the single timeline concurrently; never fan out across
+    // boards or re-fetch every author just to render the home feed.
+    const feedRequest = includePublicFeed
+      ? appViewClient.fetchTimelineFeed({appViewBaseUrl, fetchImpl,
+          readerDid: sessionViewModel?.authenticated ? sessionViewModel.subjectDid : null,
+          authenticatedHome: sessionViewModel?.authenticated && sessionViewModel.authRail === 'v3_hosted',
+          cursor, sort, minTrustTier, limit: 50, includeEngagement: !progressive})
+          .then(page => ({items: page.items ?? [], nextCursor: page.next_cursor,
+            hasMore: page.has_more, unavailable: false}))
+          .catch(() => ({items: [], unavailable: true}))
+      : Promise.resolve(null);
+    if (progressive && includePublicFeed) {
+      const publicFeed = await feedRequest;
+      return {...emptyHome(sessionViewModel), publicFeed,
+        deferred:[metadataTask(sessionViewModel), engagementTask(publicFeed.items, sessionViewModel)]};
+    }
+    const [host, boardsResponse, publicFeed] = await Promise.all([
+      forumHostClient.fetchForumHostInfo({ relayBaseUrl, fetchImpl }),
+      forumHostClient.fetchHostedBoards({ relayBaseUrl, fetchImpl }),
+      feedRequest,
+    ]);
+    const home = {...buildForumHomeViewModel({host, boards: boardsResponse.boards ?? [], sessionViewModel}),
+      subscriptions:{status:sessionViewModel?.authenticated && sessionViewModel.authRail === 'v3_hosted' ? 'loading' : 'signed_out', boardIds:[]},
+      ...(sessionViewModel?.authenticated && sessionViewModel.authRail === 'v3_hosted'
+        ? {deferred:[async () => ({subscriptions:await loadSubscriptions(sessionViewModel)})]} : {})};
+    return publicFeed ? {...home, publicFeed} : home;
+  }
+
+  async function loadContentPage({type, id, sessionViewModel, progressive = false, cursor = null} = {}) {
+    const home = progressive ? emptyHome(sessionViewModel) : await loadForumHome({sessionViewModel});
     try {
       const api = createRelayApiClient({relayBaseUrl: appViewBaseUrl, fetchImpl});
-      const response = await api.getJson(`/api/v1/content/${encodeURIComponent(type)}/${encodeURIComponent(id)}`);
+      const response = progressive ? await loadCurrentContent(type, id)
+        : await api.getJson(`/api/v1/content/${encodeURIComponent(type)}/${encodeURIComponent(id)}`);
+      if (progressive) {
+        const rootId = response.item.thread_id || response.item.payload?.threadId || id;
+        return {...home, content:{...response.item, engagement_loaded:false}, contentReplies:[], repliesLoading:true,
+          deferred:[metadataTask(sessionViewModel), engagementTask([response.item], sessionViewModel), async () => {
+            try {
+              const page = await appViewClient.fetchThreadFeed({appViewBaseUrl, fetchImpl, threadId:rootId,
+                cursor, limit:50, includeEngagement:false, contentOnly:true});
+              const replies = (page.items ?? []).filter(i => ['post','comment'].includes(i.entity_type) && i.entity_id !== id);
+              return {contentReplies:replies, repliesLoading:false, repliesNextCursor:page.has_more ? page.next_cursor : null};
+            } catch { return {repliesLoading:false, repliesUnavailable:true}; }
+          }]};
+      }
       try {
-        const replies = await loadThreadFeed(id);
-        return {...home, content: response.item, contentReplies: (replies?.items ?? []).filter(item => ['post', 'comment'].includes(item.entity_type)), error: null};
+        const rootId = response.item.thread_id || response.item.payload?.threadId || id;
+        const replies = await loadThreadFeed(rootId);
+        return {...home, content: response.item, contentReplies: (replies?.items ?? []).filter(item => ['post', 'comment'].includes(item.entity_type) && !(item.entity_type === type && item.entity_id === id)), error: null};
       } catch (error) { return {...home, content: response.item, contentReplies: [], error: normalizeFrontendError(error)}; }
     } catch (error) {
       return {...home, content: null, contentReplies: [], error: normalizeFrontendError(error)};
     }
   }
 
-  async function loadDiscoveryPage({query = '', sessionViewModel} = {}) {
+  async function loadDiscoveryPage({query = '', sessionViewModel, progressive = false,
+    cursor = null, sort = 'chronological', minTrustTier = 0} = {}) {
     query = String(query).trim().slice(0, 200);
-    const home = await loadForumHome({sessionViewModel});
-    const results = await Promise.allSettled([
-      appViewClient.searchActors({appViewBaseUrl, fetchImpl, query, limit: 30}),
-      appViewClient.searchPublicContent({appViewBaseUrl, fetchImpl, query, limit: 30}),
+    if (progressive) {
+      let page;
+      try { page = query
+        ? await appViewClient.searchPublicContent({appViewBaseUrl, fetchImpl, query, limit:50, includeEngagement:false})
+        : await appViewClient.fetchTimelineFeed({appViewBaseUrl, fetchImpl, cursor, sort, minTrustTier, limit:50, includeEngagement:false});
+      } catch { page = {items:[], unavailable:true}; }
+      return {...emptyHome(sessionViewModel), discovery:{posts:page.items ?? [], actors:[], boards:[],
+        nextCursor:page.next_cursor, hasMore:page.has_more, unavailable:page.unavailable},
+        deferred:[engagementTask(page.items ?? [], sessionViewModel), async () => {
+          const home = await loadForumHome({sessionViewModel});
+          const actors = query ? await appViewClient.searchActors({appViewBaseUrl, fetchImpl, query, limit:30}).catch(() => ({items:[]})) : {items:[]};
+          return current => ({...current, ...home, discovery:{...current.discovery, actors:actors.items ?? [],
+            boards:home.boards.filter(b => !query || `${b.title} ${b.description ?? ''}`.toLowerCase().includes(query.toLowerCase()))}});
+        }]};
+    }
+    const [home, results] = await Promise.all([
+      loadForumHome({sessionViewModel}),
+      Promise.allSettled([
+        query ? appViewClient.searchActors({appViewBaseUrl, fetchImpl, query, limit: 30})
+          : Promise.resolve({items: []}),
+        query ? appViewClient.searchPublicContent({appViewBaseUrl, fetchImpl, query, limit: 20,
+          viewerDid: sessionViewModel?.authenticated ? sessionViewModel.subjectDid : null})
+          : appViewClient.fetchTimelineFeed({appViewBaseUrl, fetchImpl, cursor, sort, minTrustTier, limit: 50,
+            viewerDid: sessionViewModel?.authenticated ? sessionViewModel.subjectDid : null}),
+      ]),
     ]);
+    const page = results[1].status === 'fulfilled' ? results[1].value : {};
     return {...home, discovery: {
       actors: results[0].status === 'fulfilled' ? results[0].value.items ?? [] : [],
-      posts: results[1].status === 'fulfilled' ? (results[1].value.items ?? []).map(post => {
-        const rawBoard = post.board_id || post.payload?.boardId;
-        const board = home.boards.find(candidate => boardMatchesRoute(candidate, rawBoard));
-        return board ? {...post, board_id: board.slug || board.id} : post;
-      }) : [],
+      posts: page.items ?? [], nextCursor: page.next_cursor, hasMore: page.has_more,
       boards: home.boards.filter(board => !query || `${board.title} ${board.description ?? ''}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())),
       unavailable: results.some(result => result.status === 'rejected'),
     }};
   }
 
-  async function loadProfilePage({ did, sessionViewModel } = {}) {
+  async function loadProfilePage({ did, sessionViewModel, progressive = false } = {}) {
     const identity = String(did ?? '').trim();
+    if (progressive) {
+      let page;
+      try { page = await appViewClient.fetchAuthorTimeline({appViewBaseUrl, fetchImpl, did:identity, limit:100, includeEngagement:false}); }
+      catch { page = {items:[], unavailable:true}; }
+      return {...emptyHome(sessionViewModel), profile:{did:identity, missing:false},
+        profilePosts:buildPublicProfileEntries(page.items ?? []), profilePostsUnavailable:Boolean(page.unavailable),
+        deferred:[metadataTask(sessionViewModel), async () => {
+          try { return {profile:normalizePublicProfile(await appViewClient.fetchPublicProfile({appViewBaseUrl, fetchImpl, did:identity}), identity)}; }
+          catch (error) { return {profile:{did:identity, missing:true, unavailable:error?.status !== 404}}; }
+        }]};
+    }
     const home = await loadForumHome({ sessionViewModel });
     const [profileResult, timelineResult] = await Promise.allSettled([
       appViewClient.fetchPublicProfile({
@@ -273,7 +368,25 @@ export function createForumDataAdapter({
     };
   }
 
-  async function loadBoardPage({ boardId, sessionViewModel } = {}) {
+  async function loadBoardPage({ boardId, sessionViewModel, progressive = false } = {}) {
+    if (progressive) {
+      const feed = await appViewClient.fetchBoardFeed({appViewBaseUrl, fetchImpl, boardId, limit:50, includeEngagement:false, contentOnly:true, rootsOnly:true});
+      const home = emptyHome(sessionViewModel);
+      const board = {id:boardId, slug:boardId, title:boardId};
+      const threads = buildThreadsFromFeed(feed.items ?? []);
+      return {...home, board, threads, deferred:[engagementTask(feed.items ?? [], sessionViewModel), async () => {
+        const metadata = await loadForumHome({sessionViewModel});
+        const resolvedBoard = metadata.boards.find(b => boardMatchesRoute(b, boardId));
+        if (!resolvedBoard) return {...metadata, board:{...board, missing:true}, error:notFoundError('board_not_found', {boardId})};
+        return {...metadata, board:resolvedBoard, deferred:[...(metadata.deferred ?? []), async () => {
+          const [moderationState, externalContent, deliberations] = await Promise.all([
+            loadPublicModerationState(resolvedBoard.id), loadBoardExternalContent(resolvedBoard), loadBoardDeliberations(resolvedBoard.id)]);
+          return current => ({...current, moderationState, externalContent,
+            threads:applyModerationStateToThreads(current.threads, moderationState),
+            deliberations:(deliberations?.deliberations ?? []).map(normalizeDeliberation)});
+        }]};
+      }]};
+    }
     const home = await loadForumHome({ sessionViewModel });
     const board = home.boards.find((candidate) => boardMatchesRoute(candidate, boardId));
 
@@ -296,7 +409,7 @@ export function createForumDataAdapter({
     const [moderationState, externalContent, feedResponse, deliberationsResponse] = await Promise.all([
       loadPublicModerationState(board.id),
       loadBoardExternalContent(board),
-      loadBoardFeed(board.id),
+      loadBoardFeed(board.id, sessionViewModel),
       loadBoardDeliberations(board.id),
     ]);
 
@@ -372,7 +485,29 @@ export function createForumDataAdapter({
     }
   }
 
-  async function loadThreadPage({ boardId, threadId, sessionViewModel } = {}) {
+  async function loadThreadPage({ boardId, threadId, sessionViewModel, progressive = false, cursor = null } = {}) {
+    if (progressive) {
+      const root = await loadCurrentContent('thread', threadId);
+      const threads = buildThreadsFromFeed([{...root.item, engagement_loaded:false}]);
+      const thread = threads[0];
+      if (!thread) return {...emptyHome(sessionViewModel), error:notFoundError('thread_not_found', {threadId})};
+      return {...emptyHome(sessionViewModel), board:{id:boardId, title:boardId}, thread, threads,
+        repliesLoading:true, deferred:[engagementTask([root.item], sessionViewModel), async () => {
+          const home = await loadForumHome({sessionViewModel});
+          return {...home, board:home.boards.find(b => boardMatchesRoute(b, boardId)) ?? {id:boardId, missing:true}};
+        }, async () => {
+          try {
+            const page = await appViewClient.fetchThreadFeed({appViewBaseUrl, fetchImpl, threadId, cursor, limit:50, includeEngagement:false, contentOnly:true});
+            const loaded = buildThreadsFromFeed([root.item, ...(page.items ?? []).filter(i => i.entity_id !== threadId)]);
+            return current => ({...current, repliesLoading:false, repliesNextCursor:page.has_more ? page.next_cursor : null,
+              thread:{...current.thread, posts:loaded[0]?.posts ?? []},
+              deferred:[engagementTask(page.items ?? [], sessionViewModel)]});
+          } catch { return {repliesLoading:false, repliesUnavailable:true}; }
+        }, async () => {
+          const [notes, statuses] = await Promise.all([loadCommunityNotes(threadId), loadContextNoteStatuses(threadId)]);
+          return {communityNotes:mergeCommunityNotes(notes?.notes ?? [], statuses?.statuses ?? [])};
+        }]};
+    }
     const home = await loadForumHome({ sessionViewModel });
     const board = home.boards.find((candidate) => boardMatchesRoute(candidate, boardId));
 
@@ -422,7 +557,7 @@ export function createForumDataAdapter({
     };
   }
 
-  async function loadBoardFeed(boardId) {
+  async function loadBoardFeed(boardId, sessionViewModel) {
     if (typeof appViewClient.fetchBoardFeed !== 'function') {
       return { items: [] };
     }
@@ -432,6 +567,7 @@ export function createForumDataAdapter({
         appViewBaseUrl,
         fetchImpl,
         boardId,
+        viewerDid: sessionViewModel?.authenticated ? sessionViewModel.subjectDid : null,
       });
     } catch {
       return { items: [] };
@@ -535,10 +671,43 @@ export function createForumDataAdapter({
     }));
   }
 
-  async function loadNotifications({ sessionViewModel, boards = null } = {}) {
+  // Share only live requests. No notification bodies, sessions or visibility
+  // decisions are retained after completion or shared between accounts/pages.
+  const notificationRequests = new Map();
+  async function loadNotifications(options = {}) {
+    const session = options.sessionViewModel;
+    if (!session?.authenticated || session.authRail !== 'v3_hosted') {
+      return loadNotificationsPage(options);
+    }
+    const key = JSON.stringify([session.subjectDid, options.cursor ?? null]);
+    const existing = notificationRequests.get(key);
+    if (existing) return existing;
+    const pending = loadNotificationsPage(options);
+    notificationRequests.set(key, pending);
+    try {
+      return await pending;
+    } finally {
+      if (notificationRequests.get(key) === pending) notificationRequests.delete(key);
+    }
+  }
+
+  async function loadNotificationsPage({ sessionViewModel, boards = null, cursor = null } = {}) {
     const subjectDid = sessionViewModel?.subjectDid;
     if (!sessionViewModel?.authenticated || !subjectDid) {
       return { items: [], unreadCount: 0 };
+    }
+
+    if (sessionViewModel.authRail === 'v3_hosted') {
+      const path = '/api/v3/notifications' + (cursor ? `?cursor=${encodeURIComponent(cursor)}` : '');
+      const response = await createRelayApiClient({relayBaseUrl, fetchImpl}).getJson(path, {authenticated: true, signal: AbortSignal.timeout(5000)});
+      if (response.account_did !== subjectDid) throw new Error('notification_account_mismatch');
+      const read = new Set(notificationReadStore.migrateReadIds(subjectDid, response.source_dids ?? []));
+      const items = (response.items ?? []).map((item) => ({...item,
+        isRead: read.has(item.id) || (item.readAliases ?? []).some((id) => read.has(id)),
+      }));
+      notificationReadStore.markAllRead(subjectDid, items.filter((item) => item.isRead).map((item) => item.id));
+      return {items, unreadCount: items.filter((item) => !item.isRead).length,
+        nextCursor: response.next_cursor, hasMore: response.has_more};
     }
 
     let availableBoards = boards;
@@ -640,15 +809,19 @@ export function createForumDataAdapter({
     return { ...receipt, publication: { ...receipt, operation_id: receipt.publication_id } };
   }
 
-  async function submitThreadDraft({ title, boardId, poll = null, sessionViewModel }) {
+  async function submitThreadDraft({ title, content = '', type = 'thread', boardId, poll = null, sessionViewModel }) {
     if (!sessionViewModel?.capabilities?.canPost) {
       throw scopeError('forum:post');
     }
 
     if (sessionViewModel?.authRail === 'v3_hosted') {
-      return normalizeThreadSubmission(await hostedWrite({ entityType: 'thread',
-        payload: { boardId, title, ...(poll ? { poll } : {}) } }));
+      if (!['thread', 'note', 'murmur'].includes(type)) throw new Error('unsupported_content_type');
+      const payload = type === 'thread' ? { boardId, title, content, ...(poll ? { poll } : {}) }
+        : { content, visibility: 'public', ...(type === 'note' ? { title } : {}) };
+      return normalizeThreadSubmission(await hostedWrite({ entityType: type, payload }));
     }
+
+    if (type !== 'thread') throw new Error('unsupported_content_type');
 
     if (
       typeof forumHostClient.fetchForumHostInfo !== 'function' &&
@@ -691,6 +864,7 @@ export function createForumDataAdapter({
       boardId: String(board.board_id ?? board.hosted_board_id),
       boardPolicyVersion: board.access_policy_version ?? 1,
       title,
+      content,
       poll,
     });
 
@@ -776,8 +950,11 @@ export function createForumDataAdapter({
 
   async function submitReaction({ boardId, targetType, targetId, reactionType,
     existingId, expectedPreviousRevision, sessionViewModel }) {
+    engagementGeneration++;
     if (!sessionViewModel?.capabilities?.canReact) throw scopeError('forum:react');
-    if (!['thread', 'post'].includes(targetType) || !targetId ||
+    const targetTypes = sessionViewModel?.authRail === 'v3_hosted'
+      ? ['thread', 'post', 'comment', 'note', 'murmur'] : ['thread', 'post'];
+    if (!targetTypes.includes(targetType) || !targetId ||
         (reactionType !== null && !['thumbsUp', 'happy', 'sad', 'angry'].includes(reactionType))) {
       throw notFoundError('invalid_reaction');
     }
@@ -1095,6 +1272,7 @@ export function createForumDataAdapter({
     loadProfilePage,
     loadContentPage,
     loadBoardPage,
+    setBoardSubscription,
     loadDeliberationPage,
     loadThreadPage,
     loadNotifications,
@@ -1453,6 +1631,13 @@ export function buildThreadsFromFeed(items) {
       threadsById.set(item.entity_id, {
         id: item.entity_id,
         title: payload.title || '',
+        body: payload.body || payload.content || '',
+        locked: Boolean(item.locked),
+        lockReasonCode: item.lock_reason_code ?? null,
+        engagementLoaded: item.engagement_loaded !== false,
+        reactionCount: item.reaction_count,
+        myReaction: item.my_reaction,
+        publicReplyCount: item.comment_count,
         poll: normalizePoll(payload.poll),
         boardId: item.board_id || payload.boardId || payload.board_id || '',
         authorDid: item.author_did,
@@ -1485,6 +1670,7 @@ export function buildThreadsFromFeed(items) {
         postsByThread.get(threadId).push({
           id: item.entity_id,
           content: payload.content || '',
+          reactionCount:item.reaction_count, myReaction:item.my_reaction, engagementLoaded:item.engagement_loaded !== false,
           authorDid: item.author_did,
           authorDisplayName: normalizeAuthorDisplayName(item, payload),
           authorHandle: normalizeAuthorHandle(item, payload),
@@ -1546,7 +1732,7 @@ export function buildThreadsFromFeed(items) {
     const posts = postsByThread.get(thread.id) ?? [];
     posts.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
     thread.posts = posts;
-    thread.replyCount = posts.length;
+    thread.replyCount = thread.engagementLoaded === false ? undefined : thread.publicReplyCount ?? posts.length;
     thread.lastActivityAt = [thread.createdAt, ...posts.map((post) => post.createdAt)]
       .filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
     thread.updatedAt = thread.lastActivityAt;

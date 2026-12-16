@@ -1,0 +1,22 @@
+{
+  "status": {
+    "traffic": [
+      {
+        "revisionName": "ansible-relay-prod-00104-ced",
+        "tag": "ugc-safety-20261212",
+        "url": "https://ugc-safety-20261212---ansible-relay-prod-un73ay33jq-de.a.run.app"
+      },
+      {
+        "revisionName": "ansible-relay-prod-00107-xey",
+        "tag": "board-subs-20261212",
+        "url": "https://board-subs-20261212---ansible-relay-prod-un73ay33jq-de.a.run.app"
+      },
+      {
+        "percent": 100,
+        "revisionName": "ansible-relay-prod-00109-rez",
+        "tag": "api-latency-20261213",
+        "url": "https://api-latency-20261213---ansible-relay-prod-un73ay33jq-de.a.run.app"
+      }
+    ]
+  }
+}

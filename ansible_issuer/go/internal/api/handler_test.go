@@ -160,6 +160,17 @@ func getOTP(t *testing.T, h *api.Handler) string {
 	return code
 }
 
+func TestCloudRunProbeAliases(t *testing.T) {
+	h := newTestHandler(t)
+	for _, path := range []string{"/health", "/ready"} {
+		legacy := call(h, http.MethodGet, path+"z", nil)
+		alias := call(h, http.MethodGet, path, nil)
+		if alias.Code != legacy.Code || alias.Code == 404 || alias.Body.String() != legacy.Body.String() {
+			t.Fatalf("probe mismatch for %s", path)
+		}
+	}
+}
+
 func TestHealthzReturnsOK(t *testing.T) {
 	h := newTestHandler(t)
 	w := call(h, http.MethodGet, "/healthz", nil)

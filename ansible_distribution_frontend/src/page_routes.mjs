@@ -4,11 +4,11 @@ import { DEFAULT_SESSION_VIEW_MODEL } from './session_lifecycle.mjs';
 export function parseRoute(hash) {
   const normalized = normalizeHashPath(hash);
   const [path, queryString = ''] = normalized.split('?');
-  if (path === '/discover') return { pageId: PAGE_IDS.discover, params: { query: new URLSearchParams(queryString).get('q') ?? '' } };
+  if (path === '/discover') return { pageId: PAGE_IDS.discover, params: { query: new URLSearchParams(queryString).get('q') ?? '', ...feedParams(queryString) } };
   const segments = path.split('/').filter(Boolean).map(decodeURIComponent);
 
   if (segments.length === 0) {
-    return { pageId: PAGE_IDS.home, params: {} };
+    return { pageId: PAGE_IDS.home, params: feedParams(queryString) };
   }
 
   if (segments.length === 1 && segments[0] === 'boards') {
@@ -22,7 +22,7 @@ export function parseRoute(hash) {
   if (segments.length === 4 && segments[0] === 'boards' && segments[2] === 'threads') {
     return {
       pageId: PAGE_IDS.thread,
-      params: { boardId: segments[1], threadId: segments[3] },
+      params: { boardId: segments[1], threadId: segments[3], ...feedParams(queryString) },
     };
   }
 
@@ -37,7 +37,7 @@ export function parseRoute(hash) {
     };
   }
 
-  if (segments.length === 3 && segments[0] === 'content' && ['murmur', 'note'].includes(segments[1])) return { pageId: PAGE_IDS.content, params: { type: segments[1], id: segments[2] } };
+  if (segments.length === 3 && segments[0] === 'content' && ['thread', 'post', 'comment', 'murmur', 'note'].includes(segments[1])) return { pageId: PAGE_IDS.content, params: { type: segments[1], id: segments[2], ...feedParams(queryString) } };
 
   if (segments.length === 2 && segments[0] === 'profiles') {
     return { pageId: PAGE_IDS.profile, params: { did: segments[1] } };
@@ -48,7 +48,8 @@ export function parseRoute(hash) {
   }
 
   if (segments.length === 1 && segments[0] === 'notifications') {
-    return { pageId: PAGE_IDS.notifications, params: {} };
+    const cursor = new URLSearchParams(queryString).get('cursor');
+    return { pageId: PAGE_IDS.notifications, params: cursor ? {cursor} : {} };
   }
 
   if (segments.length === 1 && segments[0] === 'login') {
@@ -69,9 +70,9 @@ export function parseRoute(hash) {
 export function routeToHash(route) {
   switch (route.pageId) {
     case PAGE_IDS.discover:
-      return `#/discover${route.params?.query ? `?q=${encodeURIComponent(route.params.query)}` : ''}`;
+      return feedRouteHash('#/discover', route.params);
     case PAGE_IDS.home:
-      return '#/';
+      return feedRouteHash('#/', route.params);
 
     case PAGE_IDS.boards:
       return '#/boards';
@@ -80,13 +81,13 @@ export function routeToHash(route) {
       return `#/boards/${encodeURIComponent(route.params.boardId)}`;
 
     case PAGE_IDS.thread:
-      return `#/boards/${encodeURIComponent(route.params.boardId)}/threads/${encodeURIComponent(route.params.threadId)}`;
+      return feedRouteHash(`#/boards/${encodeURIComponent(route.params.boardId)}/threads/${encodeURIComponent(route.params.threadId)}`, route.params);
 
     case PAGE_IDS.deliberation:
       return `#/boards/${encodeURIComponent(route.params.boardId)}/deliberations/${encodeURIComponent(route.params.deliberationId)}`;
 
     case PAGE_IDS.content:
-      return `#/content/${encodeURIComponent(route.params.type)}/${encodeURIComponent(route.params.id)}`;
+      return feedRouteHash(`#/content/${encodeURIComponent(route.params.type)}/${encodeURIComponent(route.params.id)}`, route.params);
     case PAGE_IDS.profile:
       return `#/profiles/${encodeURIComponent(route.params.did)}`;
 
@@ -94,7 +95,7 @@ export function routeToHash(route) {
       return '#/sessions';
 
     case PAGE_IDS.notifications:
-      return '#/notifications';
+      return `#/notifications${route.params?.cursor ? `?cursor=${encodeURIComponent(route.params.cursor)}` : ''}`;
 
     case PAGE_IDS.login:
       return '#/login';
@@ -114,53 +115,70 @@ export function createPageController({
   getCurrentHash = () => globalThis.location?.hash ?? '#/',
   sessionLifecycle,
   forumDataAdapter,
+  notificationTimeoutMs = 5000,
+  progressive = true,
 }) {
   let state = initialAppState();
+  let routeRequest = 0;
+  const listeners = new Set();
+  let notificationOwner = null;
+  let notificationSnapshot = null;
+  let snapshotCursor = null;
+  let notificationRequest = 0;
 
   async function loadCurrentRoute() {
     return loadRoute(parseRoute(getCurrentHash()));
   }
 
   async function loadRoute(route) {
+    const request = ++routeRequest;
     if (route.pageId === PAGE_IDS.login) {
       return setState(route, DEFAULT_SESSION_VIEW_MODEL, null);
     }
 
     const sessionState = await sessionLifecycle.restore();
     const session = sessionState.viewModel;
+    // A superseded URL must not start another page's API fan-out after a slow
+    // session check finishes. Every active route still restores its session.
+    if (request !== routeRequest) return state;
 
     if (route.pageId === PAGE_IDS.faq) {
-      return setStateWithNotifications(route, session, null);
+      return setStateWithNotifications(route, session, null, request);
     }
 
     if (route.pageId === PAGE_IDS.home || route.pageId === PAGE_IDS.boards) {
       const forum = await forumDataAdapter.loadForumHome({
         sessionViewModel: session,
+        progressive,
         includePublicFeed: route.pageId === PAGE_IDS.home,
+        ...timelineOptions(route.params),
       });
-      return setStateWithNotifications(route, session, forum);
+      return setStateWithNotifications(route, session, forum, request);
     }
 
     if (route.pageId === PAGE_IDS.discover) {
-      const forum = await forumDataAdapter.loadDiscoveryPage({ query: route.params.query, sessionViewModel: session });
-      return setStateWithNotifications(route, session, forum);
+      const forum = await forumDataAdapter.loadDiscoveryPage({ query: route.params.query, sessionViewModel: session, progressive, ...timelineOptions(route.params) });
+      return setStateWithNotifications(route, session, forum, request);
     }
 
     if (route.pageId === PAGE_IDS.board) {
       const forum = await forumDataAdapter.loadBoardPage({
         boardId: route.params.boardId,
         sessionViewModel: session,
+        progressive,
       });
-      return setStateWithNotifications(route, session, forum);
+      return setStateWithNotifications(route, session, forum, request);
     }
 
     if (route.pageId === PAGE_IDS.thread) {
       const forum = await forumDataAdapter.loadThreadPage({
         boardId: route.params.boardId,
         threadId: route.params.threadId,
+        cursor: route.params.cursor,
         sessionViewModel: session,
+        progressive,
       });
-      return setStateWithNotifications(route, session, forum);
+      return setStateWithNotifications(route, session, forum, request);
     }
 
     if (route.pageId === PAGE_IDS.deliberation) {
@@ -168,52 +186,98 @@ export function createPageController({
         boardId: route.params.boardId,
         deliberationId: route.params.deliberationId,
         sessionViewModel: session,
+        progressive,
       });
-      return setStateWithNotifications(route, session, forum);
+      return setStateWithNotifications(route, session, forum, request);
     }
 
     if (route.pageId === PAGE_IDS.content) {
-      const forum = await forumDataAdapter.loadContentPage({ ...route.params, sessionViewModel: session });
-      return setStateWithNotifications(route, session, forum);
+      const forum = await forumDataAdapter.loadContentPage({ ...route.params, sessionViewModel: session, progressive });
+      return setStateWithNotifications(route, session, forum, request);
     }
 
     if (route.pageId === PAGE_IDS.profile) {
       const forum = await forumDataAdapter.loadProfilePage({
         did: route.params.did,
         sessionViewModel: session,
+        progressive,
       });
-      return setStateWithNotifications(route, session, forum);
+      return setStateWithNotifications(route, session, forum, request);
     }
 
     if (route.pageId === PAGE_IDS.moderation) {
       const forum = await forumDataAdapter.loadModerationConsole({
         sessionViewModel: session,
+        progressive,
       });
-      return setStateWithNotifications(route, session, forum);
+      return setStateWithNotifications(route, session, forum, request);
     }
 
     if (route.pageId === PAGE_IDS.notifications) {
       const forum = await forumDataAdapter.loadForumHome({
         sessionViewModel: session,
+        progressive,
       });
-      return setStateWithNotifications(route, session, forum);
+      return setStateWithNotifications(route, session, forum, request);
     }
 
-    return setStateWithNotifications(route, session, null);
+    return setStateWithNotifications(route, session, null, request);
   }
 
-  async function setStateWithNotifications(route, session, forum) {
-    if (
-      session?.authenticated &&
-      typeof forumDataAdapter.loadNotifications === 'function'
-    ) {
-      const notifications = await forumDataAdapter.loadNotifications({
-        sessionViewModel: session,
-        boards: forum?.boards ?? null,
-      });
-      forum = { ...(forum ?? {}), notifications };
+  async function setStateWithNotifications(route, session, forum, request) {
+    if (request !== routeRequest) return state;
+    const tasks = forum?.deferred ?? [];
+    const snapshot = setState(route, session, forum ? {...forum, deferred:undefined} : forum);
+    function runDeferred(tasks) {
+      for (const task of tasks) {
+        void Promise.resolve().then(task).then(patch => {
+          if (request !== routeRequest) return;
+          const next = typeof patch === 'function' ? patch(state.forum) : {...state.forum, ...patch};
+          const nested = next.deferred ?? [];
+          const updated = setState(route, session, {...next, deferred:undefined});
+          for (const listener of listeners) listener(updated);
+          runDeferred(nested);
+        }).catch(() => {});
+      }
     }
-    return setState(route, session, forum);
+    runDeferred(tasks);
+    // Only an explicit visit to Notifications loads its data here. Ordinary
+    // navigation never starts notification API calls; the client poller owns it.
+    if (route.pageId === PAGE_IDS.notifications) {
+      for (const listener of listeners) listener(snapshot);
+      return refreshNotifications({cursor: route.params?.cursor ?? null});
+    }
+    return snapshot;
+  }
+
+  async function refreshNotifications({cursor = null} = {}) {
+    const session = state.session;
+    if (!session?.authenticated || typeof forumDataAdapter.loadNotifications !== 'function') return state;
+    const owner = notificationOwner;
+    const request = ++notificationRequest;
+    let timer;
+    let notifications;
+    try {
+      notifications = await Promise.race([
+        Promise.resolve().then(() => forumDataAdapter.loadNotifications({
+          sessionViewModel: session, boards: state.forum?.boards ?? null,
+          ...(cursor ? {cursor} : {}),
+        })),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('notifications_timeout')), notificationTimeoutMs);
+        }),
+      ]);
+    } catch {
+      notifications = {...(snapshotCursor === cursor && notificationSnapshot ? notificationSnapshot : {items: [], unreadCount: 0}), unavailable: true};
+    } finally {
+      clearTimeout(timer);
+    }
+    if (request !== notificationRequest || owner !== notificationOwner) return state;
+    snapshotCursor = cursor;
+    notificationSnapshot = notifications;
+    const updated = setState(state.route, state.session, {...(state.forum ?? {}), notifications});
+    for (const listener of listeners) listener(updated, {kind: 'notifications'});
+    return updated;
   }
 
   function getState() {
@@ -221,6 +285,22 @@ export function createPageController({
   }
 
   function setState(route, session, forum) {
+    const owner = session?.authenticated ? session.subjectDid : null;
+    if (owner !== notificationOwner) {
+      notificationOwner = owner;
+      notificationSnapshot = null;
+      notificationRequest++;
+    }
+    if (!forum?.notifications) {
+      const waiting = route.pageId === PAGE_IDS.notifications && session?.authenticated &&
+        typeof forumDataAdapter.loadNotifications === 'function' &&
+        (!notificationSnapshot || snapshotCursor !== (route.params?.cursor ?? null));
+      if (waiting) {
+        forum = {...forum, notifications: {loading: true, items: [], unreadCount: notificationSnapshot?.unreadCount ?? 0}};
+      } else if (notificationSnapshot) {
+        forum = {...forum, notifications: notificationSnapshot};
+      }
+    }
     state = {
       route,
       session,
@@ -233,7 +313,10 @@ export function createPageController({
     return state;
   }
 
-  return { loadCurrentRoute, loadRoute, getState };
+  return { loadCurrentRoute, loadRoute, refreshNotifications, getState, subscribe(listener) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  } };
 }
 
 function normalizeHashPath(hash) {
@@ -241,4 +324,26 @@ function normalizeHashPath(hash) {
   const withoutHash = value.startsWith('#') ? value.slice(1) : value;
   const path = withoutHash.startsWith('/') ? withoutHash : `/${withoutHash}`;
   return path.replace(/\/+$/, '') || '/';
+}
+
+function feedParams(queryString) {
+  const query = new URLSearchParams(queryString);
+  const params = {};
+  if (query.get('sort') === 'human_weighted') params.sort = 'human_weighted';
+  if (query.get('min_trust_tier') === '2') params.minTrustTier = 2;
+  if (/^\d+$/.test(query.get('cursor') ?? '')) params.cursor = query.get('cursor');
+  return params;
+}
+
+function timelineOptions(params = {}) {
+  return {cursor: params.cursor ?? null, sort: params.sort ?? 'chronological', minTrustTier: params.minTrustTier ?? 0};
+}
+
+function feedRouteHash(base, params = {}) {
+  const query = new URLSearchParams();
+  if (params.query) query.set('q', params.query);
+  if (params.sort === 'human_weighted') query.set('sort', params.sort);
+  if (params.minTrustTier === 2) query.set('min_trust_tier', '2');
+  if (params.cursor != null) query.set('cursor', String(params.cursor));
+  return base + (query.size ? `?${query}` : '');
 }

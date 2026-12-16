@@ -80,7 +80,7 @@ defmodule AnsibleRelay.HostedContentPolicy do
     |> Enum.filter(&(is_binary(&1) and &1 != ""))
   end
 
-  defp check_required_attributes(board, account) do
+  def check_required_attributes(board, account) do
     required = extract_required_attributes(board)
 
     if required == [] do

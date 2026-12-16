@@ -30,8 +30,10 @@ class AppViewTimelineItem {
   final String? visibility;
   final DateTime? createdAt;
   final Map<String, dynamic> payload;
+  final bool engagementLoaded;
   final int reactionCount;
   final int commentCount;
+  final Map<String, dynamic>? myReaction;
 
   const AppViewTimelineItem({
     this.publicationId,
@@ -55,9 +57,41 @@ class AppViewTimelineItem {
     this.threadId,
     this.visibility,
     this.createdAt,
+    this.engagementLoaded = true,
     this.reactionCount = 0,
     this.commentCount = 0,
+    this.myReaction,
   });
+  AppViewTimelineItem withEngagement(Map<String, dynamic> stats) =>
+      AppViewTimelineItem(
+        publicationId: publicationId,
+        sequence: sequence,
+        revision: revision,
+        signature: signature,
+        signatureFormat: signatureFormat,
+        publicKeyHex: publicKeyHex,
+        keyVersion: keyVersion,
+        signedDocument: signedDocument,
+        signatureVerified: signatureVerified,
+        entityType: entityType,
+        entityId: entityId,
+        authorDid: authorDid,
+        canonicalAuthorDid: canonicalAuthorDid,
+        authorDisplayName: authorDisplayName,
+        authorHandle: authorHandle,
+        authorReputationTier: authorReputationTier,
+        boardId: boardId,
+        threadId: threadId,
+        visibility: visibility,
+        createdAt: createdAt,
+        payload: payload,
+        engagementLoaded: true,
+        reactionCount: (stats['reaction_count'] as num?)?.toInt() ?? 0,
+        commentCount: (stats['comment_count'] as num?)?.toInt() ?? 0,
+        myReaction: stats['my_reaction'] is Map
+            ? Map<String, dynamic>.from(stats['my_reaction'] as Map)
+            : null,
+      );
 }
 
 class AppViewTimelinePage {

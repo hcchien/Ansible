@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-12",
+  "project": "elix-498805",
+  "region": "asia-east1",
+  "cloud_build": "70fe0f8e-8c43-470d-ae05-8b980b83f1e7",
+  "web": {
+    "revision": "ansible-web-prod-00106-lip",
+    "previous_revision": "ansible-web-prod-00103-luk",
+    "image": "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web@sha256:236a8d3a47f1aeba5c984b2e381d37617abb7e150752bb1cbe53e0ab9505b084",
+    "status": "production",
+    "traffic_percent": 100,
+    "post_rollout_errors_observed": 0
+  },
+  "ios": {
+    "version": "1.0.17",
+    "build": "2026121204",
+    "status": "uploaded_apple_processing",
+    "previous_uploaded_build": "2026121203",
+    "ipa_verification": "ios-verification.json",
+    "upload_completed_at": "2026-12-12T19:57:28+08:00",
+    "upload_evidence": "deliverables/ios/1.0.17-2026121204/upload.log",
+    "internal_group_availability": "not_yet_verified",
+    "app_store_resubmitted": false
+  },
+  "validation": {
+    "web_test_files_passed": 49,
+    "native_tests_passed": 83,
+    "native_analyzed_files": 27,
+    "native_analyzer_issues": 0
+  }
+}

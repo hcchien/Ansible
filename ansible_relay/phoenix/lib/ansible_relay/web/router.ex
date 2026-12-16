@@ -769,6 +769,30 @@ defmodule AnsibleRelay.Web.Router do
     AnsibleRelay.Web.Controllers.V3AuthController.me(conn, conn.query_params)
   end
 
+  get "/api/v3/board-subscriptions" do
+    AnsibleRelay.Web.Controllers.BoardSubscriptionsController.index(conn, conn.query_params)
+  end
+
+  post "/api/v3/board-subscriptions" do
+    AnsibleRelay.Web.Controllers.BoardSubscriptionsController.update(conn, conn.body_params)
+  end
+
+  get "/api/v3/home" do
+    AnsibleRelay.Web.Controllers.ReadPlaneController.private_home(conn, conn.query_params)
+  end
+
+  get "/api/v3/notifications" do
+    AnsibleRelay.Web.Controllers.V3NotificationsController.index(conn, conn.query_params)
+  end
+
+  post "/api/v3/push/tokens" do
+    AnsibleRelay.Web.Controllers.V3NotificationsController.register(conn, conn.body_params)
+  end
+
+  post "/api/v3/push/tokens/unregister" do
+    AnsibleRelay.Web.Controllers.V3NotificationsController.unregister(conn, conn.body_params)
+  end
+
   post "/api/v3/auth/logout" do
     AnsibleRelay.Web.Controllers.V3AuthController.logout(conn, conn.body_params)
   end
@@ -779,6 +803,10 @@ defmodule AnsibleRelay.Web.Router do
 
   post "/api/v3/content" do
     AnsibleRelay.Web.Controllers.V3OpsController.create_content(conn, conn.body_params)
+  end
+
+  post "/api/v3/safety/reports" do
+    AnsibleRelay.Web.Controllers.SafetyReportController.create_hosted(conn, conn.body_params)
   end
 
   get "/api/v3/content/:entity_type/:entity_id" do
@@ -800,6 +828,18 @@ defmodule AnsibleRelay.Web.Router do
       conn,
       Map.merge(conn.body_params, %{"entity_type" => entity_type, "entity_id" => entity_id})
     )
+  end
+
+  match "/api/v3/boards/:board_id/taste/*parts" do
+    AnsibleRelay.Taste.call(conn, board_id, parts)
+  end
+
+  get "/api/v3/deliberations" do
+    AnsibleRelay.Consensus.call(conn, nil, [])
+  end
+
+  match "/api/v3/boards/:board_id/deliberations/*parts" do
+    AnsibleRelay.Consensus.call(conn, board_id, parts)
   end
 
   post "/api/v3/boards" do
@@ -866,6 +906,10 @@ defmodule AnsibleRelay.Web.Router do
   end
 
   # V3 Unified Read Plane (Modular Monolith — replaces standalone AppView polling)
+  post "/api/v1/engagement" do
+    AnsibleRelay.Web.Controllers.ReadPlaneController.engagement(conn, conn.body_params)
+  end
+
   get "/api/v1/explore" do
     AnsibleRelay.Web.Controllers.ReadPlaneController.explore(conn, conn.query_params)
   end

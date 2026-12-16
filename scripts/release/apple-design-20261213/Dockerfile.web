@@ -1,0 +1,4 @@
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+COPY --chown=node:node src/ /app/src/
+RUN for file in /app/src/*.mjs; do node --check "$file" || exit 1; done

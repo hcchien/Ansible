@@ -230,6 +230,38 @@ class V3RelayClient {
     );
   }
 
+  Future<Map<String, dynamic>> notifications({
+    required String sessionToken,
+    String? cursor,
+  }) => _getJson(
+    '/api/v3/notifications${cursor == null ? '' : '?cursor=${Uri.encodeQueryComponent(cursor)}'}',
+    sessionToken: sessionToken,
+  );
+
+  Future<void> registerPush({
+    required String sessionToken,
+    required String deviceId,
+    required String token,
+    required String platform,
+    required List<String> categories,
+  }) async {
+    await _postJson('/api/v3/push/tokens', {
+      'device_id': deviceId,
+      'push_token': token,
+      'platform': platform,
+      'categories': categories,
+    }, sessionToken: sessionToken);
+  }
+
+  Future<void> unregisterPush({
+    required String sessionToken,
+    required String deviceId,
+  }) async {
+    await _postJson('/api/v3/push/tokens/unregister', {
+      'device_id': deviceId,
+    }, sessionToken: sessionToken);
+  }
+
   /// Writes signed current content directly. No Op is queued or stored.
   Future<V3ContentReceipt> writeContent({
     required String sessionToken,
@@ -366,6 +398,96 @@ class V3RelayClient {
     );
   }
 
+  Future<Set<String>> boardSubscriptions(String token) async {
+    final data = await _getJson(
+      '/api/v3/board-subscriptions',
+      sessionToken: token,
+    ).timeout(const Duration(seconds: 15));
+    if (data['board_ids'] is! List ||
+        !(data['board_ids'] as List).every((id) => id is String)) {
+      throw const V3RelayException(
+        statusCode: 502,
+        error: 'invalid_subscription_receipt',
+      );
+    }
+    return (data['board_ids'] as List).cast<String>().toSet();
+  }
+
+  Future<String> setBoardSubscription(
+    String token,
+    String boardId,
+    bool subscribed,
+  ) async {
+    final data = await _postJson('/api/v3/board-subscriptions', {
+      'board_id': boardId,
+      'subscribed': subscribed,
+    }, sessionToken: token).timeout(const Duration(seconds: 15));
+    if (data['board_id'] is! String || data['subscribed'] != subscribed) {
+      throw const V3RelayException(
+        statusCode: 502,
+        error: 'invalid_subscription_receipt',
+      );
+    }
+    return data['board_id'] as String;
+  }
+
+  Future<Map<String, dynamic>> consensus(
+    String path, {
+    String? token,
+    Map<String, dynamic>? body,
+    String method = 'POST',
+  }) async {
+    if (!RegExp(r'^/api/v3/(boards/[a-zA-Z0-9_-]+/)?deliberations(/|$)')
+            .hasMatch(path) ||
+        path.contains('..')) {
+      throw ArgumentError('Invalid deliberation path');
+    }
+    return _boardRequest(path, token, body, method);
+  }
+
+  Future<Map<String, dynamic>> taste(
+    String board,
+    String resource, {
+    String? token,
+    Map<String, dynamic>? body,
+    String method = 'POST',
+  }) {
+    if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(board) ||
+        !RegExp(
+          r'^(candidates\?domain=(food|film)|(reviews|moderation)/[^/?#]+)$',
+        ).hasMatch(resource) ||
+        resource.contains('..')) {
+      throw ArgumentError('Invalid review path');
+    }
+    return _boardRequest(
+      '/api/v3/boards/$board/taste/$resource',
+      token,
+      body,
+      method,
+    );
+  }
+
+  Future<Map<String, dynamic>> _boardRequest(
+    String path,
+    String? token,
+    Map<String, dynamic>? body,
+    String method,
+  ) async {
+    final request = http.Request(
+      body == null ? 'GET' : method,
+      Uri.parse('$_normalizedBase$path'),
+    )..followRedirects = false;
+    request.headers.addAll(_headers(sessionToken: token));
+    if (body != null) {
+      request.headers['content-type'] = 'application/json';
+      request.bodyBytes = utf8.encode(jsonEncode(body));
+    }
+    final response = await http.Response.fromStream(
+      await _client.send(request).timeout(const Duration(seconds: 25)),
+    );
+    return _decodeOrThrow(response);
+  }
+
   Future<Map<String, dynamic>> _getJson(
     String path, {
     String? sessionToken,
@@ -375,6 +497,23 @@ class V3RelayClient {
       headers: _headers(sessionToken: sessionToken),
     );
     return _decodeOrThrow(response);
+  }
+
+  Future<void> reportSafety({
+    required String sessionToken,
+    required Map<String, dynamic> report,
+  }) async {
+    final result = await _postJson(
+      '/api/v3/safety/reports',
+      report,
+      sessionToken: sessionToken,
+    ).timeout(const Duration(seconds: 15));
+    if (result['event'] is! Map || result['event']['id'] == null) {
+      throw const V3RelayException(
+        statusCode: 502,
+        error: 'invalid_safety_receipt',
+      );
+    }
   }
 
   Future<Map<String, dynamic>> _postJson(
@@ -423,9 +562,15 @@ class V3RelayClient {
           : const <String>[];
       throw V3RelayException(
         statusCode: response.statusCode,
-        error: map['error'] as String? ?? 'relay_request_failed',
+        error:
+            map['error'] as String? ??
+            map['code'] as String? ??
+            'relay_request_failed',
         reasonCode: map['reason_code'] as String?,
-        detail: map['detail'] as String? ?? map['message'] as String?,
+        detail:
+            map['detail'] as String? ??
+            map['message'] as String? ??
+            map['statement_id'] as String?,
         fallbackHint: map['fallback_hint'] as String?,
         requiredTrustTier: (map['required_trust_tier'] as num?)?.toInt(),
         currentTrustTier: (map['current_trust_tier'] as num?)?.toInt(),

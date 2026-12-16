@@ -1,0 +1,5 @@
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+COPY --chown=node:node src/ /app/src/
+COPY --chown=node:node server.mjs /app/server.mjs
+RUN node --check /app/server.mjs && node --check /app/src/forum_data_adapter.mjs && node --check /app/src/page_routes.mjs

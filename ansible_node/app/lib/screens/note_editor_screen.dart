@@ -532,6 +532,7 @@ class _ErrorBanner extends StatelessWidget {
             ),
           ),
           IconButton(
+            tooltip: context.uiCopy(zh: '關閉提示', en: 'Dismiss message'),
             icon: const Icon(
               Icons.close_rounded,
               size: 16,
@@ -539,7 +540,7 @@ class _ErrorBanner extends StatelessWidget {
             ),
             onPressed: onDismiss,
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
           ),
         ],
       ),

@@ -42,7 +42,7 @@ class ClientIntegrityProof {
     this.keyId,
     this.attestationObject,
     this.integrityToken,
-    this.turnstileToken,
+    this.recaptchaToken,
   });
 
   final String platform;
@@ -50,7 +50,7 @@ class ClientIntegrityProof {
   final String? keyId;
   final String? attestationObject;
   final String? integrityToken;
-  final String? turnstileToken;
+  final String? recaptchaToken;
 
   Map<String, dynamic> toJson() => {
         'platform': platform,
@@ -61,8 +61,8 @@ class ClientIntegrityProof {
           'attestation_object': attestationObject,
         if (integrityToken != null && integrityToken!.isNotEmpty)
           'integrity_token': integrityToken,
-        if (turnstileToken != null && turnstileToken!.isNotEmpty)
-          'token': turnstileToken,
+        if (recaptchaToken != null && recaptchaToken!.isNotEmpty)
+          'token': recaptchaToken,
       };
 }
 
@@ -109,7 +109,7 @@ class NativeClientIntegrityAdapter implements ClientIntegrityPlatformAdapter {
   @override
   String get platformName {
     if (_platformOverride != null) return _platformOverride;
-    if (kIsWeb) return 'web_turnstile';
+    if (kIsWeb) return 'web_recaptcha';
     if (Platform.isIOS) return 'ios_app_attest';
     if (Platform.isAndroid) return 'android_play_integrity';
     return 'unsupported';
@@ -150,7 +150,7 @@ class NativeClientIntegrityAdapter implements ClientIntegrityPlatformAdapter {
           throw const ClientIntegrityException(
             reasonCode: 'app_attest_empty_response',
             message: 'iOS App Attest did not return a key attestation.',
-            fallbackHint: 'web_turnstile_available',
+            fallbackHint: 'web_recaptcha_available',
           );
         }
         return ClientIntegrityProof(
@@ -171,7 +171,7 @@ class NativeClientIntegrityAdapter implements ClientIntegrityPlatformAdapter {
           throw const ClientIntegrityException(
             reasonCode: 'play_integrity_empty_response',
             message: 'Google Play Integrity did not return a token.',
-            fallbackHint: 'web_turnstile_available',
+            fallbackHint: 'web_recaptcha_available',
           );
         }
         return ClientIntegrityProof(
@@ -184,7 +184,7 @@ class NativeClientIntegrityAdapter implements ClientIntegrityPlatformAdapter {
       throw ClientIntegrityException(
         reasonCode: 'unsupported_integrity_platform',
         message: 'Hardware client integrity is not available on $platformName.',
-        fallbackHint: 'web_turnstile_available',
+        fallbackHint: 'web_recaptcha_available',
       );
     } on PlatformException catch (error) {
       throw ClientIntegrityException(
@@ -192,13 +192,13 @@ class NativeClientIntegrityAdapter implements ClientIntegrityPlatformAdapter {
             ? 'client_integrity_platform_error'
             : error.code,
         message: error.message ?? 'Native client integrity attestation failed.',
-        fallbackHint: 'web_turnstile_available',
+        fallbackHint: 'web_recaptcha_available',
       );
     } on MissingPluginException {
       throw const ClientIntegrityException(
         reasonCode: 'client_integrity_plugin_unavailable',
         message: 'Native client integrity channel is unavailable.',
-        fallbackHint: 'web_turnstile_available',
+        fallbackHint: 'web_recaptcha_available',
       );
     }
   }
@@ -225,7 +225,7 @@ class ClientIntegrityService {
         reasonCode: 'client_integrity_unsupported',
         message:
             'Hardware integrity attestation (${_adapter.platformName}) is not available on this device.',
-        fallbackHint: 'web_turnstile_available',
+        fallbackHint: 'web_recaptcha_available',
       );
     }
 

@@ -30,3 +30,4 @@ defmodule AnsibleRelay.RecaptchaFixture do
     ]
   end
 end
+

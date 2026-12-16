@@ -21,7 +21,7 @@ defmodule AnsibleRelay.ReadModel.Queries do
     case AnsibleRelay.HostedContentStore.get(type, id) do
       %HostedContent{deleted: false, sig_verified: true, visibility: visibility} = row
       when visibility in @relayable_visibilities ->
-        [to_item_map(row)] |> apply_moderation_overlay() |> List.first()
+        [to_item_map(row)] |> apply_moderation_overlay() |> public_board_items() |> List.first()
 
       _ ->
         nil
@@ -29,6 +29,19 @@ defmodule AnsibleRelay.ReadModel.Queries do
   end
 
   def content(_, _), do: nil
+
+  @doc false
+  def visible_content_rows(rows) do
+    rows
+    |> Enum.filter(fn row ->
+      not row.deleted and row.sig_verified and row.visibility in @relayable_visibilities
+    end)
+    |> AnsibleRelay.LegacyContentMigration.current_items()
+    |> Enum.reject(&is_nil/1)
+    |> Enum.map(&current_item_map/1)
+    |> apply_moderation_overlay()
+    |> public_board_items()
+  end
 
   @doc "Global public explore feed."
   def explore(opts \\ []) do
@@ -52,10 +65,36 @@ defmodule AnsibleRelay.ReadModel.Queries do
       )
       |> Repo.all()
 
-    if following == [] do
+    subscribed = Keyword.get(opts, :subscribed_boards, [])
+
+    boards =
+      if subscribed == [] do
+        []
+      else
+        Repo.all(
+          from(b in AnsibleRelay.Db.ForumHostBoard,
+            where: b.hosted_board_id in ^subscribed,
+            select: {b.hosted_board_id, b.board_id}
+          )
+        )
+        |> Enum.flat_map(fn {id, sequence} -> [id, to_string(sequence)] end)
+        |> Enum.uniq()
+      end
+
+    if following == [] and boards == [] do
       explore(opts)
     else
-      for_authors(following, opts)
+      base =
+        from(f in HostedContent,
+          where: f.deleted == false and f.sig_verified == true,
+          where: f.visibility in ^@relayable_visibilities,
+          where: f.entity_type in ^AnsibleRelay.HostedContentStore.feed_types(),
+          where:
+            f.author_did in ^following or
+              (f.board_id in ^boards and f.entity_type in ~w(thread murmur note))
+        )
+
+      paginate(base, opts)
     end
   end
 
@@ -90,6 +129,11 @@ defmodule AnsibleRelay.ReadModel.Queries do
             f.visibility in ^@relayable_visibilities
       )
 
+    base =
+      if Keyword.get(opts, :roots_only, false),
+        do: from(f in base, where: f.entity_type in ~w(thread murmur note)),
+        else: base
+
     paginate(base, opts)
   end
 
@@ -108,7 +152,7 @@ defmodule AnsibleRelay.ReadModel.Queries do
   end
 
   @doc "Unified public search across hosted accounts and public posts (`GET /api/v1/search`)."
-  def search(query, limit \\ 20) do
+  def search(query, limit \\ 20, opts \\ []) do
     q = String.trim(query || "")
     limit = limit |> min(50) |> max(1)
 
@@ -130,7 +174,9 @@ defmodule AnsibleRelay.ReadModel.Queries do
           limit: ^limit
         )
         |> Repo.all()
-        |> Enum.map(&to_item_map/1)
+        |> current_item_maps()
+        |> apply_moderation_overlay()
+        |> maybe_engagement(opts)
 
       %{actors: actors, posts: posts}
     end
@@ -181,6 +227,11 @@ defmodule AnsibleRelay.ReadModel.Queries do
           from(f in q, order_by: [desc: f.sequence], limit: ^(limit + 1))
       end
 
+    q =
+      if Keyword.get(opts, :content_only, false),
+        do: from(f in q, where: f.entity_type != "reaction"),
+        else: q
+
     rows = Repo.all(q)
     has_more = length(rows) > limit
     visible = Enum.take(rows, limit)
@@ -193,8 +244,10 @@ defmodule AnsibleRelay.ReadModel.Queries do
 
     items =
       visible
-      |> Enum.map(&to_item_map/1)
+      |> current_item_maps()
       |> apply_moderation_overlay()
+      |> Enum.filter(&(&1.trust_tier >= min_trust_tier))
+      |> maybe_engagement(opts)
 
     %{
       items: items,
@@ -205,7 +258,235 @@ defmodule AnsibleRelay.ReadModel.Queries do
     }
   end
 
+  # Old clients retain inline counts; new clients explicitly request a light page.
+  defp maybe_engagement(items, opts) do
+    if Keyword.get(opts, :include_engagement, true),
+      do: with_engagement(items, opts),
+      else: items |> public_board_items() |> Enum.map(&Map.put(&1, :engagement_loaded, false))
+  end
+
+  @doc "Bounded batch of current public target statistics; viewer is a presentation hint only."
+  def engagement(targets, opts \\ []) do
+    pairs = MapSet.new(Enum.map(targets, &{&1["entity_type"], &1["entity_id"]}))
+    ids = Enum.map(targets, & &1["entity_id"])
+
+    items =
+      from(f in HostedContent,
+        where:
+          f.entity_id in ^ids and f.entity_type in ~w(thread post comment murmur note) and
+            not f.deleted and f.sig_verified and f.visibility in ^@relayable_visibilities
+      )
+      |> Repo.all()
+      |> current_item_maps()
+      |> apply_moderation_overlay()
+      |> Enum.filter(
+        &(MapSet.member?(pairs, {&1.entity_type, &1.entity_id}) and
+            engagement_board_public?(&1.board_id))
+      )
+      |> with_engagement(opts)
+      |> Enum.map(
+        &Map.take(&1, [
+          :entity_type,
+          :entity_id,
+          :comment_count,
+          :reaction_count,
+          :reaction_counts,
+          :my_reaction,
+          :engagement_loaded
+        ])
+      )
+
+    %{items: items}
+  end
+
+  defp current_item_maps(rows) do
+    rows
+    |> AnsibleRelay.LegacyContentMigration.current_items()
+    |> Enum.reject(&is_nil/1)
+    |> Enum.map(&current_item_map/1)
+  end
+
+  defp with_engagement([], _opts), do: []
+
+  defp with_engagement(items, opts) do
+    ids = Enum.map(items, & &1.entity_id) |> Enum.uniq()
+    viewer = Keyword.get(opts, :viewer_did)
+    children = engagement_query(ids)
+
+    # Aggregate in SQL. A reply can reference the same target through multiple
+    # compatibility fields; DISTINCT inside the lateral relation counts it once.
+    replies =
+      from(c in children,
+        where: c.entity_type in ["post", "comment"],
+        inner_lateral_join:
+          target in fragment(
+            "SELECT DISTINCT unnest(ARRAY[?::text, ?->>'targetId', ?->>'parentPostId', ?->>'parent_post_id']) AS id",
+            c.thread_id,
+            c.payload,
+            c.payload,
+            c.payload
+          ),
+        on: true,
+        where: target.id in ^ids,
+        group_by: target.id,
+        select: {target.id, count(c.entity_id)}
+      )
+      |> Repo.all()
+      |> Map.new()
+
+    latest =
+      from(c in children,
+        where:
+          c.entity_type == "reaction" and
+            fragment("?->>'reactionType'", c.payload) in ~w(like thumbsUp happy sad angry),
+        distinct: [
+          fragment("?->>'targetType'", c.payload),
+          fragment("?->>'targetId'", c.payload),
+          c.author_did
+        ],
+        order_by: [
+          asc: fragment("?->>'targetType'", c.payload),
+          asc: fragment("?->>'targetId'", c.payload),
+          asc: c.author_did,
+          desc: c.sequence
+        ],
+        select: %{
+          target_type: fragment("?->>'targetType'", c.payload),
+          target_id: fragment("?->>'targetId'", c.payload),
+          kind: fragment("?->>'reactionType'", c.payload),
+          author_did: c.author_did,
+          entity_id: c.entity_id,
+          publication_id: c.publication_id
+        }
+      )
+
+    counts =
+      from(r in subquery(latest),
+        group_by: [r.target_type, r.target_id, r.kind],
+        select: {r.target_type, r.target_id, r.kind, count(r.entity_id)}
+      )
+      |> Repo.all()
+      |> Enum.reduce(%{}, fn {type, id, kind, count}, acc ->
+        Map.update(acc, {type, id}, %{reaction_kind(kind) => count}, fn kinds ->
+          Map.update(kinds, reaction_kind(kind), count, &(&1 + count))
+        end)
+      end)
+
+    mine =
+      if is_binary(viewer) do
+        from(r in subquery(latest), where: r.author_did == ^viewer)
+        |> Repo.all()
+        |> Map.new(
+          &{{&1.target_type, &1.target_id},
+           %{
+             id: &1.entity_id,
+             revision: &1.publication_id,
+             authorDid: &1.author_did,
+             reactionType: reaction_kind(&1.kind)
+           }}
+        )
+      else
+        %{}
+      end
+
+    Enum.map(items, fn item ->
+      key = {item.entity_type, item.entity_id}
+      kinds = Map.get(counts, key, %{})
+
+      Map.merge(item, %{
+        engagement_loaded: true,
+        comment_count: Map.get(replies, item.entity_id, 0),
+        reaction_count: kinds |> Map.values() |> Enum.sum(),
+        reaction_counts: kinds,
+        my_reaction: mine[key]
+      })
+    end)
+  end
+
+  defp engagement_query(ids) do
+    base =
+      from(c in HostedContent,
+        where: not c.deleted and c.sig_verified and c.visibility == "public",
+        where: c.entity_type in ["post", "comment", "reaction"],
+        where:
+          c.thread_id in ^ids or fragment("?->>'targetId'", c.payload) in ^ids or
+            fragment("?->>'parentPostId'", c.payload) in ^ids or
+            fragment("?->>'parent_post_id'", c.payload) in ^ids
+      )
+
+    board_ids =
+      from(c in base, distinct: true, select: c.board_id)
+      |> Repo.all()
+      |> Enum.reject(&is_nil/1)
+      |> Enum.filter(&engagement_board_public?/1)
+
+    removed =
+      from(a in ForumHostModerationAction,
+        where: a.action == "remove_post_from_board" and not is_nil(a.target_ref),
+        select: a.target_ref
+      )
+
+    base =
+      from(c in base,
+        where:
+          (is_nil(c.board_id) or c.board_id in ^board_ids) and
+            c.entity_id not in subquery(removed)
+      )
+
+    legacy =
+      dynamic(
+        [c],
+        c.signature_format == "elix.legacy-op.v1" or
+          fragment("jsonb_exists(?, 'legacy_source')", c.signed_document)
+      )
+
+    # Only imported rows need their full legacy provenance hydrated; ordinary
+    # V3 bodies/signatures never leave PostgreSQL for count calculation.
+    valid_legacy =
+      from(c in base, where: ^legacy)
+      |> Repo.all()
+      |> AnsibleRelay.LegacyContentMigration.current_items()
+      |> Enum.reject(&is_nil/1)
+      |> Enum.map(& &1.publication_id)
+
+    allowed = dynamic([c], not (^legacy) or c.publication_id in ^valid_legacy)
+    from(c in base, where: ^allowed)
+  end
+
+  defp reaction_kind("like"), do: "thumbsUp"
+  defp reaction_kind(kind) when kind in ["thumbsUp", "happy", "sad", "angry"], do: kind
+  defp reaction_kind(_), do: nil
+
+  defp public_board_items(items) do
+    boards =
+      items
+      |> Enum.map(& &1.board_id)
+      |> Enum.uniq()
+      |> Map.new(&{&1, engagement_board_public?(&1)})
+
+    Enum.filter(items, &Map.get(boards, &1.board_id, false))
+  end
+
+  defp engagement_board_public?(id) when id in [nil, ""], do: true
+
+  defp engagement_board_public?(id) do
+    case PostingGate.get_board(id) do
+      %{content_visibility: "public", access_policy: %{"read" => %{"requirement" => "public"}}} ->
+        true
+
+      _ ->
+        false
+    end
+  end
+
   defp to_item_map(%HostedContent{} = f) do
+    case AnsibleRelay.LegacyContentMigration.current_item(f) do
+      nil -> nil
+      current -> current_item_map(current)
+    end
+  end
+
+  defp current_item_map(%HostedContent{} = f) do
     %{
       op_id: f.publication_id,
       publication_id: f.publication_id,
@@ -214,6 +495,7 @@ defmodule AnsibleRelay.ReadModel.Queries do
       signature: f.signature,
       signed_document: f.signed_document,
       signature_format: f.signature_format,
+      content_provenance: AnsibleRelay.LegacyContentMigration.provenance(f),
       public_key_hex: f.public_key_hex,
       key_version: f.key_version,
       log_id: f.sequence,
@@ -234,6 +516,7 @@ defmodule AnsibleRelay.ReadModel.Queries do
 
   defp apply_moderation_overlay(items) do
     items
+    |> Enum.reject(&is_nil/1)
     |> Moderation.overlay_ops()
     |> Enum.reject(&Map.get(&1, :removed, false))
   end

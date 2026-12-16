@@ -39,6 +39,7 @@ func TestOAuthNullifierGoogleDeduplicationAndZeroPII(t *testing.T) {
 			identity: OAuthIdentity{
 				Provider:       "google",
 				ProviderUserID: "110248495921238986420",
+				VerifiedEmails: []string{"example@gmail.com"},
 				EmailVerified:  true,
 			},
 		},
@@ -119,7 +120,7 @@ func TestOAuthGitHubMinAgeAndFailClosedUnconfigured(t *testing.T) {
 
 	// Unconfigured provider fails closed in non-mock mode
 	unconf := NewOAuthService(engine, map[string]OAuthProviderConfig{}, nil, false)
-	if _, err := unconf.Start(context.Background(), "google", "did:elix:z1", "https://elix.cool/cb"); err != ErrOAuthProviderUnconfigured {
+	if _, err := unconf.Start(context.Background(), "google", "did:elix:z1", "https://elix.cool/oauth/callback"); err != ErrOAuthProviderUnconfigured {
 		t.Fatalf("expected ErrOAuthProviderUnconfigured, got %v", err)
 	}
 
@@ -140,11 +141,11 @@ func TestOAuthGitHubMinAgeAndFailClosedUnconfigured(t *testing.T) {
 		false,
 	).WithClock(func() time.Time { return now })
 
-	st, err := ghSvc.Start(context.Background(), "github", "did:elix:zgh1", "https://elix.cool/cb")
+	st, err := ghSvc.Start(context.Background(), "github", "did:elix:zgh1", "https://elix.cool/oauth/callback")
 	if err != nil {
 		t.Fatalf("start github: %v", err)
 	}
-	if _, err := ghSvc.Complete(context.Background(), "github", "did:elix:zgh1", "code-gh", st.State, "https://elix.cool/cb", false); err != ErrOAuthAccountTooNew {
+	if _, err := ghSvc.Complete(context.Background(), "github", "did:elix:zgh1", "code-gh", st.State, "https://elix.cool/oauth/callback", false); err != ErrOAuthAccountTooNew {
 		t.Fatalf("expected ErrOAuthAccountTooNew, got %v", err)
 	}
 }

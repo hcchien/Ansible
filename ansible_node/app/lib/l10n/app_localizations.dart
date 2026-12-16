@@ -414,7 +414,7 @@ abstract class AppLocalizations {
   /// No description provided for @searchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search murmurs, notes, discussions'**
+  /// **'Search ideas, notes, discussions'**
   String get searchHint;
 
   /// No description provided for @searchScopeAll.
@@ -462,7 +462,7 @@ abstract class AppLocalizations {
   /// No description provided for @murmursSectionCount.
   ///
   /// In en, this message translates to:
-  /// **'Murmurs · {count}'**
+  /// **'Ideas · {count}'**
   String murmursSectionCount(int count);
 
   /// No description provided for @threadsSectionCount.
@@ -486,13 +486,13 @@ abstract class AppLocalizations {
   /// No description provided for @noMurmursYet.
   ///
   /// In en, this message translates to:
-  /// **'No murmurs yet'**
+  /// **'No ideas yet'**
   String get noMurmursYet;
 
   /// No description provided for @noMatchingMurmurs.
   ///
   /// In en, this message translates to:
-  /// **'No matching murmurs'**
+  /// **'No matching ideas'**
   String get noMatchingMurmurs;
 
   /// No description provided for @noThreadsYet.
@@ -510,7 +510,7 @@ abstract class AppLocalizations {
   /// No description provided for @murmurTitle.
   ///
   /// In en, this message translates to:
-  /// **'MURMUR'**
+  /// **'IDEA'**
   String get murmurTitle;
 
   /// No description provided for @local.
@@ -576,7 +576,7 @@ abstract class AppLocalizations {
   /// No description provided for @looseMurmursEmpty.
   ///
   /// In en, this message translates to:
-  /// **'Sent murmurs stay here first.'**
+  /// **'Sent ideas stay here first.'**
   String get looseMurmursEmpty;
 
   /// No description provided for @sent.
@@ -588,7 +588,7 @@ abstract class AppLocalizations {
   /// No description provided for @deletedMurmur.
   ///
   /// In en, this message translates to:
-  /// **'Murmur deleted'**
+  /// **'Idea deleted'**
   String get deletedMurmur;
 
   /// No description provided for @unused.
@@ -624,7 +624,7 @@ abstract class AppLocalizations {
   /// No description provided for @murmurTab.
   ///
   /// In en, this message translates to:
-  /// **'Murmur'**
+  /// **'Idea'**
   String get murmurTab;
 
   /// No description provided for @notesTab.
@@ -696,7 +696,7 @@ abstract class AppLocalizations {
   /// No description provided for @noLooseMurmursYet.
   ///
   /// In en, this message translates to:
-  /// **'No loose murmurs yet.'**
+  /// **'No loose ideas yet.'**
   String get noLooseMurmursYet;
 
   /// No description provided for @lineage.
@@ -744,7 +744,7 @@ abstract class AppLocalizations {
   /// No description provided for @noteBodyHint.
   ///
   /// In en, this message translates to:
-  /// **'Keep writing, or drag a murmur in from below...'**
+  /// **'Keep writing, or drag a idea in from below...'**
   String get noteBodyHint;
 
   /// No description provided for @noteBodyRequired.
@@ -768,13 +768,13 @@ abstract class AppLocalizations {
   /// No description provided for @noMurmursToDraw.
   ///
   /// In en, this message translates to:
-  /// **'No murmurs to draw in yet.'**
+  /// **'No ideas to draw in yet.'**
   String get noMurmursToDraw;
 
   /// No description provided for @noNotesDescription.
   ///
   /// In en, this message translates to:
-  /// **'Murmurs stay loose locally first; when they start to connect, shape them into a note.'**
+  /// **'Ideas stay loose locally first; when they start to connect, shape them into a note.'**
   String get noNotesDescription;
 
   /// No description provided for @noteUpdated.
@@ -792,7 +792,7 @@ abstract class AppLocalizations {
   /// No description provided for @lineageDescription.
   ///
   /// In en, this message translates to:
-  /// **'Notes shaped from murmurs keep their source lineage here.'**
+  /// **'Notes shaped from ideas keep their source lineage here.'**
   String get lineageDescription;
 
   /// No description provided for @notePrivateSummary.
@@ -1044,7 +1044,7 @@ abstract class AppLocalizations {
   /// No description provided for @feedSocialIdentitySubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Notes and Murmurs are personal posts. People who follow you see them in their feed; boards add shared discussions.'**
+  /// **'Notes and Ideas are personal posts. People who follow you see them in their feed; boards add shared discussions.'**
   String get feedSocialIdentitySubtitle;
 
   /// No description provided for @publicOpen.

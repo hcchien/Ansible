@@ -114,7 +114,7 @@ assert.doesNotMatch(profileHtml, /國籍|18\+|passport|legal name/i);
 const homeHarness = createFrontendFlowHarness({ routeHash: '#/', sessionMode: 'anonymous' });
 const homeState = await runPublicHomeFlow(homeHarness);
 const homeHtml = renderPageBody(homeState.viewModel);
-assert.match(homeHtml, /Local Forum Host/);
+assert.match(homeHtml, /首頁動態/);
 assert.match(homeHtml, /General/);
 // The handoff's feed column opens straight into the composer and the stream:
 // no page heading, kicker or blurb. The read-only state is carried by the
@@ -122,9 +122,9 @@ assert.match(homeHtml, /General/);
 assert.doesNotMatch(homeHtml, /class="feed-head"/);
 assert.doesNotMatch(homeHtml, /Elix 是重視身分的社群 App/);
 // The heading survives for assistive tech, just not on screen.
-assert.match(homeHtml, /<h1 id="feed-title" class="visually-hidden">/);
-assert.match(homeHtml, /ELIX · #general/);
-assert.match(homeHtml, /打開看板/);
+assert.match(homeHtml, /<h1 id="feed-title" class="page-title">/);
+assert.match(homeHtml, /data-feed-id="thread:fixture-thread"/);
+assert.match(homeHtml, /#\/boards\/general/);
 assert.match(homeHtml, /Note/);
 assert.match(homeHtml, /登入後可簽署發文/);
 assert.match(homeHtml, /class="cols social-home mobile-focus-home"/);
@@ -178,7 +178,7 @@ assert.match(boardHtml, /BOARD ACTIVITY/);
 assert.doesNotMatch(boardHtml, /New thread|Sign in to post|Self-custody DID/);
 assert.doesNotMatch(boardHtml, /class="gate-badge"|真人驗證版/);
 
-const deliberationHtml = renderPageBody(buildAppViewModel({
+const renderLegacy = cluster_status => renderPageBody(buildAppViewModel({
   route: {
     pageId: PAGE_IDS.deliberation,
     params: { boardId: 'general', deliberationId: 'd-1' },
@@ -200,15 +200,21 @@ const deliberationHtml = renderPageBody(buildAppViewModel({
       report: {
         participant_count: 5,
         response_count: 5,
-        cluster_status: 'aggregate_only',
+        cluster_status,
+        disagreement: [{ text: 'near-half', agree: 4, disagree: 6, pass: 5 }, { text: 'far-away', agree: 9, disagree: 1 }],
         consensus: [{ text: '每週發布一個小版本。', agree_ratio: 0.8 }],
       },
     },
     capabilities: { canCreateThread: true, canReply: true },
   },
 }));
+const deliberationHtml = renderLegacy('aggregate_only');
+assert.match(deliberationHtml, /整體同意率.*80%/s);
+assert.match(deliberationHtml, /整體接近各半.*near-half/s);
+assert.doesNotMatch(deliberationHtml, /far-away|跨群組共識|CONSENSUS/);
+assert.doesNotMatch(renderLegacy('insufficient_participants'), /整體同意率|near-half|80%/);
 assert.match(deliberationHtml, /每週發布？/);
-assert.match(deliberationHtml, /共識與歧異/);
+assert.match(deliberationHtml, /陳述統計/);
 assert.match(deliberationHtml, /btn small is-selected/);
 assert.match(deliberationHtml, /class="opinion-voting-stage"/);
 assert.match(deliberationHtml, /class="opinion-statement-card"/);
@@ -474,11 +480,13 @@ assert.match(sessionsHtml, /未設/);
 assert.doesNotMatch(sessionsHtml, /Revoke current session|This browser session is scoped and revocable|Trust tier|Expiry/);
 
 setCurrentLocale('en');
+assert.match(renderLegacy('aggregate_only'), /Overall agreement.*80%.*50\/50/s);
+assert.doesNotMatch(renderLegacy('insufficient_participants'), /Overall agreement|near-half|CONSENSUS/);
 
 const englishHomeHtml = renderPageBody(homeState.viewModel);
 assert.match(englishHomeHtml, /Available public sources/);
 assert.match(englishHomeHtml, /Boards/);
-assert.match(englishHomeHtml, /Open board/);
+assert.match(englishHomeHtml, /Latest/);
 assert.doesNotMatch(englishHomeHtml, /Swipe left/);
 assert.doesNotMatch(englishHomeHtml, /Mira Lin|FROM A FOLLOW|A terrain of trust|From past murmurs|個人版|討論區|往左滑|橫向橋|共鳴/);
 
@@ -549,11 +557,9 @@ const moderatedBoardHtml = renderPageBody(moderatedBoardVm);
 // Board rows expose real thread detail links instead of inert list text.
 assert.match(moderatedBoardHtml, /href="#\/boards\/general\/threads\/thread-9"/);
 assert.match(moderatedBoardHtml, /href="#\/boards\/general\/threads\/thread-1"/);
-assert.match(moderatedBoardHtml, /class="board-thread-row is-signed"/);
-assert.match(moderatedBoardHtml, /class="board-thread-status"/);
-assert.match(moderatedBoardHtml, /class="board-thread-board"/);
-assert.match(moderatedBoardHtml, /#<\/span>General/);
-assert.match(moderatedBoardHtml, /class="board-thread-avatar"/);
+assert.match(moderatedBoardHtml, /class="board-thread-row standalone-content-card timeline-item/);
+assert.match(moderatedBoardHtml, /class="timeline-actions"/);
+assert.doesNotMatch(moderatedBoardHtml, /class="board-thread-status"|class="board-thread-avatar"/);
 assert.match(moderatedBoardHtml, /class="did-handle profile-author-link"/);
 assert.match(moderatedBoardHtml, /class="pk-pill"/);
 assert.doesNotMatch(moderatedBoardHtml, /class="thread-posts"/);
@@ -645,8 +651,9 @@ assert.match(threadDetailHtml, /class="thread-replies"/);
 assert.match(threadDetailHtml, /class="thread-reply-item"/);
 assert.match(threadDetailHtml, /class="thread-reply-avatar/);
 assert.match(threadDetailHtml, /class="thread-mini-actions"/);
-assert.match(threadDetailHtml, /class="thread-reply-composer"/);
-assert.match(threadDetailHtml, /data-action="open-reply-draft"/);
+assert.match(threadDetailHtml, /class="thread-reply-composer is-expanded"/);
+assert.match(threadDetailHtml, /data-reply-body/);
+assert.doesNotMatch(threadDetailHtml, /data-action="open-reply-draft"/);
 assert.match(threadDetailHtml, /class="right-rail thread-context-rail"/);
 assert.match(threadDetailHtml, /看板 · BOARD/);
 assert.match(threadDetailHtml, /#General/);

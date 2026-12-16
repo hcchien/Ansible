@@ -1,0 +1,74 @@
+[
+  {
+    "displayPercent": "0%",
+    "displayRevisionId": "ansible-relay-prod-00104-ced",
+    "displayTags": "ugc-safety-20261212",
+    "key": "ansible-relay-prod-00104-ced",
+    "latestRevision": false,
+    "revisionName": "ansible-relay-prod-00104-ced",
+    "serviceUrl": "https://ansible-relay-prod-un73ay33jq-de.a.run.app",
+    "specPercent": "0",
+    "specTags": "ugc-safety-20261212",
+    "statusPercent": "0",
+    "statusTags": "ugc-safety-20261212",
+    "tags": [
+      {
+        "inSpec": true,
+        "inStatus": true,
+        "tag": "ugc-safety-20261212",
+        "url": "https://ugc-safety-20261212---ansible-relay-prod-un73ay33jq-de.a.run.app"
+      }
+    ],
+    "urls": [
+      "https://ugc-safety-20261212---ansible-relay-prod-un73ay33jq-de.a.run.app"
+    ]
+  },
+  {
+    "displayPercent": "0%",
+    "displayRevisionId": "ansible-relay-prod-00107-xey",
+    "displayTags": "board-subs-20261212",
+    "key": "ansible-relay-prod-00107-xey",
+    "latestRevision": false,
+    "revisionName": "ansible-relay-prod-00107-xey",
+    "serviceUrl": "https://ansible-relay-prod-un73ay33jq-de.a.run.app",
+    "specPercent": "0",
+    "specTags": "board-subs-20261212",
+    "statusPercent": "0",
+    "statusTags": "board-subs-20261212",
+    "tags": [
+      {
+        "inSpec": true,
+        "inStatus": true,
+        "tag": "board-subs-20261212",
+        "url": "https://board-subs-20261212---ansible-relay-prod-un73ay33jq-de.a.run.app"
+      }
+    ],
+    "urls": [
+      "https://board-subs-20261212---ansible-relay-prod-un73ay33jq-de.a.run.app"
+    ]
+  },
+  {
+    "displayPercent": "100%",
+    "displayRevisionId": "ansible-relay-prod-00109-rez",
+    "displayTags": "api-latency-20261213",
+    "key": "ansible-relay-prod-00109-rez",
+    "latestRevision": false,
+    "revisionName": "ansible-relay-prod-00109-rez",
+    "serviceUrl": "https://ansible-relay-prod-un73ay33jq-de.a.run.app",
+    "specPercent": "100",
+    "specTags": "api-latency-20261213",
+    "statusPercent": "100",
+    "statusTags": "api-latency-20261213",
+    "tags": [
+      {
+        "inSpec": true,
+        "inStatus": true,
+        "tag": "api-latency-20261213",
+        "url": "https://api-latency-20261213---ansible-relay-prod-un73ay33jq-de.a.run.app"
+      }
+    ],
+    "urls": [
+      "https://api-latency-20261213---ansible-relay-prod-un73ay33jq-de.a.run.app"
+    ]
+  }
+]

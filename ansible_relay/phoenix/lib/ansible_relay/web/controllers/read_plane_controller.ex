@@ -15,7 +15,7 @@ defmodule AnsibleRelay.Web.Controllers.ReadPlaneController do
 
   # GET /api/v1/explore?cursor=&limit=&sort=chronological|human_weighted&min_trust_tier=0|1|2
   def explore(conn, params) do
-    send_json(conn, 200, Queries.explore(query_opts(params)))
+    read_json(conn, fn -> Queries.explore(query_opts(params)) end)
   end
 
   # GET /api/v1/home?reader=did:...&cursor=&limit=&sort=&min_trust_tier=
@@ -23,10 +23,30 @@ defmodule AnsibleRelay.Web.Controllers.ReadPlaneController do
     reader = resolve_reader_did(conn, params)
 
     if is_binary(reader) and reader != "" do
-      send_json(conn, 200, Queries.home(reader, query_opts(params)))
+      read_json(conn, fn -> Queries.home(reader, query_opts(params)) end)
     else
       # Unauthenticated/guest home falls back gracefully to public explore.
-      send_json(conn, 200, Queries.explore(query_opts(params)))
+      read_json(conn, fn -> Queries.explore(query_opts(params)) end)
+    end
+  end
+
+  def private_home(conn, params) do
+    conn =
+      conn
+      |> put_resp_header("cache-control", "private, no-store")
+      |> VerifyHostedSession.call(["forum:read"])
+
+    if conn.halted do
+      conn
+    else
+      account = conn.assigns.hosted_account
+
+      opts =
+        query_opts(params)
+        |> Keyword.put(:viewer_did, account.did)
+        |> Keyword.put(:subscribed_boards, AnsibleRelay.BoardSubscriptions.list(account.id))
+
+      read_json(conn, fn -> Queries.home(account.did, opts) end)
     end
   end
 
@@ -36,7 +56,7 @@ defmodule AnsibleRelay.Web.Controllers.ReadPlaneController do
 
     if is_list(dids) do
       clean_dids = Enum.filter(dids, &is_binary/1)
-      send_json(conn, 200, Queries.for_authors(clean_dids, query_opts(params)))
+      read_json(conn, fn -> Queries.for_authors(clean_dids, query_opts(params)) end)
     else
       send_json(conn, 422, %{error: "dids_required"})
     end
@@ -47,7 +67,7 @@ defmodule AnsibleRelay.Web.Controllers.ReadPlaneController do
     board_id = params["board_id"]
 
     if is_binary(board_id) and board_id != "" do
-      send_json(conn, 200, Queries.board_feed(board_id, query_opts(params)))
+      read_json(conn, fn -> Queries.board_feed(board_id, query_opts(params)) end)
     else
       send_json(conn, 422, %{error: "board_id_required"})
     end
@@ -56,7 +76,7 @@ defmodule AnsibleRelay.Web.Controllers.ReadPlaneController do
   # GET /api/v1/thread/:thread_id?cursor=&limit=&min_trust_tier=
   def thread_feed(conn, %{"thread_id" => thread_id} = params) do
     if is_binary(thread_id) and thread_id != "" do
-      send_json(conn, 200, Queries.thread_feed(thread_id, query_opts(params)))
+      read_json(conn, fn -> Queries.thread_feed(thread_id, query_opts(params)) end)
     else
       send_json(conn, 422, %{error: "thread_id_required"})
     end
@@ -66,13 +86,36 @@ defmodule AnsibleRelay.Web.Controllers.ReadPlaneController do
   def search(conn, params) do
     q = params["q"] || ""
     limit = parse_int(params["limit"]) || 20
-    send_json(conn, 200, Queries.search(q, limit))
+    read_json(conn, fn -> Queries.search(q, limit, query_opts(params)) end)
   end
+
+  def engagement(conn, %{"targets" => targets} = params) when is_list(targets) do
+    valid =
+      length(targets) in 1..100 and
+        Enum.all?(targets, fn
+          %{"entity_type" => type, "entity_id" => id} ->
+            type in ~w(thread post comment murmur note) and is_binary(id) and
+              byte_size(id) in 1..250
+
+          _ ->
+            false
+        end)
+
+    if valid do
+      conn
+      |> put_resp_header("cache-control", "private, no-store")
+      |> read_json(fn -> Queries.engagement(targets, query_opts(params)) end)
+    else
+      send_json(conn, 422, %{error: "invalid_engagement_targets"})
+    end
+  end
+
+  def engagement(conn, _), do: send_json(conn, 422, %{error: "invalid_engagement_targets"})
 
   # GET /api/v1/boards/:board_id/audit-log?limit=
   def board_audit_log(conn, %{"board_id" => board_id} = params) do
     limit = parse_int(params["limit"]) || 50
-    send_json(conn, 200, Queries.board_audit_log(board_id, limit))
+    read_json(conn, fn -> Queries.board_audit_log(board_id, limit) end)
   end
 
   defp resolve_reader_did(conn, params) do
@@ -105,9 +148,17 @@ defmodule AnsibleRelay.Web.Controllers.ReadPlaneController do
       cursor: parse_int(params["cursor"]),
       limit: parse_int(params["limit"]) || 50,
       sort: sort,
-      min_trust_tier: min_tier
+      min_trust_tier: min_tier,
+      include_engagement: params["include_engagement"] not in [false, "false"],
+      content_only: params["content_only"] in [true, "true"],
+      roots_only: params["roots_only"] in [true, "true"],
+      viewer_did: public_viewer(params["viewer"] || params["reader"])
     ]
   end
+
+  # Presentation hint for an already-public reaction; never an authorization.
+  defp public_viewer("did:" <> rest = did) when byte_size(rest) in 1..250, do: did
+  defp public_viewer(_), do: nil
 
   defp parse_int(nil), do: nil
   defp parse_int(v) when is_integer(v), do: v
@@ -120,6 +171,14 @@ defmodule AnsibleRelay.Web.Controllers.ReadPlaneController do
   end
 
   defp parse_int(_), do: nil
+
+  defp read_json(conn, query) do
+    {microseconds, body} = :timer.tc(query)
+
+    conn
+    |> put_resp_header("server-timing", "read;dur=#{Float.round(microseconds / 1000, 2)}")
+    |> send_json(200, body)
+  end
 
   defp send_json(conn, status, body) do
     conn

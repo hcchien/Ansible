@@ -140,6 +140,7 @@ class _HostedIssuerIssuanceScreenState
       title: context.uiCopy(zh: '會員憑證簽發', en: 'Membership issuance'),
       leadingLabel: context.uiCopy(zh: '返回', en: 'Back'),
       trailing: IconButton(
+        tooltip: context.uiCopy(zh: '重新整理簽發狀態', en: 'Refresh issuance status'),
         onPressed: _busy ? null : _refresh,
         icon: const Icon(Icons.refresh),
       ),

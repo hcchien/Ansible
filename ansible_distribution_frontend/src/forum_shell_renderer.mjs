@@ -19,7 +19,7 @@ export function renderAppShell({ viewModel, bodyHtml, uiPreferences = DEFAULT_UI
   return `
     <div class="forum-shell" data-page-id="${escapeAttribute(pageId)}" data-active-scene="${escapeAttribute(preferences.activeScene)}" data-theme="${escapeAttribute(activeTheme)}" data-personal-theme="${escapeAttribute(preferences.personalTheme)}" data-forum-theme="${escapeAttribute(preferences.forumTheme)}" data-motion-mode="${escapeAttribute(preferences.motionMode)}">
       ${renderCommandHeader(viewModel)}
-      <main class="forum-main">
+      <main class="forum-main" id="main-content" tabindex="-1">
         ${bodyHtml}
       </main>
       ${renderAppFooter(viewModel)}
@@ -94,10 +94,8 @@ export function renderCommandHeader(viewModel) {
 function renderBellButton(viewModel) {
   const unreadCount = viewModel.notifications?.unreadCount ?? 0;
   const unreadClass = unreadCount > 0 ? ' has-unread' : '';
-  const badge = unreadCount > 0
-    ? `<span class="notification-badge" aria-hidden="true">${unreadCount > 99 ? '99+' : unreadCount}</span>`
-    : '';
-  return `<a class="icon-btn notification-button${unreadClass}" href="#/notifications" aria-label="${escapeAttribute(t('home.notifications'))}">${icon('bell', 17)}${badge}</a>`;
+  const badge = `<span class="notification-badge" data-notification-count aria-hidden="true"${unreadCount > 0 ? '' : ' hidden'}>${unreadCount > 99 ? '99+' : unreadCount}</span>`;
+  return `<a class="icon-btn notification-button${unreadClass}" data-notification-indicator href="#/notifications" aria-label="${escapeAttribute(t('home.notifications'))}">${icon('bell', 17)}${badge}</a>`;
 }
 
 export function renderElixMark() {
@@ -227,12 +225,15 @@ function renderMobileTab(item, viewModel) {
     return `<span class="mobile-tab is-upcoming" aria-disabled="true" title="${escapeAttribute(t('common.comingSoon'))}">${glyph}<span>${label}</span></span>`;
   }
 
-  const current = item.id === viewModel.page?.id ? ' aria-current="page"' : '';
+  const pageId = viewModel.page?.id;
+  const activeId = ['board', 'thread-detail', 'thread'].includes(pageId) ? 'boards'
+    : pageId === 'content' ? 'home' : pageId;
+  const current = item.id === activeId ? ' aria-current="page"' : '';
   const unreadClass = item.unreadCount > 0 ? ' has-unread' : '';
-  const badge = item.unreadCount > 0
-    ? '<span class="mobile-notification-dot" aria-hidden="true"></span>'
+  const badge = item.id === 'notifications'
+    ? `<span class="mobile-notification-dot" data-notification-dot aria-hidden="true"${item.unreadCount > 0 ? '' : ' hidden'}></span>`
     : '';
-  return `<a class="mobile-tab${unreadClass}" href="${escapeAttribute(item.href)}"${current}>${glyph}${badge}<span>${label}</span></a>`;
+  return `<a class="mobile-tab${unreadClass}"${item.id === 'notifications' ? ' data-notification-indicator' : ''} href="${escapeAttribute(item.href)}"${current}>${glyph}${badge}<span>${label}</span></a>`;
 }
 
 /// The handoff puts compose above the mobile navigation as a round FAB.

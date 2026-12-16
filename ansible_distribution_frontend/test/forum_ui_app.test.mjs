@@ -8,7 +8,7 @@ import { PAGE_IDS, buildAppViewModel } from '../src/state_model.mjs';
 const root = createFakeRoot();
 const windowLike = createFakeWindow('#/', { dispatchesHashchange: false });
 const harness = createFrontendFlowHarness({ routeHash: '#/', sessionMode: 'anonymous' });
-const pageController = createPageController({
+const pageController = createPageController({ progressive: false,
   getCurrentHash: () => windowLike.location.hash,
   sessionLifecycle: harness.sessionLifecycle,
   forumDataAdapter: harness.forumDataAdapter,
@@ -27,7 +27,7 @@ assert.match(root.innerHTML, /Local Forum Host/);
 assert.match(root.innerHTML, /匿名/);
 assert.match(root.innerHTML, /href="#\/login"/);
 assert.match(root.innerHTML, /class="cols social-home mobile-focus-home"/);
-assert.match(root.innerHTML, /ELIX · #general/);
+assert.match(root.innerHTML, /data-feed-id="thread:fixture-thread"/);
 assert.match(root.innerHTML, /class="mobile-focus-stage"/);
 assert.match(root.innerHTML, /data-active-scene="personal"/);
 assert.match(root.innerHTML, /mobile-tabbar/);
@@ -78,7 +78,7 @@ const postingAdapter = {
     };
   },
 };
-const postPageController = createPageController({
+const postPageController = createPageController({ progressive: false,
   getCurrentHash: () => postWindow.location.hash,
   sessionLifecycle: postHarness.sessionLifecycle,
   forumDataAdapter: postingAdapter,
@@ -99,6 +99,8 @@ await postRoot.listeners.get('click')({
   preventDefault() {},
 });
 assert.match(postRoot.innerHTML, /data-thread-draft-form/);
+assert.match(postRoot.innerHTML, /data-thread-draft-body/);
+postRoot.listeners.get('input')({ target: { parentElement: postRoot, dataset: {threadDraftBody: ''}, value: 'Body preserved through review' } });
 
 await postRoot.listeners.get('click')({
   target: createContainedActionElement(postRoot, 'submit-thread-draft', {
@@ -117,9 +119,65 @@ await postRoot.listeners.get('click')({
   preventDefault() {},
 });
 assert.equal(submittedDraft.title, 'Web posted thread');
+assert.equal(submittedDraft.content, 'Body preserved through review');
 assert.equal(submittedDraft.boardId, 'general');
 assert.equal(submittedDraft.sessionViewModel.authenticated, true);
 assert.match(postRoot.innerHTML, /已送出討論串/);
+postRoot.listeners.get('input')({target:{parentElement:postRoot,dataset:{composeBody:''},value:'A new idea'}});
+await postRoot.listeners.get('click')({target:createContainedActionElement(postRoot,'new-personal-post',{postType:'murmur'}),preventDefault(){}});
+assert.doesNotMatch(postRoot.innerHTML, /data-thread-draft-title/);
+assert.match(postRoot.innerHTML, /A new idea/);
+assert.match(postRoot.innerHTML, /確認公開貼文/);
+await postRoot.listeners.get('click')({target:createContainedActionElement(postRoot,'submit-thread-draft',{}),preventDefault(){}});
+assert.match(postRoot.innerHTML, /確認公開貼文/);
+await postRoot.listeners.get('click')({target:createContainedActionElement(postRoot,'confirm-thread-draft',{}),preventDefault(){}});
+assert.equal(submittedDraft.type,'murmur');
+assert.equal(submittedDraft.content,'A new idea');
+const draftClick = (action, data = {}) => postRoot.listeners.get('click')({
+  target: createContainedActionElement(postRoot, action, data), preventDefault() {},
+});
+const draftInput = (dataset, value) => postRoot.listeners.get('input')({
+  target: {dataset, value, parentElement:postRoot},
+});
+await draftClick('new-poll', {boardId:'general'});
+await draftClick('submit-thread-draft');
+assert.match(postRoot.innerHTML, /請先填寫標題/);
+draftInput({threadDraftTitle:''}, 'Pick one');
+draftInput({threadDraftBody:''}, 'Poll details');
+draftInput({threadDraftPollOption:'0'}, 'A & B');
+await draftClick('submit-thread-draft');
+assert.match(postRoot.innerHTML, /請至少填寫兩個投票選項/);
+draftInput({threadDraftPollOption:'1'}, 'C');
+draftInput({threadDraftPollDuration:''}, '');
+await draftClick('add-poll-option');
+draftInput({threadDraftPollOption:'2'}, 'D');
+postWindow.confirm = () => false;
+await draftClick('cancel-thread-draft');
+assert.match(postRoot.innerHTML, /Poll details/);
+await draftClick('submit-thread-draft');
+assert.match(postRoot.innerHTML, /<li>A &amp; B<.li>/);
+await draftClick('edit-thread-draft');
+assert.match(postRoot.innerHTML, /value="D"/);
+assert.match(postRoot.innerHTML, /value="" selected/);
+draftInput({threadDraftPollOption:'2'}, 'Updated');
+await draftClick('submit-thread-draft');
+let writes = 0;
+let finishPoll;
+postingAdapter.submitThreadDraft = async draft => {
+  writes++;
+  submittedDraft = draft;
+  return new Promise(resolve => { finishPoll = resolve; });
+};
+const pendingPoll = draftClick('confirm-thread-draft');
+await draftClick('confirm-thread-draft');
+assert.equal(writes, 1);
+assert.equal(submittedDraft.content, 'Poll details');
+assert.deepEqual(submittedDraft.poll.options.map(o => o.label), ['A & B','C','Updated']);
+assert.equal(submittedDraft.poll.closes_at, undefined);
+finishPoll({accepted:false});
+await pendingPoll;
+assert.match(postRoot.innerHTML, /返回編輯/);
+assert.match(postRoot.innerHTML, /Updated/);
 postApp.stop();
 
 const replyRoot = createFakeRoot();
@@ -176,13 +234,6 @@ const replyApp = createForumUiApp({
   windowLike: replyWindow,
 });
 await replyApp.start();
-await replyRoot.listeners.get('click')({
-  target: createContainedActionElement(replyRoot, 'open-reply-draft', {
-    boardId: 'general',
-    threadId: 'thread-1',
-  }),
-  preventDefault() {},
-});
 assert.match(replyRoot.innerHTML, /data-reply-body/);
 replyRoot.listeners.get('input')({
   target: {
@@ -236,7 +287,94 @@ assert.deepEqual(submittedReply.mentions, [
 ]);
 assert.equal(submittedReply.threadId, 'thread-1');
 assert.match(replyRoot.innerHTML, /已送出回覆/);
+assert.match(replyRoot.innerHTML, /data-reply-body/);
+assert.doesNotMatch(replyRoot.innerHTML, /Hello @Alice/);
 replyApp.stop();
+
+for (const type of ['note', 'murmur', 'post']) {
+  const contentRoot = createFakeRoot();
+  const contentRoute = {pageId:PAGE_IDS.content,params:{type,id:'personal-1'}};
+  const rootId = type === 'post' ? 'personal-root' : 'personal-1';
+  const contentVm = buildAppViewModel({route:contentRoute,session:{...replySession,authRail:'v3_hosted'},
+    forum:{boards:[{id:'unrelated-board'}],content:{entity_type:type,entity_id:'personal-1',thread_id:type === 'post' ? rootId : null,
+      author_did:'did:author',payload:{content:'Original'}}}});
+  let sent = null;
+  const contentApp = createForumUiApp({root:contentRoot,
+    pageController:{loadCurrentRoute:async()=>({route:contentRoute,session:contentVm.session,viewModel:contentVm})},
+    sessionLifecycle:{},storage:postHarness.storage,
+    windowLike:createFakeWindow(`#/content/${type}/personal-1`,{dispatchesHashchange:false}),
+    forumDataAdapter:{submitReplyDraft:async params=>{sent=params;return {accepted:true};}}});
+  await contentApp.start();
+
+  assert.match(contentRoot.innerHTML,/data-reply-body/);
+  const send = createContainedActionElement(contentRoot,'submit-reply-draft');
+  send.closest = selector=>selector === '[data-action]' ? send : {querySelector:()=>({value:'Personal reply'})};
+  await contentRoot.listeners.get('click')({target:send,preventDefault(){}});
+  assert.equal(sent.threadId,rootId);
+  assert.equal(sent.boardId,null);
+  assert.equal(sent.body,'Personal reply');
+  assert.equal(sent.sessionViewModel.authRail,'v3_hosted');
+  assert.match(contentRoot.innerHTML,/已送出回覆/);
+  contentApp.stop();
+}
+
+
+// Inline drafts survive refreshes and failures, but never cross post/account boundaries.
+{
+  const draftRoot = createFakeRoot();
+  let account = {...replySession};
+  let id = 'inline-note';
+  let notify;
+  let fail = true;
+  let resolveWrite;
+  let lastWrite;
+  const makeState = () => {
+    const route = {pageId:PAGE_IDS.content,params:{type:'note',id}};
+    return {route,session:account,viewModel:buildAppViewModel({route,session:account,
+      forum:{content:{entity_type:'note',entity_id:id,author_did:'did:other',payload:{content:'Original'}}}})};
+  };
+  const draftApp = createForumUiApp({root:draftRoot,
+    pageController:{loadCurrentRoute:async()=>makeState(),subscribe:fn=>{notify=fn;return ()=>{};}},
+    sessionLifecycle:{},storage:postHarness.storage,
+    windowLike:createFakeWindow('#/content/note/inline-note',{dispatchesHashchange:false}),
+    forumDataAdapter:{submitReplyDraft:async params=>{
+      lastWrite=params;
+      if (fail) throw new Error('temporary_failure');
+      return new Promise(resolve=>{resolveWrite=resolve;});
+    }}});
+  const type = value => draftRoot.listeners.get('input')({target:{dataset:{replyBody:''},value,parentElement:draftRoot}});
+  const click = action => draftRoot.listeners.get('click')({target:createContainedActionElement(draftRoot,action),preventDefault(){}});
+  await draftApp.start();
+  assert.match(draftRoot.innerHTML,/data-reply-body/);
+  type('Keep across refresh');
+  notify(makeState());
+  assert.match(draftRoot.innerHTML,/Keep across refresh/);
+  await click('submit-reply-draft');
+  assert.equal(lastWrite.body,'Keep across refresh');
+  assert.match(draftRoot.innerHTML,/Keep across refresh/);
+  await click('cancel-reply-draft');
+  assert.match(draftRoot.innerHTML,/data-reply-body/);
+  assert.doesNotMatch(draftRoot.innerHTML,/Keep across refresh/);
+  type('Pending old account');
+  fail=false;
+  const pending=click('submit-reply-draft');
+  account={...account,subjectDid:'did:elix:next'};
+  notify(makeState());
+  assert.doesNotMatch(draftRoot.innerHTML,/Pending old account/);
+  type('New account draft');
+  resolveWrite({accepted:true});
+  await pending;
+  notify(makeState());
+  assert.match(draftRoot.innerHTML,/New account draft/);
+  id='another-note';
+  notify(makeState());
+  assert.doesNotMatch(draftRoot.innerHTML,/New account draft/);
+  account={authenticated:false};
+  notify(makeState());
+  assert.doesNotMatch(draftRoot.innerHTML,/data-reply-body/);
+  draftApp.stop();
+}
+
 
 await app.navigate('#/login');
 assert.match(root.innerHTML, /產生登入 QR code/);
@@ -282,7 +420,7 @@ const hashRoot = createFakeRoot();
 const hashWindow = createFakeWindow('#/', { dispatchesHashchange: true });
 let routeLoadCount = 0;
 const hashHarness = createFrontendFlowHarness({ routeHash: '#/', sessionMode: 'anonymous' });
-const hashPageController = createPageController({
+const hashPageController = createPageController({ progressive: false,
   getCurrentHash: () => hashWindow.location.hash,
   sessionLifecycle: hashHarness.sessionLifecycle,
   forumDataAdapter: hashHarness.forumDataAdapter,
@@ -311,7 +449,7 @@ hashApp.stop();
 const failureRoot = createFakeRoot();
 const failureWindow = createFakeWindow('#/login', { dispatchesHashchange: false });
 const failureHarness = createFrontendFlowHarness({ routeHash: '#/login', sessionMode: 'anonymous' });
-const failurePageController = createPageController({
+const failurePageController = createPageController({ progressive: false,
   getCurrentHash: () => failureWindow.location.hash,
   sessionLifecycle: failureHarness.sessionLifecycle,
   forumDataAdapter: failureHarness.forumDataAdapter,
@@ -344,7 +482,7 @@ const scopedRoot = createFakeRoot();
 const scopedWindow = createFakeWindow('#/login', { dispatchesHashchange: false });
 let outsideStarted = false;
 const scopedHarness = createFrontendFlowHarness({ routeHash: '#/login', sessionMode: 'anonymous' });
-const scopedPageController = createPageController({
+const scopedPageController = createPageController({ progressive: false,
   getCurrentHash: () => scopedWindow.location.hash,
   sessionLifecycle: scopedHarness.sessionLifecycle,
   forumDataAdapter: scopedHarness.forumDataAdapter,
@@ -379,7 +517,7 @@ const moderationHarness = createFrontendFlowHarness({
   routeHash: '#/moderation',
   sessionMode: 'approvedDid',
 });
-const moderationPageController = createPageController({
+const moderationPageController = createPageController({ progressive: false,
   getCurrentHash: () => moderationWindow.location.hash,
   sessionLifecycle: moderationHarness.sessionLifecycle,
   forumDataAdapter: moderationHarness.forumDataAdapter,
@@ -474,7 +612,7 @@ for (const mode of ['login', 'register']) {
         return { platform: 'web_recaptcha', token: 'fresh-test-token' };
       },
     },
-    pageController: createPageController({
+    pageController: createPageController({ progressive: false,
       getCurrentHash: () => authWindow.location.hash,
       sessionLifecycle: lifecycle,
       forumDataAdapter: authHarness.forumDataAdapter,
@@ -529,7 +667,7 @@ for (const mode of ['login', 'register']) {
   const authApp = createForumUiApp({
     root: authRoot, windowLike: authWindow, storage: authHarness.storage,
     sessionLifecycle: lifecycle,
-    pageController: createPageController({ getCurrentHash: () => authWindow.location.hash,
+    pageController: createPageController({ progressive: false, getCurrentHash: () => authWindow.location.hash,
       sessionLifecycle: lifecycle, forumDataAdapter: authHarness.forumDataAdapter }),
   });
   await authApp.start();
@@ -632,3 +770,56 @@ function createFocusStageElement(root) {
     },
   };
 }
+
+// Pending and rejected first loads must always leave visible UI.
+const startupRoot = createFakeRoot();
+let rejectStartup;
+const pendingStartup = new Promise((_, reject) => { rejectStartup = reject; });
+const startupApp = createForumUiApp({
+  root: startupRoot,
+  pageController: { loadCurrentRoute: () => pendingStartup },
+  sessionLifecycle: {}, storage: harness.storage,
+  windowLike: createFakeWindow('#/'),
+});
+const startup = startupApp.start();
+assert.match(startupRoot.innerHTML, /role="status"/);
+assert.match(startupRoot.innerHTML, /正在載入/);
+rejectStartup(new TypeError('network unavailable'));
+await assert.rejects(startup, /network unavailable/);
+assert.match(startupRoot.innerHTML, /retry-current-page/);
+assert.doesNotMatch(startupRoot.innerHTML, /aria-busy="true"/);
+startupApp.stop();
+console.log('ok - initial loading and failure keep the page visible');
+
+// Click the rendered choice: select, switch, toggle off, then select again.
+const reactionRoot = createFakeRoot();
+const reactionSession = {authenticated:true,authRail:'v3_hosted',subjectDid:'did:viewer',capabilities:{canReact:true}};
+let currentReaction = null;
+const reactionCalls = [];
+const reactionApp = createForumUiApp({root:reactionRoot,sessionLifecycle:{},
+ windowLike:createFakeWindow('#/'),pageController:{async loadCurrentRoute(){
+  const route={pageId:PAGE_IDS.home,params:{}};
+  const forum={publicFeed:{items:[{entity_type:'note',entity_id:'n',payload:{content:'Test'},
+   comment_count:0,reaction_count:currentReaction ? 1 : 0,my_reaction:currentReaction}]}};
+  return {route,session:reactionSession,forum,viewModel:buildAppViewModel({route,session:reactionSession,forum})};
+ }},forumDataAdapter:{async submitReaction(params){
+  reactionCalls.push(params);
+  currentReaction=params.reactionType ? {id:'mine',revision:'revision-'+reactionCalls.length,authorDid:'did:viewer',reactionType:params.reactionType} : null;
+ }}});
+await reactionApp.start();
+for (const type of ['happy','angry','angry','happy']) {
+ const tag=reactionRoot.innerHTML.match(new RegExp('<button[^>]*data-reaction-type="'+type+'"[^>]*>'))[0];
+ const attr=name=>tag.match(new RegExp(name+'="([^"]*)"'))?.[1] ?? null;
+ const element=createContainedActionElement(reactionRoot,'react',{
+  boardId:attr('data-board-id'),targetType:attr('data-target-type'),targetId:attr('data-target-id'),
+  reactionType:type,existingId:attr('data-existing-id'),revision:attr('data-revision')});
+ element.getAttribute=attr;
+ await reactionRoot.listeners.get('click')({target:element,preventDefault(){}});
+ assert.doesNotMatch(reactionRoot.innerHTML,/data-reaction-type="remove"/);
+}
+assert.deepEqual(reactionCalls.map(p=>p.reactionType),['happy','angry',null,'happy']);
+assert.deepEqual(reactionCalls.map(p=>p.existingId),[null,'mine','mine',null]);
+assert.deepEqual(reactionCalls.map(p=>p.expectedPreviousRevision),[null,'revision-1','revision-2',null]);
+assert.match(reactionRoot.innerHTML,/data-reaction-type="happy" aria-pressed="true"/);
+reactionApp.stop();
+console.log('ok - rendered reaction choices select, replace, toggle off and reselect');

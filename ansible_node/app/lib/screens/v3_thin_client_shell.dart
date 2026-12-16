@@ -1,8 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
+
+import 'community_witness_preview.dart';
+
 import 'package:app_links/app_links.dart';
 import 'package:ansible_domain/ansible_domain.dart';
 import 'package:flutter/material.dart';
+import 'package:passkeys/exceptions.dart' as passkeys;
 
 import '../config/app_environment.dart';
 import '../l10n/app_l10n.dart';
@@ -13,8 +18,43 @@ import '../services/platform_capabilities.dart';
 import '../services/v3_relay_client.dart';
 import '../services/v3_session_store.dart';
 import '../services/v3_thin_client_service.dart';
+import '../services/v3_notifications.dart';
+import 'v3_notifications_screen.dart';
 import '../theme/ansible_design.dart';
 import 'v3_verification_widgets.dart';
+import 'v3_public_composer.dart';
+import 'v3_editorial_widgets.dart';
+import 'v3_terms_gate.dart';
+import 'v3_safety_screen.dart';
+import 'consensus_screen.dart';
+
+String _v3PasskeyErrorMessage(BuildContext context, Object error) {
+  if (error is passkeys.PasskeyAuthCancelledException) {
+    return context.uiCopy(
+      zh: 'Passkey 驗證未完成，可能已取消或沒有可用的 Passkey。請重試，並在系統視窗選擇原本帳號的 Passkey。',
+      en: 'Passkey verification did not complete. It may have been cancelled or no passkey was available. Try again and select the passkey for your existing account.',
+    );
+  }
+  if (error is passkeys.NoCredentialsAvailableException) {
+    return context.uiCopy(
+      zh: '找不到這個帳號的 Passkey。請確認已啟用原本儲存 Passkey 的密碼管理工具，或選擇其他裝置登入。',
+      en: 'No passkey was found for this account. Enable the password manager where you saved it, or choose another device to sign in.',
+    );
+  }
+  if (error is passkeys.TimeoutException) {
+    return context.uiCopy(
+      zh: 'Passkey 驗證逾時，請重試並完成系統驗證。',
+      en: 'Passkey verification timed out. Try again and complete the system prompt.',
+    );
+  }
+  if (error is passkeys.AuthenticatorException) {
+    return context.uiCopy(
+      zh: '無法完成系統 Passkey 驗證。請確認裝置與密碼管理工具設定後重試。',
+      en: 'System passkey verification could not complete. Check your device and password manager settings, then try again.',
+    );
+  }
+  return error.toString();
+}
 
 /// Stateless V3 Thin-Client entry app (ARCHITECTURE_AND_ROADMAP_V3 Phase 1).
 ///
@@ -25,7 +65,9 @@ import 'v3_verification_widgets.dart';
 ///   * Single official plaza: hides multi-Relay/Host pickers, VC digital
 ///     wallet UI, 1:1 Messenger, and ActivityPub/Nostr federation controls.
 class V3ThinClientApp extends StatefulWidget {
-  const V3ThinClientApp({super.key, this.service});
+  const V3ThinClientApp({super.key, this.service, this.locale});
+
+  final Locale? locale;
 
   final V3ThinClientService? service;
 
@@ -38,16 +80,40 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
   late final V3ThinClientService _service;
   late final bool _ownsService;
   StreamSubscription<Uri>? _links;
+  final _consensusNavigator = GlobalKey<NavigatorState>();
   final _messenger = GlobalKey<ScaffoldMessengerState>();
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_service.refreshAccount());
+      unawaited(_service.reloadSubscriptions());
+      unawaited(_service.safety.flush());
     }
   }
 
   Future<void> _handleLink(Uri uri) async {
+    final parts = uri.pathSegments;
+    if (AppEnvironment.showDiscussionPilots &&
+        uri.scheme == 'https' &&
+        ['elix.cool', 'www.elix.cool', 'forum.elix.cool'].contains(uri.host) &&
+        parts.length == 4 &&
+        parts[0] == 'boards' &&
+        parts[2] == 'deliberations') {
+      await WidgetsBinding.instance.endOfFrame;
+      if (mounted) {
+        _consensusNavigator.currentState?.push(
+          MaterialPageRoute(
+            builder: (_) => ConsensusScreen(
+              service: _service,
+              board: parts[1],
+              topic: parts[3],
+            ),
+          ),
+        );
+      }
+      return;
+    }
     try {
       if (await _service.handleOAuthCallback(uri) && mounted) {
         _messenger.currentState?.showSnackBar(
@@ -57,7 +123,7 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
     } on V3RelayException catch (error) {
       if (mounted) {
         _messenger.currentState?.showSnackBar(
-          SnackBar(content: Text(error.error)),
+          SnackBar(content: Text(v3VerificationErrorMessage(context, error))),
         );
       }
     } catch (_) {
@@ -100,8 +166,12 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
       _ownsService = true;
     }
     WidgetsBinding.instance.addObserver(this);
-    unawaited(_service.restoreSession());
-    unawaited(_connectLinks().catchError((Object _) {}));
+    unawaited(_initializeSessionAndLinks());
+  }
+
+  Future<void> _initializeSessionAndLinks() async {
+    await _service.restoreSession();
+    if (mounted) await _connectLinks().catchError((Object _) {});
   }
 
   @override
@@ -117,16 +187,16 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _consensusNavigator,
       scaffoldMessengerKey: _messenger,
       title: 'Elix',
+      locale: widget.locale,
       debugShowCheckedModeBanner: false,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      theme: ThemeData(
-        useMaterial3: true,
-        scaffoldBackgroundColor: AnsibleDesign.paper,
-        colorScheme: ColorScheme.fromSeed(seedColor: AnsibleDesign.lavender),
-      ),
+      theme: v3EditorialTheme(Brightness.light),
+      darkTheme: v3EditorialTheme(Brightness.dark),
+      themeMode: ThemeMode.system,
       home: V3ThinClientShell(service: _service),
     );
   }
@@ -143,9 +213,18 @@ class V3ThinClientShell extends StatefulWidget {
   State<V3ThinClientShell> createState() => _V3ThinClientShellState();
 }
 
-class _V3ThinClientShellState extends State<V3ThinClientShell> {
+class _V3ThinClientShellState extends State<V3ThinClientShell>
+    with WidgetsBindingObserver {
+  late final V3Notifications _notifications;
   int _tabIndex = 0;
   int _refreshSequence = 0;
+  int? _nextCursor;
+  bool _hasMore = false;
+  bool _loadingMore = false;
+  String _query = '';
+  String _personalType = 'all';
+  Map<String, dynamic>? _activeBoard;
+  final _searchController = TextEditingController();
   String? _readerDid;
   _V3FeedSort _sort = _V3FeedSort.chronological;
   bool _verifiedHumansOnly = false;
@@ -157,14 +236,110 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
   @override
   void initState() {
     super.initState();
+    _notifications = V3Notifications(widget.service)
+      ..addListener(_notificationChanged);
+    WidgetsBinding.instance.addObserver(this);
     widget.service.addListener(_onServiceChanged);
     _refresh();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _notifications.removeListener(_notificationChanged);
+    _notifications.dispose();
+    _searchController.dispose();
     widget.service.removeListener(_onServiceChanged);
     super.dispose();
+  }
+
+  void _notificationChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _notifications.setPollingEnabled(state == AppLifecycleState.resumed);
+  }
+
+  Future<void> _openNotifications() async {
+    unawaited(_notifications.refresh());
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (notificationContext) => V3NotificationsScreen(
+          notifications: _notifications,
+          onOpen: (item) async {
+            if (item['targetType'] == 'profile') {
+              final page = await widget.service.appViewClient.fetch(
+                viewerDid: widget.service.account?.did,
+                dids: [item['targetId'] as String],
+              );
+              if (!notificationContext.mounted) return;
+              await Navigator.push(
+                notificationContext,
+                MaterialPageRoute(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(
+                      title: Text(
+                        (item['actorHandle'] as String?) ??
+                            item['actorDid'] as String,
+                      ),
+                    ),
+                    body: ListView(
+                      children: [
+                        for (final post in page.items)
+                          V3PostCard(
+                            service: widget.service,
+                            item: post,
+                            onTap: () => Navigator.push(
+                              notificationContext,
+                              MaterialPageRoute(
+                                builder: (_) => V3ThreadDetailScreen(
+                                  service: widget.service,
+                                  thread: post,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+              return;
+            }
+            final row = await widget.service.relayClient.fetchContent(
+              entityType: item['targetType'] as String,
+              entityId: item['targetId'] as String,
+            );
+            if (!notificationContext.mounted) return;
+            final post = AppViewTimelineItem(
+              entityType: row['entity_type'] as String,
+              entityId: row['entity_id'] as String,
+              authorDid: row['author_did'] as String,
+              payload: Map<String, dynamic>.from(row['payload'] as Map),
+              authorHandle: row['author_handle'] as String?,
+              boardId: row['board_id'] as String?,
+              threadId: row['thread_id'] as String?,
+              visibility: row['visibility'] as String?,
+              createdAt: DateTime.tryParse(row['created_at'] as String? ?? ''),
+              authorReputationTier: row['reputation_tier'] as String?,
+              signatureVerified: row['sig_verified'] == true,
+              revision: row['revision'] as int?,
+              publicationId: row['publication_id'] as String?,
+            );
+            await Navigator.push(
+              notificationContext,
+              MaterialPageRoute(
+                builder: (_) =>
+                    V3ThreadDetailScreen(service: widget.service, thread: post),
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 
   void _onServiceChanged() {
@@ -177,49 +352,184 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
     setState(() {});
   }
 
+  Future<AppViewTimelinePage> _loadPage({int? cursor}) {
+    final sort = _sort == _V3FeedSort.chronological
+        ? 'chronological'
+        : 'human_weighted';
+    final minTier = _verifiedHumansOnly ? 2 : 0;
+    if (_tabIndex == 1) {
+      return _activeBoard == null
+          ? Future.value(const AppViewTimelinePage(items: []))
+          : widget.service.fetchBoardFeed(
+              boardId: _activeBoard!['hosted_board_id'] as String,
+              cursor: cursor,
+              sort: sort,
+              minTrustTier: minTier,
+            );
+    }
+    if (_tabIndex == 3) {
+      final did = widget.service.account?.did;
+      return did == null
+          ? Future.value(const AppViewTimelinePage(items: []))
+          : widget.service.appViewClient.fetch(
+              dids: [did],
+              cursor: cursor,
+              includeEngagement: false,
+            );
+    }
+    if (_tabIndex == 2 && _query.isNotEmpty) {
+      return widget.service.search(query: _query);
+    }
+    if (_tabIndex == 2 || !widget.service.isAuthenticated) {
+      return widget.service.fetchExploreFeed(
+        cursor: cursor,
+        sort: sort,
+        minTrustTier: minTier,
+      );
+    }
+    return widget.service.fetchHomeFeed(
+      cursor: cursor,
+      sort: sort,
+      minTrustTier: minTier,
+    );
+  }
+
+  void _selectTab(int index) {
+    if (_tabIndex == index) return;
+    setState(() {
+      _tabIndex = index;
+      _activeBoard = null;
+      _items = [];
+      _loadError = null;
+    });
+    _refresh();
+  }
+
   Future<void> _refresh() async {
+    unawaited(widget.service.safety.flush());
+    unawaited(widget.service.reloadSubscriptions());
     final request = ++_refreshSequence;
     setState(() {
       _loading = true;
+      _loadingMore = false;
       _loadError = null;
+      _hasMore = false;
     });
     try {
-      final sort = _sort == _V3FeedSort.chronological
-          ? 'chronological'
-          : 'human_weighted';
-      final minTier = _verifiedHumansOnly ? 2 : 0;
-      final feedFuture = widget.service.isAuthenticated
-          ? widget.service.fetchHomeFeed(sort: sort, minTrustTier: minTier)
-          : widget.service.fetchExploreFeed(sort: sort, minTrustTier: minTier);
-      final boardsFuture = widget.service.fetchPublicBoards();
-      final (page, boards) = await (feedFuture, boardsFuture).wait;
+      unawaited(_refreshBoards(request));
+      final page = await _loadPage();
       if (!mounted || request != _refreshSequence) return;
       setState(() {
         _items = page.items;
-        _boards = boards;
         _loading = false;
+        _nextCursor = page.nextCursor;
+        _hasMore = page.hasMore && page.nextCursor != null;
       });
-    } catch (error) {
+      unawaited(_hydrateEngagement(page.items, request));
+    } catch (_) {
       if (!mounted || request != _refreshSequence) return;
       setState(() {
-        _loadError = error.toString();
+        _loadError = 'unavailable';
         _loading = false;
       });
     }
   }
 
+  Future<void> _refreshBoards(int request) async {
+    try {
+      final boards = await widget.service.fetchPublicBoards();
+      if (!mounted || request != _refreshSequence) return;
+      setState(() => _boards = boards);
+    } catch (_) {
+      /* Ancillary metadata never hides a readable feed. */
+    }
+  }
+
+  Future<void> _hydrateEngagement(
+    List<AppViewTimelineItem> items,
+    int request,
+  ) async {
+    try {
+      final hydrated = await widget.service.fetchEngagement(items);
+      if (!mounted || request != _refreshSequence) return;
+      final byId = {
+        for (final i in hydrated) '${i.entityType}:${i.entityId}': i,
+      };
+      setState(
+        () => _items = _items
+            .map((i) => byId['${i.entityType}:${i.entityId}'] ?? i)
+            .toList(),
+      );
+    } catch (_) {
+      /* Keep unknown counts and content; pull-to-refresh retries. */
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore || _loading) return;
+    final request = _refreshSequence;
+    final cursor = _nextCursor;
+    setState(() => _loadingMore = true);
+    try {
+      final page = await _loadPage(cursor: cursor);
+      if (!mounted || request != _refreshSequence) return;
+      setState(() {
+        final seen = _items.map((i) => '${i.entityType}:${i.entityId}').toSet();
+        _items = [
+          ..._items,
+          ...page.items.where((i) => seen.add('${i.entityType}:${i.entityId}')),
+        ];
+        _nextCursor = page.nextCursor;
+        _hasMore =
+            page.hasMore &&
+            page.nextCursor != null &&
+            page.nextCursor != cursor;
+      });
+      unawaited(_hydrateEngagement(page.items, request));
+    } catch (_) {
+      if (mounted && request == _refreshSequence) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.uiCopy(
+                zh: '無法載入更多內容，請重試。',
+                en: 'Could not load more. Please retry.',
+              ),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted && request == _refreshSequence) {
+        setState(() => _loadingMore = false);
+      }
+    }
+  }
+
   List<AppViewTimelineItem> get _visibleItems {
-    var list = List<AppViewTimelineItem>.from(_items);
-    if (_verifiedHumansOnly) {
+    var list = _items
+        .where((item) => !widget.service.isAuthorBlocked(item.authorDid))
+        .toList();
+    if (_verifiedHumansOnly && _tabIndex != 3) {
       list = list.where((item) {
         final tier = V3TrustTier.fromReputationTier(item.authorReputationTier);
         return tier.level == 2;
       }).toList();
     }
+    if (_tabIndex == 3) {
+      list = list
+          .where(
+            (i) =>
+                i.authorDid == widget.service.account?.did &&
+                (_personalType == 'all' || i.entityType == _personalType),
+          )
+          .toList();
+    }
     return list;
   }
 
   Future<void> _openAuthSheet() async {
+    if (!await ensureV3Terms(context, beforeAuth: true) || !mounted) return;
     final handleController = TextEditingController();
     var isRegister = true;
     String? errorMessage;
@@ -231,132 +541,139 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                20,
-                20,
-                MediaQuery.of(context).viewInsets.bottom + 24,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    isRegister
-                        ? context.uiCopy(
-                            zh: '用 Passkey 快速開通（10 秒）',
-                            en: 'Passkey Sign Up',
-                          )
-                        : context.uiCopy(
-                            zh: '用 Passkey 登入',
-                            en: 'Passkey Sign In',
-                          ),
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    context.uiCopy(
-                      zh: '支援 FaceID / TouchID 與跨裝置手機掃 QR Code（WebAuthn Hybrid）。採用官方託管代簽（hosted_custody），未來可隨時匯出文章與 did:elix。',
-                      en: 'Uses OS Passkey (FaceID / TouchID / Cross-device QR) with hosted_custody and Credible Exit portability.',
-                    ),
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AnsibleDesign.inkMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  if (isRegister) ...[
-                    TextField(
-                      key: const Key('v3_auth_handle_input'),
-                      controller: handleController,
-                      decoration: InputDecoration(
-                        labelText: context.uiCopy(zh: '使用者代稱', en: 'Handle'),
-                        hintText: 'alice',
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  if (errorMessage != null) ...[
-                    const SizedBox(height: 10),
+            return SingleChildScrollView(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  20,
+                  20,
+                  MediaQuery.of(context).viewInsets.bottom + 24,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                     Text(
-                      errorMessage!,
-                      key: const Key('v3_auth_error'),
-                      style: const TextStyle(
-                        color: Colors.redAccent,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    key: const Key('v3_auth_passkey_button'),
-                    icon: const Icon(Icons.fingerprint),
-                    onPressed: submitting
-                        ? null
-                        : () async {
-                            setModalState(() {
-                              submitting = true;
-                              errorMessage = null;
-                            });
-                            try {
-                              if (isRegister) {
-                                await widget.service.registerWithPasskey(
-                                  handle: handleController.text.trim(),
-                                );
-                              } else {
-                                await widget.service.loginWithPasskey(
-                                  handle: handleController.text.trim().isEmpty
-                                      ? null
-                                      : handleController.text.trim(),
-                                );
-                              }
-                              if (sheetContext.mounted) {
-                                Navigator.of(sheetContext).pop();
-                              }
-                              await _refresh();
-                            } catch (error) {
-                              setModalState(() {
-                                errorMessage = error.toString();
-                                submitting = false;
-                              });
-                            }
-                          },
-                    label: Text(
-                      submitting
-                          ? context.uiCopy(zh: '驗證中…', en: 'Verifying…')
-                          : (isRegister
-                                ? context.uiCopy(
-                                    zh: '用 Passkey 建立（FaceID / 跨裝置 QR）',
-                                    en: 'Create with Passkey (FaceID / QR)',
-                                  )
-                                : context.uiCopy(
-                                    zh: '用 Passkey 登入（FaceID / 跨裝置 QR）',
-                                    en: 'Sign in with Passkey (FaceID / QR)',
-                                  )),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => setModalState(() {
-                      isRegister = !isRegister;
-                      errorMessage = null;
-                    }),
-                    child: Text(
                       isRegister
                           ? context.uiCopy(
-                              zh: '已有帳號？改用 Passkey 登入',
-                              en: 'Already have an account? Sign in',
+                              zh: '建立你的 Elix 帳號',
+                              en: 'Passkey Sign Up',
                             )
                           : context.uiCopy(
-                              zh: '建立新帳號',
-                              en: 'Create a new account',
+                              zh: '用 Passkey 登入',
+                              en: 'Passkey Sign In',
                             ),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 6),
+                    Text(
+                      context.uiCopy(
+                        zh: '使用 Face ID、Touch ID 或其他裝置的 Passkey 登入。帳號由伺服器代管，你的 Passkey 控制登入；不同裝置可登入同一個帳號。',
+                        en: 'Sign in with Face ID, Touch ID, or a passkey from another device. This is a server-managed account controlled by your passkey; you can use the same account across devices.',
+                      ),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AnsibleDesign.inkMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    if (isRegister) ...[
+                      TextField(
+                        key: const Key('v3_auth_handle_input'),
+                        controller: handleController,
+                        decoration: InputDecoration(
+                          labelText: context.uiCopy(zh: '使用者代稱', en: 'Handle'),
+                          hintText: 'alice',
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (errorMessage != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        errorMessage!,
+                        key: const Key('v3_auth_error'),
+                        style: const TextStyle(
+                          color: Colors.redAccent,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      key: const Key('v3_auth_passkey_button'),
+                      icon: const Icon(Icons.fingerprint),
+                      onPressed: submitting
+                          ? null
+                          : () async {
+                              setModalState(() {
+                                submitting = true;
+                                errorMessage = null;
+                              });
+                              try {
+                                if (isRegister) {
+                                  await widget.service.registerWithPasskey(
+                                    handle: handleController.text.trim(),
+                                  );
+                                } else {
+                                  // The registration field is hidden in sign-in
+                                  // mode; it must not filter the account picker.
+                                  await widget.service.loginWithPasskey();
+                                }
+                                if (sheetContext.mounted) {
+                                  Navigator.of(sheetContext).pop();
+                                }
+                                await _refresh();
+                              } catch (error) {
+                                if (!sheetContext.mounted) return;
+                                setModalState(() {
+                                  errorMessage = _v3PasskeyErrorMessage(
+                                    context,
+                                    error,
+                                  );
+                                  submitting = false;
+                                });
+                              }
+                            },
+                      label: Text(
+                        submitting
+                            ? context.uiCopy(zh: '驗證中…', en: 'Verifying…')
+                            : (isRegister
+                                  ? context.uiCopy(
+                                      zh: '使用 Passkey 建立帳號',
+                                      en: 'Create with Passkey (FaceID / QR)',
+                                    )
+                                  : context.uiCopy(
+                                      zh: '使用 Passkey 登入',
+                                      en: 'Sign in with Passkey (FaceID / QR)',
+                                    )),
+                      ),
+                    ),
+                    TextButton(
+                      key: const Key('v3_auth_mode_button'),
+                      onPressed: submitting
+                          ? null
+                          : () => setModalState(() {
+                              isRegister = !isRegister;
+                              errorMessage = null;
+                            }),
+                      child: Text(
+                        isRegister
+                            ? context.uiCopy(
+                                zh: '已有帳號？改用 Passkey 登入',
+                                en: 'Already have an account? Sign in',
+                              )
+                            : context.uiCopy(
+                                zh: '建立新帳號',
+                                en: 'Create a new account',
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             );
           },
@@ -366,299 +683,625 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
   }
 
   Future<void> _openComposer() async {
-    if (!widget.service.isAuthenticated) {
-      await _openAuthSheet();
-      if (!widget.service.isAuthenticated) return;
-    }
-
-    final titleController = TextEditingController();
-    final contentController = TextEditingController();
-    String selectedBoardId = _boards.isNotEmpty
-        ? (_boards.first['hosted_board_id'] as String? ?? 'general')
-        : 'general';
-    String? errorMessage;
-
     if (!mounted) return;
-    await showModalBottomSheet<void>(
+    final published = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => Scaffold(
+          body: V3PublicComposer(
+            service: widget.service,
+            boards: _boards,
+            initialType: _activeBoard == null ? 'murmur' : 'thread',
+            initialBoardId: _activeBoard?['hosted_board_id'] as String?,
+            onRequireSignIn: _openAuthSheet,
+          ),
+        ),
+      ),
+    );
+    if (mounted && published == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.uiCopy(zh: '已公開發佈。', en: 'Your post is published.'),
+          ),
+        ),
+      );
+      await _refresh();
+    }
+  }
+
+  void _openSettings() {
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                20,
-                20,
-                MediaQuery.of(context).viewInsets.bottom + 24,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    context.uiCopy(zh: '發表新討論', en: 'New Thread'),
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (_boards.length > 1) ...[
-                    const SizedBox(height: 10),
-                    DropdownButtonFormField<String>(
-                      key: const Key('v3_compose_board_selector'),
-                      initialValue: selectedBoardId,
-                      decoration: InputDecoration(
-                        labelText: context.uiCopy(zh: '選擇看板', en: 'Board'),
-                      ),
-                      items: _boards
-                          .map((board) {
-                            final id =
-                                board['hosted_board_id'] as String? ??
-                                'general';
-                            final label =
-                                board['title'] as String? ??
-                                context.uiCopy(zh: '看板', en: 'Board');
-                            return DropdownMenuItem<String>(
-                              value: id,
-                              child: Text(label),
-                            );
-                          })
-                          .toList(growable: false),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setModalState(() => selectedBoardId = value);
-                        }
-                      },
-                    ),
-                  ],
-                  const SizedBox(height: 10),
-                  TextField(
-                    key: const Key('v3_compose_title'),
-                    controller: titleController,
-                    decoration: InputDecoration(
-                      labelText: context.uiCopy(zh: '標題', en: 'Title'),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    key: const Key('v3_compose_content'),
-                    controller: contentController,
-                    maxLines: 4,
-                    decoration: InputDecoration(
-                      labelText: context.uiCopy(zh: '內容', en: 'Content'),
-                    ),
-                  ),
-                  if (errorMessage != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      errorMessage!,
-                      key: const Key('v3_compose_error'),
-                      style: const TextStyle(
-                        color: Colors.redAccent,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-                  FilledButton(
-                    key: const Key('v3_compose_submit'),
-                    onPressed: () async {
-                      try {
-                        await widget.service.createThread(
-                          boardId: selectedBoardId,
-                          title: titleController.text.trim(),
-                          content: contentController.text.trim(),
-                        );
-                        if (sheetContext.mounted) {
-                          Navigator.of(sheetContext).pop();
-                        }
-                        await _refresh();
-                      } on V3RelayException catch (error) {
-                        setModalState(() {
-                          errorMessage = error.isPostingTierBlocked
-                              ? context.uiCopy(
-                                  zh: '此看板需要 Lv.${error.requiredTrustTier ?? 1} 真人驗證（目前為 Lv.${error.currentTrustTier ?? 0}）。',
-                                  en: 'This board requires Lv.${error.requiredTrustTier ?? 1} verification (current: Lv.${error.currentTrustTier ?? 0}).',
-                                )
-                              : error.toString();
-                        });
-                      } catch (error) {
-                        setModalState(() => errorMessage = error.toString());
-                      }
-                    },
-                    child: Text(context.uiCopy(zh: '發佈', en: 'Publish')),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      showDragHandle: true,
+      builder: (_) => SizedBox(
+        height: MediaQuery.sizeOf(context).height * .85,
+        child: ListenableBuilder(
+          listenable: widget.service,
+          builder: (context, _) =>
+              _buildAccountTab(context, widget.service.account),
+        ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final account = widget.service.account;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Elix'),
-        actions: [
-          if (account == null)
-            TextButton(
-              key: const Key('v3_signin_button'),
-              onPressed: _openAuthSheet,
-              child: Text(context.uiCopy(zh: '登入 / 註冊', en: 'Sign in')),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: Chip(
-                key: const Key('v3_trust_tier_chip'),
-                label: Text(
-                  'Lv.${account.trustTier.level} · @${account.handle}',
+    final theme = Theme.of(context);
+    final wide = MediaQuery.sizeOf(context).width >= 840;
+    final titles = [
+      context.uiCopy(zh: '動態', en: 'Feed'),
+      context.uiCopy(zh: '看板', en: 'Boards'),
+      context.uiCopy(zh: '探索', en: 'Explore'),
+      context.uiCopy(zh: '我', en: 'Me'),
+    ];
+    return PopScope(
+      canPop: _activeBoard == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          setState(() {
+            _activeBoard = null;
+            _items = [];
+          });
+          _refresh();
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: _activeBoard == null
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  tooltip: context.uiCopy(zh: '返回看板', en: 'Back to boards'),
+                  onPressed: () {
+                    setState(() {
+                      _activeBoard = null;
+                      _items = [];
+                    });
+                    _refresh();
+                  },
+                ),
+          title: const ElixWordmark(fontSize: 26),
+          centerTitle: false,
+          actions: [
+            if (AppEnvironment.showDiscussionPilots &&
+                (_tabIndex == 0 || _activeBoard != null))
+              ConsensusEntry(
+                service: widget.service,
+                board: _activeBoard?['hosted_board_id'] as String?,
+              ),
+            if (widget.service.isAuthenticated)
+              IconButton(
+                key: const Key('v3_notifications'),
+                tooltip: context.uiCopy(zh: '通知', en: 'Notifications'),
+                onPressed: _openNotifications,
+                icon: Badge(
+                  isLabelVisible: _notifications.unread > 0,
+                  label: Text('${_notifications.unread}'),
+                  child: const Icon(Icons.notifications_none),
+                ),
+              ),
+            if (_tabIndex == 3)
+              IconButton(
+                key: const Key('v3_account_settings'),
+                tooltip: context.uiCopy(zh: '帳號與設定', en: 'Account & settings'),
+                onPressed: _openSettings,
+                icon: const Icon(Icons.tune),
+              ),
+            if (!widget.service.isAuthenticated)
+              TextButton(
+                key: const Key('v3_signin_button'),
+                onPressed: _openAuthSheet,
+                child: Text(context.uiCopy(zh: '登入', en: 'Sign in')),
+              ),
+            const SizedBox(width: 8),
+          ],
+        ),
+        backgroundColor: theme.colorScheme.surfaceContainerLowest,
+        body: Row(
+          children: [
+            if (wide)
+              V3SideBar(
+                selected: _tabIndex,
+                onSelect: _selectTab,
+                onCompose: _openComposer,
+              ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(22, 18, 22, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    _activeBoard?['title'] as String? ??
+                                        titles[_tabIndex],
+                                    style: theme.textTheme.headlineMedium,
+                                  ),
+                                ),
+                                if (_activeBoard != null)
+                                  _boardInfoButton(context, _activeBoard!),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            if (_activeBoard != null)
+                              Wrap(
+                                spacing: 12,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  V3HumanBadge(
+                                    tier: _effectiveBoardMinTier(_activeBoard!),
+                                  ),
+                                  _subscriptionButton(
+                                    _activeBoard!['hosted_board_id'] as String,
+                                  ),
+                                ],
+                              )
+                            else
+                              Text(switch (_tabIndex) {
+                                0 => context.uiCopy(
+                                  zh: '讓想法相遇，讓討論繼續。',
+                                  en: 'Ideas meet. Conversations continue.',
+                                ),
+                                1 => context.uiCopy(
+                                  zh: '從你在意的議題開始。',
+                                  en: 'Start with what matters to you.',
+                                ),
+                                2 => context.uiCopy(
+                                  zh: '發現不同觀點，也找回值得延伸的想法。',
+                                  en: 'Find a different perspective, or a thought to build on.',
+                                ),
+                                _ => context.uiCopy(
+                                  zh: '你的構想、筆記與公開討論。',
+                                  en: 'Your ideas, notes, and public conversations.',
+                                ),
+                              }, style: theme.textTheme.bodySmall),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: _tabIndex == 1 && _activeBoard == null
+                            ? _buildBoardsTab(context)
+                            : _tabIndex == 3 && !widget.service.isAuthenticated
+                            ? _buildAccountTab(context, null)
+                            : _buildFeedTab(context),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-        ],
-      ),
-      body: _buildBody(context, account),
-      floatingActionButton: FloatingActionButton(
-        key: const Key('v3_compose_fab'),
-        onPressed: _openComposer,
-        child: const Icon(Icons.edit_outlined),
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tabIndex,
-        onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            label: context.uiCopy(zh: '廣場', en: 'Feed'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.forum_outlined),
-            label: context.uiCopy(zh: '看板', en: 'Boards'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.person_outline),
-            label: context.uiCopy(zh: '帳號', en: 'Account'),
-          ),
-        ],
+          ],
+        ),
+        floatingActionButton: wide
+            ? null
+            : FloatingActionButton(
+                key: const Key('v3_compose_fab'),
+                tooltip: context.uiCopy(zh: '撰寫', en: 'Write'),
+                onPressed: _openComposer,
+                child: const Icon(Icons.edit_outlined),
+              ),
+        bottomNavigationBar: wide
+            ? null
+            : V3BottomBar(selected: _tabIndex, onSelect: _selectTab),
       ),
     );
   }
 
-  Widget _buildBody(BuildContext context, V3AccountState? account) {
-    if (_tabIndex == 1) {
-      return _buildBoardsTab(context);
-    }
-    if (_tabIndex == 2) {
-      return _buildAccountTab(context, account);
-    }
-    return _buildFeedTab(context);
+  String? _postBoardLabel(AppViewTimelineItem item) {
+    final id =
+        (item.boardId ?? item.payload['boardId'] ?? item.payload['board_id'])
+            ?.toString();
+    if (id == null || id.trim().isEmpty) return null;
+    final board = _boards
+        .where(
+          (b) => [
+            b['board_id'],
+            b['hosted_board_id'],
+            b['slug'],
+          ].any((value) => value != null && value.toString() == id),
+        )
+        .firstOrNull;
+    final title = board?['title']?.toString().trim();
+    return title != null && title.isNotEmpty ? title : id;
   }
 
   Widget _buildFeedTab(BuildContext context) {
     final items = _visibleItems;
+    final theme = Theme.of(context);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: Wrap(
-            spacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              ChoiceChip(
-                key: const Key('v3_sort_chronological'),
-                label: Text(context.uiCopy(zh: '純時間序', en: 'Latest')),
-                selected: _sort == _V3FeedSort.chronological,
-                onSelected: (_) {
-                  setState(() => _sort = _V3FeedSort.chronological);
-                  unawaited(_refresh());
-                },
+        if (_tabIndex == 2)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 0, 22, 14),
+            child: TextField(
+              key: const Key('v3_explore_search'),
+              controller: _searchController,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (value) {
+                setState(() => _query = value.trim());
+                _refresh();
+              },
+              decoration: InputDecoration(
+                hintText: context.uiCopy(
+                  zh: '搜尋公開內容',
+                  en: 'Search public posts',
+                ),
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
+                  tooltip: context.uiCopy(zh: '清除搜尋', en: 'Clear search'),
+                  icon: const Icon(Icons.close),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() => _query = '');
+                    _refresh();
+                  },
+                ),
               ),
-              ChoiceChip(
-                key: const Key('v3_sort_human_weighted'),
-                label: Text(context.uiCopy(zh: '真人熱度', en: 'Human weighted')),
-                selected: _sort == _V3FeedSort.humanWeighted,
-                onSelected: (_) {
-                  setState(() => _sort = _V3FeedSort.humanWeighted);
-                  unawaited(_refresh());
-                },
-              ),
-              FilterChip(
-                key: const Key('v3_verified_humans_only_filter'),
-                label: Text(context.uiCopy(zh: '只看真人', en: 'Humans only')),
-                selected: _verifiedHumansOnly,
-                onSelected: (v) {
-                  setState(() => _verifiedHumansOnly = v);
-                  unawaited(_refresh());
-                },
-              ),
-            ],
+            ),
           ),
-        ),
+        if (_tabIndex == 3)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
+            child: V3Surface(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(
+                    radius: 26,
+                    backgroundColor: theme.colorScheme.secondaryContainer,
+                    child: Icon(
+                      Icons.person_outline,
+                      color: theme.colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    '@${widget.service.account!.handle}',
+                    style: theme.textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  V3HumanBadge(tier: widget.service.trustTier),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final type in ['all', 'murmur', 'note', 'thread'])
+                        ChoiceChip(
+                          label: Text(
+                            type == 'all'
+                                ? context.uiCopy(zh: '全部', en: 'All')
+                                : v3ContentLabel(context, type),
+                          ),
+                          selected: _personalType == type,
+                          onSelected: (_) =>
+                              setState(() => _personalType = type),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 0, 22, 10),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  if (_query.isEmpty || _tabIndex != 2) ...[
+                    ChoiceChip(
+                      key: const Key('v3_sort_chronological'),
+                      label: Text(context.uiCopy(zh: '最新', en: 'Latest')),
+                      selected: _sort == _V3FeedSort.chronological,
+                      onSelected: (_) {
+                        setState(() => _sort = _V3FeedSort.chronological);
+                        _refresh();
+                      },
+                    ),
+                    ChoiceChip(
+                      key: const Key('v3_sort_human_weighted'),
+                      tooltip: context.uiCopy(
+                        zh: '先依驗證等級，再依發布時間排序。',
+                        en: 'Sort by verification level, then by publication time.',
+                      ),
+                      label: Text(
+                        context.uiCopy(zh: '驗證優先', en: 'Verification first'),
+                      ),
+                      selected: _sort == _V3FeedSort.humanWeighted,
+                      onSelected: (_) {
+                        setState(() => _sort = _V3FeedSort.humanWeighted);
+                        _refresh();
+                      },
+                    ),
+                  ],
+                  V3VerifiedFilter(
+                    key: const Key('v3_verified_humans_only_filter'),
+                    selected: _verifiedHumansOnly,
+                    onSelected: (v) {
+                      setState(() => _verifiedHumansOnly = v);
+                      _refresh();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
         Expanded(
           child: RefreshIndicator(
             onRefresh: _refresh,
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _loadError != null
-                ? Center(child: Text(_loadError!))
-                : items.isEmpty
-                ? Center(
-                    child: Text(
-                      context.uiCopy(
-                        zh: '目前尚無公開討論內容',
-                        en: 'No public posts yet',
-                      ),
+            child: ListView(
+              key: PageStorageKey(
+                'v3_feed_${_tabIndex}_${_activeBoard?['hosted_board_id'] ?? ''}',
+              ),
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
+              children: [
+                if (_loading)
+                  const Padding(
+                    padding: EdgeInsets.all(40),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (_loadError != null)
+                  V3EmptyState(
+                    title: context.uiCopy(
+                      zh: '暫時無法載入',
+                      en: 'Could not load posts',
+                    ),
+                    message: context.uiCopy(
+                      zh: '請檢查連線，再試一次。',
+                      en: 'Check your connection and try again.',
+                    ),
+                    action: OutlinedButton(
+                      onPressed: _refresh,
+                      child: Text(context.uiCopy(zh: '重試', en: 'Retry')),
                     ),
                   )
-                : ListView.separated(
-                    itemCount: items.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (context, index) {
-                      final item = items[index];
-                      final tier = V3TrustTier.fromReputationTier(
-                        item.authorReputationTier,
-                      );
-                      final title =
-                          (item.payload['title'] as String?) ??
-                          item.authorHandle ??
-                          item.entityType;
-                      final body =
-                          (item.payload['content'] as String?) ??
-                          (item.payload['text'] as String?) ??
-                          '';
-                      return ListTile(
-                        title: Text(title),
-                        subtitle: body.isNotEmpty ? Text(body) : null,
-                        trailing: V3HumanBadge(tier: tier),
-                        onTap: () {
-                          Navigator.of(context).push(
+                else if (items.isEmpty)
+                  V3EmptyState(
+                    title: context.uiCopy(
+                      zh: _query.isNotEmpty && _tabIndex == 2
+                          ? '沒有找到符合的內容'
+                          : '這裡還很安靜',
+                      en: _query.isNotEmpty && _tabIndex == 2
+                          ? 'No matching posts'
+                          : 'A little room for a new idea',
+                    ),
+                    message: context.uiCopy(
+                      zh: '可以調整篩選，或寫下你的第一個想法。',
+                      en: 'Try another filter, or write something of your own.',
+                    ),
+                    action: TextButton(
+                      onPressed: _openComposer,
+                      child: Text(
+                        context.uiCopy(zh: '寫下構想', en: 'Write an idea'),
+                      ),
+                    ),
+                  ),
+                if (!_loading && _loadError == null)
+                  for (final item in items) ...[
+                    V3PostCard(
+                      service: widget.service,
+                      item: item,
+                      boardLabel: _activeBoard == null
+                          ? _postBoardLabel(item)
+                          : null,
+                      onTap: () =>
+                          Navigator.push(
+                            context,
                             MaterialPageRoute(
                               builder: (_) => V3ThreadDetailScreen(
                                 service: widget.service,
                                 thread: item,
                               ),
                             ),
-                          );
-                        },
-                      );
-                    },
+                          ).then((_) {
+                            if (mounted) _refresh();
+                          }),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                if (_hasMore && !_loading && _loadError == null)
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: TextButton(
+                      key: const Key('v3_load_more'),
+                      onPressed: _loadingMore ? null : _loadMore,
+                      child: Text(
+                        context.uiCopy(
+                          zh: _loadingMore ? '載入中…' : '載入更多',
+                          en: _loadingMore ? 'Loading…' : 'Load more',
+                        ),
+                      ),
+                    ),
                   ),
+                const SizedBox(height: 24),
+              ],
+            ),
           ),
         ),
       ],
     );
   }
 
+  bool? _subscribedFilter;
+
+  Widget _subscriptionButton(String boardId) {
+    final service = widget.service;
+    final selected = service.subscribedBoards.contains(boardId);
+    final retry = service.subscriptionsFailed;
+    return Tooltip(
+      message: retry
+          ? context.uiCopy(zh: '重試訂閱狀態', en: 'Retry subscriptions')
+          : selected
+          ? context.uiCopy(zh: '取消訂閱', en: 'Unsubscribe')
+          : context.uiCopy(zh: '訂閱', en: 'Subscribe'),
+      child: TextButton.icon(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(0, 28),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          visualDensity: VisualDensity.standard,
+          textStyle: Theme.of(context).textTheme.labelLarge
+              ?.copyWith(fontSize: 12, fontWeight: FontWeight.w600),
+          foregroundColor: selected
+              ? Theme.of(context).colorScheme.primary
+              : Theme.of(context).colorScheme.onSurfaceVariant,
+          backgroundColor: selected
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: .08)
+              : Colors.transparent,
+          side: BorderSide(
+            color: selected
+                ? Theme.of(context).colorScheme.primary.withValues(alpha: .25)
+                : Theme.of(context).colorScheme.outlineVariant,
+          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+        key: Key('v3_subscribe_$boardId'),
+        icon: Icon(
+          retry
+              ? Icons.refresh
+              : selected
+              ? Icons.check
+              : Icons.add,
+          size: 14,
+        ),
+        label: Text(
+          retry
+              ? context.uiCopy(zh: '重試', en: 'Retry')
+              : selected
+              ? context.uiCopy(zh: '已訂閱', en: 'Subscribed')
+              : context.uiCopy(zh: '訂閱', en: 'Subscribe'),
+        ),
+        onPressed:
+            service.subscriptionSaving ||
+                (service.isAuthenticated &&
+                    !service.subscriptionsReady &&
+                    !retry)
+            ? null
+            : () async {
+                if (!service.isAuthenticated) {
+                  await _openAuthSheet();
+                  return;
+                }
+                if (retry) {
+                  await service.reloadSubscriptions();
+                  return;
+                }
+                try {
+                  await service.setBoardSubscription(boardId, !selected);
+                } catch (_) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        context.uiCopy(
+                          zh: '無法更新訂閱，請重試。',
+                          en: 'Could not update subscription. Please retry.',
+                        ),
+                      ),
+                    ),
+                  );
+                }
+              },
+      ),
+    );
+  }
+
   Widget _buildBoardsTab(BuildContext context) {
+    final service = widget.service;
+    final boards = _boards
+        .where(
+          (b) =>
+              !service.isAuthenticated ||
+              !service.subscriptionsReady ||
+              _subscribedFilter == null ||
+              service.subscribedBoards.contains(b['hosted_board_id']) ==
+                  _subscribedFilter,
+        )
+        .toList();
     if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loadError != null) {
+      return V3EmptyState(
+        title: context.uiCopy(zh: '無法載入看板', en: 'Could not load boards'),
+        message: context.uiCopy(zh: '請稍後重試。', en: 'Please try again.'),
+        action: OutlinedButton(
+          onPressed: _refresh,
+          child: Text(context.uiCopy(zh: '重試', en: 'Retry')),
+        ),
+      );
+    }
     return Column(
       children: [
+        if (service.isAuthenticated)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.uiCopy(
+                    zh: '訂閱會同步到帳號，僅供你檢視。',
+                    en: 'Subscriptions sync privately with your account.',
+                  ),
+                ),
+                if (service.subscriptionsLoading && !service.subscriptionsReady)
+                  const LinearProgressIndicator(),
+                if (service.subscriptionsFailed)
+                  TextButton(
+                    onPressed: service.reloadSubscriptions,
+                    child: Text(
+                      context.uiCopy(
+                        zh: '訂閱狀態載入失敗，重試',
+                        en: 'Subscriptions unavailable. Retry',
+                      ),
+                    ),
+                  ),
+                if (service.subscriptionsReady)
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: Text(context.uiCopy(zh: '全部', en: 'All')),
+                        selected: _subscribedFilter == null,
+                        onSelected: (_) =>
+                            setState(() => _subscribedFilter = null),
+                      ),
+                      ChoiceChip(
+                        label: Text(
+                          '${context.uiCopy(zh: '已訂閱', en: 'Subscribed')} (${_boards.where((b) => service.subscribedBoards.contains(b['hosted_board_id'])).length})',
+                        ),
+                        selected: _subscribedFilter == true,
+                        onSelected: (_) =>
+                            setState(() => _subscribedFilter = true),
+                      ),
+                      ChoiceChip(
+                        label: Text(
+                          '${context.uiCopy(zh: '其他看板', en: 'Other boards')} (${_boards.where((b) => !service.subscribedBoards.contains(b['hosted_board_id'])).length})',
+                        ),
+                        selected: _subscribedFilter == false,
+                        onSelected: (_) =>
+                            setState(() => _subscribedFilter = false),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
         if (widget.service.isAuthenticated)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
@@ -682,10 +1325,32 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
           child: RefreshIndicator(
             onRefresh: _refresh,
             child: ListView.separated(
-              itemCount: _boards.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: boards.length + (boards.isEmpty ? 1 : 0),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
-                final board = _boards[index];
+                if (boards.isEmpty) {
+                  return V3EmptyState(
+                    title: context.uiCopy(
+                      zh: _subscribedFilter == true
+                          ? '還沒有訂閱看板'
+                          : _subscribedFilter == false
+                          ? '沒有其他看板'
+                          : '還沒有公開看板',
+                      en: _subscribedFilter == true
+                          ? 'No subscribed boards yet'
+                          : _subscribedFilter == false
+                          ? 'No other boards'
+                          : 'No public boards yet',
+                    ),
+                    message: context.uiCopy(
+                      zh: '稍後回來看看新的討論。',
+                      en: 'Check back for new conversations.',
+                    ),
+                  );
+                }
+                final board = boards[index];
                 final minTier = _effectiveBoardMinTier(board);
                 final boardId = board['hosted_board_id'] as String? ?? '';
                 final boardTitle =
@@ -693,33 +1358,61 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                     context.uiCopy(zh: '看板', en: 'Board');
                 final rawDescription = (board['description'] as String? ?? '')
                     .trim();
-                final gateSummary = _boardGateSummary(context, minTier);
-                final subtitleText = rawDescription.isNotEmpty
-                    ? '$rawDescription\n$gateSummary'
-                    : gateSummary;
-                return ListTile(
-                  title: Text(boardTitle),
-                  subtitle: Text(subtitleText),
-                  isThreeLine: rawDescription.isNotEmpty,
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      V3HumanBadge(tier: minTier),
-                      IconButton(
-                        key: Key('v3_board_audit_log_$boardId'),
-                        tooltip: context.uiCopy(
-                          zh: '公開版主日誌',
-                          en: 'Public Audit Log',
+                return V3Surface(
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    key: Key('v3_board_$boardId'),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 22,
+                      vertical: 14,
+                    ),
+                    onTap: () {
+                      setState(() {
+                        _activeBoard = board;
+                        _items = [];
+                      });
+                      _refresh();
+                    },
+                    title: Text(
+                      boardTitle,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (rawDescription.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(rawDescription),
+                        ],
+                        const SizedBox(height: 10),
+                        V3HumanBadge(tier: minTier),
+                        Wrap(
+                          spacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            _subscriptionButton(boardId),
+                            _boardInfoButton(context, board),
+                            IconButton(
+                              key: Key('v3_board_audit_log_$boardId'),
+                              tooltip: context.uiCopy(
+                                zh: '公開版主日誌',
+                                en: 'Public Audit Log',
+                              ),
+                              icon: const Icon(
+                                Icons.fact_check_outlined,
+                                size: 20,
+                              ),
+                              onPressed: () => showV3BoardAuditLogSheet(
+                                context: context,
+                                service: widget.service,
+                                boardId: boardId,
+                                boardTitle: boardTitle,
+                              ),
+                            ),
+                          ],
                         ),
-                        icon: const Icon(Icons.fact_check_outlined, size: 20),
-                        onPressed: () => showV3BoardAuditLogSheet(
-                          context: context,
-                          service: widget.service,
-                          boardId: boardId,
-                          boardTitle: boardTitle,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 );
               },
@@ -730,10 +1423,55 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
     );
   }
 
+  Widget _boardInfoButton(BuildContext context, Map<String, dynamic> board) {
+    final tooltipKey = GlobalKey<TooltipState>();
+    final tier = _effectiveBoardMinTier(board);
+    final details = switch (tier) {
+      V3TrustTier.lv2StrongHuman => context.uiCopy(
+        zh: '透過護照 NFC 完成進階驗證，不儲存真實姓名與證件號碼。',
+        en: 'Complete advanced verification with passport NFC. No legal names or document numbers are stored.',
+      ),
+      V3TrustTier.lv1SmsHuman => context.uiCopy(
+        zh: '透過 Google 或 GitHub 完成帳號驗證，不儲存原始 email。',
+        en: 'Verify your account with Google or GitHub. No raw email is stored.',
+      ),
+      V3TrustTier.lv0Guest => '',
+    };
+    final feedHint = context.uiCopy(
+      zh: '看板的公開討論也會出現在動態。你可以閱讀討論，或將構想、筆記延伸成討論串。',
+      en: 'Public board discussions also appear in the feed. Read threads here, or extend an Idea or Note into a discussion.',
+    );
+    return Tooltip(
+      key: tooltipKey,
+      message: [
+        _boardGateSummary(context, tier),
+        details,
+        feedHint,
+      ].where((text) => text.isNotEmpty).join('\n\n'),
+      triggerMode: TooltipTriggerMode.tap,
+      showDuration: const Duration(seconds: 10),
+      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.symmetric(horizontal: 24),
+      preferBelow: true,
+      child: Semantics(
+        label: context.uiCopy(
+          zh: '看板與發言資格說明',
+          en: 'About this board and posting requirements',
+        ),
+        child: IconButton(
+          key: Key('v3_board_info_${board['hosted_board_id']}'),
+          icon: const Icon(Icons.info_outline, size: 20),
+          onPressed: () => tooltipKey.currentState?.ensureTooltipVisible(),
+        ),
+      ),
+    );
+  }
+
   static V3TrustTier _effectiveBoardMinTier(Map<String, dynamic> board) {
     final policy = board['posting_policy'] as Map?;
-    final minPostTier = policy?['min_post_tier'] as String?;
-    if (minPostTier != null && minPostTier.isNotEmpty) {
+    final minPostTier = policy?['min_post_tier'];
+    if (minPostTier is num) return V3TrustTier.fromLevel(minPostTier.toInt());
+    if (minPostTier is String && minPostTier.isNotEmpty) {
       return V3TrustTier.fromReputationTier(minPostTier);
     }
     // Map legacy V2 credential-gated boards (e.g. NationalityCredential) onto
@@ -754,15 +1492,15 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
   static String _boardGateSummary(BuildContext context, V3TrustTier tier) {
     return switch (tier) {
       V3TrustTier.lv2StrongHuman => context.uiCopy(
-        zh: '強驗證真人專區（Lv.2）：需護照 NFC 匿名去重（不存個資），閱讀不受限制。',
-        en: 'Lv.2 Strong Human Board: passport NFC anonymous check to post; open to read.',
+        zh: '公開閱讀 · 發言需要 Lv.2 進階驗證',
+        en: 'Public reading · Lv.2 advanced verification required to post',
       ),
       V3TrustTier.lv1SmsHuman => context.uiCopy(
-        zh: '一般討論版（Lv.1 防刷）：需 Google / GitHub 匿名去重（不存 Email），閱讀不受限制。',
-        en: 'Lv.1 General Board: Google/GitHub anonymous deduplication to post; open to read.',
+        zh: '公開閱讀 · 發言需要 Lv.1 帳號驗證',
+        en: 'Public reading · Lv.1 account verification required to post',
       ),
       V3TrustTier.lv0Guest => context.uiCopy(
-        zh: '完全開放看板（Lv.0）：零門檻閱讀，登入即可發言。',
+        zh: '公開閱讀 · 登入即可發言',
         en: 'Open Board (Lv.0): open to read, sign in to post.',
       ),
     };
@@ -797,8 +1535,37 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
     }
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                context.uiCopy(zh: '帳號與設定', en: 'Account & settings'),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            IconButton(
+              key: const Key('v3_settings_close'),
+              tooltip: context.uiCopy(zh: '關閉', en: 'Close'),
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.close),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        ListTile(
+          key: const Key('v3_safety_settings'),
+          leading: const Icon(Icons.shield_outlined),
+          title: Text(
+            context.uiCopy(zh: '安全與封鎖', en: 'Safety and blocked users'),
+          ),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => V3SafetyScreen(service: widget.service),
+            ),
+          ),
+        ),
         Card(
           key: const Key('v3_account_status_card'),
           child: Padding(
@@ -814,14 +1581,6 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  account.did,
-                  style: const TextStyle(
-                    fontFamily: AnsibleDesign.mono,
-                    fontSize: 12,
-                    color: AnsibleDesign.inkMuted,
-                  ),
-                ),
                 const SizedBox(height: 12),
                 Text(
                   '${context.uiCopy(zh: '信任等級', en: 'Trust Tier')}: ${account.trustTier.label()}',
@@ -829,12 +1588,12 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${context.uiCopy(zh: '金鑰託管模式', en: 'Custody Class')}: ${account.custodyClass}',
-                  key: const Key('v3_account_custody_class_label'),
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AnsibleDesign.inkMuted,
+                  context.uiCopy(
+                    zh: '此帳號由 Elix 代管簽署金鑰；Passkey 用於登入。',
+                    en: 'Elix manages this account’s signing key. Your passkey is used to sign in.',
                   ),
+                  key: const Key('v3_account_custody_class_label'),
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
                 if (account.verifiedAttributes.isNotEmpty) ...[
                   const SizedBox(height: 10),
@@ -856,6 +1615,16 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
           ),
         ),
         const SizedBox(height: 12),
+        if (kDebugMode && const bool.fromEnvironment('ELIX_CV_PREVIEW'))
+          ListTile(
+            title: const Text('社群見證 · 合成演練'),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const CommunityWitnessPreview(),
+              ),
+            ),
+          ),
         if (account.trustTier.level < 2)
           FilledButton.icon(
             key: const Key('v3_upgrade_human_button'),
@@ -871,11 +1640,11 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
             label: Text(
               account.trustTier.level == 0
                   ? context.uiCopy(
-                      zh: '升級匿名認證（Lv.1 OAuth / Lv.2 護照）',
+                      zh: '驗證帳號',
                       en: 'Verify Account (Lv.1 OAuth / Lv.2 Passport)',
                     )
                   : context.uiCopy(
-                      zh: '升級為 Lv.2 強驗證真人（護照 NFC）',
+                      zh: '完成進階驗證（護照 NFC）',
                       en: 'Upgrade to Lv.2 (Passport NFC)',
                     ),
             ),
@@ -893,13 +1662,10 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
             ),
             subtitle: Text(
               context.uiCopy(
-                zh: '日常使用完全無感；完成護照 NFC 後會在本機安全區靜默保存最小揭露憑證，供未來遷移或外部驗證使用。',
+                zh: '檢視儲存在這台裝置上的驗證憑證。',
                 en: 'Passport NFC saves minimal credentials securely on this device. Export and external presentation are planned for later.',
               ),
-              style: const TextStyle(
-                fontSize: 12,
-                color: AnsibleDesign.inkMuted,
-              ),
+              style: Theme.of(context).textTheme.bodySmall,
             ),
             children: [
               FutureBuilder<List<Map<String, dynamic>>>(
@@ -931,6 +1697,15 @@ class _V3ThinClientShellState extends State<V3ThinClientShell> {
               ),
             ],
           ),
+        ),
+        ExpansionTile(
+          title: Text(context.uiCopy(zh: '帳號識別資訊', en: 'Account identity')),
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: SelectableText(account.did),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         OutlinedButton(

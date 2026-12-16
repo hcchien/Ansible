@@ -1,0 +1,25 @@
+{
+  "status": "web_production_app_build_pending",
+  "date": "2026-12-13",
+  "web": {
+    "previous_revision": "ansible-web-prod-00114-sir",
+    "revision": "ansible-web-prod-00116-pey",
+    "traffic_percent": 100,
+    "cloud_build": "1adab963-3aaa-4118-ab53-9e989a366ff9",
+    "image": "asia-east1-docker.pkg.dev/elix-498805/ansible/ansible-web@sha256:3006b205e1f009315b64ebbb5ec2d72f78f796599b8a07c8dcc7a5ac1588f0a3",
+    "candidate_checks": 6,
+    "production_checks": 6,
+    "observed_http_5xx": 0
+  },
+  "app": {
+    "version": "1.0.17",
+    "build": "2026121302",
+    "analysis": "passed",
+    "tests": 93,
+    "tests_passed": true,
+    "ipa_verified": false,
+    "uploaded": false,
+    "build_status": "requires_normal_terminal_swiftpm_cache_permission"
+  },
+  "scope": "Shared post card layout and board source labels; no backend or migration changes."
+}

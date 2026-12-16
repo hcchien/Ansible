@@ -116,3 +116,4 @@ defmodule AnsibleRelay.ClientIntegrity.RecaptchaVerifierTest do
              )
   end
 end
+

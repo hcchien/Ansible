@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:ansible_store/ansible_store.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:uuid/uuid.dart';
+
 import '../config/app_environment.dart';
 import '../l10n/app_l10n.dart';
 import '../services/composer_draft_store.dart';
@@ -35,22 +36,23 @@ import 'sync_settings_screen.dart';
 
 /// Seam for invoking the platform share sheet. Defaults to share_plus; tests
 /// inject a fake to assert the constructed URL without a real share sheet.
-typedef ShareSheet =
-    Future<void> Function(
-      String text, {
-      String? subject,
-      Rect? sharePositionOrigin,
-    });
+typedef ShareSheet = Future<void> Function(
+  String text, {
+  String? subject,
+  Rect? sharePositionOrigin,
+});
 
 Future<void> _defaultShareSheet(
   String text, {
   String? subject,
   Rect? sharePositionOrigin,
 }) {
-  return Share.share(
-    text,
-    subject: subject,
-    sharePositionOrigin: sharePositionOrigin,
+  return SharePlus.instance.share(
+    ShareParams(
+      text: text,
+      subject: subject,
+      sharePositionOrigin: sharePositionOrigin,
+    ),
   );
 }
 
@@ -173,9 +175,8 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
   Future<void> _loadPosts() async {
     setState(() => _isLoading = true);
     final posts = [...await _postRepo.list(threadId: widget.thread.id)];
-    final queuedOps = await DriftOpsQueueRepository(
-      widget.db,
-    ).listAll(limit: 1000);
+    final queuedOps = await DriftOpsQueueRepository(widget.db)
+        .listAll(limit: 1000);
     final relayStatusByEntityId = <String, String>{
       for (final op in queuedOps)
         if (op.authorDid == _authorDid &&
@@ -210,18 +211,15 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
       (post) =>
           post.authorId != _authorDid && blockedAuthors.contains(post.authorId),
     );
-    final board = await DriftBoardRepository(
-      widget.db,
-    ).getById(widget.thread.boardId);
-    final projection = await DriftHostedBoardRepository(
-      widget.db,
-    ).getProjectionByLocalBoardId(widget.thread.boardId);
+    final board = await DriftBoardRepository(widget.db)
+        .getById(widget.thread.boardId);
+    final projection = await DriftHostedBoardRepository(widget.db)
+        .getProjectionByLocalBoardId(widget.thread.boardId);
     final postingBlocked = await _checkPostingGate(projection);
     final remoteRemoval = projection == null
         ? null
-        : await DriftRemoteTombstoneRepository(
-            widget.db,
-          ).get(projection.forumHostId, 'thread', widget.thread.id);
+        : await DriftRemoteTombstoneRepository(widget.db)
+              .get(projection.forumHostId, 'thread', widget.thread.id);
     final moderationEntries = await DriftHostModerationStateRepository(
       widget.db,
     ).listForBoard(widget.thread.boardId);
@@ -259,9 +257,8 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
   Future<bool> _checkPostingGate(HostedBoardProjection? projection) async {
     final requiredTier = projection?.minPostTier;
     if (requiredTier == null) return false;
-    final tier = await DriftDidReputationRepository(
-      widget.db,
-    ).tierFor(_authorDid);
+    final tier = await DriftDidReputationRepository(widget.db)
+        .tierFor(_authorDid);
     return !PostingGate.satisfies(tier, requiredTier);
   }
 
@@ -313,9 +310,8 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
   Future<void> _reportContent({Post? post}) async {
     final projection = _hostedProjection;
     if (projection == null) return;
-    final host = await DriftRemoteNodeRepository(
-      widget.db,
-    ).getById(projection.forumHostId);
+    final host = await DriftRemoteNodeRepository(widget.db)
+        .getById(projection.forumHostId);
     if (host == null || !mounted) return;
 
     final draft = await showReportDialog(context);
@@ -722,9 +718,8 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
   Future<void> _enqueueAndFlush(OpsQueueEntry entry) async {
     final dispatchService = widget.opsDispatchService;
     if (dispatchService == null) {
-      await DriftOpsQueueRepository(
-        widget.db,
-      ).enqueue(entry.copyWith(status: 'awaiting_authorization'));
+      await DriftOpsQueueRepository(widget.db)
+          .enqueue(entry.copyWith(status: 'awaiting_authorization'));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -1230,9 +1225,8 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
       _showPollError('poll_not_hosted');
       return;
     }
-    final host = await DriftRemoteNodeRepository(
-      widget.db,
-    ).getById(projection.forumHostId);
+    final host = await DriftRemoteNodeRepository(widget.db)
+        .getById(projection.forumHostId);
     if (host == null || !mounted) {
       _showPollError('forum_host_unavailable');
       return;
@@ -1370,9 +1364,8 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
   }
 
   Future<void> _refreshPollResult(HostedBoardProjection projection) async {
-    final host = await DriftRemoteNodeRepository(
-      widget.db,
-    ).getById(projection.forumHostId);
+    final host = await DriftRemoteNodeRepository(widget.db)
+        .getById(projection.forumHostId);
     if (host == null) return;
     final client =
         (widget.pollClientFactory ??
@@ -1440,9 +1433,8 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
         en: 'Could not submit the vote. Try again later',
       ),
     };
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// "13 小時 · signed · 起頭" byline for the opening post.
@@ -1516,7 +1508,9 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
   /// Threads-style OP action row: heart · comment · repost · share.
   Widget _opActions(BuildContext context, Post post) {
     final replyCount = (_posts.length - 1).clamp(0, 1 << 30);
-    return Row(
+    return Wrap(
+      spacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         ReactionBar(
           key: ValueKey('post_reactions_${post.id}'),
@@ -1532,51 +1526,21 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
           onFlushPendingOps: widget.onFlushPendingOps,
           color: _muted,
         ),
-        const SizedBox(width: 22),
-        _actionIcon(
-          Icons.mode_comment_outlined,
-          count: replyCount,
-          onTap: _createPost,
+        TextButton.icon(
+          onPressed: _createPost,
+          icon: const Icon(Icons.mode_comment_outlined, size: 20),
+          label: Text(
+            context.uiCopy(zh: '回覆 $replyCount', en: 'Reply ($replyCount)'),
+          ),
         ),
-        const SizedBox(width: 22),
-        _actionIcon(Icons.repeat, onTap: _shareThread),
-        const Spacer(),
-        _actionIcon(
-          Icons.ios_share,
-          key: const Key('share_thread_action'),
-          onTap: _shareThread,
-        ),
+        if (_threadShareUrl != null)
+          TextButton.icon(
+            key: const Key('share_thread_action'),
+            onPressed: _shareThread,
+            icon: const Icon(Icons.ios_share, size: 20),
+            label: Text(context.uiCopy(zh: '分享', en: 'Share')),
+          ),
       ],
-    );
-  }
-
-  Widget _actionIcon(
-    IconData icon, {
-    Key? key,
-    int? count,
-    VoidCallback? onTap,
-  }) {
-    return GestureDetector(
-      key: key,
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 20, color: _muted),
-          if (count != null && count > 0) ...[
-            const SizedBox(width: 6),
-            Text(
-              '$count',
-              style: TextStyle(
-                fontFamily: AnsibleDesign.sans,
-                fontSize: 13,
-                color: _muted,
-              ),
-            ),
-          ],
-        ],
-      ),
     );
   }
 
@@ -1852,6 +1816,7 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
                   ),
                   const SizedBox(width: 6),
                   IconButton(
+                    tooltip: context.uiCopy(zh: '發布貼文', en: 'Publish post'),
                     key: const Key('new_post_button'),
                     onPressed: _createPost,
                     icon: Icon(Icons.send, size: 20, color: _fg),

@@ -20,7 +20,7 @@ class MurmurDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnsibleScreenScaffold(
-      title: context.uiCopy(zh: '短念', en: 'Murmur'),
+      title: context.uiCopy(zh: '構想', en: 'Idea'),
       leadingLabel: context.uiCopy(zh: '← 草地', en: '← Home'),
       trailing: PopupMenuButton<String>(
         icon: const Icon(Icons.more_horiz),
@@ -43,7 +43,7 @@ class MurmurDetailScreen extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  context.uiCopy(zh: '刪除碎念', en: 'Delete Murmur'),
+                  context.uiCopy(zh: '刪除構想', en: 'Delete Idea'),
                   style: const TextStyle(color: AnsibleDesign.danger),
                 ),
               ],
@@ -129,11 +129,11 @@ class MurmurDetailScreen extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(context.uiCopy(zh: '刪除碎念？', en: 'Delete murmur?')),
+        title: Text(context.uiCopy(zh: '刪除構想？', en: 'Delete idea?')),
         content: Text(
           context.uiCopy(
-            zh: '這會把這則碎念從本機列表移除。',
-            en: 'This removes the murmur from the local list.',
+            zh: '這會把這則構想從本機列表移除。',
+            en: 'This removes the idea from the local list.',
           ),
         ),
         actions: [
@@ -158,7 +158,7 @@ class MurmurDetailScreen extends StatelessWidget {
     navigator.pop();
     messenger.showSnackBar(
       SnackBar(
-        content: Text(context.uiCopy(zh: '已刪除碎念', en: 'Murmur deleted')),
+        content: Text(context.uiCopy(zh: '已刪除構想', en: 'Idea deleted')),
       ),
     );
   }

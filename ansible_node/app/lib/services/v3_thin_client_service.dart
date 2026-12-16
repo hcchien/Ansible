@@ -14,6 +14,7 @@ import 'webauthn_platform.dart';
 import 'zkpassport_srs_service.dart';
 import 'v3_relay_client.dart';
 import 'v3_session_store.dart';
+import 'v3_safety_state.dart';
 import 'v3_silent_wallet_store.dart';
 import 'v3_verification_client.dart';
 
@@ -53,6 +54,10 @@ class V3ThinClientService extends ChangeNotifier {
            openExternalUrl ??
            ((uri) => launchUrl(uri, mode: LaunchMode.externalApplication)) {
     sessionStore.bindToOrigin(relayClient.baseUrl);
+    safety = V3SafetyState(
+      load: sessionStore.loadSafety,
+      save: sessionStore.saveSafety,
+    )..addListener(_notify);
     if (Uri.parse(appViewClient.baseUrl).origin !=
             Uri.parse(relayClient.baseUrl).origin ||
         _forumHostClient.baseUri.origin !=
@@ -69,6 +74,105 @@ class V3ThinClientService extends ChangeNotifier {
   final AppViewTimelineClient appViewClient;
   final ClientIntegrityService integrityService;
   final V3SessionStore sessionStore;
+  late final V3SafetyState safety;
+  bool isAuthorBlocked(String did) =>
+      account != null &&
+      (safety.owner != account!.did ||
+          !safety.ready ||
+          safety.blocked.contains(did));
+
+  Set<String> _subscribedBoards = {};
+  Set<String> get subscribedBoards => Set.unmodifiable(_subscribedBoards);
+  bool subscriptionsReady = false;
+  bool subscriptionsLoading = false;
+  bool subscriptionsFailed = false;
+  bool subscriptionSaving = false;
+  int _subscriptionRequest = 0;
+
+  void _resetSubscriptions() {
+    _subscriptionRequest++;
+    _subscribedBoards = {};
+    subscriptionsReady = false;
+    subscriptionsLoading = false;
+    subscriptionsFailed = false;
+    subscriptionSaving = false;
+  }
+
+  Future<void> reloadSubscriptions() async {
+    if (!isAuthenticated || subscriptionSaving || subscriptionsLoading) return;
+    final request = ++_subscriptionRequest;
+    final token = _session!.sessionToken;
+    subscriptionsLoading = true;
+    _notify();
+    try {
+      final ids = await _authenticated(relayClient.boardSubscriptions);
+      if (_disposed ||
+          request != _subscriptionRequest ||
+          _session?.sessionToken != token) {
+        return;
+      }
+      _subscribedBoards = ids;
+      subscriptionsReady = true;
+      subscriptionsFailed = false;
+    } catch (_) {
+      if (request == _subscriptionRequest) subscriptionsFailed = true;
+    } finally {
+      if (request == _subscriptionRequest) {
+        subscriptionsLoading = false;
+        _notify();
+      }
+    }
+  }
+
+  Future<void> setBoardSubscription(String id, bool subscribed) async {
+    if (subscriptionSaving || !subscriptionsReady) return;
+    final token = _session?.sessionToken;
+    final request = ++_subscriptionRequest;
+    subscriptionsLoading = false;
+    subscriptionSaving = true;
+    _notify();
+    try {
+      final canonicalId = await _authenticated(
+        (token) => relayClient.setBoardSubscription(token, id, subscribed),
+      );
+      if (_disposed ||
+          request != _subscriptionRequest ||
+          _session?.sessionToken != token) {
+        return;
+      }
+      if (subscribed) {
+        _subscribedBoards.add(canonicalId);
+      } else {
+        _subscribedBoards.remove(canonicalId);
+      }
+      subscriptionsFailed = false;
+    } finally {
+      if (request == _subscriptionRequest) {
+        subscriptionSaving = false;
+        _notify();
+      }
+    }
+  }
+
+  Future<void> reloadSafety() async {
+    final current = _session;
+    await safety.activate(
+      account?.did,
+      current == null
+          ? null
+          : (report) async {
+              _assertCurrent(current.sessionToken);
+              await _authenticated(
+                (token) => relayClient.reportSafety(
+                  sessionToken: token,
+                  report: report,
+                ),
+              );
+            },
+    );
+    unawaited(safety.flush());
+  }
+
   final ForumHostClient _forumHostClient;
   final V3VerificationClient verificationClient;
   final WebAuthnPlatform _webAuthnPlatform;
@@ -85,9 +189,49 @@ class V3ThinClientService extends ChangeNotifier {
   bool qualificationsCurrent = false;
   String? walletStorageWarning;
   ({V3OAuthStartResult start, String redirectUri, String token})? _pendingOAuth;
-  static const oauthRedirectUri = 'elix://oauth/callback';
+  static const oauthRedirectUri = 'https://elix.cool/oauth/callback';
+  static const oauthAppCallbackUri = 'elix://oauth/callback';
+
+  Future<void> _persistOAuthPending(Map<String, dynamic>? data) {
+    final write = _storageQueue.then(
+      (_) => data == null
+          ? sessionStore.clearOAuthPending()
+          : sessionStore.saveOAuthPending(data),
+    );
+    _storageQueue = write.catchError((Object _) {});
+    return write;
+  }
+
+  Future<void> _restoreOAuthPending() async {
+    final current = _session;
+    if (current == null) return;
+    final data = await sessionStore.loadOAuthPending();
+    if (_session?.sessionToken != current.sessionToken || data == null) return;
+    final expires = DateTime.tryParse(data['expires_at'] as String? ?? '');
+    if (data['session_id'] != current.sessionId ||
+        data['account_did'] != current.account.did ||
+        data['redirect_uri'] != oauthRedirectUri ||
+        expires == null ||
+        !expires.isAfter(DateTime.now().toUtc()) ||
+        !const {'google', 'github'}.contains(data['provider']) ||
+        (data['state'] as String? ?? '').isEmpty) {
+      await _persistOAuthPending(null);
+      return;
+    }
+    _pendingOAuth = (
+      start: V3OAuthStartResult(
+        provider: data['provider'] as String,
+        state: data['state'] as String,
+        authorizeUrl: '',
+        expiresAt: expires,
+      ),
+      redirectUri: oauthRedirectUri,
+      token: current.sessionToken,
+    );
+  }
 
   V3SessionState? get session => _session;
+  Future<void> Function(String sessionToken)? beforeLogout;
   V3AccountState? get account => isAuthenticated ? _session?.account : null;
   bool get isAuthenticated => _session != null && !_session!.isExpired;
   V3TrustTier get trustTier => account?.trustTier ?? V3TrustTier.lv0Guest;
@@ -127,6 +271,8 @@ class V3ThinClientService extends ChangeNotifier {
   Future<void> _clearSession() async {
     _epoch++;
     _session = null;
+    _resetSubscriptions();
+    await safety.activate(null, null);
     _pendingOAuth = null;
     qualificationsCurrent = false;
     _expiryTimer?.cancel();
@@ -201,6 +347,7 @@ class V3ThinClientService extends ChangeNotifier {
       );
     }
     _pendingOAuth = null;
+    unawaited(_persistOAuthPending(null));
     return ++_epoch;
   }
 
@@ -247,6 +394,10 @@ class V3ThinClientService extends ChangeNotifier {
       );
     }
     _checkEpoch(epoch);
+    _resetSubscriptions();
+    unawaited(reloadSubscriptions());
+    await reloadSafety();
+    _checkEpoch(epoch);
     _scheduleExpiry();
     _notify();
     return next;
@@ -268,8 +419,15 @@ class V3ThinClientService extends ChangeNotifier {
     }
     if (_disposed || epoch != _epoch) return _session;
     _session = stored;
+    _resetSubscriptions();
+    unawaited(reloadSubscriptions());
+    await reloadSafety();
+    if (_disposed || epoch != _epoch) return _session;
     _scheduleExpiry();
-    if (stored != null) await refreshAccount();
+    if (stored != null) {
+      await refreshAccount();
+      await _restoreOAuthPending();
+    }
     _notify();
     return _session;
   }
@@ -407,6 +565,11 @@ class V3ThinClientService extends ChangeNotifier {
 
   Future<void> logout() async {
     final current = _session;
+    if (current != null) {
+      try {
+        await beforeLogout?.call(current.sessionToken);
+      } catch (_) {}
+    }
     try {
       await _clearSession();
     } finally {
@@ -428,6 +591,8 @@ class V3ThinClientService extends ChangeNotifier {
     int minTrustTier = 0,
   }) {
     return appViewClient.fetchExplore(
+      includeEngagement: false,
+      viewerDid: account?.did,
       cursor: cursor,
       limit: limit,
       sort: sort,
@@ -451,7 +616,9 @@ class V3ThinClientService extends ChangeNotifier {
       );
     }
     return appViewClient.fetchHome(
+      includeEngagement: false,
       readerDid: current!.account.did,
+      sessionToken: current.sessionToken,
       sort: sort,
       minTrustTier: minTrustTier,
       cursor: cursor,
@@ -466,6 +633,8 @@ class V3ThinClientService extends ChangeNotifier {
     int minTrustTier = 0,
   }) {
     return appViewClient.fetchThread(
+      includeEngagement: false,
+      viewerDid: account?.did,
       threadId: threadId,
       cursor: cursor,
       limit: limit,
@@ -480,6 +649,8 @@ class V3ThinClientService extends ChangeNotifier {
     String sort = 'chronological',
     int minTrustTier = 0,
   }) => appViewClient.fetchBoardFeed(
+    includeEngagement: false,
+    viewerDid: account?.did,
     boardId: boardId,
     cursor: cursor,
     limit: limit,
@@ -488,7 +659,25 @@ class V3ThinClientService extends ChangeNotifier {
   );
 
   Future<AppViewTimelinePage> search({required String query, int limit = 20}) =>
-      appViewClient.search(query: query, limit: limit);
+      appViewClient.search(
+        includeEngagement: false,
+        query: query,
+        limit: limit,
+        viewerDid: account?.did,
+      );
+
+  int _engagementGeneration = 0;
+  Future<List<AppViewTimelineItem>> fetchEngagement(
+    List<AppViewTimelineItem> items,
+  ) async {
+    final did = account?.did;
+    final generation = _engagementGeneration;
+    final result = await appViewClient.fetchEngagement(items, viewerDid: did);
+    if (did != account?.did || generation != _engagementGeneration) {
+      throw StateError('Stale engagement response');
+    }
+    return result;
+  }
 
   Future<List<Map<String, dynamic>>> fetchPublicBoards() {
     return _forumHostClient.listHostedBoards();
@@ -502,6 +691,33 @@ class V3ThinClientService extends ChangeNotifier {
   }
 
   // --- Write Plane (Relay V3 Server-Signed JSON API) ---
+
+  Future<V3ContentReceipt> createPersonalPost({
+    required String type,
+    required String content,
+    String title = '',
+  }) {
+    if (!const {'murmur', 'note'}.contains(type) ||
+        content.trim().isEmpty ||
+        (type == 'note' && title.trim().isEmpty)) {
+      throw ArgumentError(
+        'A public note/murmur requires content and a note title',
+      );
+    }
+    return _authenticated(
+      (token) => relayClient.writeContent(
+        sessionToken: token,
+        entityType: type,
+        action: 'insert',
+        payload: {
+          'content': content,
+          if (type == 'note') 'title': title,
+          'visibility': 'public',
+          'createdAt': DateTime.now().toUtc().toIso8601String(),
+        },
+      ),
+    );
+  }
 
   Future<V3ContentReceipt> createThread({
     required String boardId,
@@ -587,6 +803,46 @@ class V3ThinClientService extends ChangeNotifier {
     ),
   );
 
+  /// Replaces or removes one signed reaction using the current publication.
+  Future<V3ContentReceipt> setReaction({
+    required AppViewTimelineItem target,
+    required String? reactionType,
+    Map<String, dynamic>? current,
+  }) => _authenticated((token) {
+    if (reactionType != null &&
+        !const ['thumbsUp', 'happy', 'sad', 'angry'].contains(reactionType)) {
+      throw ArgumentError.value(reactionType, 'reactionType');
+    }
+    if (current != null && current['authorDid'] != account?.did) {
+      throw StateError('Reaction belongs to another account');
+    }
+    if (current != null &&
+        ((current['id'] as String? ?? '').isEmpty ||
+            current['revision'] == null)) {
+      throw StateError('Current reaction revision required');
+    }
+    if (reactionType == null && current == null) {
+      throw StateError('No reaction to remove');
+    }
+    _engagementGeneration++;
+    return relayClient.writeContent(
+      sessionToken: token,
+      entityType: 'reaction',
+      entityId: current?['id'] as String?,
+      action: current == null
+          ? 'insert'
+          : reactionType == null
+          ? 'delete'
+          : 'update',
+      expectedRevision: current?['revision'],
+      payload: {
+        'targetType': target.entityType,
+        'targetId': target.entityId,
+        if (reactionType != null) 'reactionType': reactionType,
+      },
+    );
+  });
+
   Future<V3ContentReceipt> updateContent({
     required String entityType,
     required String entityId,
@@ -663,12 +919,49 @@ class V3ThinClientService extends ChangeNotifier {
         integrity: proof,
       );
       _assertCurrent(token);
-      if (started.state.isEmpty || started.provider != provider) {
+      final uri = Uri.tryParse(started.authorizeUrl);
+      final expectedPath = provider == 'google'
+          ? '/o/oauth2/v2/auth'
+          : '/login/oauth/authorize';
+      final expectedHost = {
+        'google': 'accounts.google.com',
+        'github': 'github.com',
+      }[provider];
+      final expires = started.expiresAt;
+      if (started.state.isEmpty ||
+          started.provider != provider ||
+          expires == null ||
+          !expires.isAfter(DateTime.now().toUtc()) ||
+          expires.isAfter(
+            DateTime.now().toUtc().add(const Duration(minutes: 15)),
+          ) ||
+          uri == null ||
+          uri.scheme != 'https' ||
+          uri.host != expectedHost ||
+          uri.path != expectedPath ||
+          uri.userInfo.isNotEmpty ||
+          uri.hasFragment ||
+          uri.hasPort ||
+          uri.queryParametersAll['state']?.length != 1 ||
+          uri.queryParameters['state'] != started.state ||
+          uri.queryParametersAll['redirect_uri']?.length != 1 ||
+          uri.queryParameters['redirect_uri'] != redirectUri ||
+          uri.queryParameters['response_type'] != 'code' ||
+          uri.queryParameters['code_challenge_method'] != 'S256') {
         throw const V3RelayException(
           statusCode: 502,
           error: 'invalid_oauth_response',
         );
       }
+      await _persistOAuthPending({
+        'provider': provider,
+        'state': started.state,
+        'expires_at': expires.toUtc().toIso8601String(),
+        'redirect_uri': redirectUri,
+        'session_id': _session!.sessionId,
+        'account_did': _session!.account.did,
+      });
+      _assertCurrent(token);
       _pendingOAuth = (start: started, redirectUri: redirectUri, token: token);
       return started;
     });
@@ -697,6 +990,14 @@ class V3ThinClientService extends ChangeNotifier {
         );
       }
       _pendingOAuth = null; // single use, including failed/cancelled exchanges
+      await _persistOAuthPending(null);
+      _assertCurrent(token);
+      if (allowTransfer) {
+        throw const V3RelayException(
+          statusCode: 422,
+          error: 'oauth_transfer_unsupported',
+        );
+      }
       final res = await verificationClient.completeOAuthVerification(
         sessionToken: token,
         provider: provider,
@@ -722,22 +1023,18 @@ class V3ThinClientService extends ChangeNotifier {
       provider: provider,
       redirectUri: oauthRedirectUri,
     );
-    final uri = Uri.parse(started.authorizeUrl);
-    final expectedHost = {
-      'google': 'accounts.google.com',
-      'github': 'github.com',
-    }[provider];
-    if (uri.scheme != 'https' ||
-        uri.host != expectedHost ||
-        uri.userInfo.isNotEmpty) {
-      _pendingOAuth = null;
-      throw const V3RelayException(
-        statusCode: 502,
-        error: 'invalid_oauth_authorize_url',
-      );
-    }
+    final handoff = Uri.parse(oauthRedirectUri).replace(
+      path: '/oauth/native',
+      fragment: Uri(
+        queryParameters: {
+          'authorize_url': started.authorizeUrl,
+          'state': started.state,
+          'expires': started.expiresAt!.millisecondsSinceEpoch.toString(),
+        },
+      ).query,
+    );
     try {
-      if (!await _openExternalUrl(uri)) {
+      if (!await _openExternalUrl(handoff)) {
         throw const V3RelayException(
           statusCode: 503,
           error: 'oauth_browser_unavailable',
@@ -745,12 +1042,13 @@ class V3ThinClientService extends ChangeNotifier {
       }
     } catch (_) {
       _pendingOAuth = null;
+      await _persistOAuthPending(null);
       rethrow;
     }
   }
 
   Future<bool> handleOAuthCallback(Uri uri) async {
-    final callback = Uri.parse(oauthRedirectUri);
+    final callback = Uri.parse(oauthAppCallbackUri);
     if (uri.scheme != callback.scheme ||
         uri.host != callback.host ||
         uri.path != callback.path ||
@@ -768,15 +1066,25 @@ class V3ThinClientService extends ChangeNotifier {
         error: 'oauth_state_mismatch',
       );
     }
+    if (uri.queryParametersAll['error']?.length != null &&
+        (uri.queryParametersAll['error']!.length != 1 ||
+            uri.queryParameters.containsKey('code'))) {
+      throw const V3RelayException(
+        statusCode: 400,
+        error: 'oauth_state_mismatch',
+      );
+    }
     if (uri.queryParameters.containsKey('error')) {
       _pendingOAuth = null;
+      await _persistOAuthPending(null);
       throw const V3RelayException(
         statusCode: 400,
         error: 'oauth_authorization_cancelled',
       );
     }
     if (uri.queryParametersAll['code']?.length != 1 ||
-        (uri.queryParameters['code'] ?? '').isEmpty) {
+        ((uri.queryParameters['code'] ?? '').isEmpty ||
+            uri.queryParameters['code']!.length > 4096)) {
       throw const V3RelayException(
         statusCode: 400,
         error: 'oauth_code_required',
@@ -1069,6 +1377,8 @@ class V3ThinClientService extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    safety.removeListener(_notify);
+    safety.dispose();
     _epoch++;
     _expiryTimer?.cancel();
     _pendingOAuth = null;

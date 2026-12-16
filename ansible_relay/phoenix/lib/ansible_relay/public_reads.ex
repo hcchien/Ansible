@@ -14,6 +14,59 @@ defmodule AnsibleRelay.PublicReads do
 
   @top ~w(murmur note thread post)
 
+  @doc false
+  # Shared with the explicit V3 legacy adoption boundary. Never bypass the
+  # current visibility, parent, ownership, authority or moderation checks.
+  def adoption_item(%PublicReadItem{} = row) do
+    if readable?(row), do: present(row), else: nil
+  end
+
+  @doc false
+  def adoption_items(rows) do
+    ids = Enum.map(rows, & &1.entity_id)
+
+    authors =
+      Repo.all(
+        from(o in AnsibleRelay.Db.Op,
+          where: o.entity_id in ^ids and o.op_type == "insert",
+          distinct: [o.entity_type, o.entity_id],
+          order_by: [o.entity_type, o.entity_id, o.id],
+          select: {o.entity_type, o.entity_id, o.author_did}
+        )
+      )
+      |> Map.new(fn {type, id, author} -> {{type, id}, author} end)
+
+    boards =
+      rows
+      |> Enum.map(fn r -> r.payload["boardId"] || r.payload["board_id"] end)
+      |> Enum.uniq()
+      |> Map.new(&{&1, PostingGate.get_board(&1)})
+
+    overlaid =
+      rows
+      |> Enum.map(&operation/1)
+      |> Moderation.overlay_ops()
+      |> Map.new(&{{&1.entity_type, &1.entity_id}, &1})
+
+    context = %{
+      authors: authors,
+      boards: boards,
+      overlays: overlaid,
+      parents: Enum.group_by(rows, & &1.entity_id)
+    }
+
+    presented = Map.new(rows, &{{&1.entity_type, &1.entity_id}, present(&1, context)})
+    context = Map.put(context, :presented, presented)
+
+    Map.new(rows, fn row ->
+      key = {row.entity_type, row.entity_id}
+      {key, if(readable?(row, false, 0, context), do: presented[key])}
+    end)
+  end
+
+  @doc false
+  def mapping_authority_valid?(evidence), do: valid_authority?(evidence)
+
   def explore(params), do: page(from(r in PublicReadItem, where: r.entity_type in ^@top), params)
 
   def timeline(dids, params) do
@@ -267,11 +320,11 @@ defmodule AnsibleRelay.PublicReads do
     }
   end
 
-  defp readable?(row, direct \\ false, depth \\ 0)
-  defp readable?(_, _, depth) when depth > 3, do: false
-  defp readable?(%{op_type: "delete"}, _, _), do: false
+  defp readable?(row, direct \\ false, depth \\ 0, context \\ nil)
+  defp readable?(_, _, depth, _) when depth > 3, do: false
+  defp readable?(%{op_type: "delete"}, _, _, _), do: false
 
-  defp readable?(row, direct, depth) do
+  defp readable?(row, direct, depth, context) do
     p = row.payload || %{}
     vis = p["visibility"]
     board_id = p["boardId"] || p["board_id"]
@@ -283,7 +336,7 @@ defmodule AnsibleRelay.PublicReads do
 
     board_ok =
       if is_binary(board_id) and board_id != "" do
-        case PostingGate.get_board(board_id) do
+        case board_from_context(board_id, context) do
           %{
             content_visibility: "public",
             access_policy: %{"read" => %{"requirement" => "public"}}
@@ -301,14 +354,29 @@ defmodule AnsibleRelay.PublicReads do
       if row.entity_type in ~w(comment reaction post context_note) do
         is_binary(parent) and parent != row.entity_id and
           Enum.any?(
-            Repo.all(
-              from(r in PublicReadItem,
-                where:
-                  r.entity_id == ^parent and r.entity_type in ~w(murmur note thread post comment)
-              )
+            if(context,
+              do:
+                Enum.filter(
+                  Map.get(context.parents, parent, []),
+                  &(&1.entity_type in ~w(murmur note thread post comment))
+                ),
+              else:
+                Repo.all(
+                  from(r in PublicReadItem,
+                    where:
+                      r.entity_id == ^parent and
+                        r.entity_type in ~w(murmur note thread post comment)
+                  )
+                )
             ),
             fn target ->
-              readable?(target, direct, depth + 1) and not is_nil(present(target))
+              readable?(target, direct, depth + 1, context) and
+                not is_nil(
+                  if(context,
+                    do: context.presented[{target.entity_type, target.entity_id}],
+                    else: present(target)
+                  )
+                )
             end
           )
       else
@@ -362,31 +430,28 @@ defmodule AnsibleRelay.PublicReads do
     })
   end
 
-  defp present(row) do
-    original_author = OpStore.create_op_author(row.entity_type, row.entity_id)
+  defp present(row, context \\ nil) do
+    original_author =
+      if(context,
+        do: context.authors[{row.entity_type, row.entity_id}],
+        else: OpStore.create_op_author(row.entity_type, row.entity_id)
+      )
 
     if is_binary(original_author) and MigrationStore.equivalent?(original_author, row.author_did) do
-      op = %{
-        log_id: row.log_id,
-        op_id: row.op_id,
-        author_did: row.author_did,
-        entity_type: row.entity_type,
-        entity_id: row.entity_id,
-        op_type: row.op_type,
-        payload: row.signed_payload,
-        signature: row.signature,
-        schema_version: row.schema_version,
-        received_at: row.received_at && DateTime.to_iso8601(row.received_at)
-      }
+      op = operation(row)
 
-      [overlaid] = Moderation.overlay_ops([op])
+      overlaid =
+        if(context,
+          do: context.overlays[{row.entity_type, row.entity_id}],
+          else: hd(Moderation.overlay_ops([op]))
+        )
 
       if not Map.get(overlaid, :removed, false) do
         evidence = OpsController.public_evidence(op)
 
         if valid_authority?(evidence) do
           p = row.payload
-          board = PostingGate.get_board(p["boardId"] || p["board_id"])
+          board = board_from_context(p["boardId"] || p["board_id"], context)
 
           Map.merge(evidence, %{
             signed_payload: row.signed_payload,
@@ -404,6 +469,24 @@ defmodule AnsibleRelay.PublicReads do
         end
       end
     end
+  end
+
+  defp board_from_context(id, nil), do: PostingGate.get_board(id)
+  defp board_from_context(id, context), do: context.boards[id]
+
+  defp operation(row) do
+    %{
+      log_id: row.log_id,
+      op_id: row.op_id,
+      author_did: row.author_did,
+      entity_type: row.entity_type,
+      entity_id: row.entity_id,
+      op_type: row.op_type,
+      payload: row.signed_payload,
+      signature: row.signature,
+      schema_version: row.schema_version,
+      received_at: row.received_at && DateTime.to_iso8601(row.received_at)
+    }
   end
 
   defp valid_authority?(evidence) do

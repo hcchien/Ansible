@@ -143,7 +143,7 @@ class _NoteWorkspaceScreenState extends State<NoteWorkspaceScreen> {
         const SizedBox(height: 18),
         AnsibleSectionHead(
           zh: l10n.looseMurmurs,
-          en: 'LOOSE MURMURS',
+          en: 'LOOSE IDEAS',
           action: l10n.drawInAction,
         ),
         if (sortedMurmurs.isEmpty)
@@ -201,8 +201,8 @@ class _NoteWorkspaceScreenState extends State<NoteWorkspaceScreen> {
                 Expanded(
                   child: Text(
                     context.uiCopy(
-                      zh: '想從之前的 murmur 找東西延伸這篇？',
-                      en: 'Find earlier murmurs to extend this note?',
+                      zh: '想從之前的構想找東西延伸這篇？',
+                      en: 'Find earlier ideas to extend this note?',
                     ),
                     style: TextStyle(
                       fontFamily: AnsibleDesign.serif,

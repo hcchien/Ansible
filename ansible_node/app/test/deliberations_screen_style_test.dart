@@ -1,3 +1,4 @@
+import 'package:ansible_node/l10n/app_localizations.dart';
 import 'package:ansible_node/screens/deliberations_screen.dart';
 import 'package:ansible_node/theme/ansible_design.dart';
 import 'package:ansible_node/theme/elix_screen_style.dart';
@@ -46,9 +47,10 @@ void main() {
     );
   });
 
-  testWidgets(
-    'opinion map focuses one statement and renders truthful aggregate results',
-    (tester) async {
+  for (final english in [false, true]) {
+    testWidgets('opinion map renders aggregate results (English: $english)', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final db = AppDatabase(NativeDatabase.memory());
@@ -75,6 +77,10 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: english
+              ? AppLocalizations.localizationsDelegates
+              : null,
+          locale: const Locale('en'),
           theme: AnsibleDesign.theme(),
           home: DeliberationDetailScreen(
             db: db,
@@ -135,16 +141,25 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const Key('deliberation_results')), findsOneWidget);
-      expect(find.textContaining('意見群組分析尚未啟用'), findsOneWidget);
+      expect(
+        find.textContaining(english ? 'No groups were analyzed' : '未進行分組分析'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(english ? 'Overall agreement' : '整體同意率'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('80%'), findsOneWidget);
+      expect(find.textContaining('CONSENSUS'), findsNothing);
+      expect(find.textContaining(RegExp('接近各半|50/50')), findsOneWidget);
       final consensus = tester.widget<Container>(
         find.byKey(const Key('deliberation_consensus_card')),
       );
       final decoration = consensus.decoration as BoxDecoration;
       expect(decoration.color, AnsibleDesign.highlight.withValues(alpha: 0.10));
       expect((decoration.border as Border).top.color, AnsibleDesign.highlight);
-    },
-  );
-
+    });
+  }
   testWidgets('desktop keeps participation and results in two columns', (
     tester,
   ) async {
@@ -192,7 +207,10 @@ void main() {
                 'participant_count': 3,
                 'response_count': 3,
                 'statement_count': 1,
-                'cluster_status': 'aggregate_only',
+                'cluster_status': 'insufficient_participants',
+                'consensus': [
+                  {'text': 'hidden', 'agree_ratio': 1},
+                ],
               },
             },
           },
@@ -206,6 +224,7 @@ void main() {
     expect(participation, findsOneWidget);
     expect(results, findsOneWidget);
     expect(tester.getTopLeft(participation).dy, tester.getTopLeft(results).dy);
+    expect(find.textContaining('hidden'), findsNothing);
     expect(tester.getSize(results).width, 360);
   });
 }

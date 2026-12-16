@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_l10n.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Elix Design System — Threads-influenced Elix.
+// Elix Design System — Apple-inspired clarity with Elix green identity.
 // Canonical app source: the top-level Elix Screens.html from the 2026-08-31
 // handoff. It renders a true-white / true-ink interface with lichen-green
 // identity accents and a magenta interaction highlight.
@@ -19,54 +20,54 @@ class AnsibleDesign {
   // toward a generic app even when the palette is correct.
   static const hairline = 0.5;
   static const cardRadius = 18.0;
-  static const compactRadius = 10.0;
+  static const compactRadius = 12.0;
   static const pageGutter = 22.0;
   static const sectionGap = 18.0;
 
   // ── Light (top-level Elix Screens.html) ──────────────────────────────────
   static const paper = Color(0xFFFFFFFF);
-  static const paperElev = Color(0xFFF3F5F1);
+  static const paperElev = Color(0xFFF2F4F0);
   static const paperDeep = Color(0xFFD0D9CD);
   static const paperWhite = Color(0xFFFFFFFF);
-  static const ink = Color(0xFF222222);
+  static const ink = Color(0xFF1D211C);
   static const inkMuted = Color(0xFF5D645E);
-  static const inkFaint = Color(0xFF93998F);
+  static const inkFaint = Color(0xFF636B60);
   static const rule = Color(0xFFD0D9CD);
   static const ruleSoft = Color(0xFFE5EAE2);
-  static const accent = Color(0xFF78900D);
+  static const accent = Color(0xFF526B16);
   static const accentSoft = Color(0xFFDDE6B7);
   static const signalSoft = Color(0xFFD0D9CD);
-  static const tintSky = Color(0xFFF3F5F1);
+  static const tintSky = Color(0xFFF2F4F0);
   static const tintLavender = Color(0xFFF0F3E5);
   static const tintCitron = Color(0xFFF4F6E7);
   static const spore = accent;
   static const moss = Color(0xFF5D645E);
   static const lavender = ink;
   static const highlight = Color(0xFFD94EE8);
-  static const navy = Color(0xFF78900D);
+  static const navy = Color(0xFF526B16);
   static const danger = Color(0xFFC0475C);
   static const ember = highlight;
   static const ochre = accent;
 
   // ── Dark (top-level Elix Screens.html) ───────────────────────────────────
-  static const darkPaper = Color(0xFF222222);
-  static const darkPaperElev = Color(0xFF2A2A28);
-  static const darkPaperDeep = Color(0xFF34362F);
-  static const darkPaperWhite = Color(0xFF2A2A28);
-  static const darkInk = Color(0xFFF3F5F1);
+  static const darkPaper = Color(0xFF1D211C);
+  static const darkPaperElev = Color(0xFF242823);
+  static const darkPaperDeep = Color(0xFF30362E);
+  static const darkPaperWhite = Color(0xFF242823);
+  static const darkInk = Color(0xFFF2F4F0);
   static const darkInkMuted = Color(0xFFADB3A9);
-  static const darkInkFaint = Color(0xFF7A8076);
+  static const darkInkFaint = Color(0xFFA5ACA0);
   static const darkRule = Color(0xFF3D3F39);
   static const darkRuleSoft = Color(0xFF2E302B);
-  static const darkSignalSoft = Color(0xFF34362F);
-  static const darkTintSky = Color(0xFF2A2A28);
+  static const darkSignalSoft = Color(0xFF30362E);
+  static const darkTintSky = Color(0xFF242823);
   static const darkTintLavender = Color(0xFF303329);
   static const darkTintCitron = Color(0xFF303329);
-  static const darkOchre = Color(0xFF9AC02E);
+  static const darkOchre = Color(0xFFB2D477);
   static const darkMoss = Color(0xFFADB3A9);
   static const darkLavender = darkInk;
   static const darkHighlight = Color(0xFFE876F0);
-  static const darkNavy = Color(0xFF9AC02E);
+  static const darkNavy = Color(0xFFB2D477);
   static const darkEmber = darkHighlight;
 
   // ── Typography ────────────────────────────────────────────────────────────
@@ -77,11 +78,11 @@ class AnsibleDesign {
   static const mono = 'JetBrains Mono';
   static const appTextScale = 1.06;
   static const navTextSize = 11.5;
-  static const readingTextSize = 16.0;
-  static const previewTextSize = 15.5;
+  static const readingTextSize = 17.0;
+  static const previewTextSize = 17.0;
   static const fallback = [
-    'Noto Sans TC',
     'PingFang TC',
+    'Noto Sans TC',
     'Noto Serif TC',
     'Newsreader',
     'Songti TC',
@@ -157,8 +158,8 @@ class AnsibleDesign {
         height: 1.4,
         weight: FontWeight.w500,
       ),
-      bodyLarge: serif(base.bodyLarge, size: 16, height: 1.7),
-      bodyMedium: serif(base.bodyMedium, size: 14.5, height: 1.65),
+      bodyLarge: serif(base.bodyLarge, size: 17, height: 1.6),
+      bodyMedium: serif(base.bodyMedium, size: 17, height: 1.55),
       bodySmall: serif(base.bodySmall, size: 13.5, height: 1.6, color: muted),
       labelLarge: chrome(base.labelLarge),
       labelMedium: chrome(base.labelMedium, color: muted),
@@ -193,7 +194,7 @@ class AnsibleDesign {
       primary: ink,
       onPrimary: paper,
       secondary: accent,
-      onSecondary: ink,
+      onSecondary: paperWhite,
       surface: paper,
       onSurface: ink,
       surfaceContainerHighest: paperElev,
@@ -222,12 +223,12 @@ class AnsibleDesign {
         surfaceTintColor: Colors.transparent,
         centerTitle: true,
         titleTextStyle: TextStyle(
-          fontFamily: mono,
+          fontFamily: sans,
           fontFamilyFallback: fallback,
           color: inkMuted,
-          fontSize: 10,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 1.8,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0,
         ),
         shape: Border(
           bottom: BorderSide(color: ruleSoft, width: hairline),
@@ -257,6 +258,7 @@ class AnsibleDesign {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+          minimumSize: const Size(44, 44),
           backgroundColor: accent,
           foregroundColor: paperWhite,
           shape: const StadiumBorder(),
@@ -270,6 +272,7 @@ class AnsibleDesign {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          minimumSize: const Size(44, 44),
           foregroundColor: ink,
           side: const BorderSide(color: rule, width: 0.5),
           shape: const StadiumBorder(),
@@ -457,12 +460,12 @@ class AnsibleDesign {
         surfaceTintColor: Colors.transparent,
         centerTitle: true,
         titleTextStyle: TextStyle(
-          fontFamily: mono,
+          fontFamily: sans,
           fontFamilyFallback: fallback,
           color: darkInkMuted,
-          fontSize: 10,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 1.8,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0,
         ),
         shape: Border(
           bottom: BorderSide(color: darkRuleSoft, width: hairline),
@@ -492,8 +495,9 @@ class AnsibleDesign {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+          minimumSize: const Size(44, 44),
           backgroundColor: darkOchre,
-          foregroundColor: Colors.white,
+          foregroundColor: darkPaper,
           shape: const StadiumBorder(),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           textStyle: const TextStyle(
@@ -505,6 +509,7 @@ class AnsibleDesign {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          minimumSize: const Size(44, 44),
           foregroundColor: darkInk,
           side: const BorderSide(color: darkRule, width: 0.5),
           shape: const StadiumBorder(),
@@ -516,7 +521,7 @@ class AnsibleDesign {
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
         backgroundColor: darkOchre,
-        foregroundColor: Colors.white,
+        foregroundColor: darkPaper,
         elevation: 0,
         focusElevation: 0,
         hoverElevation: 0,
@@ -1461,8 +1466,8 @@ class _RoomMenuItemWidget extends StatelessWidget {
           if (room.active && room.murmurCount != null)
             _SubCountRow(
               label: context.uiCopy(
-                zh: 'murmur · 短話 · ${room.murmurCount}',
-                en: 'murmur · short text · ${room.murmurCount}',
+                zh: '構想 · 短話 · ${room.murmurCount}',
+                en: 'idea · short text · ${room.murmurCount}',
               ),
               faintColor: faintColor,
             ),
