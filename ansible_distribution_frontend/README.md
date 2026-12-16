@@ -56,8 +56,17 @@ At two seconds the client shows a retry button. Oversized or ineligible pages
 are never embedded in HTML. Authenticated requests bypass SSR. Fragment routes cannot be seen
 by the server, so the browser hides and discards the preview for other routes.
 
-The benchmark measures the first visible post separately from the client
-render and checks that each default visit made just one upstream Explore read.
+The browser benchmark measures the first visible post separately from the
+client render and checks that each default visit made just one upstream Explore
+read. Concurrent default anonymous visits on one frontend instance share the
+in-flight first-page read, but each visit renders its own language and the
+result is not cached. Session-bearing requests and other feeds are excluded.
+
+Run `node benchmark-home-burst.mjs BASELINE_DIR CANDIDATE_DIR` to compare two
+frontend trees with a local, queue-limited upstream. It reports the median of
+five burst p95s (time to the full HTML response) and upstream reads per burst.
+The fixture models shared upstream contention, not production latency or
+single-visitor speed.
 
 ## Health check
 
@@ -111,3 +120,14 @@ docker run -p 8080:8080 -e RELAY_BASE_URL=https://relay.elix.cool ansible-web
 ## Deploy
 
 Cloud Run runbook: [`../docs/deployment/cloud_run_deploy.md`](../docs/deployment/cloud_run_deploy.md) (§8 Frontend).
+
+### Signed-in Feed and board first-page benchmark
+
+From this directory, run `node benchmark-feed-first-page.mjs BASELINE_WEB_DIR .`
+against a clean copy of the baseline frontend. It compares identical fixture
+responses through the real Web route controller and renderer: first-page row
+count, JSON bytes before/after gzip, and fixture p95 route-to-HTML time.
+The 10-row first page keeps the normal authenticated Home read and the
+existing public board read (including its server-side visibility checks).
+Cursor links expose older results in batches of up to 50. This benchmark does
+not measure production database, network, or browser paint time.

@@ -151,6 +151,8 @@ export function createForumDataAdapter({
     }
   }
   const mentionProfileCache = new Map();
+  const firstFeedPageSize = 10;
+  const olderFeedPageSize = 50;
 
   async function loadCurrentContent(type, id) {
     const api = createRelayApiClient({relayBaseUrl, fetchImpl});
@@ -232,7 +234,8 @@ export function createForumDataAdapter({
           readerDid: sessionViewModel?.authenticated ? sessionViewModel.subjectDid : null,
           authenticatedHome: sessionViewModel?.authenticated && sessionViewModel.authRail === 'v3_hosted',
           cursor, sort, minTrustTier,
-          limit: !sessionViewModel?.authenticated && cursor == null ? 10 : 50,
+          limit: cursor == null && (progressive || !sessionViewModel?.authenticated)
+            ? firstFeedPageSize : olderFeedPageSize,
           includeEngagement: !progressive,
         });
         return {items: page.items ?? [], nextCursor: page.next_cursor,
@@ -376,14 +379,22 @@ export function createForumDataAdapter({
     };
   }
 
-  async function loadBoardPage({ boardId, sessionViewModel, progressive = false } = {}) {
+  async function loadBoardPage({ boardId, sessionViewModel, progressive = false, cursor = null } = {}) {
     if (progressive) {
-      const feed = await appViewClient.fetchBoardFeed({appViewBaseUrl, fetchImpl, boardId, limit:50, includeEngagement:false, contentOnly:true, rootsOnly:true});
+      // Start independent metadata now, but never make it a prerequisite for
+      // displaying the feed already filtered by the public read plane.
+      const feedRequest = appViewClient.fetchBoardFeed({appViewBaseUrl, fetchImpl, boardId, cursor,
+        limit:cursor == null ? firstFeedPageSize : olderFeedPageSize,
+        includeEngagement:false, contentOnly:true, rootsOnly:true});
+      const metadataRequest = Promise.resolve().then(() => loadForumHome({sessionViewModel})).catch(() => null);
+      const feed = await feedRequest;
       const home = emptyHome(sessionViewModel);
       const board = {id:boardId, slug:boardId, title:boardId};
       const threads = buildThreadsFromFeed(feed.items ?? []);
-      return {...home, board, threads, deferred:[engagementTask(feed.items ?? [], sessionViewModel), async () => {
-        const metadata = await loadForumHome({sessionViewModel});
+      return {...home, board, threads, boardFeed:{hasMore:feed.has_more, nextCursor:feed.next_cursor},
+        deferred:[engagementTask(feed.items ?? [], sessionViewModel), async () => {
+        const metadata = await metadataRequest;
+        if (!metadata) return current => current;
         const resolvedBoard = metadata.boards.find(b => boardMatchesRoute(b, boardId));
         if (!resolvedBoard) return {...metadata, board:{...board, missing:true}, error:notFoundError('board_not_found', {boardId})};
         return {...metadata, board:resolvedBoard, deferred:[...(metadata.deferred ?? []), async () => {

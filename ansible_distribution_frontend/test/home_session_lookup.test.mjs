@@ -52,7 +52,7 @@ for (const [lookup, accounts, paths, did] of [
   assert.equal(result.session.subjectDid, did);
   assert.equal(result.last.credentials, paths.at(-1) === home ? 'same-origin' : 'omit');
   assert.equal(result.last.reader, did);
-  assert.equal(result.last.limit, did ? '50' : '10');
+  assert.equal(result.last.limit, '10');
 }
 
 // A new route must see the current cookie-backed identity, even on the same URL.

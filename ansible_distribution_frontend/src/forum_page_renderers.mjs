@@ -385,6 +385,7 @@ function renderBoard(viewModel, uiState = {}) {
             <span class="label-mono">${escapeHtml(t('board.activity'))}</span>
           </div>
           ${renderThreadList(threads, threadContext)}
+          ${viewModel.boardFeed ? renderFeedPagination(viewModel, viewModel.boardFeed) : ''}
         </section>
         ${renderExternalSection(board, viewModel.externalContent)}
       </section>
@@ -2491,7 +2492,9 @@ function feedHref(viewModel, changes = {}) {
   if (params.sort === 'human_weighted') query.set('sort', params.sort);
   if (params.minTrustTier === 2) query.set('min_trust_tier', '2');
   if (params.cursor != null) query.set('cursor', String(params.cursor));
-  const route = viewModel.route?.pageId === PAGE_IDS.discover ? '#/discover' : '#/';
+  const pageId = viewModel.route?.pageId;
+  const route = pageId === PAGE_IDS.discover ? '#/discover'
+    : pageId === PAGE_IDS.board ? `#/boards/${encodeURIComponent(params.boardId)}` : '#/';
   return route + (query.size ? `?${query}` : '');
 }
 

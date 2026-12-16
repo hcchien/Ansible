@@ -36,6 +36,40 @@ async function publicPage(origin, signal) {
   return { items: page.items, next_cursor: page.next_cursor ?? null, has_more: page.has_more === true };
 }
 
+// One in-flight public read per frontend instance. Do not cache a completed
+// result: fresh requests must see the current visibility and moderation state.
+export function createHomeFeedReader(origin) {
+  let current = null;
+
+  return function subscribe() {
+    if (!current) {
+      const controller = new AbortController();
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(2000)]);
+      const flight = { controller, subscribers: 0 };
+      flight.result = publicPage(origin, signal)
+        .catch(() => signal.aborted ? { unavailable: true } : null)
+        .finally(() => {
+          if (current === flight) current = null;
+        });
+      current = flight;
+    }
+    const flight = current;
+    flight.subscribers++;
+    let released = false;
+    return {
+      result: flight.result,
+      release() {
+        if (released) return;
+        released = true;
+        if (--flight.subscribers === 0 && current === flight) {
+          current = null;
+          flight.controller.abort();
+        }
+      },
+    };
+  };
+}
+
 function pageData(page) {
   const json = JSON.stringify(page).replaceAll('<', '\\u003c');
   return '<script type="application/json" id="elix-home-data">' + json + '</script>';
@@ -64,10 +98,9 @@ export async function streamHome(response, context, headers, locale, gzip) {
   const scripts = template.indexOf('<script src=', start);
   const end = template.indexOf('</body>', scripts);
   if (start < 0 || scripts < 0 || end < 0) return false;
-  const controller = new AbortController();
-  response.once('close', () => controller.abort());
-  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(2000)]);
-  const pending = publicPage(context.appViewBaseUrl, signal).catch(() => null);
+  if (response.destroyed) return true;
+  const { result, release } = context.readHomeFeed();
+  response.once('close', release);
   response.writeHead(200, {
     ...headers, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-store',
     vary: 'Accept-Language, Accept-Encoding, Cookie', ...(gzip ? { 'content-encoding': 'gzip' } : {}),
@@ -93,7 +126,9 @@ export async function streamHome(response, context, headers, locale, gzip) {
     out.write(loading);
     if (gzip) out.flush(constants.Z_SYNC_FLUSH);
   }, 450);
-  const page = await pending;
+  const page = await result;
+  response.off('close', release);
+  release();
   clearTimeout(timer);
   if (response.destroyed) return true;
   let body = flushed ? '' : loading;
@@ -104,7 +139,7 @@ export async function streamHome(response, context, headers, locale, gzip) {
     else {
       try { body = preview(page, locale); } catch { body += pageData(page); }
     }
-  } else if (signal.aborted || flushed) {
+  } else if (flushed) {
     // The normal feed error UI offers an explicit retry after the hard deadline.
     body += pageData({ unavailable: true });
   }

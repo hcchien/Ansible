@@ -6,7 +6,7 @@ import { createServer as createHttpServer, request as httpRequest } from 'node:h
 import { request as httpsRequest } from 'node:https';
 import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { streamHome } from './src/home_ssr.mjs';
+import { createHomeFeedReader, streamHome } from './src/home_ssr.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 
@@ -223,6 +223,7 @@ export function createFrontendServer({
   const resolvedRelayBaseUrl = normalizeRelayProxyBaseUrl(relayBaseUrl);
   const resolvedPublicRelayOrigin = normalizePublicOrigin(publicRelayOrigin);
   const resolvedAppViewBaseUrl = normalizeRelayProxyBaseUrl(appViewBaseUrl);
+  const readHomeFeed = createHomeFeedReader(resolvedAppViewBaseUrl);
 
   return createHttpServer((request, response) => {
     handleRequest(request, response, {
@@ -231,6 +232,7 @@ export function createFrontendServer({
       relayBaseUrl: resolvedRelayBaseUrl,
       publicRelayOrigin: resolvedPublicRelayOrigin,
       appViewBaseUrl: resolvedAppViewBaseUrl,
+      readHomeFeed,
       recaptchaSiteKey,
       appAssociations,
       logger,

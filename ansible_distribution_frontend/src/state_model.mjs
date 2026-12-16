@@ -48,6 +48,7 @@ export function buildAppViewModel({
     boards: forum?.boards ?? [],
     subscriptions: forum?.subscriptions ?? {status: 'loading', boardIds: []},
     board: forum?.board ?? null,
+    boardFeed: forum?.boardFeed ?? null,
     thread: forum?.thread ?? null,
     communityNotes: forum?.communityNotes ?? [],
     deliberation: forum?.deliberation ?? null,

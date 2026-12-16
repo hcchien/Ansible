@@ -16,7 +16,8 @@ export function parseRoute(hash) {
   }
 
   if (segments.length === 2 && segments[0] === 'boards') {
-    return { pageId: PAGE_IDS.board, params: { boardId: segments[1] } };
+    const {cursor} = feedParams(queryString);
+    return { pageId: PAGE_IDS.board, params: { boardId: segments[1], ...(cursor != null ? {cursor} : {}) } };
   }
 
   if (segments.length === 4 && segments[0] === 'boards' && segments[2] === 'threads') {
@@ -78,7 +79,7 @@ export function routeToHash(route) {
       return '#/boards';
 
     case PAGE_IDS.board:
-      return `#/boards/${encodeURIComponent(route.params.boardId)}`;
+      return feedRouteHash(`#/boards/${encodeURIComponent(route.params.boardId)}`, {cursor:route.params.cursor});
 
     case PAGE_IDS.thread:
       return feedRouteHash(`#/boards/${encodeURIComponent(route.params.boardId)}/threads/${encodeURIComponent(route.params.threadId)}`, route.params);
@@ -173,6 +174,7 @@ export function createPageController({
     if (route.pageId === PAGE_IDS.board) {
       const forum = await forumDataAdapter.loadBoardPage({
         boardId: route.params.boardId,
+        cursor: route.params.cursor,
         sessionViewModel: session,
         progressive,
       });
