@@ -1,13 +1,13 @@
 # ansible_distribution_frontend — Public Forum Web Frontend
 
-A dependency-free Node ES-module SPA (`server.mjs` + `src/`) that renders the
+A Node ES-module SPA (`server.mjs` + `src/`) that renders the
 public Forum Host views and the app-approved DID web-session flow. The browser
 talks only to this origin; the server proxies `/api/*` to the relay, which keeps
 the `SameSite=Strict` web-session cookie working.
 
 ## Prerequisites
 
-- Node ≥ 22 (no npm dependencies; uses the Node standard library only)
+- Node ≥ 22 (standard library at runtime, esbuild for production builds)
 - A reachable relay for `/api/*` (`RELAY_BASE_URL`)
 
 ## Local development
@@ -22,6 +22,40 @@ npm run dev                # node server.mjs — listens on :5173, proxies /api/
 ```bash
 npm test                   # runs test/*.test.mjs
 ```
+
+### Production assets and performance checks
+
+```bash
+npm ci
+npm run build
+node test-build.mjs
+node dist/server.mjs
+```
+
+The Docker build runs the same asset checks. Only version-matched JS and CSS
+are cached long term. HTML, runtime configuration and API requests stay dynamic.
+The server selects prebuilt Brotli or gzip responses when supported.
+
+For a local guest-feed benchmark, stop the dev server, install Chrome and make
+`playwright-core` available (locally or via `NODE_PATH`). Run `node benchmark.mjs`
+after building. It compares source and production on port 5173 using a local
+fixture, 80 ms latency and 4 Mbps download. Each result is the middle of five
+visits sorted by time to the first visible post. Repeat visits reuse the same
+browser cache. These measurements exclude real backend execution and cold starts.
+
+### Public home SSR
+
+For anonymous HTML visits to `/`, the Web service streams the shell and scripts
+while requesting the first public Explore page from `APPVIEW_URL`. V3 points
+this origin at the Core read API. Only verified public items can enter the HTML.
+The server renders up to three cards and sends the same first page as escaped
+JSON for the initial default route. Metadata and engagement still load separately.
+A 450 ms timeout, a response over 512 KiB or an ineligible item falls back to
+the client. Authenticated requests bypass SSR. Fragment routes cannot be seen
+by the server, so the browser hides and discards the preview for other routes.
+
+The benchmark measures the first visible post separately from the client
+render and checks that each default visit made just one upstream Explore read.
 
 ## Environment variables
 

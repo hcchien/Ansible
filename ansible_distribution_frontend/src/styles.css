@@ -5382,3 +5382,6 @@ dialog.local-draft::backdrop {background:#0008}
 .local-draft textarea {min-height:6em}
 .local-draft button {min-height:44px;margin:4px;font:inherit}
 .local-draft svg {display:block;width:min(100%,14rem);height:auto;margin:auto;background:white}
+
+/* Fragment routes are not sent to the server. Hide the default preview there. */
+.skip-home-preview [data-home-preview] { display: none; }

@@ -4,6 +4,15 @@
 # Digest resolved from node:22-alpine (Node 22.x on Alpine 3.22).
 # To update: `docker buildx imagetools inspect node:22-alpine` and replace the
 # digest below, bumping the human-readable comment.
+FROM node:22-alpine@sha256:16e22a550f3863206a3f701448c45f7912c6896a62de43add43bb9c86130c3e2 AS builder
+WORKDIR /build
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY index.html server.mjs build.mjs test-build.mjs ./
+COPY src ./src
+COPY assets ./assets
+RUN npm run build && node test-build.mjs
+
 FROM node:22-alpine@sha256:16e22a550f3863206a3f701448c45f7912c6896a62de43add43bb9c86130c3e2
 
 ENV NODE_ENV=production \
@@ -13,8 +22,7 @@ ENV NODE_ENV=production \
 WORKDIR /app
 
 COPY package.json ./
-COPY index.html server.mjs ./
-COPY src ./src
+COPY --from=builder /build/dist/ ./
 
 USER node
 

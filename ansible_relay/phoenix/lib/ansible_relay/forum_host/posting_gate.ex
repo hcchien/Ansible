@@ -149,6 +149,71 @@ defmodule AnsibleRelay.ForumHost.PostingGate do
 
   def get_board(_board_id), do: nil
 
+  @doc "Resolve a feed's board aliases in one read, retaining get_board/1 precedence."
+  def get_boards(ids) do
+    import Ecto.Query
+    alias AnsibleRelay.Db.ForumHostBoardPolicyVersion
+
+    aliases =
+      for id <- Enum.uniq(ids), is_binary(id), id != "", into: %{} do
+        candidates =
+          case String.split(id, "_", parts: 2) do
+            [_, suffix] when suffix != "" -> [id, suffix]
+            _ -> [id]
+          end
+
+        {id, candidates}
+      end
+
+    keys = aliases |> Map.values() |> List.flatten() |> Enum.uniq()
+    numbers = keys |> Enum.map(&numeric_id/1) |> Enum.reject(&is_nil/1)
+    now = DateTime.utc_now()
+
+    rows =
+      if keys == [] do
+        []
+      else
+        Repo.all(
+          from(b in ForumHostBoard,
+            left_join: v in ForumHostBoardPolicyVersion,
+            on:
+              v.hosted_board_id == b.hosted_board_id and v.version == b.access_policy_version + 1 and
+                v.effective_at <= ^now and is_nil(v.superseded_at),
+            where: b.hosted_board_id in ^keys or b.board_id in ^numbers,
+            select: {b, not is_nil(v.id)}
+          )
+        )
+      end
+
+    by_id = Map.new(rows, fn {b, _} = row -> {b.board_id, row} end)
+    by_key = Map.new(rows, fn {b, _} = row -> {b.hosted_board_id, row} end)
+
+    resolved =
+      Map.new(aliases, fn {id, candidates} ->
+        {id, Enum.find_value(candidates, fn key -> by_id[numeric_id(key)] || by_key[key] end)}
+      end)
+
+    # Only activate matched boards. Never mutate an unrelated suffix match.
+    active =
+      resolved
+      |> Map.values()
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq_by(fn {board, _} -> board.hosted_board_id end)
+      |> Map.new(fn
+        {b, true} -> {b.hosted_board_id, Store.activate_due_board_policy(b)}
+        {b, false} -> {b.hosted_board_id, b}
+      end)
+
+    for {id, {board, _}} <- resolved, into: %{}, do: {id, active[board.hosted_board_id]}
+  end
+
+  defp numeric_id(key) do
+    case Integer.parse(key) do
+      {id, ""} when id > 0 and id <= 9_223_372_036_854_775_807 -> id
+      _ -> nil
+    end
+  end
+
   defp canonical_board(board_id) do
     case Integer.parse(board_id) do
       {id, ""} when id > 0 -> Repo.get_by(ForumHostBoard, board_id: id)

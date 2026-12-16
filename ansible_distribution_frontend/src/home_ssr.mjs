@@ -1,0 +1,86 @@
+import { createGzip, constants } from 'node:zlib';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { buildAppViewModel, PAGE_IDS } from './state_model.mjs';
+import { renderPageBody } from './forum_page_renderers.mjs';
+import { renderAppShell } from './forum_shell_renderer.mjs';
+import { getCurrentLocale, setCurrentLocale } from './web_i18n.mjs';
+
+const maxBytes = 512 * 1024;
+
+// Use the same moderated, light public page as the browser. Never forward
+// browser headers, account identifiers, query parameters or cookies.
+async function publicPage(origin, signal) {
+  const url = new URL('/api/v1/explore?limit=50&include_engagement=false', origin);
+  const response = await fetch(url, { signal, redirect: 'error', credentials: 'omit' });
+  if (!response.ok || Number(response.headers.get('content-length')) > maxBytes) {
+    await response.body?.cancel();
+    return null;
+  }
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of response.body) {
+    size += chunk.length;
+    if (size > maxBytes) return null;
+    chunks.push(chunk);
+  }
+  const page = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  if (!Array.isArray(page?.items) || page.items.length > 50 || !page.items.every(item =>
+    item?.visibility === 'public' && item.sig_verified === true && !item.deleted && !item.removed &&
+    ['thread', 'post', 'murmur', 'note'].includes(item.entity_type) && typeof item.entity_id === 'string'
+  )) return null;
+  return { items: page.items, next_cursor: page.next_cursor ?? null, has_more: page.has_more === true };
+}
+
+function preview(page, locale) {
+  // The shared UI translator is synchronous. Restore it before yielding to any other request.
+  const previous = getCurrentLocale();
+  try {
+    setCurrentLocale(locale);
+    const viewModel = buildAppViewModel({
+      route: { pageId: PAGE_IDS.home, params: {} },
+      forum: { publicFeed: { items: page.items.slice(0, 3) } },
+    });
+    const shell = renderAppShell({ viewModel, bodyHtml: renderPageBody(viewModel) });
+    const json = JSON.stringify(page).replaceAll('<', '\\u003c');
+    return '<div id="forum-root" class="app-shell"><div data-home-preview>' + shell +
+      '</div></div><script type="application/json" id="elix-home-data">' + json + '</script>';
+  } finally {
+    setCurrentLocale(previous);
+  }
+}
+
+export async function streamHome(response, context, headers, locale, gzip) {
+  const template = await readFile(resolve(context.rootDir, 'index.html'), 'utf8');
+  const start = template.indexOf('<div id="forum-root"');
+  const scripts = template.indexOf('<script src=', start);
+  const end = template.indexOf('</body>', scripts);
+  if (start < 0 || scripts < 0 || end < 0) return false;
+  const controller = new AbortController();
+  response.once('close', () => controller.abort());
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(450)]);
+  const pending = publicPage(context.appViewBaseUrl, signal).catch(() => null);
+  response.writeHead(200, {
+    ...headers, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-store',
+    vary: 'Accept-Language, Accept-Encoding, Cookie', ...(gzip ? { 'content-encoding': 'gzip' } : {}),
+  });
+  const out = gzip ? createGzip({ level: 4 }) : response;
+  if (gzip) {
+    out.on('error', () => response.destroy());
+    response.once('close', () => out.destroy());
+    out.pipe(response);
+  }
+  // Module scripts defer execution until parsing completes. Start their download
+  // and the runtime config now, in parallel with the public read.
+  out.write(template.slice(0, start).replace(/<html lang="[^"]*"/, '<html lang="' + locale + '"') +
+    template.slice(scripts, end));
+  if (gzip) out.flush(constants.Z_SYNC_FLUSH);
+  const page = await pending;
+  if (response.destroyed) return true;
+  let body = template.slice(start, scripts);
+  if (page) {
+    try { body = preview(page, locale); } catch { /* Use the ordinary client route. */ }
+  }
+  out.end(body + template.slice(end));
+  return true;
+}

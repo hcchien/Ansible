@@ -116,6 +116,8 @@ export function createPageController({
     (/^\/(boards|content)\//.test(globalThis.location?.pathname ?? '') ? '#'+globalThis.location.pathname : '#/'),
   sessionLifecycle,
   forumDataAdapter,
+  initialSessionLookup,
+  initialPublicFeed,
   notificationTimeoutMs = 5000,
   progressive = true,
 }) {
@@ -133,11 +135,15 @@ export function createPageController({
 
   async function loadRoute(route) {
     const request = ++routeRequest;
+    const seed = initialPublicFeed;
+    initialPublicFeed = undefined;
     if (route.pageId === PAGE_IDS.login) {
       return setState(route, DEFAULT_SESSION_VIEW_MODEL, null);
     }
 
-    const sessionState = await sessionLifecycle.restore();
+    // Never reuse the bootstrap snapshot after navigation, login or logout.
+    const lookup = request === 1 && route.pageId === PAGE_IDS.home ? initialSessionLookup : undefined;
+    const sessionState = await sessionLifecycle.restore({ lookup });
     const session = sessionState.viewModel;
     // A superseded URL must not start another page's API fan-out after a slow
     // session check finishes. Every active route still restores its session.
@@ -152,6 +158,8 @@ export function createPageController({
         sessionViewModel: session,
         progressive,
         includePublicFeed: route.pageId === PAGE_IDS.home,
+        ...(seed && lookup === 'guest' && !session.authenticated && !Object.keys(route.params ?? {}).length
+          ? { initialPublicFeed: seed } : {}),
         ...timelineOptions(route.params),
       });
       return setStateWithNotifications(route, session, forum, request);

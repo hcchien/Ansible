@@ -80,6 +80,24 @@ try {
   assert.match(runtimeConfig.headers['content-type'], /text\/javascript/);
   assert.match(runtimeConfig.body, /globalThis\.__ELIX_RUNTIME_CONFIG__/);
   assert.match(runtimeConfig.body, /"recaptchaSiteKey":"public-test-site-key"/);
+  const script = { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'script' };
+  for (const [headers, expected] of [
+    [{}, undefined],
+    [{ ...script, 'sec-fetch-site': 'cross-site' }, undefined],
+    [{ ...script, 'sec-fetch-dest': 'document' }, undefined],
+    [{ ...script, authorization: 'Bearer private-value' }, undefined],
+    [script, 'guest'],
+    [{ ...script, cookie: 'pref=private-value; other_elix_session=1' }, 'guest'],
+    [{ ...script, cookie: 'pref=1; trisaura_session=private-value' }, 'legacy'],
+    [{ ...script, cookie: 'elix_session=private-value' }, undefined],
+    [{ ...script, cookie: 'trisaura_session=private-value; elix_session=v3' }, undefined],
+  ]) {
+    const response = await request(baseUrl + '/runtime-config.js', { headers });
+    assert.equal(response.headers['cache-control'], 'no-store');
+    assert.equal(response.headers['cross-origin-resource-policy'], 'same-origin');
+    assert.doesNotMatch(response.body, /private-value|trisaura_session|elix_session/);
+    assert.equal(response.body.match(/"initialSessionLookup":"([^"]+)"/)?.[1], expected);
+  }
   assert.match(index.headers['content-security-policy'], /script-src 'self' https:\/\/www.google.com\/recaptcha\//);
   assert.match(index.headers['content-security-policy'], /frame-src https:\/\/www.google.com\/recaptcha\//);
   assert.match(

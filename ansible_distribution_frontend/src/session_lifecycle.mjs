@@ -67,9 +67,11 @@ export function createSessionLifecycle({
     viewModel: DEFAULT_SESSION_VIEW_MODEL,
   };
 
-  async function restore() {
+  async function restore({ lookup } = {}) {
+    if (lookup === 'guest') return setPublicState('signed_out');
     // 1. Try V3 cookie-backed hosted session first when using real/injected V3 auth.
-    if (v3AuthClient || webSessionClient.fetchCurrentWebSession === fetchCurrentWebSession) {
+    if (lookup !== 'legacy' &&
+        (v3AuthClient || webSessionClient.fetchCurrentWebSession === fetchCurrentWebSession)) {
       try {
         const me = await effectiveV3AuthClient.fetchV3CurrentAccount({
           relayBaseUrl,

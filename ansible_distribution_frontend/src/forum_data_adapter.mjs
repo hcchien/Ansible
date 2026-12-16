@@ -220,19 +220,25 @@ export function createForumDataAdapter({
     };
   }
 
-  async function loadForumHome({ sessionViewModel, includePublicFeed = false, progressive = false,
+  async function loadForumHome({ sessionViewModel, initialPublicFeed, includePublicFeed = false, progressive = false,
     cursor = null, sort = 'chronological', minTrustTier = 0 } = {}) {
     // Read metadata and the single timeline concurrently; never fan out across
     // boards or re-fetch every author just to render the home feed.
-    const feedRequest = includePublicFeed
-      ? appViewClient.fetchTimelineFeed({appViewBaseUrl, fetchImpl,
+    const feedRequest = includePublicFeed ? loadFeed() : Promise.resolve(null);
+    async function loadFeed() {
+      try {
+        const page = initialPublicFeed ?? await appViewClient.fetchTimelineFeed({
+          appViewBaseUrl, fetchImpl,
           readerDid: sessionViewModel?.authenticated ? sessionViewModel.subjectDid : null,
           authenticatedHome: sessionViewModel?.authenticated && sessionViewModel.authRail === 'v3_hosted',
-          cursor, sort, minTrustTier, limit: 50, includeEngagement: !progressive})
-          .then(page => ({items: page.items ?? [], nextCursor: page.next_cursor,
-            hasMore: page.has_more, unavailable: false}))
-          .catch(() => ({items: [], unavailable: true}))
-      : Promise.resolve(null);
+          cursor, sort, minTrustTier, limit: 50, includeEngagement: !progressive,
+        });
+        return {items: page.items ?? [], nextCursor: page.next_cursor,
+          hasMore: page.has_more, unavailable: false};
+      } catch {
+        return {items: [], unavailable: true};
+      }
+    }
     if (progressive && includePublicFeed) {
       const publicFeed = await feedRequest;
       return {...emptyHome(sessionViewModel), publicFeed,

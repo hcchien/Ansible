@@ -6,6 +6,9 @@ import { createServer as createHttpServer, request as httpRequest } from 'node:h
 import { request as httpsRequest } from 'node:https';
 import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { streamHome } from './src/home_ssr.mjs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 
 import {
   buildDescription,
@@ -172,6 +175,40 @@ const HOP_BY_HOP_HEADERS = new Set([
   'upgrade',
 ]);
 
+// Only production builds have precompressed assets. Never cache API responses,
+// localized HTML, runtime configuration or user data in this map.
+function loadBundles(root) {
+  const bundles = new Map();
+  for (const path of ['/src/main.mjs', '/src/styles.css']) {
+    const file = resolve(root, '.' + path);
+    if (!existsSync(file + '.br')) continue;
+    const identity = readFileSync(file);
+    bundles.set(path, {
+      identity, br: readFileSync(file + '.br'), gzip: readFileSync(file + '.gz'),
+      version: createHash('sha256').update(identity).digest('hex').slice(0, 24),
+    });
+  }
+  return bundles;
+}
+
+function selectEncoding(header = '', supported = ['br', 'gzip']) {
+  const weights = new Map();
+  for (const part of header.toLowerCase().split(',')) {
+    const [name, q = '1'] = part.trim().split(/\s*;\s*q\s*=\s*/);
+    weights.set(name, Number(q));
+  }
+  const quality = name => weights.get(name) ?? weights.get('*') ?? 0;
+  let best = 'identity';
+  let highest = weights.get('identity') ?? 0;
+  for (const name of supported) {
+    if (quality(name) > highest) {
+      highest = quality(name);
+      best = name;
+    }
+  }
+  return best;
+}
+
 export function createFrontendServer({
   rootDir = SERVER_ROOT,
   relayBaseUrl = process.env.RELAY_BASE_URL ?? DEFAULT_RELAY_BASE_URL,
@@ -182,6 +219,7 @@ export function createFrontendServer({
   logger = console,
 } = {}) {
   const resolvedRoot = resolve(rootDir);
+  const bundles = loadBundles(resolvedRoot);
   const resolvedRelayBaseUrl = normalizeRelayProxyBaseUrl(relayBaseUrl);
   const resolvedPublicRelayOrigin = normalizePublicOrigin(publicRelayOrigin);
   const resolvedAppViewBaseUrl = normalizeRelayProxyBaseUrl(appViewBaseUrl);
@@ -189,6 +227,7 @@ export function createFrontendServer({
   return createHttpServer((request, response) => {
     handleRequest(request, response, {
       rootDir: resolvedRoot,
+      bundles,
       relayBaseUrl: resolvedRelayBaseUrl,
       publicRelayOrigin: resolvedPublicRelayOrigin,
       appViewBaseUrl: resolvedAppViewBaseUrl,
@@ -275,9 +314,29 @@ async function handleRequest(request, response, context) {
     return;
   }
 
+  const bundle = context.bundles.get(url.pathname);
+  if (bundle && ['GET', 'HEAD'].includes(request.method)) {
+    metrics.inc('frontend_requests_total', 'asset');
+    const encoding = selectEncoding(request.headers['accept-encoding']);
+    const body = bundle[encoding];
+    // A URL from another revision may still reach us during a rollout.
+    // Only cache when the actual bytes match the requested version.
+    const current = url.search === '?v=' + bundle.version;
+    response.writeHead(200, {
+      ...SECURITY_HEADERS,
+      'content-type': MIME_TYPES[extname(url.pathname)],
+      'content-length': body.length,
+      'cache-control': current ? 'public, max-age=31536000, immutable' : 'no-store',
+      vary: 'Accept-Encoding',
+      ...(encoding === 'identity' ? {} : { 'content-encoding': encoding }),
+    });
+    response.end(request.method === 'HEAD' ? undefined : body);
+    return;
+  }
+
   if (url.pathname === '/runtime-config.js') {
     metrics.inc('frontend_requests_total', 'config');
-    sendRuntimeConfig(response, context.publicRelayOrigin, context.recaptchaSiteKey);
+    sendRuntimeConfig(request, response, context.publicRelayOrigin, context.recaptchaSiteKey);
     return;
   }
 
@@ -400,6 +459,21 @@ async function handleRequest(request, response, context) {
     metrics.inc('frontend_web_visitor_views_total', sharePath.kind);
     await serveSharePage(request, response, sharePath, context);
     return;
+  }
+
+  // A cross-site navigation can omit Strict cookies. In that case let the
+  // normal same-origin bootstrap resolve the session before choosing a feed.
+  if (request.method === 'GET' && url.pathname === '/' && !request.headers.authorization &&
+      !hasSessionCookie(request.headers.cookie) && request.headers.accept?.includes('text/html') &&
+      [undefined, 'none', 'same-origin'].includes(request.headers['sec-fetch-site']) &&
+      [...url.searchParams.keys()].every(key => key === 'lang')) {
+    const locale = resolveLocale(url.searchParams.get('lang'), null)
+      ?? resolveLocale(request.headers['accept-language']);
+    const gzip = selectEncoding(request.headers['accept-encoding'], ['gzip']) === 'gzip';
+    if (await streamHome(response, context, SECURITY_HEADERS, locale, gzip)) {
+      metrics.inc('frontend_requests_total', 'asset');
+      return;
+    }
   }
 
   metrics.inc('frontend_requests_total', 'asset');
@@ -869,19 +943,37 @@ function sendJson(response, status, body) {
   response.end(json);
 }
 
-function sendRuntimeConfig(response, relayOrigin, recaptchaSiteKey) {
+function hasSessionCookie(cookie = '') {
+  return cookie.split(';').some(pair => /^(elix_session|trisaura_session)=/.test(pair.trim()));
+}
+
+// Both Relay session cookies are HttpOnly and scoped to /. This is only a
+// negative hint for the initial public home read, never proof of a session.
+// Without same-origin browser request metadata keep the full V3-first lookup.
+function initialSessionLookup({ headers }) {
+  if (headers['sec-fetch-site'] !== 'same-origin' || headers['sec-fetch-dest'] !== 'script'
+      || headers.authorization) return undefined;
+  const names = (headers.cookie ?? '').split(';').map(pair => pair.trim().split('=', 1)[0]);
+  if (names.includes('elix_session')) return undefined;
+  return names.includes('trisaura_session') ? 'legacy' : 'guest';
+}
+
+function sendRuntimeConfig(request, response, relayOrigin, recaptchaSiteKey) {
   const config = {
+    initialSessionLookup: initialSessionLookup(request),
     relayOrigin,
     recaptchaSiteKey: String(recaptchaSiteKey ?? '').trim(),
     discussionPilots,
     notificationPollIntervalMs: Number(process.env.NOTIFICATION_POLL_INTERVAL_MS ?? 300000),
   };
   const body =
-    `globalThis.__ELIX_RUNTIME_CONFIG__ = Object.freeze(${JSON.stringify(config)});\n`;
+    `globalThis.__ELIX_RUNTIME_CONFIG__ = Object.freeze(${JSON.stringify(config)});\n` +
+    `if (globalThis.location?.hash && location.hash !== '#/') document.documentElement.classList.add('skip-home-preview');\n`;
   response.writeHead(200, {
     ...SECURITY_HEADERS,
     'content-type': 'text/javascript; charset=utf-8',
     'content-length': Buffer.byteLength(body),
+    'cross-origin-resource-policy': 'same-origin',
     'cache-control': 'no-store',
   });
   response.end(body);

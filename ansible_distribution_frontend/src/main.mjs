@@ -34,7 +34,17 @@ const forumDataAdapter = createForumDataAdapter({
   relayBaseUrl,
   storage: localStorage,
 });
+function consumePublicHome() {
+  const data = document.getElementById('elix-home-data');
+  if (!data) return;
+  data.remove();
+  if (location.hash && location.hash !== '#/') return;
+  try { return JSON.parse(data.textContent); } catch { return undefined; }
+}
 const pageController = createPageController({
+  initialPublicFeed: consumePublicHome(),
+  initialSessionLookup: relayBaseUrl === window.location.origin && window.location.pathname === '/'
+    ? globalThis.__ELIX_RUNTIME_CONFIG__?.initialSessionLookup : undefined,
   sessionLifecycle,
   forumDataAdapter,
 });

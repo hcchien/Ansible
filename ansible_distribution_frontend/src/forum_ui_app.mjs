@@ -381,7 +381,7 @@ export function createForumUiApp({
   async function start() {
     bindEvents();
     state = { ...state, loading: true, viewModel: { ...state.viewModel, loading: true } };
-    render();
+    if (!root.querySelector?.('[data-home-preview]')) render();
     await loadCurrentRoute();
     if (oauthVerification?.hasCallback()) {
       accountBusy = true;

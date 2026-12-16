@@ -49,8 +49,8 @@ defmodule AnsibleRelay.ReadModel.Queries do
       from(f in HostedContent,
         where:
           f.deleted == false and f.sig_verified == true and
-            f.entity_type in ^@explore_types and
-            f.visibility in ^@relayable_visibilities
+            f.entity_type in @explore_types and
+            f.visibility in @relayable_visibilities
       )
 
     paginate(base, opts)
@@ -316,10 +316,8 @@ defmodule AnsibleRelay.ReadModel.Queries do
       |> Repo.all()
       |> current_item_maps()
       |> apply_moderation_overlay()
-      |> Enum.filter(
-        &(MapSet.member?(pairs, {&1.entity_type, &1.entity_id}) and
-            engagement_board_public?(&1.board_id))
-      )
+      |> Enum.filter(&MapSet.member?(pairs, {&1.entity_type, &1.entity_id}))
+      |> public_board_items()
       |> with_engagement(opts)
       |> Enum.map(
         &Map.take(&1, [
@@ -455,7 +453,8 @@ defmodule AnsibleRelay.ReadModel.Queries do
       from(c in base, distinct: true, select: c.board_id)
       |> Repo.all()
       |> Enum.reject(&is_nil/1)
-      |> Enum.filter(&engagement_board_public?/1)
+      |> public_board_ids()
+      |> MapSet.to_list()
 
     removed =
       from(a in ForumHostModerationAction,
@@ -495,25 +494,25 @@ defmodule AnsibleRelay.ReadModel.Queries do
   defp reaction_kind(_), do: nil
 
   defp public_board_items(items) do
-    boards =
-      items
-      |> Enum.map(& &1.board_id)
-      |> Enum.uniq()
-      |> Map.new(&{&1, engagement_board_public?(&1)})
-
-    Enum.filter(items, &Map.get(boards, &1.board_id, false))
+    allowed = public_board_ids(Enum.map(items, & &1.board_id))
+    Enum.filter(items, &MapSet.member?(allowed, &1.board_id))
   end
 
-  defp engagement_board_public?(id) when id in [nil, ""], do: true
+  defp public_board_ids(ids) do
+    boards = PostingGate.get_boards(ids)
 
-  defp engagement_board_public?(id) do
-    case PostingGate.get_board(id) do
-      %{content_visibility: "public", access_policy: %{"read" => %{"requirement" => "public"}}} ->
-        true
-
-      _ ->
-        false
-    end
+    MapSet.new(
+      Enum.filter(ids, fn id ->
+        id in [nil, ""] or
+          match?(
+            %{
+              content_visibility: "public",
+              access_policy: %{"read" => %{"requirement" => "public"}}
+            },
+            boards[id]
+          )
+      end)
+    )
   end
 
   defp to_item_map(%HostedContent{} = f) do
