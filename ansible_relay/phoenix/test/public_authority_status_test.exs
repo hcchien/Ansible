@@ -55,6 +55,18 @@ defmodule AnsibleRelay.PublicAuthorityStatusTest do
     assert status.credential.state == "unknown"
   end
 
+  test "page reads recheck credential ownership and revocation without exposing raw IDs", c do
+    op = Map.merge(c.op, %{entity_type: "note", entity_id: "test", log_id: 1})
+    other = %{op | log_id: 2, author_did: "did:key:other"}
+    page = PublicStatus.for_read_page([op, other])
+    assert page[1].credential == PublicStatus.for_operation(op, []).credential
+    assert page[1].credential.state == "active"
+    assert page[2].credential.state == "unknown"
+    refute Jason.encode!(page) =~ "test-credential"
+    Repo.update!(Ecto.Changeset.change(c.credential, revoked_at: DateTime.utc_now()))
+    assert PublicStatus.for_read_page([op])[1].credential.state == "revoked"
+  end
+
   test "revocation retry preserves its earliest effective time", c do
     at = DateTime.add(DateTime.utc_now(), -60)
 

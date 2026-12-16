@@ -314,11 +314,10 @@ defmodule AnsibleRelay.ReadModel.Queries do
             not f.deleted and f.sig_verified and f.visibility in ^@relayable_visibilities
       )
       |> Repo.all()
-      |> current_item_maps()
-      |> apply_moderation_overlay()
       |> Enum.filter(&MapSet.member?(pairs, {&1.entity_type, &1.entity_id}))
+      |> apply_moderation_overlay()
       |> public_board_items()
-      |> with_engagement(opts)
+      |> target_engagement(opts)
       |> Enum.map(
         &Map.take(&1, [
           :entity_type,
@@ -341,12 +340,33 @@ defmodule AnsibleRelay.ReadModel.Queries do
     |> Enum.map(&current_item_map/1)
   end
 
+  # The standalone batch must validate both targets and legacy children.
+  # Hydrate their common ancestors and check their histories in one batch.
+  defp target_engagement([], _opts), do: []
+
+  defp target_engagement(rows, opts) do
+    ids = Enum.uniq(Enum.map(rows, & &1.entity_id))
+    {verified, children} = engagement_query(ids, rows)
+
+    verified
+    |> Enum.reject(&is_nil/1)
+    |> Enum.map(&Map.take(&1, [:entity_type, :entity_id]))
+    |> aggregate_engagement(opts, children)
+  end
+
   defp with_engagement([], _opts), do: []
 
   defp with_engagement(items, opts) do
+    ids = Enum.uniq(Enum.map(items, & &1.entity_id))
+    {[], children} = engagement_query(ids, [])
+    aggregate_engagement(items, opts, children)
+  end
+
+  defp aggregate_engagement([], _, _), do: []
+
+  defp aggregate_engagement(items, opts, children) do
     ids = Enum.map(items, & &1.entity_id) |> Enum.uniq()
     viewer = Keyword.get(opts, :viewer_did)
-    children = engagement_query(ids)
 
     # Aggregate in SQL. A reply can reference the same target through multiple
     # compatibility fields; DISTINCT inside the lateral relation counts it once.
@@ -438,7 +458,7 @@ defmodule AnsibleRelay.ReadModel.Queries do
     end)
   end
 
-  defp engagement_query(ids) do
+  defp engagement_query(ids, targets) do
     base =
       from(c in HostedContent,
         where: not c.deleted and c.sig_verified and c.visibility == "public",
@@ -478,15 +498,16 @@ defmodule AnsibleRelay.ReadModel.Queries do
 
     # Only imported rows need their full legacy provenance hydrated; ordinary
     # V3 bodies/signatures never leave PostgreSQL for count calculation.
-    valid_legacy =
-      from(c in base, where: ^legacy)
-      |> Repo.all()
-      |> AnsibleRelay.LegacyContentMigration.current_items()
-      |> Enum.reject(&is_nil/1)
-      |> Enum.map(& &1.publication_id)
+    imported = Repo.all(from(c in base, where: ^legacy))
 
+    {verified, checked} =
+      (targets ++ imported)
+      |> AnsibleRelay.LegacyContentMigration.current_items()
+      |> Enum.split(length(targets))
+
+    valid_legacy = for c <- checked, not is_nil(c), do: c.publication_id
     allowed = dynamic([c], not (^legacy) or c.publication_id in ^valid_legacy)
-    from(c in base, where: ^allowed)
+    {verified, from(c in base, where: ^allowed)}
   end
 
   defp reaction_kind("like"), do: "thumbsUp"

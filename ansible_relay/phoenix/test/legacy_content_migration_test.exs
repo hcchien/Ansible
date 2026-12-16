@@ -485,6 +485,50 @@ defmodule AnsibleRelay.LegacyContentMigrationTest do
     assert length(Queries.explore(include_engagement: false).items) == 11
   end
 
+  test "legacy explore and engagement retain visibility and bounded SQL per page", ctx do
+    for i <- 1..50 do
+      append(ctx, "note", "perf-#{i}", %{"visibility" => "public", "body" => "Body #{i}"})
+      append(ctx, "comment", "reply-#{i}", %{"targetId" => "perf-#{i}", "body" => "Reply"})
+    end
+
+    assert migrate().inserted == 100
+    id = make_ref()
+
+    :telemetry.attach(
+      id,
+      [:ansible_relay, :repo, :query],
+      fn _, _, meta, pid -> send(pid, {:batch_sql, meta.query}) end,
+      self()
+    )
+
+    on_exit(fn -> :telemetry.detach(id) end)
+
+    costs =
+      for limit <- [10, 50] do
+        assert %{items: items} = Queries.explore(limit: limit, include_engagement: false)
+        assert length(items) == limit
+        reads = length(collect_batch_queries([]))
+
+        targets =
+          Enum.map(items, &%{"entity_type" => &1.entity_type, "entity_id" => &1.entity_id})
+
+        result = Queries.engagement(targets)
+        assert length(result.items) == limit
+        assert Enum.all?(result.items, &(&1.comment_count == 1))
+        counts = length(collect_batch_queries([]))
+        {reads, counts}
+      end
+
+    assert [{reads, counts}, {reads, counts}] = costs
+    assert reads <= 20
+    assert counts <= 25
+
+    append(ctx, "comment", "reply-1", %{}, action: "delete")
+
+    assert [%{comment_count: 0}] =
+             Queries.engagement([%{"entity_type" => "note", "entity_id" => "perf-1"}]).items
+  end
+
   defp collect_batch_queries(acc) do
     receive do
       {:batch_sql, query} -> collect_batch_queries([query | acc])

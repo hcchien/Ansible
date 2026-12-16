@@ -158,7 +158,7 @@ export function createPageController({
         sessionViewModel: session,
         progressive,
         includePublicFeed: route.pageId === PAGE_IDS.home,
-        ...(seed && lookup === 'guest' && !session.authenticated && !Object.keys(route.params ?? {}).length
+        ...(seed && route.pageId === PAGE_IDS.home && !session.authenticated && !Object.keys(route.params ?? {}).length
           ? { initialPublicFeed: seed } : {}),
         ...timelineOptions(route.params),
       });

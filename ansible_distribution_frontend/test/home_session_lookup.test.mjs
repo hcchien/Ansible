@@ -14,7 +14,7 @@ function fixture(initialSessionLookup, accounts = {}, initialPublicFeed) {
   const requests = [];
   async function fetchImpl(url, options) {
     const { pathname, searchParams } = new URL(url);
-    requests.push({ path: pathname, reader: searchParams.get('reader'), credentials: options.credentials });
+    requests.push({ limit: searchParams.get("limit"), path: pathname, reader: searchParams.get('reader'), credentials: options.credentials });
     if (pathname === v3 || pathname === legacy) {
       const did = accounts[pathname];
       if (!did) return Response.json({ error: 'invalid_web_session' }, { status: 401 });
@@ -52,6 +52,7 @@ for (const [lookup, accounts, paths, did] of [
   assert.equal(result.session.subjectDid, did);
   assert.equal(result.last.credentials, paths.at(-1) === home ? 'same-origin' : 'omit');
   assert.equal(result.last.reader, did);
+  assert.equal(result.last.limit, did ? '50' : '10');
 }
 
 // A new route must see the current cookie-backed identity, even on the same URL.
@@ -78,3 +79,9 @@ for (const url of ['#/?cursor=4', '#/?sort=human_weighted', '#/?min_trust_tier=2
 const signedIn = fixture(undefined, { [v3]: 'did:elix:alice' }, seed);
 assert.deepEqual((await signedIn.load()).paths, [v3, home]);
 console.log('ok - SSR page is used once for the default guest feed only');
+
+const next = await fixture('guest', {}, seed).load('#/?cursor=42');
+assert.equal(next.last.limit, '50');
+const failed = fixture('guest', {}, { unavailable: true });
+assert.deepEqual((await failed.load()).paths, []);
+assert.deepEqual((await failed.load()).paths, [v3, legacy, explore]);

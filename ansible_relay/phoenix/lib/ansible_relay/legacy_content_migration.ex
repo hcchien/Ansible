@@ -336,7 +336,7 @@ defmodule AnsibleRelay.LegacyContentMigration do
     if legacy == [] do
       rows
     else
-      ids = Enum.map(legacy, & &1.entity_id)
+      ids = Enum.uniq(Enum.map(legacy, & &1.entity_id))
       sources = Repo.all(from(r in PublicReadItem, where: r.entity_id in ^ids))
       sources = load_ancestors(sources, MapSet.new(ids), 4)
       ids = Enum.map(sources, & &1.entity_id)
@@ -387,22 +387,45 @@ defmodule AnsibleRelay.LegacyContentMigration do
 
       hosted_dids = Enum.map(legacy, & &1.author_did) |> Enum.uniq()
 
+      hosted =
+        Repo.all(
+          from(h in HostedContent,
+            where: h.entity_id in ^ids,
+            select:
+              struct(h, [
+                :entity_id,
+                :entity_type,
+                :board_id,
+                :visibility,
+                :sig_verified,
+                :deleted,
+                :payload
+              ])
+          )
+        )
+
       context = %{
         sources: Map.new(sources, &{{&1.entity_type, &1.entity_id}, &1}),
         parents: Enum.group_by(sources, & &1.entity_id),
         histories: Enum.group_by(history, &{&1.entity_type, &1.entity_id}),
         keys:
           Enum.group_by(Enum.uniq(verified ++ accounts ++ anchors), &elem(&1, 0), &elem(&1, 1)),
-        handles: Map.new(dids, &{&1, author_handle(&1)}),
+        boards: AnsibleRelay.ForumHost.PostingGate.get_boards(Enum.map(hosted, & &1.board_id)),
         adoption: PublicReads.adoption_items(sources),
         hosted:
-          Repo.all(from(h in HostedContent, where: h.entity_id in ^ids))
+          hosted
           |> Map.new(&{{&1.entity_type, &1.entity_id}, &1}),
         accounts:
           Repo.all(from(a in HostedAccount, where: a.did in ^hosted_dids))
           |> Map.new(&{&1.did, HostedQualifications.effective(&1)})
       }
 
+      proofs =
+        Map.new(sources, fn row ->
+          {{row.entity_type, row.entity_id}, verified_history(row, context)}
+        end)
+
+      context = Map.put(context, :proofs, proofs)
       Enum.map(rows, &checked_item(&1, context))
     end
   end
@@ -543,8 +566,9 @@ defmodule AnsibleRelay.LegacyContentMigration do
          entity_type: row.entity_type,
          entity_id: row.entity_id,
          author_did: row.author_did,
-         author_handle:
-           if(context, do: context.handles[row.author_did], else: author_handle(row.author_did)),
+         # This value is only persisted during explicit migration. Read-time
+         # validation retains the handle on the stored publication.
+         author_handle: if(is_nil(context), do: author_handle(row.author_did)),
          board_id: if(target_item, do: target_item.board_id, else: item.board_id),
          thread_id: thread_id,
          payload: payload,
@@ -636,7 +660,10 @@ defmodule AnsibleRelay.LegacyContentMigration do
       %HostedContent{deleted: false, visibility: "public", sig_verified: true} = current ->
         board_ok =
           if current.board_id do
-            case AnsibleRelay.ForumHost.PostingGate.get_board(current.board_id) do
+            case if(context,
+                   do: context.boards[current.board_id],
+                   else: AnsibleRelay.ForumHost.PostingGate.get_board(current.board_id)
+                 ) do
               %{
                 content_visibility: "public",
                 access_policy: %{"read" => %{"requirement" => "public"}}
@@ -657,6 +684,9 @@ defmodule AnsibleRelay.LegacyContentMigration do
         false
     end
   end
+
+  defp verified_history(row, %{proofs: proofs}),
+    do: Map.fetch!(proofs, {row.entity_type, row.entity_id})
 
   defp verified_history(row, context) do
     history =

@@ -231,10 +231,12 @@ export function createForumDataAdapter({
           appViewBaseUrl, fetchImpl,
           readerDid: sessionViewModel?.authenticated ? sessionViewModel.subjectDid : null,
           authenticatedHome: sessionViewModel?.authenticated && sessionViewModel.authRail === 'v3_hosted',
-          cursor, sort, minTrustTier, limit: 50, includeEngagement: !progressive,
+          cursor, sort, minTrustTier,
+          limit: !sessionViewModel?.authenticated && cursor == null ? 10 : 50,
+          includeEngagement: !progressive,
         });
         return {items: page.items ?? [], nextCursor: page.next_cursor,
-          hasMore: page.has_more, unavailable: false};
+          hasMore: page.has_more, unavailable: page.unavailable === true};
       } catch {
         return {items: [], unavailable: true};
       }

@@ -35,7 +35,7 @@ try {
   const data = JSON.parse(html.match(/id="elix-home-data">([\s\S]*?)<\/script>/)[1]);
   assert.deepEqual(data, { items: [item], next_cursor: 3, has_more: true });
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, '/api/v1/explore?limit=50&include_engagement=false');
+  assert.equal(calls[0].url, '/api/v1/explore?limit=10&include_engagement=false');
   assert.equal(calls[0].headers.cookie, undefined);
   assert.equal(calls[0].headers.authorization, undefined);
   for (const headers of [
@@ -54,7 +54,7 @@ try {
   }
   for (const failure of [
     res => res.writeHead(503).end(), res => res.end('invalid'),
-    res => res.end('x'.repeat(524289)), () => {},
+    res => res.end('x'.repeat(524289)),
   ]) {
     reply = failure;
     const fallback = await (await read()).text();
@@ -62,6 +62,18 @@ try {
     assert.match(fallback, /src\/main.mjs/);
     assert.doesNotMatch(fallback, /elix-home-data/);
   }
+  reply = res => res.writeHead(504).end();
+  assert.match(await (await read()).text(), /elix-home-data.*"unavailable":true/);
+  const before = calls.length;
+  reply = res => setTimeout(() => res.end(JSON.stringify({items: [item], has_more: true, next_cursor: 9})), 550);
+  const late = await (await read()).text();
+  assert.match(late, /Loading/);
+  assert.doesNotMatch(late, /data-home-preview/);
+  assert.match(late, /elix-home-data.*"next_cursor":9/);
+  reply = () => {};
+  const timeout = await (await read()).text();
+  assert.match(timeout, /elix-home-data.*"unavailable":true/);
+  assert.equal(calls.length, before + 2);
   console.log('ok - SSR uses public verified content only and falls back on slow or invalid responses');
 } finally {
   web.close();

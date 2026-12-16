@@ -50,8 +50,10 @@ while requesting the first public Explore page from `APPVIEW_URL`. V3 points
 this origin at the Core read API. Only verified public items can enter the HTML.
 The server renders up to three cards and sends the same first page as escaped
 JSON for the initial default route. Metadata and engagement still load separately.
-A 450 ms timeout, a response over 512 KiB or an ineligible item falls back to
-the client. Authenticated requests bypass SSR. Fragment routes cannot be seen
+The first guest page uses 10 items and the next cursor requests up to 50.
+After 450 ms the server streams the loading shell and waits for the same read.
+At two seconds the client shows a retry button. Oversized or ineligible pages
+are never embedded in HTML. Authenticated requests bypass SSR. Fragment routes cannot be seen
 by the server, so the browser hides and discards the preview for other routes.
 
 The benchmark measures the first visible post separately from the client

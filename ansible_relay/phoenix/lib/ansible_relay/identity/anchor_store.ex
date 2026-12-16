@@ -925,16 +925,51 @@ defmodule AnsibleRelay.Identity.AnchorStore do
             )
           )
 
-        by_cid = Map.new(rows, &{&1.anchor_cid, &1})
-        active = active_anchor(did)
+        checked_chain(rows)
+    end
+  end
 
-        with {:ok, ordered} <- walk_chain(active, by_cid, MapSet.new(), []),
-             true <- only_cancelled_recovery_branches?(ordered, rows),
-             :ok <- verify_served_chain(ordered) do
-          {:ok, Enum.map(ordered, &to_object/1)}
-        else
-          _ -> {:error, :invalid_chain}
+  @doc false
+  # Resolve just the active proof required by public reads. A did:key needs
+  # the same freeze check as PublicStatus; all others need a verified chain.
+  def active_public_authors(dids) do
+    frozen =
+      Repo.all(from(f in IdentityAccountFreeze, where: f.did in ^dids, select: f.did))
+      |> MapSet.new()
+
+    {keys, others} =
+      dids
+      |> Enum.reject(&MapSet.member?(frozen, &1))
+      |> Enum.split_with(&String.starts_with?(&1, "did:key:"))
+
+    if others == [] do
+      MapSet.new(keys)
+    else
+      Repo.all(
+        from(a in IdentityAnchor,
+          where: a.did in ^others and a.state in ["active", "superseded"]
+        )
+      )
+      |> Enum.group_by(& &1.did)
+      |> Enum.reduce(MapSet.new(keys), fn {did, rows}, active ->
+        case checked_chain(rows) do
+          {:ok, [_ | _]} -> MapSet.put(active, did)
+          _ -> active
         end
+      end)
+    end
+  end
+
+  defp checked_chain(rows) do
+    by_cid = Map.new(rows, &{&1.anchor_cid, &1})
+
+    with [active] <- Enum.filter(rows, &(&1.state == "active")),
+         {:ok, ordered} <- walk_chain(active, by_cid, MapSet.new(), []),
+         true <- only_cancelled_recovery_branches?(ordered, rows),
+         :ok <- verify_served_chain(ordered) do
+      {:ok, Enum.map(ordered, &to_object/1)}
+    else
+      _ -> {:error, :invalid_chain}
     end
   end
 

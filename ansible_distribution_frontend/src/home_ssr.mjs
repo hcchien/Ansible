@@ -11,8 +11,12 @@ const maxBytes = 512 * 1024;
 // Use the same moderated, light public page as the browser. Never forward
 // browser headers, account identifiers, query parameters or cookies.
 async function publicPage(origin, signal) {
-  const url = new URL('/api/v1/explore?limit=50&include_engagement=false', origin);
+  const url = new URL('/api/v1/explore?limit=10&include_engagement=false', origin);
   const response = await fetch(url, { signal, redirect: 'error', credentials: 'omit' });
+  if (response.status === 408 || response.status === 504) {
+    await response.body?.cancel();
+    return { unavailable: true };
+  }
   if (!response.ok || Number(response.headers.get('content-length')) > maxBytes) {
     await response.body?.cancel();
     return null;
@@ -25,11 +29,16 @@ async function publicPage(origin, signal) {
     chunks.push(chunk);
   }
   const page = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  if (!Array.isArray(page?.items) || page.items.length > 50 || !page.items.every(item =>
+  if (!Array.isArray(page?.items) || page.items.length > 10 || !page.items.every(item =>
     item?.visibility === 'public' && item.sig_verified === true && !item.deleted && !item.removed &&
     ['thread', 'post', 'murmur', 'note'].includes(item.entity_type) && typeof item.entity_id === 'string'
   )) return null;
   return { items: page.items, next_cursor: page.next_cursor ?? null, has_more: page.has_more === true };
+}
+
+function pageData(page) {
+  const json = JSON.stringify(page).replaceAll('<', '\\u003c');
+  return '<script type="application/json" id="elix-home-data">' + json + '</script>';
 }
 
 function preview(page, locale) {
@@ -42,9 +51,8 @@ function preview(page, locale) {
       forum: { publicFeed: { items: page.items.slice(0, 3) } },
     });
     const shell = renderAppShell({ viewModel, bodyHtml: renderPageBody(viewModel) });
-    const json = JSON.stringify(page).replaceAll('<', '\\u003c');
     return '<div id="forum-root" class="app-shell"><div data-home-preview>' + shell +
-      '</div></div><script type="application/json" id="elix-home-data">' + json + '</script>';
+      '</div></div>' + pageData(page);
   } finally {
     setCurrentLocale(previous);
   }
@@ -58,7 +66,7 @@ export async function streamHome(response, context, headers, locale, gzip) {
   if (start < 0 || scripts < 0 || end < 0) return false;
   const controller = new AbortController();
   response.once('close', () => controller.abort());
-  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(450)]);
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(2000)]);
   const pending = publicPage(context.appViewBaseUrl, signal).catch(() => null);
   response.writeHead(200, {
     ...headers, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-store',
@@ -75,11 +83,30 @@ export async function streamHome(response, context, headers, locale, gzip) {
   out.write(template.slice(0, start).replace(/<html lang="[^"]*"/, '<html lang="' + locale + '"') +
     template.slice(scripts, end));
   if (gzip) out.flush(constants.Z_SYNC_FLUSH);
+  // Flush the loading shell at the soft deadline, but keep the original
+  // public read. A late result travels in this response, never a second GET.
+  const loading = template.slice(start, scripts);
+  let flushed = false;
+  const timer = setTimeout(() => {
+    if (response.destroyed) return;
+    flushed = true;
+    out.write(loading);
+    if (gzip) out.flush(constants.Z_SYNC_FLUSH);
+  }, 450);
   const page = await pending;
+  clearTimeout(timer);
   if (response.destroyed) return true;
-  let body = template.slice(start, scripts);
-  if (page) {
-    try { body = preview(page, locale); } catch { /* Use the ordinary client route. */ }
+  let body = flushed ? '' : loading;
+  if (page?.unavailable) {
+    body += pageData(page);
+  } else if (page) {
+    if (flushed) body = pageData(page);
+    else {
+      try { body = preview(page, locale); } catch { body += pageData(page); }
+    }
+  } else if (signal.aborted || flushed) {
+    // The normal feed error UI offers an explicit retry after the hard deadline.
+    body += pageData({ unavailable: true });
   }
   out.end(body + template.slice(end));
   return true;

@@ -1,4 +1,5 @@
 // Run from the frontend directory after npm run build, with local Chrome installed.
+import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
@@ -7,15 +8,24 @@ const { chromium } = createRequire(import.meta.url)('playwright-core');
 process.env.NODE_ENV = 'production';
 const browser = await chromium.launch({ channel: 'chrome' });
 let exploreReads = 0;
+let delay = 0;
+let lastExplore;
 const api = createServer((req, res) => {
-  if (req.url.startsWith('/api/v1/explore?')) exploreReads++;
+  if (req.url.startsWith('/api/v1/explore?')) {
+    exploreReads++;
+    lastExplore = new URL(req.url, 'http://localhost').searchParams;
+  }
   const guest = ['/api/v3/auth/me', '/api/v1/web-sessions/me'].includes(req.url);
   const items = req.url.startsWith('/api/v1/explore?') ? [{
     visibility: 'public', sig_verified: true, entity_type: 'thread', entity_id: 't1', board_id: 'b1', author_did: 'did:elix:example',
     payload: { title: 'Benchmark content', body: 'Benchmark content', board_id: 'b1' },
   }] : [];
   res.writeHead(guest ? 401 : 200, { 'content-type': 'application/json' });
-  res.end(JSON.stringify({ boards: [], items }));
+  const send = () => res.end(JSON.stringify({
+    boards: [], items, ...(items.length && !lastExplore.has('cursor') ? {has_more: true, next_cursor: 41} : {}),
+  }));
+  if (items.length && delay) setTimeout(send, delay);
+  else send();
 }).listen(0, '127.0.0.1');
 
 try {
@@ -60,6 +70,35 @@ try {
           series.push({ firstPostMs, ...sample, exploreReads });
         }
         await page.close();
+      }
+      if (root === './dist') {
+        const page = await browser.newPage();
+        page.setDefaultTimeout(8000);
+        delay = 600;
+        exploreReads = 0;
+        await page.goto('http://127.0.0.1:5173/');
+        await page.locator('[data-feed-id]').first().waitFor();
+        assert.equal(exploreReads, 1);
+        assert.equal(lastExplore.get('limit'), '10');
+        delay = 0;
+        await Promise.all([
+          page.waitForResponse(r => r.url().includes('/api/v1/explore?') && r.url().includes('cursor=41')),
+          page.locator('.feed-pagination a[href*="cursor=41"]').first().click(),
+        ]);
+        assert.equal(exploreReads, 2);
+        assert.equal(lastExplore.get('limit'), '50');
+        delay = 2300;
+        exploreReads = 0;
+        await page.goto('http://127.0.0.1:5173/');
+        const retry = page.locator('.home-timeline [data-action="retry-current-page"]');
+        await retry.waitFor();
+        assert.equal(exploreReads, 1);
+        delay = 0;
+        await retry.click();
+        await page.locator('[data-feed-id]').first().waitFor();
+        assert.equal(exploreReads, 2);
+        await page.close();
+        console.log('ok - late SSR, cursor pagination, timeout and explicit retry');
       }
       for (const [visit, results] of Object.entries(samples)) {
         console.log(root, visit, results.sort((a, b) => a.firstPostMs - b.firstPostMs)[2]);

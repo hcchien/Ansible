@@ -39,17 +39,41 @@ defmodule AnsibleRelay.PublicReads do
     boards =
       rows
       |> Enum.map(fn r -> r.payload["boardId"] || r.payload["board_id"] end)
-      |> Enum.uniq()
-      |> Map.new(&{&1, PostingGate.get_board(&1)})
+      |> PostingGate.get_boards()
+
+    # A migrated author may have signed a later revision under the other
+    # DID. Resolve completed pairs once, only when a comparison needs them.
+    changed =
+      for row <- rows,
+          authors[{row.entity_type, row.entity_id}] != row.author_did,
+          do: row.author_did
+
+    aliases =
+      if changed == [] do
+        %{}
+      else
+        Repo.all(
+          from(m in AnsibleRelay.Db.DidElixMigration,
+            where: m.state == "completed" and (m.legacy_did in ^changed or m.v1_did in ^changed),
+            select: {m.legacy_did, m.v1_did}
+          )
+        )
+        |> Map.new()
+      end
+
+    ops = Enum.map(rows, &operation/1)
 
     overlaid =
-      rows
-      |> Enum.map(&operation/1)
+      ops
       |> Moderation.overlay_ops()
       |> Map.new(&{{&1.entity_type, &1.entity_id}, &1})
 
     context = %{
       authors: authors,
+      aliases: aliases,
+      status: AnsibleRelay.Authority.PublicStatus.for_read_page(ops),
+      tiers:
+        AnsibleRelay.DidAccountCache.reputation_tiers(Enum.uniq(Enum.map(ops, & &1.author_did))),
       boards: boards,
       overlays: overlaid,
       parents: Enum.group_by(rows, & &1.entity_id)
@@ -437,7 +461,7 @@ defmodule AnsibleRelay.PublicReads do
         else: OpStore.create_op_author(row.entity_type, row.entity_id)
       )
 
-    if is_binary(original_author) and MigrationStore.equivalent?(original_author, row.author_did) do
+    if is_binary(original_author) and same_author?(original_author, row.author_did, context) do
       op = operation(row)
 
       overlaid =
@@ -447,7 +471,15 @@ defmodule AnsibleRelay.PublicReads do
         )
 
       if not Map.get(overlaid, :removed, false) do
-        evidence = OpsController.public_evidence(op)
+        evidence =
+          if context do
+            Map.merge(op, %{
+              authority_status: Map.fetch!(context.status, op.log_id),
+              reputation_tier: context.tiers[op.author_did] || "basic"
+            })
+          else
+            OpsController.public_evidence(op)
+          end
 
         if valid_authority?(evidence) do
           p = row.payload
@@ -469,6 +501,12 @@ defmodule AnsibleRelay.PublicReads do
         end
       end
     end
+  end
+
+  defp same_author?(original, current, nil), do: MigrationStore.equivalent?(original, current)
+
+  defp same_author?(original, current, %{aliases: aliases}) do
+    Map.get(aliases, original, original) == Map.get(aliases, current, current)
   end
 
   defp board_from_context(id, nil), do: PostingGate.get_board(id)
