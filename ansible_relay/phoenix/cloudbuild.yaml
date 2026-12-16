@@ -11,10 +11,22 @@ substitutions:
   _ELIXIR_IMAGE: hexpm/elixir:1.19.5-erlang-28.5.0.2-debian-bookworm-20260610-slim
 
 steps:
+  # ConsensusTest starts the statistics service. Share the glibc binary
+  # with the Bookworm test container only, outside the Docker build context.
+  - id: prepare-test-node
+    name: node:26-bookworm-slim
+    entrypoint: cp
+    args: ["/usr/local/bin/node", "/ci-node/node"]
+    volumes:
+      - name: test-node
+        path: /ci-node
+    waitFor: ["-"]
+
   - id: verify-identity-contract
     name: node:22-alpine
     entrypoint: node
     args: ["scripts/verify_identity_resolution_contract.mjs"]
+    waitFor: ["-"]
 
   - id: start-postgres
     name: gcr.io/cloud-builders/docker
@@ -45,6 +57,9 @@ steps:
     name: ${_ELIXIR_IMAGE}
     dir: ansible_relay/phoenix
     entrypoint: sh
+    volumes:
+      - name: test-node
+        path: /ci-node
     env:
       - MIX_ENV=test
       - POSTGRES_HOST=relay-postgres
@@ -56,6 +71,9 @@ steps:
       - |
         apt-get update
         apt-get install -y --no-install-recommends build-essential ca-certificates curl git pkg-config
+        export PATH="/ci-node:$$PATH"
+        node --version
+        node --test ../../tools/consensus_p1/service.test.mjs
         # apt cargo (~1.63) can't read Cargo.lock v4; use current stable Rust.
         curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
         . "$$HOME/.cargo/env"
@@ -71,7 +89,7 @@ steps:
         HEX_UNSAFE_HTTPS=1 mix deps.get
         mix ecto.migrate
         mix test
-    waitFor: ["wait-for-postgres", "verify-identity-contract"]
+    waitFor: ["wait-for-postgres", "verify-identity-contract", "prepare-test-node"]
 
   - id: build-image
     name: gcr.io/cloud-builders/docker
