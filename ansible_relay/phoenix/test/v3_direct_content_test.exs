@@ -337,7 +337,15 @@ defmodule AnsibleRelay.V3DirectContentTest do
       Ecto.Changeset.change(draft, expires_at: DateTime.add(DateTime.utc_now(), -1, :second))
     )
 
-    assert :ok = StagedDrafts.purge_expired()
+    # The application-wide timer must not outlive a test's SQL checkout.
+    refute Enum.any?(Supervisor.which_children(AnsibleRelay.Supervisor), fn
+             {StagedDrafts.Sweeper, pid, _, _} when is_pid(pid) -> true
+             _ -> false
+           end)
+
+    sweeper = start_supervised!(StagedDrafts.Sweeper)
+    # init queues the first purge before the supervisor returns the child.
+    :sys.get_state(sweeper)
     assert {:error, :not_found} = StagedDrafts.get_for_account(ctx.account, draft.handoff_id)
   end
 

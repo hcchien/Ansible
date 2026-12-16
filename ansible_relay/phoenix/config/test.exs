@@ -21,6 +21,7 @@ config :ansible_relay, :allow_dev_zkp_proofs, true
 # policy tests override this to the production P-256-only setting.
 config :ansible_relay, :identity_write_algorithms, ["ed25519", "p256-sha256"]
 config :ansible_relay, :community_notes_rater_hmac_secret, "community-notes-test-secret"
+
 config :ansible_relay,
        :hosted_custody_master_key,
        "test-only-hosted-custody-master-key-must-be-at-least-32-bytes"
@@ -42,3 +43,7 @@ config :ansible_relay, :trusted_vc_issuers, [
 ]
 
 config :ansible_relay, :manual_consensus_clock, true
+
+# The suite uses manual SQL sandbox ownership. Run the sweeper under the
+# individual test's supervisor while its shared checkout is still alive.
+config :ansible_relay, :automatic_draft_sweep, false

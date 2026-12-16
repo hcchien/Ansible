@@ -220,6 +220,7 @@ end
 
 defmodule AnsibleRelay.StagedDrafts.Sweeper do
   use GenServer
+  def start_link(enabled: false), do: :ignore
   def start_link(_), do: GenServer.start_link(__MODULE__, nil)
 
   def init(_) do
