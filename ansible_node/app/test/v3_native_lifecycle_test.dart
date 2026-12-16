@@ -1,3 +1,6 @@
+import 'package:ansible_node/screens/v3_thin_client_shell.dart'
+    show draftHandoffId;
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -572,6 +575,30 @@ void main() {
     response.complete(jsonResponse({'account': account(alice, 0)}));
     await refresh;
     expect(h.service.trustTier.level, 2);
+  });
+
+  test('handoff link validates scheme, host and a single opaque id', () {
+    const id = 'dh_abcdefghijklmnopqrstuv';
+    final uri = Uri.parse('elix://verify-handoff?handoff_id=$id&tier=2');
+    expect(draftHandoffId(uri), id);
+    expect(draftHandoffId(uri.replace(scheme: 'https')), isNull);
+    expect(draftHandoffId(uri.replace(host: 'other')), isNull);
+    expect(draftHandoffId(Uri.parse('$uri&handoff_id=$id')), isNull);
+  });
+
+  test('OAuth keeps the draft reference out of the browser and binds it on completion', () async {
+    h.tier = 0;
+    await h.login();
+    const id = 'dh_abcdefghijklmnopqrstuv';
+    await h.service.launchOAuthVerification(provider: 'google', handoffId: id);
+    expect(h.opened.toString(), isNot(contains(id)));
+    await h.service.handleOAuthCallback(
+      Uri.parse('elix://oauth/callback?code=x&state=state'),
+    );
+    final request = h.requests.singleWhere(
+      (r) => r.url.path.endsWith('/oauth/complete'),
+    );
+    expect(jsonDecode((request as http.Request).body)['handoff_id'], id);
   });
 
   test('OAuth launches HTTPS provider and binds one callback to active session/state', () async {

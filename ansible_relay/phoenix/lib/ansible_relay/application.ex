@@ -29,6 +29,7 @@ defmodule AnsibleRelay.Application do
         [
           AnsibleRelay.Repo,
           AnsibleRelay.Consensus.Clock,
+          AnsibleRelay.StagedDrafts.Sweeper,
           AnsibleRelay.Metrics,
           AnsibleRelay.IdentityCache,
           AnsibleRelay.DidAccountCache,

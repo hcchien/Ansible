@@ -112,7 +112,8 @@ export function routeToHash(route) {
 }
 
 export function createPageController({
-  getCurrentHash = () => globalThis.location?.hash ?? '#/',
+  getCurrentHash = () => globalThis.location?.hash ||
+    (/^\/(boards|content)\//.test(globalThis.location?.pathname ?? '') ? '#'+globalThis.location.pathname : '#/'),
   sessionLifecycle,
   forumDataAdapter,
   notificationTimeoutMs = 5000,
@@ -174,6 +175,7 @@ export function createPageController({
       const forum = await forumDataAdapter.loadThreadPage({
         boardId: route.params.boardId,
         threadId: route.params.threadId,
+        minTrustTier: route.params.minTrustTier ?? 0,
         cursor: route.params.cursor,
         sessionViewModel: session,
         progressive,

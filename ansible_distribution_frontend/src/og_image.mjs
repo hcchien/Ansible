@@ -116,9 +116,11 @@ export function injectSsrPreview(html, { title, description, boardId }) {
     auditHref ? `<p><a href="${escapeHtml(auditHref)}">版主公開操作日誌 (Audit Log)</a></p>` : ''
   }</main>`;
 
+  const shell = /(<div id="forum-root"[^>]*>)<main[^>]*>[\s\S]*?<\/main>/i;
+  if (shell.test(html)) return html.replace(shell, (_, root) => root + ssrBlock);
   const target = /<div\s+id=["']app["'][^>]*><\/div>/i;
   if (target.test(html)) {
-    return html.replace(target, `<div id="app">${ssrBlock}</div>`);
+    return html.replace(target, () => `<div id="app">${ssrBlock}</div>`);
   }
   return html;
 }

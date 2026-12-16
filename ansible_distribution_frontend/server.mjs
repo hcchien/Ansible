@@ -8,6 +8,7 @@ import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
+  buildDescription,
   buildPageMetadata,
   injectMetaTags,
   parseSharePath,
@@ -372,6 +373,16 @@ async function handleRequest(request, response, context) {
     return;
   }
 
+  const contentPath = /^\/(og\/)?content\/(thread|comment|post|note|murmur)\/([^/]+)$/.exec(url.pathname);
+  if (contentPath && ['GET','HEAD'].includes(request.method)) {
+    const [, image, type, raw] = contentPath;
+    const id = image ? raw.replace(/\.svg$/, '') : raw;
+    if (/^[A-Za-z0-9_:.~-]{1,255}$/.test(id) && id !== '.' && id !== '..') {
+      await serveContentLink(request, response, context, type, id, Boolean(image));
+      return;
+    }
+  }
+
   // V3 Phase 3 — Dynamic Open Graph SVG preview images for Threads / LINE / PTT.
   const ogImagePath = parseOgImagePath(url.pathname);
   if (ogImagePath && ['GET', 'HEAD'].includes(request.method ?? 'GET')) {
@@ -395,6 +406,45 @@ async function handleRequest(request, response, context) {
   await serveFrontendAsset(request, response, url, context);
 }
 
+async function publicContent(origin, type, id) {
+  try {
+    const res = await fetch(new URL(`/api/v3/content/${type}/${encodeURIComponent(id)}`, origin), {
+      signal: AbortSignal.timeout(3500), redirect:'error',
+    });
+    if (!res.ok) return null;
+    const {content} = await res.json();
+    if (content?.entity_type !== type || content.entity_id !== id || content.visibility !== 'public' ||
+        content.sig_verified !== true || content.deleted || content.removed) return null;
+    const text = content.payload?.body || content.payload?.content || content.payload?.text;
+    return {title: buildDescription(content.payload?.title || text || 'Elix', 72),
+      text: typeof text === 'string' ? text : '', boardId: content.board_id};
+  } catch { return null; }
+}
+
+async function serveContentLink(request, response, context, type, id, image) {
+  const content = await publicContent(context.relayBaseUrl, type, id);
+  const origin = resolveOrigin(request);
+  const path = `/content/${type}/${encodeURIComponent(id)}`;
+  const headers = {...SECURITY_HEADERS,'cache-control':'private, no-store'};
+  let body;
+  if (image) {
+    if (!content) {response.writeHead(404,headers);response.end();return;}
+    body = renderDynamicOgSvg({title:content.title, subtitle:buildDescription(content.text), boardLabel:'Elix'});
+    headers['content-type']='image/svg+xml; charset=utf-8';
+  } else {
+    body = (await readFile(resolve(context.rootDir,'index.html'),'utf8')).replace('<head>', '<head><base href="/">');
+    if (content) {
+      const meta = renderMetaTags({type:'article', title:content.title+' · Elix',
+        description:buildDescription(content.text), canonicalUrl:origin+path, image:origin+'/og'+path+'.svg'});
+      body = injectSsrPreview(injectMetaTags(body,meta),{...content,description:content.text});
+    }
+    body = localizeHtmlDocument(body,request);
+    headers['content-type']='text/html; charset=utf-8';
+  }
+  response.writeHead(200, headers);
+  response.end(request.method==='HEAD'?undefined:body);
+}
+
 // Serves the SPA index.html with per-page OG/Twitter meta injected into the
 // <head>. Board metadata is sourced from the relay's public boards list; a
 // relay failure degrades gracefully to origin-only canonical tags rather than
@@ -410,12 +460,14 @@ async function serveSharePage(request, response, sharePath, context) {
     return;
   }
 
+  html = html.replace('<head>', '<head><base href="/">');
   const origin = resolveOrigin(request);
-  const [boards, threadPreview] = await Promise.all([
+  const [boards, threadPreview, full] = await Promise.all([
     fetchPublicBoards(relayBaseUrl),
     sharePath.kind === 'thread'
       ? fetchThreadPreview(relayBaseUrl, sharePath.threadId)
       : Promise.resolve(null),
+    sharePath.kind === 'thread' ? publicContent(relayBaseUrl,'thread',sharePath.threadId) : null,
   ]);
   const metadata = buildPageMetadata(sharePath, { boards, origin, threadPreview });
   const dynamicImage = buildDynamicOgImageUrl(sharePath, origin);
@@ -423,7 +475,7 @@ async function serveSharePage(request, response, sharePath, context) {
   const headTags = renderMetaTags(enrichedMetadata);
   const document = injectSsrPreview(injectMetaTags(html, headTags), {
     title: enrichedMetadata.title,
-    description: enrichedMetadata.description,
+    description: full?.text || enrichedMetadata.description,
     boardId: sharePath.boardId,
   });
   const body = Buffer.from(localizeHtmlDocument(document, request), 'utf8');

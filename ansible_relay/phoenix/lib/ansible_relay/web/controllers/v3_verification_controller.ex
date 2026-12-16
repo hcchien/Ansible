@@ -221,6 +221,8 @@ defmodule AnsibleRelay.Web.Controllers.V3VerificationController do
             handoff_id: draft.handoff_id,
             status: draft.status,
             required_tier: draft.required_tier,
+            board_id: draft.board_id,
+            entity_type: draft.entity_type,
             published_op_id: draft.published_op_id,
             published_publication_id: draft.published_op_id,
             expires_at: DateTime.to_iso8601(draft.expires_at)

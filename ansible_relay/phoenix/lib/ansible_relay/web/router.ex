@@ -834,6 +834,19 @@ defmodule AnsibleRelay.Web.Router do
     AnsibleRelay.Taste.call(conn, board_id, parts)
   end
 
+  get "/api/v3/discussion-pilots" do
+    # Only advertise readable first-party boards. Every operation checks again.
+    consensus = AnsibleRelay.Consensus.boards()
+    taste = AnsibleRelay.Taste.boards()
+    allowed = Enum.uniq(consensus ++ taste)
+    boards = for id <- allowed,
+                 b = AnsibleRelay.PublicBoardAccess.board(id, allowed),
+                 not is_nil(b) do
+      %{id: id, board_id: to_string(b.board_id), consensus: id in consensus, taste: id in taste}
+    end
+    conn |> Plug.Conn.put_resp_header("cache-control", "no-store") |> send_json(200, %{boards: boards})
+  end
+
   get "/api/v3/deliberations" do
     AnsibleRelay.Consensus.call(conn, nil, [])
   end

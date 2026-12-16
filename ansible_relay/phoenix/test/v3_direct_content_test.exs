@@ -309,6 +309,38 @@ defmodule AnsibleRelay.V3DirectContentTest do
     assert Repo.aggregate(Op, :count) == 0
   end
 
+  test "handoff rejects mismatched boards and expires without further reads", ctx do
+    b = board(ctx.account)
+
+    params = %{
+      "staging_disclosed" => true,
+      "board_id" => b.hosted_board_id,
+      "entity_type" => "thread",
+      "required_tier" => 2,
+      "payload" => %{"title" => "short lived"}
+    }
+
+    assert {:error, :private_content} =
+             StagedDrafts.create(ctx.account, put_in(params, ["payload", "boardId"], "other"))
+
+    assert {:ok, pending} = StagedDrafts.create(ctx.account, params)
+    assert {:error, :forbidden} = StagedDrafts.get_for_account(ctx.other, pending.handoff_id)
+    assert {:error, :forbidden} = StagedDrafts.cancel(ctx.other, pending.handoff_id)
+    assert :ok = StagedDrafts.cancel(ctx.account, pending.handoff_id)
+    assert {:error, :not_found} = StagedDrafts.get_for_account(ctx.account, pending.handoff_id)
+    assert {:ok, draft} = StagedDrafts.create(ctx.account, params)
+
+    assert {:error, :tier_required} =
+             StagedDrafts.publish_for_account(conn(:post, "/"), ctx.account, draft.handoff_id)
+
+    Repo.update!(
+      Ecto.Changeset.change(draft, expires_at: DateTime.add(DateTime.utc_now(), -1, :second))
+    )
+
+    assert :ok = StagedDrafts.purge_expired()
+    assert {:error, :not_found} = StagedDrafts.get_for_account(ctx.account, draft.handoff_id)
+  end
+
   test "handoff publication uses the same attribute gate and commits once without Ops", ctx do
     b = board(ctx.account, ["twn_citizen"])
     {:ok, _} = HostedQualifications.grant(ctx.account.did, "passport_nfc", 2)

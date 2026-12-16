@@ -32,8 +32,9 @@ class AppEnvironment {
 
   static bool get isProduction => name == AppEnvironmentName.prod;
 
-  // The production Relay does not yet serve the V3 pilot routes.
-  static bool get showDiscussionPilots => !isProduction;
+  // A release opt-in still requires a live, public board allowlist.
+  static bool get showDiscussionPilots =>
+      !isProduction || const bool.fromEnvironment('ELIX_DISCUSSION_PILOTS');
 
   static const defaultRelayBaseUrl = String.fromEnvironment(
     'ANSIBLE_RELAY_BASE_URL',

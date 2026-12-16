@@ -431,6 +431,23 @@ class V3RelayClient {
     return data['board_id'] as String;
   }
 
+  Future<List<Map<String, dynamic>>> discussionPilots() async {
+    try {
+      final data = await _boardRequest(
+        '/api/v3/discussion-pilots',
+        null,
+        null,
+        'GET',
+      );
+      return (data['boards'] as List)
+          .whereType<Map<String, dynamic>>()
+          .where((b) => b['id'] is String && b['board_id'] is String)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   Future<Map<String, dynamic>> consensus(
     String path, {
     String? token,

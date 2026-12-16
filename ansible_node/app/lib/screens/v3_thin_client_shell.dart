@@ -92,6 +92,83 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
     }
   }
 
+  bool _reviewingDraft = false;
+
+  Future<void> _reviewDraft(String id) async {
+    if (_reviewingDraft) return;
+    _reviewingDraft = true;
+    try {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      final did = _service.account?.did;
+      if (did == null) {
+        _messenger.currentState?.showSnackBar(
+          const SnackBar(
+            content: Text(
+              '請先登入同一帳號再掃碼 / Sign in with the same account and scan again',
+            ),
+          ),
+        );
+        return;
+      }
+      final draft = await _service.pollDraftHandoff(id);
+      final nav = _consensusNavigator.currentState?.overlay?.context;
+      if (nav == null ||
+          !nav.mounted ||
+          !mounted ||
+          _service.account?.did != did) {
+        return;
+      }
+      if (draft.handoffId != id ||
+          draft.status != 'pending_verification' ||
+          !(draft.expiresAt?.isAfter(DateTime.now()) ?? false) ||
+          ![1, 2].contains(draft.requiredTier)) {
+        _messenger.currentState?.showSnackBar(
+          const SnackBar(content: Text('草稿已失效或已發布 / Draft unavailable')),
+        );
+        return;
+      }
+      final proceed = await showDialog<bool>(
+        context: nav,
+        builder: (ctx) => AlertDialog(
+          title: Text(
+            ctx.uiCopy(zh: '驗證後自動公開發布？', en: 'Publish after verification?'),
+          ),
+          content: Text(
+            ctx.uiCopy(
+              zh: '看板 ${draft.boardId ?? '—'}\n請確認這是你在電腦上暫存的公開草稿。完成 Lv.${draft.requiredTier} 驗證後，Elix 會代簽並發布。請回原頁確認結果。',
+              en: 'Board ${draft.boardId ?? '—'}\nOnly continue for your own public draft. Elix will sign and publish after Lv.${draft.requiredTier} verification. Check the original page for the result.',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(ctx.uiCopy(zh: '返回', en: 'Back')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(ctx.uiCopy(zh: '繼續驗證', en: 'Verify')),
+            ),
+          ],
+        ),
+      );
+      if (proceed != true ||
+          !nav.mounted ||
+          _service.account?.did != did ||
+          !draft.expiresAt!.isAfter(DateTime.now())) {
+        return;
+      }
+      await showV3HumanVerificationWizard(
+        context: nav,
+        service: _service,
+        initialTier: draft.requiredTier,
+        handoffId: id,
+      );
+    } finally {
+      _reviewingDraft = false;
+    }
+  }
+
   Future<void> _handleLink(Uri uri) async {
     final parts = uri.pathSegments;
     if (AppEnvironment.showDiscussionPilots &&
@@ -100,6 +177,11 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
         parts.length == 4 &&
         parts[0] == 'boards' &&
         parts[2] == 'deliberations') {
+      final allowed = await _service.relayClient.discussionPilots();
+      if (!mounted ||
+          !allowed.any((b) => b['consensus'] == true && b['id'] == parts[1])) {
+        return;
+      }
       await WidgetsBinding.instance.endOfFrame;
       if (mounted) {
         _consensusNavigator.currentState?.push(
@@ -115,6 +197,11 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
       return;
     }
     try {
+      if (uri.scheme == 'elix' && uri.host == 'verify-handoff') {
+        final id = draftHandoffId(uri);
+        if (id != null) await _reviewDraft(id);
+        return;
+      }
       if (await _service.handleOAuthCallback(uri) && mounted) {
         _messenger.currentState?.showSnackBar(
           const SnackBar(content: Text('驗證資格已更新 / Verification updated')),
@@ -232,6 +319,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
   String? _loadError;
   List<AppViewTimelineItem> _items = const [];
   List<Map<String, dynamic>> _boards = const [];
+  List<Map<String, dynamic>> _pilots = const [];
 
   @override
   void initState() {
@@ -240,7 +328,16 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
       ..addListener(_notificationChanged);
     WidgetsBinding.instance.addObserver(this);
     widget.service.addListener(_onServiceChanged);
+    _refreshPilots();
     _refresh();
+  }
+
+  int _pilotRequest = 0;
+  Future<void> _refreshPilots() async {
+    if (!AppEnvironment.showDiscussionPilots) return;
+    final request = ++_pilotRequest;
+    final boards = await widget.service.relayClient.discussionPilots();
+    if (mounted && request == _pilotRequest) setState(() => _pilots = boards);
   }
 
   @override
@@ -259,6 +356,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshPilots();
     _notifications.setPollingEnabled(state == AppLifecycleState.resumed);
   }
 
@@ -765,8 +863,13 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
           title: const ElixWordmark(fontSize: 26),
           centerTitle: false,
           actions: [
-            if (AppEnvironment.showDiscussionPilots &&
-                (_tabIndex == 0 || _activeBoard != null))
+            if ((_tabIndex == 0 || _activeBoard != null) &&
+                _pilots.any(
+                  (b) =>
+                      b['consensus'] == true &&
+                      (_activeBoard == null ||
+                          b['id'] == _activeBoard?['hosted_board_id']),
+                ))
               ConsensusEntry(
                 service: widget.service,
                 board: _activeBoard?['hosted_board_id'] as String?,
@@ -1727,4 +1830,18 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
         return attr;
     }
   }
+}
+
+String? draftHandoffId(Uri uri) {
+  if (uri.scheme != 'elix' ||
+      uri.host != 'verify-handoff' ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasPort ||
+      uri.path.isNotEmpty ||
+      uri.hasFragment ||
+      uri.queryParametersAll['handoff_id']?.length != 1) {
+    return null;
+  }
+  final id = uri.queryParameters['handoff_id']!;
+  return RegExp(r'^dh_[A-Za-z0-9_-]{22}$').hasMatch(id) ? id : null;
 }

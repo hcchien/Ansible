@@ -198,6 +198,21 @@ defmodule AnsibleRelay.ReadModel.Queries do
     %{board_id: board_id, actions: actions}
   end
 
+  # Keep a positive integer cursor for existing JS and Flutter clients.
+  # Four 51-bit ranges fit exactly in Number.MAX_SAFE_INTEGER. Range zero
+  # holds legacy sequence cursors, ranges 1..3 encode tiers 0..2.
+  @cursor_base 2_251_799_813_685_248
+  defp weighted_position(cursor) when cursor >= @cursor_base do
+    {div(cursor, @cursor_base) - 1, rem(cursor, @cursor_base)}
+  end
+
+  defp weighted_position(cursor) do
+    case Repo.get(HostedContent, cursor) do
+      nil -> nil
+      row -> {row.trust_tier, cursor}
+    end
+  end
+
   defp paginate(base_query, opts) do
     cursor = Keyword.get(opts, :cursor)
     limit = (Keyword.get(opts, :limit) || 50) |> min(200) |> max(1)
@@ -212,10 +227,25 @@ defmodule AnsibleRelay.ReadModel.Queries do
       end
 
     q =
-      if is_integer(cursor) and cursor > 0 do
-        from(f in q, where: f.sequence < ^cursor)
-      else
-        q
+      cond do
+        not is_integer(cursor) or cursor <= 0 ->
+          q
+
+        sort != "human_weighted" ->
+          from(f in q, where: f.sequence < ^cursor)
+
+        true ->
+          case weighted_position(cursor) do
+            {tier, sequence} when tier in 0..2 ->
+              from(f in q,
+                where:
+                  f.trust_tier < ^tier or
+                    (f.trust_tier == ^tier and f.sequence < ^sequence)
+              )
+
+            _ ->
+              from(f in q, where: false)
+          end
       end
 
     q =
@@ -238,8 +268,15 @@ defmodule AnsibleRelay.ReadModel.Queries do
 
     next_cursor =
       case visible do
-        [] -> nil
-        list -> List.last(list).sequence
+        [] ->
+          nil
+
+        list when sort == "human_weighted" ->
+          last = List.last(list)
+          (last.trust_tier + 1) * @cursor_base + last.sequence
+
+        list ->
+          List.last(list).sequence
       end
 
     items =

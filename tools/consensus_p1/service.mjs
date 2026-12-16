@@ -1,7 +1,7 @@
 // Local statistics sidecar. Only the trusted Relay may connect to this socket.
 // Run with its own uid and a private, persistent key directory.
 import { createServer } from 'node:net';
-import { readFile, writeFile, unlink, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, unlink, mkdir, lstat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
 import { open, seal } from '../../ansible_distribution_frontend/src/consensus_crypto.mjs';
@@ -9,8 +9,22 @@ import { analyze } from '../consensus_p0/analysis.mjs';
 import { publish } from '../consensus_p0/disclosure.mjs';
 const { CONSENSUS_SOCKET: socket, CONSENSUS_KEYS: dir } = process.env;
 if (!socket || !dir) throw Error('configuration required');
+if (['DATABASE_URL', 'POSTGRES_PASSWORD', 'CONSENSUS_INDEX_KEY'].some((k) => process.env[k])) {
+  throw Error('statistics process must not receive Relay credentials');
+}
 process.umask(0o077);
 await mkdir(dir, { recursive: true, mode: 0o700 });
+async function checkPrivate(path, directory) {
+  const info = await lstat(path);
+  if (
+    info.uid !== process.getuid() ||
+    info.mode & 0o077 ||
+    !(directory ? info.isDirectory() : info.isFile() && info.nlink === 1)
+  ) {
+    throw Error('expected private statistics storage');
+  }
+}
+await checkPrivate(dir, true);
 const b64 = (x) => Buffer.from(x).toString('base64');
 const bytes = (x) => Buffer.from(x, 'base64');
 const id = (x) => typeof x === 'string' && /^[a-f0-9-]{36}$/.test(x);
@@ -112,9 +126,10 @@ async function handle(m) {
       secret: b64(await crypto.subtle.exportKey('pkcs8', k.privateKey)),
       history: b64(randomBytes(32)),
     };
-    await writeFile(path, JSON.stringify(data), { flag: 'wx', mode: 0o600 });
+    await writeFile(path, JSON.stringify(data), { flag: 'wx', mode: 0o600, flush: true });
     return { peer: data.peer };
   }
+  await checkPrivate(path, false);
   const keys = JSON.parse(await readFile(path, 'utf8'));
   if (keys.peer !== m.peer) throw Error();
   const privateKey = await crypto.subtle.importKey('pkcs8', bytes(keys.secret), 'X25519', false, [

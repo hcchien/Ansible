@@ -24,7 +24,8 @@ defmodule AnsibleRelay.StagedDrafts do
          {:ok, entity_type} <- validate_entity_type(params["entity_type"]),
          {:ok, payload} <- validate_payload(params["payload"]),
          {:ok, board_id} <- extract_board_id(params["board_id"] || payload["boardId"]),
-         {:ok, required_tier} <- validate_tier(params["required_tier"]) do
+         {:ok, required_tier} <- validate_tier(params["required_tier"]),
+         :ok <- public_target(board_id, payload) do
       ttl =
         case params["ttl_seconds"] do
           n when is_integer(n) and n >= 60 -> min(n, @max_ttl_seconds)
@@ -40,13 +41,13 @@ defmodule AnsibleRelay.StagedDrafts do
         did: account.did,
         board_id: board_id,
         entity_type: entity_type,
-        payload: Map.put_new(payload, "boardId", board_id),
+        payload: Map.put(payload, "boardId", board_id),
         required_tier: required_tier,
         status: "pending_verification",
         expires_at: expires_at
       }
 
-      case %StagedDraft{} |> StagedDraft.changeset(attrs) |> Repo.insert() do
+      case %StagedDraft{} |> StagedDraft.changeset(attrs) |> Repo.insert(log: false) do
         {:ok, draft} -> {:ok, draft}
         {:error, _} -> {:error, :draft_staging_failed}
       end
@@ -65,12 +66,15 @@ defmodule AnsibleRelay.StagedDrafts do
       %StagedDraft{} = draft ->
         if draft.status == "pending_verification" and
              DateTime.compare(DateTime.utc_now(), draft.expires_at) != :lt do
-          {:ok, expired} =
-            draft
-            |> StagedDraft.changeset(%{status: "expired", payload: %{}})
-            |> Repo.update()
+          from(d in StagedDraft,
+            where: d.handoff_id == ^handoff_id and d.status == "pending_verification"
+          )
+          |> Repo.update_all(set: [status: "expired", payload: %{}])
 
-          {:ok, expired}
+          case Repo.get(StagedDraft, handoff_id) do
+            nil -> {:error, :not_found}
+            latest -> {:ok, latest}
+          end
         else
           {:ok, draft}
         end
@@ -113,6 +117,8 @@ defmodule AnsibleRelay.StagedDrafts do
         with %StagedDraft{account_id: aid} when aid == account.id <- draft,
              :ok <- ensure_pending(draft),
              true <- DateTime.compare(DateTime.utc_now(), draft.expires_at) == :lt,
+             :ok <- public_target(draft.board_id, draft.payload),
+             :ok <- current_tier(account, draft.required_tier),
              {:ok, row} <-
                HostedContentStore.write(conn, account, %{
                  "entity_type" => draft.entity_type,
@@ -159,7 +165,7 @@ defmodule AnsibleRelay.StagedDrafts do
     now = DateTime.utc_now()
 
     from(d in StagedDraft,
-      where: d.expires_at < ^now and d.status == "pending_verification"
+      where: d.expires_at < ^now and d.status in ["pending_verification", "expired"]
     )
     |> Repo.delete_all()
 
@@ -181,7 +187,22 @@ defmodule AnsibleRelay.StagedDrafts do
   defp validate_entity_type(t) when t in ~w(thread post), do: {:ok, t}
   defp validate_entity_type(_), do: {:error, :invalid_entity_type}
 
-  defp validate_payload(%{"visibility" => "private"}), do: {:error, :private_content}
+  defp current_tier(account, tier) do
+    current = Repo.one!(from(a in HostedAccount, where: a.id == ^account.id, lock: "FOR SHARE"))
+
+    if AnsibleRelay.HostedQualifications.effective(current).trust_tier >= tier,
+      do: :ok,
+      else: {:error, :tier_required}
+  end
+
+  defp public_target(id, payload) do
+    if Map.get(payload, "boardId", id) == id and Map.get(payload, "board_id", id) == id and
+         not is_nil(AnsibleRelay.PublicBoardAccess.board(id, [id])),
+       do: :ok,
+       else: {:error, :private_content}
+  end
+
+  defp validate_payload(%{"visibility" => v}) when v != "public", do: {:error, :private_content}
   defp validate_payload(map) when is_map(map) and map_size(map) > 0, do: {:ok, map}
   defp validate_payload(_), do: {:error, :invalid_payload}
 
@@ -195,4 +216,20 @@ defmodule AnsibleRelay.StagedDrafts do
   defp ensure_pending(%StagedDraft{status: "expired"}), do: {:error, :draft_expired}
   defp ensure_pending(%StagedDraft{status: "published"}), do: {:error, :draft_already_published}
   defp ensure_pending(_), do: {:error, :draft_not_pending}
+end
+
+defmodule AnsibleRelay.StagedDrafts.Sweeper do
+  use GenServer
+  def start_link(_), do: GenServer.start_link(__MODULE__, nil)
+
+  def init(_) do
+    send(self(), :purge)
+    {:ok, nil}
+  end
+
+  def handle_info(:purge, state) do
+    AnsibleRelay.StagedDrafts.purge_expired()
+    Process.send_after(self(), :purge, 30_000)
+    {:noreply, state}
+  end
 end

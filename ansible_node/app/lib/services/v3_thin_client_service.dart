@@ -188,7 +188,13 @@ class V3ThinClientService extends ChangeNotifier {
   Future<void> _storageQueue = Future.value();
   bool qualificationsCurrent = false;
   String? walletStorageWarning;
-  ({V3OAuthStartResult start, String redirectUri, String token})? _pendingOAuth;
+  ({
+    V3OAuthStartResult start,
+    String redirectUri,
+    String token,
+    String? handoffId,
+  })?
+  _pendingOAuth;
   static const oauthRedirectUri = 'https://elix.cool/oauth/callback';
   static const oauthAppCallbackUri = 'elix://oauth/callback';
 
@@ -219,6 +225,7 @@ class V3ThinClientService extends ChangeNotifier {
       return;
     }
     _pendingOAuth = (
+      handoffId: data['handoff_id'] as String?,
       start: V3OAuthStartResult(
         provider: data['provider'] as String,
         state: data['state'] as String,
@@ -903,6 +910,7 @@ class V3ThinClientService extends ChangeNotifier {
 
   Future<V3OAuthStartResult> startOAuthVerification({
     required String provider,
+    String? handoffId,
     required String redirectUri,
   }) async {
     return _authenticated((token) async {
@@ -954,6 +962,7 @@ class V3ThinClientService extends ChangeNotifier {
         );
       }
       await _persistOAuthPending({
+        if (handoffId != null) 'handoff_id': handoffId,
         'provider': provider,
         'state': started.state,
         'expires_at': expires.toUtc().toIso8601String(),
@@ -962,7 +971,12 @@ class V3ThinClientService extends ChangeNotifier {
         'account_did': _session!.account.did,
       });
       _assertCurrent(token);
-      _pendingOAuth = (start: started, redirectUri: redirectUri, token: token);
+      _pendingOAuth = (
+        handoffId: handoffId,
+        start: started,
+        redirectUri: redirectUri,
+        token: token,
+      );
       return started;
     });
   }
@@ -1018,8 +1032,12 @@ class V3ThinClientService extends ChangeNotifier {
     });
   }
 
-  Future<void> launchOAuthVerification({required String provider}) async {
+  Future<void> launchOAuthVerification({
+    required String provider,
+    String? handoffId,
+  }) async {
     final started = await startOAuthVerification(
+      handoffId: handoffId,
       provider: provider,
       redirectUri: oauthRedirectUri,
     );
@@ -1092,6 +1110,7 @@ class V3ThinClientService extends ChangeNotifier {
     }
     await completeOAuthVerification(
       provider: pending.start.provider,
+      handoffId: pending.handoffId,
       code: uri.queryParameters['code']!,
       state: pending.start.state,
     );

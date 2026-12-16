@@ -71,12 +71,14 @@ export async function fetchThreadFeed({
   appViewBaseUrl,
   fetchImpl = globalThis.fetch,
   threadId,
+  minTrustTier = 0,
   includeEngagement = true,
   contentOnly = false,
   cursor = null,
   limit = null,
 }) {
   const query = new URLSearchParams();
+  if (minTrustTier === 2) query.set('min_trust_tier', '2');
   if (!includeEngagement) query.set('include_engagement', 'false');
   if (contentOnly) query.set('content_only', 'true');
   if (cursor != null && cursor !== '') {

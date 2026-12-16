@@ -485,7 +485,7 @@ export function createForumDataAdapter({
     }
   }
 
-  async function loadThreadPage({ boardId, threadId, sessionViewModel, progressive = false, cursor = null } = {}) {
+  async function loadThreadPage({ boardId, threadId, sessionViewModel, progressive = false, minTrustTier = 0, cursor = null } = {}) {
     if (progressive) {
       const root = await loadCurrentContent('thread', threadId);
       const threads = buildThreadsFromFeed([{...root.item, engagement_loaded:false}]);
@@ -497,7 +497,7 @@ export function createForumDataAdapter({
           return {...home, board:home.boards.find(b => boardMatchesRoute(b, boardId)) ?? {id:boardId, missing:true}};
         }, async () => {
           try {
-            const page = await appViewClient.fetchThreadFeed({appViewBaseUrl, fetchImpl, threadId, cursor, limit:50, includeEngagement:false, contentOnly:true});
+            const page = await appViewClient.fetchThreadFeed({appViewBaseUrl, fetchImpl, threadId, cursor, minTrustTier, limit:50, includeEngagement:false, contentOnly:true});
             const loaded = buildThreadsFromFeed([root.item, ...(page.items ?? []).filter(i => i.entity_id !== threadId)]);
             return current => ({...current, repliesLoading:false, repliesNextCursor:page.has_more ? page.next_cursor : null,
               thread:{...current.thread, posts:loaded[0]?.posts ?? []},
@@ -1641,6 +1641,8 @@ export function buildThreadsFromFeed(items) {
         poll: normalizePoll(payload.poll),
         boardId: item.board_id || payload.boardId || payload.board_id || '',
         authorDid: item.author_did,
+        sigVerified: item.sig_verified === true,
+        trustTier: item.trust_tier,
         authorDisplayName: normalizeAuthorDisplayName(item, payload),
         authorHandle: normalizeAuthorHandle(item, payload),
         createdAt: item.created_at,
@@ -1654,6 +1656,7 @@ export function buildThreadsFromFeed(items) {
       if (thread) {
         const payload = item.payload ?? {};
         if (typeof payload.title === 'string') thread.title = payload.title;
+        thread.sigVerified = item.sig_verified === true;
         thread.updatedAt = item.created_at ?? thread.updatedAt;
         thread.revision = item.op_id ?? String(item.log_id ?? thread.revision);
       }
@@ -1672,6 +1675,8 @@ export function buildThreadsFromFeed(items) {
           content: payload.content || '',
           reactionCount:item.reaction_count, myReaction:item.my_reaction, engagementLoaded:item.engagement_loaded !== false,
           authorDid: item.author_did,
+          sigVerified: item.sig_verified === true,
+          trustTier: item.trust_tier,
           authorDisplayName: normalizeAuthorDisplayName(item, payload),
           authorHandle: normalizeAuthorHandle(item, payload),
           createdAt: item.created_at,

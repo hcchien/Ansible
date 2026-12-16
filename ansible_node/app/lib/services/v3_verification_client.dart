@@ -140,6 +140,7 @@ class V3DraftHandoff {
     required this.handoffId,
     required this.status,
     required this.requiredTier,
+    this.boardId,
     this.qrPayload,
     this.publishedOpId,
     this.expiresAt,
@@ -149,6 +150,7 @@ class V3DraftHandoff {
   final String handoffId;
   final String status;
   final int requiredTier;
+  final String? boardId;
   final String? qrPayload;
   final String? publishedOpId;
   final DateTime? expiresAt;
@@ -159,6 +161,7 @@ class V3DraftHandoff {
       handoffId: json['handoff_id'] as String? ?? '',
       status: json['status'] as String? ?? '',
       requiredTier: (json['required_tier'] as num?)?.toInt() ?? 2,
+      boardId: json['board_id'] as String?,
       qrPayload: json['qr_payload'] as String?,
       publishedOpId:
           (json['published_publication_id'] ?? json['published_op_id'])

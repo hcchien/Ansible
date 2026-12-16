@@ -28,6 +28,7 @@ defmodule AnsibleRelay.Web.V3ReadPlaneTest do
       Application.put_env(:ansible_relay, :client_integrity, original_cfg)
       Application.put_env(:ansible_relay, :allow_unverified_hosted_auth, orig_unverified || false)
     end)
+
     :ok
   end
 
@@ -155,6 +156,44 @@ defmodule AnsibleRelay.Web.V3ReadPlaneTest do
     human_ids = Enum.map(Jason.decode!(exp_human.resp_body)["items"], & &1["entity_id"])
     assert Enum.take(human_ids, 2) == ["post_reply_1", "thr_human_1"]
 
+    first =
+      get_json("/api/v1/explore?sort=human_weighted&limit=2")
+      |> Map.fetch!(:resp_body)
+      |> Jason.decode!()
+
+    assert first["has_more"]
+    assert first["next_cursor"] <= 9_007_199_254_740_991
+
+    second =
+      get_json("/api/v1/explore?sort=human_weighted&limit=2&cursor=#{first["next_cursor"]}")
+      |> Map.fetch!(:resp_body)
+      |> Jason.decode!()
+
+    assert Enum.map(first["items"] ++ second["items"], & &1["entity_id"]) == human_ids
+    refute second["has_more"]
+
+    for url <- [
+          "/api/v1/home?sort=human_weighted",
+          "/api/v1/board-feed?board_id=#{board_id}&sort=human_weighted"
+        ] do
+      read = fn suffix ->
+        get_json(url <> suffix, guest_auth) |> Map.fetch!(:resp_body) |> Jason.decode!()
+      end
+
+      full = read.("")["items"]
+      assert length(full) >= 2
+
+      pages =
+        Enum.map_reduce(full, "", fn expected, suffix ->
+          page = read.("&limit=1" <> suffix)
+          assert [^expected] = page["items"]
+          {expected, "&cursor=#{page["next_cursor"]}"}
+        end)
+
+      assert {^full, last} = pages
+      assert read.(last)["items"] == []
+    end
+
     # 3. One-click "verified humans only" filter (`min_trust_tier=1`) hides Lv.0 posts
     filtered = get_json("/api/v1/board-feed?board_id=#{board_id}&min_trust_tier=1")
     assert filtered.status == 200
@@ -197,7 +236,11 @@ defmodule AnsibleRelay.Web.V3ReadPlaneTest do
 
     post_search = get_json("/api/v1/search?q=%E6%B7%B1%E5%BA%A6%E6%94%BF%E7%AD%96")
     assert post_search.status == 200
-    assert Enum.any?(Jason.decode!(post_search.resp_body)["posts"], &(&1["entity_id"] == "thr_human_1"))
+
+    assert Enum.any?(
+             Jason.decode!(post_search.resp_body)["posts"],
+             &(&1["entity_id"] == "thr_human_1")
+           )
 
     # 7. Public board Audit Log returns moderation actions transparently
     %ForumHostModerationAction{}
@@ -214,7 +257,11 @@ defmodule AnsibleRelay.Web.V3ReadPlaneTest do
     assert audit_conn.status == 200
     audit_body = Jason.decode!(audit_conn.resp_body)
     assert audit_body["board_id"] == board_id
-    assert Enum.any?(audit_body["actions"], &(&1["action"] == "lock_thread" and &1["reason_code"] == "spam"))
+
+    assert Enum.any?(
+             audit_body["actions"],
+             &(&1["action"] == "lock_thread" and &1["reason_code"] == "spam")
+           )
 
     # 8. Delete op immediately removes item from Read Plane
     del_conn =
@@ -232,7 +279,12 @@ defmodule AnsibleRelay.Web.V3ReadPlaneTest do
     assert del_conn.status == 202
 
     after_del = get_json("/api/v1/board-feed?board_id=#{board_id}")
-    refute Enum.any?(Jason.decode!(after_del.resp_body)["items"], &(&1["entity_id"] == "thr_guest_2"))
+
+    refute Enum.any?(
+             Jason.decode!(after_del.resp_body)["items"],
+             &(&1["entity_id"] == "thr_guest_2")
+           )
+
     assert guest_did != human_did
   end
 end

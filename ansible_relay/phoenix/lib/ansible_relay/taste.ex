@@ -16,6 +16,8 @@ defmodule AnsibleRelay.Taste do
 
   defp now, do: System.system_time(:millisecond)
 
+  def boards, do: String.split(System.get_env("TASTE_BOARDS", ""), ",", trim: true)
+
   def call(conn, id, parts) do
     c =
       fetch_query_params(conn)
@@ -25,10 +27,7 @@ defmodule AnsibleRelay.Taste do
     result =
       Repo.transaction(fn ->
         b =
-          PublicBoardAccess.board(
-            id,
-            String.split(System.get_env("TASTE_BOARDS", ""), ",", trim: true)
-          )
+          PublicBoardAccess.board(id, boards())
 
         check(b, 404, "not_found")
         dispatch(c, b, id, parts, c.method, c.query_params, c.body_params)

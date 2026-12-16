@@ -259,31 +259,35 @@ Future<bool?> showV3HumanVerificationWizard({
                         ),
                       ),
                       const SizedBox(height: 12),
-                      SegmentedButton<int>(
-                        segments: [
-                          ButtonSegment(
-                            value: 1,
-                            label: Text(
-                              context.uiCopy(zh: 'Lv.1 帳號去重', en: 'Lv.1 OAuth'),
-                            ),
-                          ),
-                          ButtonSegment(
-                            value: 2,
-                            label: Text(
-                              context.uiCopy(
-                                zh: 'Lv.2 護照 NFC',
-                                en: 'Lv.2 Passport',
+                      if (handoffId == null)
+                        SegmentedButton<int>(
+                          segments: [
+                            ButtonSegment(
+                              value: 1,
+                              label: Text(
+                                context.uiCopy(
+                                  zh: 'Lv.1 帳號去重',
+                                  en: 'Lv.1 OAuth',
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                        selected: {targetTier},
-                        onSelectionChanged: (set) => setState(() {
-                          targetTier = set.first;
-                          errorMessage = null;
-                          statusMessage = null;
-                        }),
-                      ),
+                            ButtonSegment(
+                              value: 2,
+                              label: Text(
+                                context.uiCopy(
+                                  zh: 'Lv.2 護照 NFC',
+                                  en: 'Lv.2 Passport',
+                                ),
+                              ),
+                            ),
+                          ],
+                          selected: {targetTier},
+                          onSelectionChanged: (set) => setState(() {
+                            targetTier = set.first;
+                            errorMessage = null;
+                            statusMessage = null;
+                          }),
+                        ),
                       const SizedBox(height: 14),
                       if (targetTier == 1 && service.trustTier.level >= 1)
                         Text(
@@ -331,6 +335,7 @@ Future<bool?> showV3HumanVerificationWizard({
                                         });
                                         try {
                                           await service.launchOAuthVerification(
+                                            handoffId: handoffId,
                                             provider: 'google',
                                           );
                                           if (!context.mounted) return;
@@ -382,6 +387,7 @@ Future<bool?> showV3HumanVerificationWizard({
                                         });
                                         try {
                                           await service.launchOAuthVerification(
+                                            handoffId: handoffId,
                                             provider: 'github',
                                           );
                                           if (!context.mounted) return;
@@ -799,6 +805,7 @@ class _V3ThreadDetailScreenState extends State<V3ThreadDetailScreen> {
   int? _nextCursor;
   bool _hasMore = false;
   bool _loadingMore = false;
+  Map<String, dynamic>? _pilot;
   AppViewTimelineItem? _root;
   List<AppViewTimelineItem> _replies = const [];
 
@@ -806,6 +813,22 @@ class _V3ThreadDetailScreenState extends State<V3ThreadDetailScreen> {
   void initState() {
     super.initState();
     _root = widget.thread;
+    if (AppEnvironment.showDiscussionPilots) {
+      final key =
+          (widget.thread.boardId ??
+                  widget.thread.payload['boardId'] ??
+                  widget.thread.payload['board_id'])
+              ?.toString();
+      widget.service.relayClient.discussionPilots().then((boards) {
+        if (!mounted || key == null) return;
+        for (final board in boards) {
+          if (key == board['id'] || key == board['board_id']) {
+            setState(() => _pilot = board);
+            break;
+          }
+        }
+      });
+    }
     widget.service.addListener(_safetyChanged);
     _loadReplies();
   }
@@ -969,16 +992,14 @@ class _V3ThreadDetailScreenState extends State<V3ThreadDetailScreen> {
                   onReply: _canReply ? _focusReply : null,
                   expanded: true,
                 ),
-                if (AppEnvironment.showDiscussionPilots)
+                if (_pilot != null)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Wrap(
                       spacing: 8,
                       children: [
-                        if (widget.thread.entityType == 'thread' &&
-                            (widget.thread.payload['boardId'] ??
-                                    widget.thread.payload['board_id']) !=
-                                null)
+                        if (_pilot?['taste'] == true &&
+                            widget.thread.entityType == 'thread')
                           TextButton.icon(
                             label: const Text('找口味相近的人'),
                             icon: const Icon(Icons.interests_outlined),
@@ -987,23 +1008,19 @@ class _V3ThreadDetailScreenState extends State<V3ThreadDetailScreen> {
                               MaterialPageRoute(
                                 builder: (_) => TasteScreen(
                                   service: widget.service,
-                                  board:
-                                      (widget.thread.payload['boardId'] ??
-                                              widget.thread.payload['board_id'])
-                                          .toString(),
+                                  board: _pilot!['id'] as String,
                                   post: widget.thread.entityId,
                                 ),
                               ),
                             ),
                           ),
-                        ConsensusEntry(
-                          showLabel: true,
-                          service: widget.service,
-                          board:
-                              widget.thread.payload['boardId']?.toString() ??
-                              widget.thread.payload['board_id']?.toString(),
-                          source: widget.thread.entityId,
-                        ),
+                        if (_pilot?['consensus'] == true)
+                          ConsensusEntry(
+                            showLabel: true,
+                            service: widget.service,
+                            board: _pilot!['id'] as String,
+                            source: widget.thread.entityId,
+                          ),
                       ],
                     ),
                   ),

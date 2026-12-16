@@ -620,7 +620,9 @@ function renderThreadDetail(viewModel, uiState = {}) {
 
   const title = thread.title || thread.subject || t('common.threadFallback');
   const locked = Boolean(thread.locked);
-  const posts = thread.posts ?? [];
+  const humansOnly = viewModel.route?.params?.minTrustTier === 2;
+  const posts = (thread.posts ?? []).filter(p => !humansOnly || p.trustTier === 2);
+  const threadLink = `#/boards/${encodeURIComponent(boardId)}/threads/${encodeURIComponent(thread.id)}`;
   const context = {
     session: viewModel.session,
     boardId: board.id ?? boardId,
@@ -655,7 +657,9 @@ function renderThreadDetail(viewModel, uiState = {}) {
               <elix-consensus board="${escapeAttribute(board.legacyHostedBoardId || boardId)}" thread="${escapeAttribute(thread.id)}"></elix-consensus>
               <elix-taste board="${escapeAttribute(board.legacyHostedBoardId || boardId)}" thread="${escapeAttribute(thread.id)}"></elix-taste>
             </div>
+            <a class="button" href="${escapeAttribute(threadLink + (humansOnly ? '' : '?min_trust_tier=2'))}">${escapeHtml(t(humansOnly ? 'thread.showAll' : 'feed.humansOnly'))}</a>
             ${renderCommunityNotes(viewModel.communityNotes ?? [], context)}
+            ${locked ? '' : renderHandoff(viewModel, boardPostingGate(board,viewModel.session), thread.id)}
             ${renderThreadReplyComposer({ locked, context, draft: uiState.replyDraft })}
             ${viewModel.repliesLoading ? '<p aria-busy="true">…</p>' : renderThreadReplies(posts, context)}
             ${renderReplyPagination(viewModel)}
@@ -774,7 +778,7 @@ function renderPkPill(label = t('focus.passkeyCompact')) {
 function renderThreadIdentity(entity) {
   const author = threadAuthor(entity);
   const label = authorDisplayName(entity);
-  const signed = Boolean(author);
+  const signed = (entity.sig_verified ?? entity.sigVerified) === true;
   return `
     <span class="thread-identity">
       ${renderProfileAuthorLink({ author, label, className: 'did-handle' })}
@@ -809,7 +813,7 @@ function renderThreadTime(value, className = 'thread-time') {
 function renderThreadOriginalPost(thread, context = {}) {
   const author = threadAuthor(thread);
   const authorLabel = authorDisplayName(thread);
-  const signed = Boolean(author);
+  const signed = (thread.sig_verified ?? thread.sigVerified) === true;
   const body = threadBody(thread);
   const threadId = context.threadId ?? thread?.id ?? '';
   const report = context.authenticated
@@ -1083,6 +1087,7 @@ function renderThreadReplyItem(post, context = {}) {
             ? `<span class="thread-reply-name is-anonymous"${title}>${escapeHtml(authorLabel)}</span>`
             : renderProfileAuthorLink({ author, label: authorLabel, className: 'thread-reply-name' })}
           ${renderThreadTime(post.createdAt ?? post.updatedAt, 'thread-reply-time')}
+          ${!anonymous && [1, 2].includes(post.trustTier) ? `<span class="gate-badge">${escapeHtml(t('thread.tier' + post.trustTier))}</span>` : ''}
           ${ownerActions}
         </div>
         <div class="thread-reply-body">${renderThreadParagraphs(post.body ?? post.content ?? '', { mentions: post.mentions })}</div>
@@ -1183,11 +1188,22 @@ function renderGateBadge(gate = {}) {
   return `<span class="gate-badge">${escapeHtml(label)}</span>`;
 }
 
+function renderHandoff(viewModel, gate, thread = '') {
+  const board = viewModel.board;
+  if (!gate.blocked || gate.credential || viewModel.session?.authRail !== 'v3_hosted' ||
+      board?.accessPolicy?.contentVisibility !== 'public' ||
+      board.accessPolicy.readRequirement !== 'public' || !board.legacyHostedBoardId) return '';
+  return `<button type="button" class="secondary-action" data-stage-public
+    data-tier="${gate.tierLevel}" data-board="${escapeAttribute(board.legacyHostedBoardId)}"
+    data-title="${escapeAttribute(board.title)}" data-thread="${escapeAttribute(thread)}">${escapeHtml(t(thread ? 'thread.handoffReply' : 'thread.handoff'))}</button>`;
+}
+
 function renderBoardPostAction(viewModel, gate) {
   if (gate.blocked) {
     return `
       <div class="gate-blocked" role="note">
         <button class="primary-action" type="button" disabled>${escapeHtml(t('common.newThread'))}</button>
+        ${renderHandoff(viewModel, gate)}
         <p>${escapeHtml(gate.kind === 'credential'
           ? t('board.credentialBlockedMessage')
           : t('board.gateBlockedMessage', { tier: trustTierLabel(viewModel.session?.trustTier ?? TRUST_TIERS.anonymous) }))}</p>
@@ -2503,10 +2519,11 @@ function renderReplyPagination(viewModel) {
   const base = route?.pageId === 'thread'
     ? `#/boards/${encodeURIComponent(p.boardId)}/threads/${encodeURIComponent(p.threadId)}`
     : `#/content/${encodeURIComponent(p.type)}/${encodeURIComponent(p.id)}`;
+  const latest = base + (p.minTrustTier === 2 ? '?min_trust_tier=2' : '');
   return `<nav class="feed-pagination" aria-label="${escapeAttribute(t('feed.pages'))}">
-    ${viewModel.repliesUnavailable ? `<a href="${escapeAttribute(base)}" data-action="retry-replies">${escapeHtml(t('content.retry'))}</a>` : ''}
-    ${viewModel.repliesNextCursor != null ? `<a href="${escapeAttribute(base + '?cursor=' + encodeURIComponent(viewModel.repliesNextCursor))}">${escapeHtml(t('feed.older'))}</a>` : ''}
-    ${p.cursor != null ? `<a href="${escapeAttribute(base)}">${escapeHtml(t('feed.backToLatest'))}</a>` : ''}
+    ${viewModel.repliesUnavailable ? `<a href="${escapeAttribute(latest)}" data-action="retry-replies">${escapeHtml(t('content.retry'))}</a>` : ''}
+    ${viewModel.repliesNextCursor != null ? `<a href="${escapeAttribute(latest + (latest === base ? '?' : '&') + 'cursor=' + encodeURIComponent(viewModel.repliesNextCursor))}">${escapeHtml(t('feed.older'))}</a>` : ''}
+    ${p.cursor != null ? `<a href="${escapeAttribute(latest)}">${escapeHtml(t('feed.backToLatest'))}</a>` : ''}
   </nav>`;
 }
 

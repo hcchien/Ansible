@@ -65,7 +65,7 @@ function select(id, title, options, chosen) {
 const button = (action, title) =>
   '<button type="button" data-do="' + action + '">' + title + '</button>';
 const empty = () => ({ reader: {}, follow: [], blocked: [] });
-export function registerTaste(session) {
+export function registerTaste(session, resolveBoard) {
   let owner,
     store = {};
   function sync() {
@@ -80,10 +80,13 @@ export function registerTaste(session) {
   customElements.define(
     'elix-taste',
     class extends HTMLElement {
-      connectedCallback() {
+      async connectedCallback() {
+        const generation = this.generation = (this.generation ?? 0) + 1;
+        const key = this.getAttribute('board');
+        const board = resolveBoard ? await resolveBoard(key) : key;
+        if (!this.isConnected || generation !== this.generation || !board) return;
         sync();
-        const board = this.getAttribute('board'),
-          post = this.getAttribute('thread');
+        const post = this.getAttribute('thread');
         if (!/^[a-zA-Z0-9_-]+$/.test(board) || !post || post.includes('/')) return;
         const base = '/api/v3/boards/' + board + '/taste/',
           resource = 'reviews/' + encodeURIComponent(post),

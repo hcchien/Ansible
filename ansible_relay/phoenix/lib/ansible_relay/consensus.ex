@@ -44,7 +44,7 @@ defmodule AnsibleRelay.Consensus do
       )
       |> Base.encode16(case: :lower)
 
-  defp boards do
+  def boards do
     if byte_size(System.get_env("CONSENSUS_INDEX_KEY", "")) >= 32,
       do: String.split(System.get_env("CONSENSUS_BOARDS", ""), ",", trim: true),
       else: []

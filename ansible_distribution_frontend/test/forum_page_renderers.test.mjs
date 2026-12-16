@@ -520,6 +520,7 @@ const moderatedThreads = applyModerationStateToThreads(
       id: 'thread-9',
       title: 'Reported thread',
       authorDid: 'did:plc:author',
+      sigVerified: true,
       posts: [
         { id: 'post-101', body: 'removed body text' },
         { id: 'post-102', body: 'kept body text' },
@@ -529,6 +530,7 @@ const moderatedThreads = applyModerationStateToThreads(
       id: 'thread-1',
       title: 'Open thread',
       authorDid: 'did:plc:author',
+      sigVerified: true,
       posts: [{ id: 'post-201', body: 'reportable post body' }],
     },
   ],

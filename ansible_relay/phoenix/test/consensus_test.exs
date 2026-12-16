@@ -65,16 +65,23 @@ defmodule AnsibleRelay.ConsensusTest do
   setup_all do
     folder = Path.join(System.tmp_dir!(), "p1-" <> uuid())
     File.mkdir_p!(folder)
+    File.chmod!(folder, 0o700)
     socket = Path.join("/tmp", uuid() <> ".sock")
     prev = System.get_env("CONSENSUS_SOCKET")
     System.put_env("CONSENSUS_SOCKET", socket)
 
     port =
-      Port.open({:spawn_executable, System.find_executable("node")}, [
+      Port.open({:spawn_executable, System.find_executable("env")}, [
         :binary,
         :exit_status,
-        args: ["../../tools/consensus_p1/service.mjs", "--test-parent"],
-        env: [{~c"CONSENSUS_KEYS", String.to_charlist(folder)}]
+        args: [
+          "-i",
+          "CONSENSUS_KEYS=#{folder}",
+          "CONSENSUS_SOCKET=#{socket}",
+          System.find_executable("node"),
+          "../../tools/consensus_p1/service.mjs",
+          "--test-parent"
+        ]
       ])
 
     on_exit(fn ->
@@ -118,6 +125,27 @@ defmodule AnsibleRelay.ConsensusTest do
 
     base = "/api/v3/boards/#{b.hosted_board_id}/deliberations"
     %{a: a, b: b, other: other, base: base, token: token}
+  end
+
+  test "public pilot directory separates allowlists and suppresses unknown boards", c do
+    System.put_env("TASTE_BOARDS", c.b.hosted_board_id <> ",missing")
+    System.put_env("CONSENSUS_BOARDS", c.other.hosted_board_id)
+    %{"boards" => entries} = request(:get, "/api/v3/discussion-pilots", nil)
+    assert length(entries) == 2
+
+    assert Enum.any?(
+             entries,
+             &(&1["id"] == c.b.hosted_board_id and &1["taste"] and not &1["consensus"])
+           )
+
+    assert Enum.any?(
+             entries,
+             &(&1["id"] == c.other.hosted_board_id and &1["consensus"] and not &1["taste"])
+           )
+
+    System.delete_env("CONSENSUS_INDEX_KEY")
+    System.delete_env("TASTE_BOARDS")
+    assert %{"boards" => []} == request(:get, "/api/v3/discussion-pilots", nil)
   end
 
   test "taste signed reviews, closed schema, author rights, review and withdrawal", c do

@@ -1,3 +1,4 @@
+import {registerDraftHandoff} from './draft_handoff.mjs';
 import {registerTaste} from './taste_panel.mjs';
 import { createForumDataAdapter } from './forum_data_adapter.mjs';
 import { createForumUiApp } from './forum_ui_app.mjs';
@@ -28,6 +29,7 @@ const sessionLifecycle = createSessionLifecycle({
   webOrigin,
   storage: localStorage,
 });
+registerDraftHandoff(sessionLifecycle,relayBaseUrl);
 const forumDataAdapter = createForumDataAdapter({
   relayBaseUrl,
   storage: localStorage,
@@ -55,18 +57,30 @@ createForumUiApp({
 });
 
 const discussionPilots = globalThis.__ELIX_RUNTIME_CONFIG__?.discussionPilots === true;
-if (discussionPilots && globalThis.customElements && !customElements.get('elix-taste')) registerTaste(sessionLifecycle);
+let directory;
+async function pilotBoards() {
+  if (!directory || directory.until < Date.now()) {
+    const request = fetch('/api/v3/discussion-pilots', {credentials:'omit',cache:'no-store'})
+      .then(r => r.ok ? r.json() : null)
+      .then(data => Array.isArray(data?.boards) ? data.boards : [])
+      .catch(() => []);
+    directory = {until: Date.now()+30000,request};
+  }
+  return directory.request;
+}
+if (discussionPilots && globalThis.customElements && !customElements.get('elix-taste')) {
+  registerTaste(sessionLifecycle, async id => (await pilotBoards()).find(
+    board => board.taste === true && [board.id,board.board_id].includes(id))?.id);
+}
 
-// Only render the pilot entry for explicitly enabled public boards.
 if (discussionPilots && globalThis.customElements && !customElements.get('elix-consensus')) {
-  let directory;
   customElements.define('elix-consensus', class extends HTMLElement {
     async connectedCallback() {
-      directory ??= fetch('/api/v3/deliberations', {credentials:'omit',cache:'no-store'})
-        .then(r=>r.ok?r.json():null).catch(()=>null);
-      const boards=(await directory)?.boards;
-      const id=this.getAttribute('board');
-      if (!boards?.some(b=>!id||b.id===id)) return;
+      this.replaceChildren();
+      const key=this.getAttribute('board');
+      const board=(await pilotBoards()).find(b=>b.consensus === true && (!key || [b.id,b.board_id].includes(key)));
+      if (!this.isConnected || !board) return;
+      const id=key ? board.id : null;
       const link=document.createElement('a');
       link.href=id?'/boards/'+encodeURIComponent(id)+'/deliberations':'/deliberations';
       if(this.hasAttribute('thread'))link.href+='?source='+encodeURIComponent(this.getAttribute('thread'));

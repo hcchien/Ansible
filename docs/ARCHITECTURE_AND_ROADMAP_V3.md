@@ -183,3 +183,12 @@ $$\text{Nullifier} = \text{HMAC-SHA256}(\text{Server\_Pepper},\; \text{"elix:nul
 
 > **治理與憲章狀態註記（Constitution V2.0 Alignment）**  
 > 本架構（V3）不再以非正式覆寫備忘繞過憲章，而是依 **2026-12-09 正式修訂之 [Tris-Aura / Elix 工程憲章 V2.0](superpowers/specs/2026-05-24-tris-aura-engineering-constitution-design.md)** 運作：明確授權 `hosted_custody`（後端代管與代簽 `did:elix`）、公開討論區 Stateless Thin Client、P0 `ClientIntegrityVerifier` 與三層 Nullifier 信任階梯，同時嚴格維持零明文個資儲存、私密內容 fail-closed、公開治理透明與 Credible Exit 可退出性。
+
+## 2026-12-16 跨端驗收補充與 Constitution Review
+
+依 [V3 審查](reviews/2026-12-16-v3-prd-audit.md)，前述勾選記錄實作進度。Phase 2 草稿、篩選與 Phase 3 分享、排序須補驗。[補驗清單](superpowers/todos/2026-12-15-elix-consensus-and-disagreement.md#v3-補驗與交付)追蹤下列要求。
+
+- 公開內容的簽章標示只依明確驗章結果，與作者名稱、帳號等級分開。真人優先按等級與序號分頁，資料未變時翻完各頁與一次讀取的內容及順序一致。
+- 受限看板發文或回覆前，明示公開內容、代管、暫存期限和驗證後自動發布。只有本人選擇接力才暫存。QR 僅傳隨機識別與驗證等級。同帳號確認後補驗，重新查驗資格與板規，取消、到期或發布後清除，重試不得重複發布。私密內容禁止接力。
+- Web 與 App 討論串可篩選 Lv.2 回覆，保留原文。公開永久連結應直接提供可讀內容與 OG，刪除、受限或不可確認時不輸出受保護資料。種子板依 12/09 清理決策維持手動建立，5–8 板為營運目標，禁止為湊數恢復示範資料。
+- 沿用工程憲章 V2 的公開直接寫入、當前簽章、資格隔離與隱私邊界。單獨驗收功能部署、真人資料授權與試辦研究成效。
