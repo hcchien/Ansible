@@ -5376,9 +5376,9 @@ elix-consensus > a {
 }
 elix-consensus > a:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
 
-dialog.handoff { width:min(92vw,32rem); max-height:90dvh; overflow:auto; background:var(--surface); color:inherit; border:1px solid var(--accent); border-radius:16px; overflow-wrap:anywhere; }
-dialog.handoff::backdrop {background:#0008}
-.handoff input,.handoff textarea {display:block;width:100%;min-height:44px;font:inherit}
-.handoff textarea {min-height:6em}
-.handoff button {min-height:44px;margin:4px;font:inherit}
-.handoff svg {display:block;width:min(100%,14rem);height:auto;margin:auto;background:white}
+dialog.local-draft { width:min(92vw,32rem); max-height:90dvh; overflow:auto; background:var(--surface); color:inherit; border:1px solid var(--accent); border-radius:16px; overflow-wrap:anywhere; }
+dialog.local-draft::backdrop {background:#0008}
+.local-draft input,.local-draft textarea {display:block;width:100%;min-height:44px;font:inherit}
+.local-draft textarea {min-height:6em}
+.local-draft button {min-height:44px;margin:4px;font:inherit}
+.local-draft svg {display:block;width:min(100%,14rem);height:auto;margin:auto;background:white}

@@ -35,7 +35,7 @@ for (const sig_verified of [false, undefined, true]) {
   assert.match(html, /visible-tier-2/);
   assert.doesNotMatch(html, /visible-tier-1/);
   assert.match(html, /min_trust_tier=2&amp;cursor=23/);
-  assert.match(html, /data-stage-public/);
+  assert.match(html, /data-local-draft/);
 }
 await fetchThreadFeed({
   appViewBaseUrl: 'https://example.test',

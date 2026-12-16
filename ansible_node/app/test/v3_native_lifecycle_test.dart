@@ -1,5 +1,5 @@
 import 'package:ansible_node/screens/v3_thin_client_shell.dart'
-    show draftHandoffId;
+    show verificationLinkTier;
 
 import 'dart:async';
 import 'dart:convert';
@@ -577,28 +577,43 @@ void main() {
     expect(h.service.trustTier.level, 2);
   });
 
-  test('handoff link validates scheme, host and a single opaque id', () {
-    const id = 'dh_abcdefghijklmnopqrstuv';
-    final uri = Uri.parse('elix://verify-handoff?handoff_id=$id&tier=2');
-    expect(draftHandoffId(uri), id);
-    expect(draftHandoffId(uri.replace(scheme: 'https')), isNull);
-    expect(draftHandoffId(uri.replace(host: 'other')), isNull);
-    expect(draftHandoffId(Uri.parse('$uri&handoff_id=$id')), isNull);
-  });
+  test(
+    'verification links accept only a level, never draft or account data',
+    () {
+      for (final tier in [1, 2]) {
+        final uri = Uri.parse('elix://verify-account?tier=$tier');
+        expect(verificationLinkTier(uri), tier);
+        expect(verificationLinkTier(Uri.parse('$uri&tier=1')), isNull);
+        expect(verificationLinkTier(Uri.parse('$uri&handoff_id=old')), isNull);
+        expect(verificationLinkTier(uri.replace(scheme: 'https')), isNull);
+      }
+      expect(
+        verificationLinkTier(
+          Uri.parse('elix://verify-handoff?handoff_id=old&tier=2'),
+        ),
+        isNull,
+      );
+    },
+  );
 
-  test('OAuth keeps the draft reference out of the browser and binds it on completion', () async {
+  test('OAuth verification never sends a draft or publishes', () async {
     h.tier = 0;
     await h.login();
-    const id = 'dh_abcdefghijklmnopqrstuv';
-    await h.service.launchOAuthVerification(provider: 'google', handoffId: id);
-    expect(h.opened.toString(), isNot(contains(id)));
+    await h.service.launchOAuthVerification(provider: 'google');
     await h.service.handleOAuthCallback(
       Uri.parse('elix://oauth/callback?code=x&state=state'),
     );
     final request = h.requests.singleWhere(
       (r) => r.url.path.endsWith('/oauth/complete'),
     );
-    expect(jsonDecode((request as http.Request).body)['handoff_id'], id);
+    expect(jsonDecode(request.body), isNot(contains('handoff_id')));
+    expect(
+      h.requests.where(
+        (r) =>
+            r.url.path.contains('/drafts/') || r.url.path == '/api/v3/content',
+      ),
+      isEmpty,
+    );
   });
 
   test('OAuth launches HTTPS provider and binds one callback to active session/state', () async {

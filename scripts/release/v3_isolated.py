@@ -51,12 +51,37 @@ def verify(directory):
         for name in ("review_v3", "cv_synthetic_test"):
             run("createdb", "-U", "postgres", "-h", str(directory), "-p", db_port, name)
         run("mix", "ecto.migrate", "--to", "20261215000002")
-        down = run("mix", "ecto.rollback", "--step", "3")
+        # Exercise the cutover with a real pending row in this disposable database.
+        def sql(statement):
+            return run("psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres",
+                       "-h", str(directory), "-p", db_port, "-d", "review_v3", "-c", statement).strip()
+
+        sql("""
+            WITH owner AS (
+              INSERT INTO hosted_accounts (id, did, handle, auth_method, auth_subject_hash,
+                public_key_hex, genesis_commitment, inserted_at, updated_at)
+              VALUES (gen_random_uuid(), 'did:example:draft', 'draft_fixture', 'email',
+                'synthetic', repeat('0',64), '{}', now(), now()) RETURNING id, did
+            )
+            INSERT INTO staged_drafts (handoff_id, account_id, did, board_id, entity_type,
+              payload, required_tier, status, expires_at, inserted_at, updated_at)
+            SELECT 'dh_fixture', id, did, 'example', 'thread', '{"content":"unpublished"}',
+              2, 'pending_verification', now()+interval '15 minutes', now(), now() FROM owner
+        """)
+        run("mix", "ecto.migrate", "--to", "20261216000000")
+        if sql("SELECT to_regclass('public.staged_drafts') IS NULL") != "t":
+            raise RuntimeError("draft table still present")
+        if sql("SELECT count(*) FROM hosted_contents WHERE author_did='did:example:draft'") != "0":
+            raise RuntimeError("pending draft was published")
+        down = run("mix", "ecto.rollback", "--step", "4")
+        if sql("SELECT count(*) FROM staged_drafts") != "0":
+            raise RuntimeError("rollback restored unpublished content")
+        sql("DELETE FROM hosted_accounts WHERE did='did:example:draft'")
         up = run("mix", "ecto.migrate")
-        for version in range(20261215000000, 20261215000003):
+        for version in (*range(20261215000000, 20261215000003), 20261216000000):
             if str(version) not in down or str(version) not in up:
                 raise RuntimeError(f"missing rollback/reapply evidence for {version}")
-        print("Three pilot migrations rolled back and reapplied", flush=True)
+        print("Pilot and draft removal migrations rolled back and reapplied", flush=True)
         suites = sorted(str(p.relative_to(RELAY)) for p in (RELAY / "test").glob("v3_*test.exs"))
         suites.extend(f"test/{name}_test.exs" for name in (
             "consensus", "community_session", "community_badge", "client_integrity", "recaptcha_verifier"))
@@ -69,8 +94,8 @@ def verify(directory):
                      cwd=ISSUER, CV_INTEROP="1", CV_BROWSER="1", CV_RELAY="1", CV_TEST_DB=url)
         print(result.count("\n--- PASS:"), "witness tests passed")
         run("go", "test", "-race", "./internal/api", "./internal/nullifier", "-count=1", cwd=ISSUER)
-        run("node", "tools/elix_p2/handoff_browser.mjs", cwd=ROOT)
-        print("Chrome draft handoff passed with synthetic endpoints")
+        run("node", "tools/elix_p2/local_draft_browser.mjs", cwd=ROOT)
+        print("Chrome local-only draft passed with synthetic endpoints")
     finally:
         run(*ctl, "-m", "fast", "stop")
 

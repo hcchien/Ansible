@@ -31,27 +31,35 @@ defmodule AnsibleRelay.Web.Controllers.V3OpsController do
   defp mutate(conn, params, legacy \\ false) do
     conn = VerifyHostedSession.call(conn, ["forum:post"])
 
-    if conn.halted do
-      conn
-    else
-      account = conn.assigns.hosted_account
+    cond do
+      conn.halted ->
+        conn
 
-      case HostedContentStore.write(conn, account, params) do
-        {:ok, row} ->
-          AnsibleRelay.Push.WakeScheduler.publication_accepted(row, params["action"])
-          body = HostedContentStore.receipt(row)
+      Map.has_key?(params, "expected_author_did") and
+          params["expected_author_did"] != conn.assigns.hosted_account.did ->
+        send_json(conn, 409, %{error: "account_changed"})
 
-          body =
-            if legacy,
-              do: Map.merge(body, %{op_id: row.publication_id, log_id: row.sequence}),
-              else: body
+      true ->
+        account = conn.assigns.hosted_account
 
-          status = if legacy, do: 202, else: if(params["action"] == "insert", do: 201, else: 200)
-          send_json(conn, status, body)
+        case HostedContentStore.write(conn, account, params) do
+          {:ok, row} ->
+            AnsibleRelay.Push.WakeScheduler.publication_accepted(row, params["action"])
+            body = HostedContentStore.receipt(row)
 
-        error ->
-          write_error(conn, account, error)
-      end
+            body =
+              if legacy,
+                do: Map.merge(body, %{op_id: row.publication_id, log_id: row.sequence}),
+                else: body
+
+            status =
+              if legacy, do: 202, else: if(params["action"] == "insert", do: 201, else: 200)
+
+            send_json(conn, status, body)
+
+          error ->
+            write_error(conn, account, error)
+        end
     end
   end
 

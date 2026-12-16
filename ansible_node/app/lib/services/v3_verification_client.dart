@@ -94,7 +94,6 @@ class V3VerificationResult {
     this.silentCredentials = const [],
     this.transferred = false,
     this.downgradedAccountId,
-    this.publishedDraftOpId,
   });
 
   final bool verified;
@@ -104,10 +103,8 @@ class V3VerificationResult {
   final List<Map<String, dynamic>> silentCredentials;
   final bool transferred;
   final String? downgradedAccountId;
-  final String? publishedDraftOpId;
 
   factory V3VerificationResult.fromJson(Map<String, dynamic> json) {
-    final published = json['published_draft'] as Map?;
     final rawAttrs = json['verified_attributes'];
     final attrs = rawAttrs is List
         ? rawAttrs.map((e) => e.toString()).where((e) => e.isNotEmpty).toList()
@@ -129,52 +126,11 @@ class V3VerificationResult {
       silentCredentials: silentCreds,
       transferred: json['transferred'] as bool? ?? false,
       downgradedAccountId: json['downgraded_account_id'] as String?,
-      publishedDraftOpId:
-          (published?['publication_id'] ?? published?['op_id']) as String?,
     );
   }
 }
 
-class V3DraftHandoff {
-  const V3DraftHandoff({
-    required this.handoffId,
-    required this.status,
-    required this.requiredTier,
-    this.boardId,
-    this.qrPayload,
-    this.publishedOpId,
-    this.expiresAt,
-    this.disclosure,
-  });
-
-  final String handoffId;
-  final String status;
-  final int requiredTier;
-  final String? boardId;
-  final String? qrPayload;
-  final String? publishedOpId;
-  final DateTime? expiresAt;
-  final String? disclosure;
-
-  factory V3DraftHandoff.fromJson(Map<String, dynamic> json) {
-    return V3DraftHandoff(
-      handoffId: json['handoff_id'] as String? ?? '',
-      status: json['status'] as String? ?? '',
-      requiredTier: (json['required_tier'] as num?)?.toInt() ?? 2,
-      boardId: json['board_id'] as String?,
-      qrPayload: json['qr_payload'] as String?,
-      publishedOpId:
-          (json['published_publication_id'] ?? json['published_op_id'])
-              as String?,
-      expiresAt: json['expires_at'] is String
-          ? DateTime.tryParse(json['expires_at'] as String)
-          : null,
-      disclosure: json['disclosure'] as String?,
-    );
-  }
-}
-
-/// V3 Phase 2 Thin-Client Verification & Cross-Device Draft Handoff client.
+/// V3 Phase 2 Thin-Client Verification client.
 ///
 /// De-walletized: triggers on-demand Lv.1 SMS OTP and Lv.2 Passport NFC
 /// verification directly against Elix Core API and receives updated
@@ -212,7 +168,6 @@ class V3VerificationClient {
     required String state,
     String? redirectUri,
     bool allowTransfer = false,
-    String? handoffId,
   }) async {
     final json = await _postJson('/api/v3/verify/oauth/complete', {
       'provider': provider,
@@ -221,7 +176,6 @@ class V3VerificationClient {
       if (redirectUri != null && redirectUri.isNotEmpty)
         'redirect_uri': redirectUri,
       'allow_transfer': allowTransfer,
-      if (handoffId != null && handoffId.isNotEmpty) 'handoff_id': handoffId,
     }, sessionToken: sessionToken);
     return V3VerificationResult.fromJson(json);
   }
@@ -243,13 +197,11 @@ class V3VerificationClient {
     required String challengeId,
     required String code,
     bool allowTransfer = false,
-    String? handoffId,
   }) async {
     final json = await _postJson('/api/v3/verify/sms/complete', {
       'challenge_id': challengeId,
       'code': code,
       'allow_transfer': allowTransfer,
-      if (handoffId != null && handoffId.isNotEmpty) 'handoff_id': handoffId,
     }, sessionToken: sessionToken);
     return V3VerificationResult.fromJson(json);
   }
@@ -270,62 +222,13 @@ class V3VerificationClient {
     required Map<String, dynamic> proofEnvelope,
     required ClientIntegrityProof integrity,
     bool allowTransfer = false,
-    String? handoffId,
   }) async {
     final json = await _postJson('/api/v3/verify/passport/complete', {
       'proof_envelope': proofEnvelope,
       'allow_transfer': allowTransfer,
       'client_integrity': integrity.toJson(),
-      if (handoffId != null && handoffId.isNotEmpty) 'handoff_id': handoffId,
     }, sessionToken: sessionToken);
     return V3VerificationResult.fromJson(json);
-  }
-
-  Future<V3DraftHandoff> createDraftHandoff({
-    required String sessionToken,
-    required String boardId,
-    required String entityType,
-    required int requiredTier,
-    required Map<String, dynamic> payload,
-    required bool stagingDisclosed,
-    int ttlSeconds = 900,
-  }) async {
-    if (!stagingDisclosed) {
-      throw const V3RelayException(
-        statusCode: 422,
-        error: 'staging_disclosure_required',
-        detail: 'Explicit user consent is required before temporarily staging a draft.',
-      );
-    }
-    if (payload['visibility'] == 'private') {
-      throw const V3RelayException(
-        statusCode: 422,
-        error: 'private_content_not_relayable',
-      );
-    }
-
-    final json = await _postJson('/api/v3/drafts/handoff', {
-      'staging_disclosed': true,
-      'board_id': boardId,
-      'entity_type': entityType,
-      'required_tier': requiredTier,
-      'ttl_seconds': ttlSeconds,
-      'payload': payload,
-    }, sessionToken: sessionToken);
-    return V3DraftHandoff.fromJson(json);
-  }
-
-  Future<V3DraftHandoff> pollDraftHandoff({
-    required String sessionToken,
-    required String handoffId,
-  }) async {
-    final response = await _client.get(
-      Uri.parse(
-        '$_normalizedBase/api/v3/drafts/handoff/${Uri.encodeComponent(handoffId)}',
-      ),
-      headers: _headers(sessionToken),
-    );
-    return V3DraftHandoff.fromJson(_decodeOrThrow(response));
   }
 
   Future<Map<String, dynamic>> _postJson(

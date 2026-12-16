@@ -11,7 +11,7 @@
 依 [AGENTS.md](../AGENTS.md) 與 [Tris-Aura / Elix 工程憲章 V2.0](superpowers/specs/2026-05-24-tris-aura-engineering-constitution-design.md)（2026-12-09 修憲版）審查，本架構與路線圖已全數納入憲章 V2.0 授權範圍（詳見 [Compliance Review 2026-12-09 附錄](superpowers/specs/2026-05-24-engineering-constitution-compliance-review.md#2026-12-09-addendum-constitution-v20--v3-transition)）：
 
 1. **身分託管與強度揭露（Base Rule 1）**：預設採用憲章 V2.0 授權的 `hosted_custody`（後端代簽 `did:elix`），UI 明確揭露託管狀態且不宣稱 `self_custody`；不得靜默降級既有 V2 自管金鑰帳號；保留 `did:elix` 與可驗證的當前文章簽章；V3 直接 CRUD 不產生 Op，匯出與控制權移交列為 Later。
-2. **離機資料與私密內容邊界（Base Rule 2）**：Thin Client 僅適用於公開討論區；既有私密筆記、私密看板與 1:1 加密聊天室維持凍結／fail-closed，不得將既有本地私密資料未加密遷移至伺服器；跨裝置「草稿暫存 → 手機掃碼驗證補發」須明確告知使用者並採短時效 TTL 自動銷毀。
+2. **離機資料與私密內容邊界（Base Rule 2）**：Thin Client 僅適用於公開討論區；既有私密筆記、私密看板與 1:1 加密聊天室維持凍結／fail-closed，不得將既有本地私密資料未加密遷移至伺服器。未發布內容只留原裝置，跨裝置僅驗證帳號資格。
 3. **最小揭露需求（Base Rule 3）**：前端與看板僅取得最小決策依據（`trust_tier` `0`/`1`/`2` 與 `custody_class`），不暴露任何真實身分、門號或證件資訊。
 4. **原始個資隔離（Base Rule 3）**：原始手機門號、護照號碼、身分證字號、MRZ、晶片資料、生物特徵與私鑰絕不進入持久化資料庫、Relay Op、AppView 讀取模型、Log 或聯邦負載；所有驗證僅限於獨立 Verification / Issuer 服務邊界內執行（護照 NFC 優先沿用本地 ZKPassport 證明，後端核驗路徑嚴守記憶體即焚）。
 5. **可解釋防刷與治理（Base Rules 4, 6, 7）**：`ClientIntegrityVerifier`（App Attest / Play Integrity / reCAPTCHA Enterprise）攔截、限流與版主處置皆具備明確 `reason_code`；非硬體驗證環境（如 Web）降級至明確標示的低信任路徑而非靜默封鎖；看板提供透明排序切換與公開版主操作日誌（Audit Log）。
@@ -42,7 +42,7 @@
 | 元件 | V3 職責 |
 |---|---|
 | Web／Native Thin Client | `POST /api/v3/content` 發布，`PATCH`／`DELETE /api/v3/content/:entity_type/:entity_id` 編輯／刪除；不組裝 Op，也不逐篇出示 VC。 |
-| Elix Core API | 資格及看板授權、原作者檢查、版本衝突檢查、`hosted_custody` Ed25519 代簽；草稿接力與種子內容共用直接儲存流程。 |
+| Elix Core API | 資格及看板授權、原作者檢查、版本衝突檢查、`hosted_custody` Ed25519 代簽。只有明確確認發布才接收內容。 |
 | PostgreSQL | `hosted_contents` 保存每篇當前內容、版本及簽章；編輯原地更新，刪除清除正文並留下簽署的刪除標記。追蹤關係在同一交易直接更新。 |
 | Verification／Issuer | 繼續獨立保存 Nullifier、驗證結果與生命週期；一般發文不呼叫手機 verifier。 |
 
@@ -103,7 +103,7 @@ $$\text{Nullifier} = \text{HMAC-SHA256}(\text{Server\_Pepper},\; \text{"elix:nul
 
 1. **漏斗倒置（Value First, Friction Later）**：
    * 外部連結點開直接閱讀全文與討論串，不擋登入牆。
-   * 只有在用戶點擊受保護看板的「回覆/發文」時，才彈出對應等級的驗證引導；若用戶正在電腦前或手邊沒護照，支援「先存為短時效暫存草稿 → 掃碼手機補驗證後自動發布」（草稿於發布或 TTL 到期後自動刪除，並於介面明確告知暫存狀態）。
+   * 受限看板可在原裝置編寫文章或回覆。手機掃碼只啟動驗證，不接收草稿。回原頁重新確認同帳號資格、檢視內容後按「公開發布」才寫入。
 2. **演算法透明與可帶走的帳號（憲章 V2.0 精神落實）**：
    * 首頁明確提供「純時間序」與「真人熱度」切換，拒絕黑箱降觸及。
    * 每個看板內建公開的「版主治理日誌（Audit Log）」，刪文、鎖文與處置原因全站可查。
@@ -141,7 +141,7 @@ $$\text{Nullifier} = \text{HMAC-SHA256}(\text{Server\_Pepper},\; \text{"elix:nul
   * 串接簡訊 OTP 服務與電信號段查詢（阻擋 VoIP 虛擬門號與接碼平台），完成「一號一帳」綁定且不持久化明文門號。
 * [x] **Lv.2 護照 NFC 驗證 UX 重構（按需觸發 + 草稿保留）**
   * 將原有的護照 NFC 驗證流程抽離皮夾心智，包裝成單次「匿名真人認證」精靈（優先沿用既有本地 ZKPassport 證明與 `ansible_zkpassport_verifier` 邊界）。
-  * 實作「短時效草稿暫存（含 TTL 自動銷毀與明確揭露）+ 電腦掃 QR Code 喚起手機 NFC 感應補發」跨裝置接力體驗。
+  * 未發布文字僅留在原裝置編輯器的記憶體。驗證或發布失敗可繼續編輯。關閉編輯器、重新載入或切換帳號會丟棄未送出的內容，不提供跨裝置同步。
 * [x] **看板防禦等級與前端過濾器上線**
   * 將 `min_post_tier` 轉化為開版時的直覺選項：「完全開放（Lv.0）」、「一般真人版（Lv.1 預設）」、「強驗證專區（Lv.2）」。
   * 討論串頂部上線「一鍵只看已驗證真人留言」切換開關，並在留言旁顯示明確區分之 Lv.1 / Lv.2 匿名真人徽章。
@@ -189,6 +189,6 @@ $$\text{Nullifier} = \text{HMAC-SHA256}(\text{Server\_Pepper},\; \text{"elix:nul
 依 [V3 審查](reviews/2026-12-16-v3-prd-audit.md)，前述勾選記錄實作進度。Phase 2 草稿、篩選與 Phase 3 分享、排序須補驗。[補驗清單](superpowers/todos/2026-12-15-elix-consensus-and-disagreement.md#v3-補驗與交付)追蹤下列要求。
 
 - 公開內容的簽章標示只依明確驗章結果，與作者名稱、帳號等級分開。真人優先按等級與序號分頁，資料未變時翻完各頁與一次讀取的內容及順序一致。
-- 受限看板發文或回覆前，明示公開內容、代管、暫存期限和驗證後自動發布。只有本人選擇接力才暫存。QR 僅傳隨機識別與驗證等級。同帳號確認後補驗，重新查驗資格與板規，取消、到期或發布後清除，重試不得重複發布。私密內容禁止接力。
+- Client-side Draft、Server-side CRUD。QR 只包含驗證入口與等級。無草稿識別碼、輪詢、雲端草稿、清理排程或自動補發。公開發布須由原裝置明示確認。Relay 重查工作階段、資格及板規，重試同一新增操作不得重複發文。
 - Web 與 App 討論串可篩選 Lv.2 回覆，保留原文。公開永久連結應直接提供可讀內容與 OG，刪除、受限或不可確認時不輸出受保護資料。種子板依 12/09 清理決策維持手動建立，5–8 板為營運目標，禁止為湊數恢復示範資料。
 - 沿用工程憲章 V2 的公開直接寫入、當前簽章、資格隔離與隱私邊界。單獨驗收功能部署、真人資料授權與試辦研究成效。

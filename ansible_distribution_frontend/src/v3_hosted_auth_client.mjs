@@ -328,13 +328,14 @@ export async function logoutV3Session({
 
 export async function writeV3Content({
   relayBaseUrl, entityType, entityId, action = 'insert', payload = {},
-  expectedRevision, fetchImpl = globalThis.fetch,
+  expectedRevision, expectedAuthorDid, fetchImpl = globalThis.fetch,
 }) {
   if (payload?.visibility === 'private') throw new Error('private_content_not_relayable');
   const client = createRelayApiClient({ relayBaseUrl, fetchImpl });
   const options = { authenticated: true };
   if (action === 'insert') {
     return client.postJson('/api/v3/content', {
+      ...(expectedAuthorDid ? { expected_author_did: expectedAuthorDid } : {}),
       entity_type: entityType, ...(entityId ? { entity_id: entityId } : {}), payload,
     }, options);
   }

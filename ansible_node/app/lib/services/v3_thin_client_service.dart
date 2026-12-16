@@ -65,7 +65,7 @@ class V3ThinClientService extends ChangeNotifier {
         Uri.parse(this.verificationClient.baseUrl).origin !=
             Uri.parse(relayClient.baseUrl).origin) {
       throw ArgumentError(
-        'V3 reads, writes and qualification handoffs must use the same Core',
+        'V3 reads, writes and qualification checks must use the same Core',
       );
     }
   }
@@ -188,13 +188,7 @@ class V3ThinClientService extends ChangeNotifier {
   Future<void> _storageQueue = Future.value();
   bool qualificationsCurrent = false;
   String? walletStorageWarning;
-  ({
-    V3OAuthStartResult start,
-    String redirectUri,
-    String token,
-    String? handoffId,
-  })?
-  _pendingOAuth;
+  ({V3OAuthStartResult start, String redirectUri, String token})? _pendingOAuth;
   static const oauthRedirectUri = 'https://elix.cool/oauth/callback';
   static const oauthAppCallbackUri = 'elix://oauth/callback';
 
@@ -225,7 +219,6 @@ class V3ThinClientService extends ChangeNotifier {
       return;
     }
     _pendingOAuth = (
-      handoffId: data['handoff_id'] as String?,
       start: V3OAuthStartResult(
         provider: data['provider'] as String,
         state: data['state'] as String,
@@ -899,18 +892,10 @@ class V3ThinClientService extends ChangeNotifier {
     ),
   );
 
-  Future<V3DraftHandoff> pollDraftHandoff(String handoffId) => _authenticated(
-    (token) => verificationClient.pollDraftHandoff(
-      sessionToken: token,
-      handoffId: handoffId,
-    ),
-  );
-
   // --- Phase 2 / V3.1: Progressive Trust Verification & Silent Wallet ---
 
   Future<V3OAuthStartResult> startOAuthVerification({
     required String provider,
-    String? handoffId,
     required String redirectUri,
   }) async {
     return _authenticated((token) async {
@@ -962,7 +947,6 @@ class V3ThinClientService extends ChangeNotifier {
         );
       }
       await _persistOAuthPending({
-        if (handoffId != null) 'handoff_id': handoffId,
         'provider': provider,
         'state': started.state,
         'expires_at': expires.toUtc().toIso8601String(),
@@ -971,12 +955,7 @@ class V3ThinClientService extends ChangeNotifier {
         'account_did': _session!.account.did,
       });
       _assertCurrent(token);
-      _pendingOAuth = (
-        handoffId: handoffId,
-        start: started,
-        redirectUri: redirectUri,
-        token: token,
-      );
+      _pendingOAuth = (start: started, redirectUri: redirectUri, token: token);
       return started;
     });
   }
@@ -987,7 +966,6 @@ class V3ThinClientService extends ChangeNotifier {
     required String state,
     String? redirectUri,
     bool allowTransfer = false,
-    String? handoffId,
   }) async {
     return _authenticated((token) async {
       final pending = _pendingOAuth;
@@ -1019,7 +997,6 @@ class V3ThinClientService extends ChangeNotifier {
         state: state,
         redirectUri: pending.redirectUri,
         allowTransfer: allowTransfer,
-        handoffId: handoffId,
       );
       if (!res.verified) {
         throw const V3RelayException(
@@ -1032,12 +1009,8 @@ class V3ThinClientService extends ChangeNotifier {
     });
   }
 
-  Future<void> launchOAuthVerification({
-    required String provider,
-    String? handoffId,
-  }) async {
+  Future<void> launchOAuthVerification({required String provider}) async {
     final started = await startOAuthVerification(
-      handoffId: handoffId,
       provider: provider,
       redirectUri: oauthRedirectUri,
     );
@@ -1110,7 +1083,6 @@ class V3ThinClientService extends ChangeNotifier {
     }
     await completeOAuthVerification(
       provider: pending.start.provider,
-      handoffId: pending.handoffId,
       code: uri.queryParameters['code']!,
       state: pending.start.state,
     );
@@ -1137,7 +1109,6 @@ class V3ThinClientService extends ChangeNotifier {
     required String challengeId,
     required String code,
     bool allowTransfer = false,
-    String? handoffId,
   }) async {
     return _authenticated((token) async {
       final res = await verificationClient.completeSmsVerification(
@@ -1145,7 +1116,6 @@ class V3ThinClientService extends ChangeNotifier {
         challengeId: challengeId,
         code: code,
         allowTransfer: allowTransfer,
-        handoffId: handoffId,
       );
       if (!res.verified) {
         throw const V3RelayException(
@@ -1166,7 +1136,6 @@ class V3ThinClientService extends ChangeNotifier {
     NfcPassportReader reader = const PlatformNfcPassportReader(),
     ZkpProver? prover,
     ZkpSrsProvider? srsProvider,
-    String? handoffId,
     void Function(V3PassportStage)? onStage,
     bool Function()? isCancelled,
   }) async {
@@ -1267,7 +1236,6 @@ class V3ThinClientService extends ChangeNotifier {
         'circuit_version': ZkpProof.kCircuitVersion,
         'verification_key_hash': 'sha256:${proof.vkHash}',
       },
-      handoffId: handoffId,
     );
   }
 
@@ -1280,7 +1248,6 @@ class V3ThinClientService extends ChangeNotifier {
   Future<V3VerificationResult> completePassportVerification({
     required Map<String, dynamic> proofEnvelope,
     bool allowTransfer = false,
-    String? handoffId,
   }) async {
     return _authenticated((token) async {
       final proof = await integrityService.obtainProof(
@@ -1294,7 +1261,6 @@ class V3ThinClientService extends ChangeNotifier {
         proofEnvelope: proofEnvelope,
         integrity: proof,
         allowTransfer: allowTransfer,
-        handoffId: handoffId,
       );
       if (!res.verified) {
         throw const V3RelayException(
@@ -1330,25 +1296,6 @@ class V3ThinClientService extends ChangeNotifier {
       accountDid: did,
     );
     return epoch == _epoch && account?.did == did ? credentials : const [];
-  }
-
-  Future<V3DraftHandoff> createDraftHandoff({
-    required String boardId,
-    required String entityType,
-    required int requiredTier,
-    required Map<String, dynamic> payload,
-    required bool stagingDisclosed,
-  }) {
-    return _authenticated((token) async {
-      return verificationClient.createDraftHandoff(
-        sessionToken: token,
-        boardId: boardId,
-        entityType: entityType,
-        requiredTier: requiredTier,
-        payload: payload,
-        stagingDisclosed: stagingDisclosed,
-      );
-    });
   }
 
   Future<void> _updateCachedAccount(

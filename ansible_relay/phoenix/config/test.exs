@@ -43,7 +43,3 @@ config :ansible_relay, :trusted_vc_issuers, [
 ]
 
 config :ansible_relay, :manual_consensus_clock, true
-
-# The suite uses manual SQL sandbox ownership. Run the sweeper under the
-# individual test's supervisor while its shared checkout is still alive.
-config :ansible_relay, :automatic_draft_sweep, false

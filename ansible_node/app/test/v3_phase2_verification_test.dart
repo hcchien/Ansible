@@ -107,20 +107,10 @@ void main() {
           200,
         );
       }
-      if (path == '/api/v3/drafts/handoff') {
-        return http.Response(
-          jsonEncode({
-            'handoff_id': 'dh_p2',
-            'status': 'pending_verification',
-            'required_tier': 2,
-            'qr_payload': 'elix://verify-handoff?handoff_id=dh_p2&tier=2',
-          }),
-          201,
-        );
-      }
       if (path == '/api/v3/verify/passport/complete') {
         final body = jsonDecode(request.body) as Map<String, dynamic>;
-        expect(body['handoff_id'], 'dh_p2');
+        expect(body.containsKey('handoff_id'), isFalse);
+        expect(body.containsKey('payload'), isFalse);
         return http.Response(
           jsonEncode({
             'verified': true,
@@ -132,7 +122,6 @@ void main() {
               'trust_tier': 2,
               'reputation_tier': 'verified_human',
             },
-            'published_draft': {'op_id': 'op_auto_pub_1'},
           }),
           200,
         );
@@ -179,20 +168,10 @@ void main() {
     expect(lv1.verified, isTrue);
     expect(service.trustTier, V3TrustTier.lv1SmsHuman);
 
-    final handoff = await service.createDraftHandoff(
-      boardId: 'board_pol',
-      entityType: 'thread',
-      requiredTier: 2,
-      payload: {'title': 'Policy', 'content': 'Draft'},
-      stagingDisclosed: true,
-    );
-    expect(handoff.handoffId, 'dh_p2');
-
     final lv2 = await service.completePassportVerification(
       proofEnvelope: {'zk_proof': 'ok'},
-      handoffId: handoff.handoffId,
     );
-    expect(lv2.publishedDraftOpId, 'op_auto_pub_1');
+    expect(lv2.verified, isTrue);
     expect(service.trustTier, V3TrustTier.lv2StrongHuman);
   });
 

@@ -2,7 +2,7 @@ import { createRelayApiClient } from './relay_api_client.mjs';
 import { buildRecaptchaProof } from './v3_client_integrity.mjs';
 
 /**
- * V3 Phase 2 Web Verification Funnel, Cross-Device QR Draft Handoff,
+ * V3 Phase 2 Web Verification Funnel,
  * Board Defense Presets, and Anonymous Human Trust Badges.
  */
 
@@ -87,7 +87,6 @@ export async function completeV3OAuthVerification({
   state,
   redirectUri,
   allowTransfer = false,
-  handoffId = null,
   fetchImpl = globalThis.fetch,
 }) {
   return createRelayApiClient({ relayBaseUrl: apiBaseUrl, fetchImpl }).postJson(
@@ -98,7 +97,6 @@ export async function completeV3OAuthVerification({
       state,
       ...(redirectUri ? { redirect_uri: redirectUri } : {}),
       allow_transfer: allowTransfer,
-      ...(handoffId ? { handoff_id: handoffId } : {}),
     },
     { authenticated: true },
   );
@@ -127,7 +125,6 @@ export async function completeV3SmsVerification({
   challengeId,
   code,
   allowTransfer = false,
-  handoffId = null,
   fetchImpl = globalThis.fetch,
 }) {
   return createRelayApiClient({ relayBaseUrl: apiBaseUrl, fetchImpl }).postJson(
@@ -136,68 +133,7 @@ export async function completeV3SmsVerification({
       challenge_id: challengeId,
       code,
       allow_transfer: allowTransfer,
-      ...(handoffId ? { handoff_id: handoffId } : {}),
     },
     { authenticated: true },
   );
-}
-
-/**
- * Stages a short-lived public draft on the server so a desktop user can scan
- * a QR code on their phone to complete Lv.1/Lv.2 verification and auto-publish.
- */
-export async function createV3DraftHandoff({
-  apiBaseUrl,
-  boardId,
-  entityType = 'thread',
-  requiredTier = 2,
-  payload,
-  stagingDisclosed = false,
-  ttlSeconds = 900,
-  fetchImpl = globalThis.fetch,
-}) {
-  if (!stagingDisclosed) {
-    throw new Error('staging_disclosure_required');
-  }
-  if (payload?.visibility === 'private') {
-    throw new Error('private_content_not_relayable');
-  }
-
-  return createRelayApiClient({ relayBaseUrl: apiBaseUrl, fetchImpl }).postJson(
-    '/api/v3/drafts/handoff',
-    {
-      staging_disclosed: true,
-      board_id: boardId,
-      entity_type: entityType,
-      required_tier: requiredTier,
-      ttl_seconds: ttlSeconds,
-      payload,
-    },
-    { authenticated: true },
-  );
-}
-
-export async function pollV3DraftHandoff({
-  apiBaseUrl,
-  handoffId,
-  fetchImpl = globalThis.fetch,
-}) {
-  return createRelayApiClient({ relayBaseUrl: apiBaseUrl, fetchImpl }).getJson(
-    `/api/v3/drafts/handoff/${encodeURIComponent(handoffId)}`,
-    { authenticated: true },
-  );
-}
-
-export async function cancelV3DraftHandoff({
-  apiBaseUrl,
-  handoffId,
-  fetchImpl = globalThis.fetch,
-}) {
-  const url = `${apiBaseUrl.replace(/\/+$/, '')}/api/v3/drafts/handoff/${encodeURIComponent(handoffId)}`;
-  const res = await fetchImpl(url, {
-    method: 'DELETE',
-    credentials: 'same-origin',
-    headers: { 'x-ansible-protocol': '1' },
-  });
-  return res.json();
 }

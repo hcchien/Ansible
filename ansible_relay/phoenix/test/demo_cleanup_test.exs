@@ -15,6 +15,9 @@ defmodule AnsibleRelay.DemoCleanupTest do
     Ecto.Adapters.SQL.Sandbox.mode(Repo, :manual)
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
     Ecto.Adapters.SQL.Sandbox.mode(Repo, {:shared, self()})
+    # Replay the 12/09 migration against the board reference it originally
+    # inspected. This transaction-local fixture never holds draft content.
+    Repo.query!("CREATE TEMP TABLE staged_drafts (board_id text) ON COMMIT DROP")
     enabled = Application.get_env(:ansible_relay, :demo_seed_enabled)
     Application.put_env(:ansible_relay, :demo_seed_enabled, true)
     on_exit(fn -> Application.put_env(:ansible_relay, :demo_seed_enabled, enabled) end)

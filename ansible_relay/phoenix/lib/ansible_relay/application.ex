@@ -29,8 +29,6 @@ defmodule AnsibleRelay.Application do
         [
           AnsibleRelay.Repo,
           AnsibleRelay.Consensus.Clock,
-          {AnsibleRelay.StagedDrafts.Sweeper,
-           enabled: Application.get_env(:ansible_relay, :automatic_draft_sweep, true)},
           AnsibleRelay.Metrics,
           AnsibleRelay.IdentityCache,
           AnsibleRelay.DidAccountCache,

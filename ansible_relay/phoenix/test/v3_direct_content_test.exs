@@ -2,7 +2,7 @@ defmodule AnsibleRelay.V3DirectContentTest do
   use ExUnit.Case, async: false
   use Plug.Test
   import Ecto.Query
-  alias AnsibleRelay.{Repo, HostedCustody, HostedContentStore, HostedQualifications, StagedDrafts}
+  alias AnsibleRelay.{Repo, HostedCustody, HostedContentStore, HostedQualifications}
   alias AnsibleRelay.Db.{HostedContent, Op, ReadFeedItem}
   alias AnsibleRelay.ForumHost.{Store, Polls}
   alias AnsibleRelay.Web.Router
@@ -309,80 +309,38 @@ defmodule AnsibleRelay.V3DirectContentTest do
     assert Repo.aggregate(Op, :count) == 0
   end
 
-  test "handoff rejects mismatched boards and expires without further reads", ctx do
-    b = board(ctx.account)
+  test "retired draft routes never accept or return content", ctx do
+    for {method, suffix} <- [post: "", get: "/old", delete: "/old"] do
+      assert request(method, "/api/v3/drafts/handoff" <> suffix, %{}, ctx.token).status == 404
+    end
 
-    params = %{
-      "staging_disclosed" => true,
-      "board_id" => b.hosted_board_id,
-      "entity_type" => "thread",
-      "required_tier" => 2,
-      "payload" => %{"title" => "short lived"}
-    }
-
-    assert {:error, :private_content} =
-             StagedDrafts.create(ctx.account, put_in(params, ["payload", "boardId"], "other"))
-
-    assert {:ok, pending} = StagedDrafts.create(ctx.account, params)
-    assert {:error, :forbidden} = StagedDrafts.get_for_account(ctx.other, pending.handoff_id)
-    assert {:error, :forbidden} = StagedDrafts.cancel(ctx.other, pending.handoff_id)
-    assert :ok = StagedDrafts.cancel(ctx.account, pending.handoff_id)
-    assert {:error, :not_found} = StagedDrafts.get_for_account(ctx.account, pending.handoff_id)
-    assert {:ok, draft} = StagedDrafts.create(ctx.account, params)
-
-    assert {:error, :tier_required} =
-             StagedDrafts.publish_for_account(conn(:post, "/"), ctx.account, draft.handoff_id)
-
-    Repo.update!(
-      Ecto.Changeset.change(draft, expires_at: DateTime.add(DateTime.utc_now(), -1, :second))
-    )
-
-    # The application-wide timer must not outlive a test's SQL checkout.
-    refute Enum.any?(Supervisor.which_children(AnsibleRelay.Supervisor), fn
-             {StagedDrafts.Sweeper, pid, _, _} when is_pid(pid) -> true
-             _ -> false
-           end)
-
-    sweeper = start_supervised!(StagedDrafts.Sweeper)
-    # init queues the first purge before the supervisor returns the child.
-    :sys.get_state(sweeper)
-    assert {:error, :not_found} = StagedDrafts.get_for_account(ctx.account, draft.handoff_id)
+    assert Repo.query!("SELECT to_regclass('public.staged_drafts')").rows == [[nil]]
   end
 
-  test "handoff publication uses the same attribute gate and commits once without Ops", ctx do
+  test "explicit publication checks current session and board attributes and commits only once",
+       ctx do
     b = board(ctx.account, ["twn_citizen"])
     {:ok, _} = HostedQualifications.grant(ctx.account.did, "passport_nfc", 2)
 
-    {:ok, draft} =
-      StagedDrafts.create(ctx.account, %{
-        "staging_disclosed" => true,
-        "board_id" => b.hosted_board_id,
-        "entity_type" => "thread",
-        "required_tier" => 2,
-        "payload" => %{"title" => "Handoff"}
-      })
+    params = %{
+      "entity_type" => "thread",
+      "entity_id" => "manual-post",
+      "expected_author_did" => ctx.account.did,
+      "payload" => %{"boardId" => b.hosted_board_id, "title" => "Local", "content" => "confirmed"}
+    }
 
-    assert {:error, {:posting_requires_attributes, _, _}} =
-             StagedDrafts.publish_for_account(conn(:post, "/"), ctx.account, draft.handoff_id)
-
-    assert HostedContentStore.get("thread", "draft_" <> draft.handoff_id) == nil
+    publish = fn token -> request(:post, "/api/v3/content", params, token) end
+    assert body(publish.(ctx.other_token))["error"] == "account_changed"
+    assert publish.(ctx.token).status == 403
+    refute HostedContentStore.get("thread", "manual-post")
 
     {:ok, _} =
       HostedQualifications.grant(ctx.account.did, "passport_nfc", 2,
         verified_attributes: ["twn_citizen"]
       )
 
-    assert {:ok, receipt} =
-             StagedDrafts.publish_for_account(conn(:post, "/"), ctx.account, draft.handoff_id)
-
-    assert receipt.publication_id
-
-    assert {:error, :draft_already_published} =
-             StagedDrafts.publish_for_account(conn(:post, "/"), ctx.account, draft.handoff_id)
-
-    {:ok, saved} = StagedDrafts.get_for_account(ctx.account, draft.handoff_id)
-    assert saved.payload == %{}
-    assert {:error, :draft_already_published} = StagedDrafts.cancel(ctx.account, draft.handoff_id)
+    assert publish.(ctx.token).status == 201
+    assert publish.(ctx.token).status == 409
     assert Repo.aggregate(Op, :count) == 0
     assert Repo.aggregate(ReadFeedItem, :count) == 0
   end

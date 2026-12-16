@@ -2,12 +2,9 @@ import assert from 'node:assert/strict';
 
 import {
   V3_BOARD_TIER_PRESETS,
-  cancelV3DraftHandoff,
   completeV3OAuthVerification,
   completeV3SmsVerification,
-  createV3DraftHandoff,
   formatV3TrustBadge,
-  pollV3DraftHandoff,
   startV3OAuthVerification,
   startV3SmsVerification,
 } from '../src/api.mjs';
@@ -67,24 +64,9 @@ function makeMockFetch(responder) {
     if (url.endsWith('/api/v3/verify/sms/complete')) {
       assert.equal(body.challenge_id, 'sms_1');
       assert.equal(body.code, '654321');
+      assert.equal('handoff_id' in body,false);
+      assert.equal('payload' in body,false);
       return { status: 200, json: { verified: true, account: { trust_tier: 1 } } };
-    }
-    if (url.endsWith('/api/v3/drafts/handoff') && method === 'POST') {
-      assert.equal(body.staging_disclosed, true);
-      return {
-        status: 201,
-        json: {
-          handoff_id: 'dh_1',
-          status: 'pending_verification',
-          qr_payload: 'elix://verify-handoff?handoff_id=dh_1&tier=2',
-        },
-      };
-    }
-    if (url.endsWith('/api/v3/drafts/handoff/dh_1') && method === 'GET') {
-      return { status: 200, json: { handoff_id: 'dh_1', status: 'published', published_op_id: 'op_99' } };
-    }
-    if (url.endsWith('/api/v3/drafts/handoff/dh_1') && method === 'DELETE') {
-      return { status: 200, json: { deleted: true } };
     }
     return { status: 404, json: { error: 'not_found' } };
   });
@@ -124,42 +106,6 @@ function makeMockFetch(responder) {
     fetchImpl,
   });
   assert.equal(done.account.trust_tier, 1);
-
-  await assert.rejects(
-    () =>
-      createV3DraftHandoff({
-        apiBaseUrl: 'https://api.elix.cool',
-        boardId: 'b_1',
-        payload: { title: 'Draft' },
-        stagingDisclosed: false,
-        fetchImpl,
-      }),
-    /staging_disclosure_required/,
-  );
-
-  const handoff = await createV3DraftHandoff({
-    apiBaseUrl: 'https://api.elix.cool',
-    boardId: 'b_1',
-    requiredTier: 2,
-    payload: { title: 'Draft', content: 'Hello' },
-    stagingDisclosed: true,
-    fetchImpl,
-  });
-  assert.equal(handoff.handoff_id, 'dh_1');
-
-  const polled = await pollV3DraftHandoff({
-    apiBaseUrl: 'https://api.elix.cool',
-    handoffId: 'dh_1',
-    fetchImpl,
-  });
-  assert.equal(polled.status, 'published');
-
-  const del = await cancelV3DraftHandoff({
-    apiBaseUrl: 'https://api.elix.cool',
-    handoffId: 'dh_1',
-    fetchImpl,
-  });
-  assert.equal(del.deleted, true);
 }
 
-console.log('ok - V3 Phase 2 verification funnel, board presets, and cross-device QR handoff');
+console.log('ok - verification changes eligibility only');

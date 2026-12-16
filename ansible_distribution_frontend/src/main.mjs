@@ -1,4 +1,4 @@
-import {registerDraftHandoff} from './draft_handoff.mjs';
+import {registerLocalDraft} from './local_draft.mjs';
 import {registerTaste} from './taste_panel.mjs';
 import { createForumDataAdapter } from './forum_data_adapter.mjs';
 import { createForumUiApp } from './forum_ui_app.mjs';
@@ -29,7 +29,7 @@ const sessionLifecycle = createSessionLifecycle({
   webOrigin,
   storage: localStorage,
 });
-registerDraftHandoff(sessionLifecycle,relayBaseUrl);
+registerLocalDraft(sessionLifecycle,relayBaseUrl);
 const forumDataAdapter = createForumDataAdapter({
   relayBaseUrl,
   storage: localStorage,

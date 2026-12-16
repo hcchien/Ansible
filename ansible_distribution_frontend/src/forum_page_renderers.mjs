@@ -659,7 +659,7 @@ function renderThreadDetail(viewModel, uiState = {}) {
             </div>
             <a class="button" href="${escapeAttribute(threadLink + (humansOnly ? '' : '?min_trust_tier=2'))}">${escapeHtml(t(humansOnly ? 'thread.showAll' : 'feed.humansOnly'))}</a>
             ${renderCommunityNotes(viewModel.communityNotes ?? [], context)}
-            ${locked ? '' : renderHandoff(viewModel, boardPostingGate(board,viewModel.session), thread.id)}
+            ${locked ? '' : renderLocalDraft(viewModel, boardPostingGate(board,viewModel.session), thread.id)}
             ${renderThreadReplyComposer({ locked, context, draft: uiState.replyDraft })}
             ${viewModel.repliesLoading ? '<p aria-busy="true">…</p>' : renderThreadReplies(posts, context)}
             ${renderReplyPagination(viewModel)}
@@ -1188,14 +1188,14 @@ function renderGateBadge(gate = {}) {
   return `<span class="gate-badge">${escapeHtml(label)}</span>`;
 }
 
-function renderHandoff(viewModel, gate, thread = '') {
+function renderLocalDraft(viewModel, gate, thread = '') {
   const board = viewModel.board;
   if (!gate.blocked || gate.credential || viewModel.session?.authRail !== 'v3_hosted' ||
       board?.accessPolicy?.contentVisibility !== 'public' ||
       board.accessPolicy.readRequirement !== 'public' || !board.legacyHostedBoardId) return '';
-  return `<button type="button" class="secondary-action" data-stage-public
+  return `<button type="button" class="secondary-action" data-local-draft
     data-tier="${gate.tierLevel}" data-board="${escapeAttribute(board.legacyHostedBoardId)}"
-    data-title="${escapeAttribute(board.title)}" data-thread="${escapeAttribute(thread)}">${escapeHtml(t(thread ? 'thread.handoffReply' : 'thread.handoff'))}</button>`;
+    data-title="${escapeAttribute(board.title)}" data-thread="${escapeAttribute(thread)}">${escapeHtml(t(thread ? 'thread.localDraftReply' : 'thread.localDraft'))}</button>`;
 }
 
 function renderBoardPostAction(viewModel, gate) {
@@ -1203,7 +1203,7 @@ function renderBoardPostAction(viewModel, gate) {
     return `
       <div class="gate-blocked" role="note">
         <button class="primary-action" type="button" disabled>${escapeHtml(t('common.newThread'))}</button>
-        ${renderHandoff(viewModel, gate)}
+        ${renderLocalDraft(viewModel, gate)}
         <p>${escapeHtml(gate.kind === 'credential'
           ? t('board.credentialBlockedMessage')
           : t('board.gateBlockedMessage', { tier: trustTierLabel(viewModel.session?.trustTier ?? TRUST_TIERS.anonymous) }))}</p>

@@ -92,11 +92,11 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
     }
   }
 
-  bool _reviewingDraft = false;
+  bool _verifyingLink = false;
 
-  Future<void> _reviewDraft(String id) async {
-    if (_reviewingDraft) return;
-    _reviewingDraft = true;
+  Future<void> _verifyFromLink(int tier) async {
+    if (_verifyingLink) return;
+    _verifyingLink = true;
     try {
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
@@ -111,7 +111,6 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
         );
         return;
       }
-      final draft = await _service.pollDraftHandoff(id);
       final nav = _consensusNavigator.currentState?.overlay?.context;
       if (nav == null ||
           !nav.mounted ||
@@ -119,25 +118,14 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
           _service.account?.did != did) {
         return;
       }
-      if (draft.handoffId != id ||
-          draft.status != 'pending_verification' ||
-          !(draft.expiresAt?.isAfter(DateTime.now()) ?? false) ||
-          ![1, 2].contains(draft.requiredTier)) {
-        _messenger.currentState?.showSnackBar(
-          const SnackBar(content: Text('草稿已失效或已發布 / Draft unavailable')),
-        );
-        return;
-      }
       final proceed = await showDialog<bool>(
         context: nav,
         builder: (ctx) => AlertDialog(
-          title: Text(
-            ctx.uiCopy(zh: '驗證後自動公開發布？', en: 'Publish after verification?'),
-          ),
+          title: Text(ctx.uiCopy(zh: '驗證目前帳號？', en: 'Verify this account?')),
           content: Text(
             ctx.uiCopy(
-              zh: '看板 ${draft.boardId ?? '—'}\n請確認這是你在電腦上暫存的公開草稿。完成 Lv.${draft.requiredTier} 驗證後，Elix 會代簽並發布。請回原頁確認結果。',
-              en: 'Board ${draft.boardId ?? '—'}\nOnly continue for your own public draft. Elix will sign and publish after Lv.${draft.requiredTier} verification. Check the original page for the result.',
+              zh: '請確認與原裝置使用相同帳號。這裡只進行 Lv.$tier 驗證。完成後請回原裝置確認內容並發布。',
+              en: 'Use the same account as your original device. This only verifies Lv.$tier. Return to the original device to review and publish.',
             ),
           ),
           actions: [
@@ -152,20 +140,17 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
           ],
         ),
       );
-      if (proceed != true ||
-          !nav.mounted ||
-          _service.account?.did != did ||
-          !draft.expiresAt!.isAfter(DateTime.now())) {
+      if (proceed != true || !nav.mounted || _service.account?.did != did) {
         return;
       }
       await showV3HumanVerificationWizard(
         context: nav,
         service: _service,
-        initialTier: draft.requiredTier,
-        handoffId: id,
+        initialTier: tier,
+        fixedTier: true,
       );
     } finally {
-      _reviewingDraft = false;
+      _verifyingLink = false;
     }
   }
 
@@ -197,9 +182,9 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
       return;
     }
     try {
-      if (uri.scheme == 'elix' && uri.host == 'verify-handoff') {
-        final id = draftHandoffId(uri);
-        if (id != null) await _reviewDraft(id);
+      if (uri.scheme == 'elix' && uri.host == 'verify-account') {
+        final tier = verificationLinkTier(uri);
+        if (tier != null) await _verifyFromLink(tier);
         return;
       }
       if (await _service.handleOAuthCallback(uri) && mounted) {
@@ -1832,16 +1817,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
   }
 }
 
-String? draftHandoffId(Uri uri) {
-  if (uri.scheme != 'elix' ||
-      uri.host != 'verify-handoff' ||
-      uri.userInfo.isNotEmpty ||
-      uri.hasPort ||
-      uri.path.isNotEmpty ||
-      uri.hasFragment ||
-      uri.queryParametersAll['handoff_id']?.length != 1) {
-    return null;
-  }
-  final id = uri.queryParameters['handoff_id']!;
-  return RegExp(r'^dh_[A-Za-z0-9_-]{22}$').hasMatch(id) ? id : null;
-}
+int? verificationLinkTier(Uri uri) => switch (uri.toString()) {
+  'elix://verify-account?tier=1' => 1,
+  'elix://verify-account?tier=2' => 2,
+  _ => null,
+};

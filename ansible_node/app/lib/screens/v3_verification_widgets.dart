@@ -193,7 +193,7 @@ Future<bool?> showV3HumanVerificationWizard({
   required V3ThinClientService service,
   int initialTier = 1,
   bool enableSms = false,
-  String? handoffId,
+  bool fixedTier = false,
   NfcPassportReader? passportReader,
   PassportMrzScanner? passportMrzScanner,
   ZkpProver? passportZkpProver,
@@ -259,7 +259,7 @@ Future<bool?> showV3HumanVerificationWizard({
                         ),
                       ),
                       const SizedBox(height: 12),
-                      if (handoffId == null)
+                      if (!fixedTier)
                         SegmentedButton<int>(
                           segments: [
                             ButtonSegment(
@@ -335,7 +335,6 @@ Future<bool?> showV3HumanVerificationWizard({
                                         });
                                         try {
                                           await service.launchOAuthVerification(
-                                            handoffId: handoffId,
                                             provider: 'google',
                                           );
                                           if (!context.mounted) return;
@@ -387,7 +386,6 @@ Future<bool?> showV3HumanVerificationWizard({
                                         });
                                         try {
                                           await service.launchOAuthVerification(
-                                            handoffId: handoffId,
                                             provider: 'github',
                                           );
                                           if (!context.mounted) return;
@@ -640,7 +638,6 @@ Future<bool?> showV3HumanVerificationWizard({
                                     await service.completeSmsVerification(
                                       challengeId: challengeId!,
                                       code: codeController.text.trim(),
-                                      handoffId: handoffId,
                                     );
                                     if (sheetContext.mounted) {
                                       Navigator.of(sheetContext).pop(true);
@@ -710,7 +707,6 @@ Future<bool?> showV3HumanVerificationWizard({
                                       reader: reader,
                                       prover: passportZkpProver,
                                       srsProvider: passportSrsProvider,
-                                      handoffId: handoffId,
                                       isCancelled: () => !context.mounted,
                                       onStage: (stage) {
                                         if (!context.mounted) return;
