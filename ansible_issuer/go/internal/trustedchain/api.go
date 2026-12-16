@@ -70,7 +70,7 @@ func (a api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // Status is produced only for a fresh private Relay challenge. No VC or edges
 // are transmitted. A missing or invalid response must hide the badge.
 func (e *engine) status(ctx context.Context, did, challenge string) ([]byte, []byte, error) {
-	if !strings.HasPrefix(did, "did:example:") || !opaqueFormat.MatchString(challenge) {
+	if !e.accepts(did) || !opaqueFormat.MatchString(challenge) {
 		return nil, nil, unavailable
 	}
 	r := e.run(ctx, e.key("actor", did), command{Action: "me"})

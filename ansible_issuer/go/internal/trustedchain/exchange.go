@@ -77,7 +77,10 @@ func (x exchange) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := context.WithValue(r.Context(), grantKey{}, binding{g.Actor, g.Device, g.Action, g.Issued, g.Expires})
-	scoped := x.directory.scoped(ctx, x.engine)
+	scoped := x.engine
+	if scoped.issuer == "" {
+		scoped = x.directory.scoped(ctx, scoped)
+	}
 	if !x.permits(g.Platform, c) {
 		reject()
 		return

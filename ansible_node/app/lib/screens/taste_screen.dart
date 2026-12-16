@@ -51,9 +51,11 @@ class TasteScreen extends StatefulWidget {
     required this.service,
     required this.board,
     required this.post,
+    this.domains = const ['food', 'film'],
   });
   final V3ThinClientService service;
   final String board, post;
+  final List<String> domains;
   @override
   State<TasteScreen> createState() => _TasteState();
 }
@@ -75,9 +77,14 @@ class _TasteState extends State<TasteScreen> with WidgetsBindingObserver {
   V3ThinClientService get service => widget.service;
   TasteRow get local => data.putIfAbsent(
     domain,
-    () => {'reader': <String, TasteRow>{}, 'follow': <String>[]},
+    () => {
+      'reader': <String, TasteRow>{},
+      'follow': <String>[],
+      'hidden': <String>[],
+    },
   );
   Map<String, TasteRow> get reader => local['reader'];
+  List<String> get hidden => local['hidden'];
   List<String> get follow => local['follow'];
   String get resource => 'reviews/${Uri.encodeComponent(widget.post)}';
   List<String> get aspects => domain == 'food'
@@ -86,6 +93,7 @@ class _TasteState extends State<TasteScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    domain = widget.domains.first;
     owner = service.account?.did;
     service.addListener(changed);
     WidgetsBinding.instance.addObserver(this);
@@ -117,7 +125,7 @@ class _TasteState extends State<TasteScreen> with WidgetsBindingObserver {
   void changed() {
     if (service.account?.did != owner) {
       data.clear();
-      domain = 'food';
+      domain = widget.domains.first;
       query = '';
       target = '';
       reason = 'disclosure';
@@ -181,7 +189,11 @@ class _TasteState extends State<TasteScreen> with WidgetsBindingObserver {
         }
         items = res['items'];
         rows = (res['reviews'] as List)
-            .where((r) => !service.isAuthorBlocked(r['author']))
+            .where(
+              (r) =>
+                  !hidden.contains(r['author']) &&
+                  !service.isAuthorBlocked(r['author']),
+            )
             .toList();
         busy = false;
       });
@@ -423,7 +435,7 @@ class _TasteState extends State<TasteScreen> with WidgetsBindingObserver {
                         const Text(
                           '私人評價與關注只留這個畫面的記憶體。離開、登出後清除。利益關係是本人聲明，可能不完整。',
                         ),
-                        pick('領域', ['food', 'film'], domain, (v) {
+                        pick('領域', widget.domains, domain, (v) {
                           domain = v;
                           only = false;
                           query = '';
@@ -486,7 +498,8 @@ class _TasteState extends State<TasteScreen> with WidgetsBindingObserver {
                                 ),
                               FilledButton(
                                 onPressed:
-                                    items.isEmpty ||
+                                    meta['paused'] == true ||
+                                        items.isEmpty ||
                                         (draft['sentiment'] ?? '') == ''
                                     ? null
                                     : publish,
@@ -669,7 +682,36 @@ class _TasteState extends State<TasteScreen> with WidgetsBindingObserver {
                                   Text(
                                     "${x.lead['handle']} · ${labels[x.lead['sentiment']]}",
                                   ),
+                                  btn(
+                                    '作者頁',
+                                    () => launchUrl(
+                                      Uri.parse(
+                                        'https://elix.cool/#/profiles/${Uri.encodeComponent(x.author)}',
+                                      ),
+                                    ),
+                                  ),
                                   original(x.lead),
+                                  ExpansionTile(
+                                    title: Text(
+                                      "${x.lead['handle']} 的${labels[domain]}公開心得",
+                                    ),
+                                    children: [
+                                      for (final v in rows.where(
+                                        (v) => v['author'] == x.author,
+                                      ))
+                                        ListTile(
+                                          title: original(v),
+                                          subtitle: Text(
+                                            labels[v['disclosure']] ?? '',
+                                          ),
+                                        ),
+                                      btn('本領域隱藏作者', () {
+                                        hidden.add(x.author);
+                                        follow.remove(x.author);
+                                        load();
+                                      }),
+                                    ],
+                                  ),
                                   btn(
                                     follow.contains(x.author)
                                         ? '取消關注'
@@ -681,25 +723,26 @@ class _TasteState extends State<TasteScreen> with WidgetsBindingObserver {
                                       load();
                                     },
                                   ),
-                                  ExpansionTile(
-                                    title: Text(
-                                      x.n < 5
-                                          ? '共同經驗不足'
-                                          : '${x.n < 10 ? "初步比較 · " : ""}共同 ${x.n} 項，${x.m} 項同向',
-                                    ),
-                                    children: [
-                                      for (final v in x.evidence) ...[
-                                        Text(
-                                          "${names[v['id']]} · 你${labels[reader[v['id']]!['sentiment']]}，對方${labels[v['r']['sentiment']]}",
-                                        ),
-                                        for (final k in v['reasons'].keys)
+                                  if (x.n < 5)
+                                    const Text('共同經驗不足')
+                                  else
+                                    ExpansionTile(
+                                      title: Text(
+                                        '${x.n < 10 ? "初步比較 · " : ""}共同 ${x.n} 項，${x.m} 項同向，${x.n - x.m} 項異向',
+                                      ),
+                                      children: [
+                                        for (final v in x.evidence) ...[
                                           Text(
-                                            "${labels[k]} · ${v['reasons'][k] ? '相同' : '不同'}",
+                                            "${names[v['id']]} · 你${labels[reader[v['id']]!['sentiment']]}，對方${labels[v['r']['sentiment']]}",
                                           ),
-                                        original(v['r']),
+                                          for (final k in v['reasons'].keys)
+                                            Text(
+                                              "${labels[k]} · ${v['reasons'][k] ? '相同' : '不同'}",
+                                            ),
+                                          original(v['r']),
+                                        ],
                                       ],
-                                    ],
-                                  ),
+                                    ),
                                 ],
                               ),
                             ),

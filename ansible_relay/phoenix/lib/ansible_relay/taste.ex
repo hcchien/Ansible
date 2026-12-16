@@ -16,7 +16,21 @@ defmodule AnsibleRelay.Taste do
 
   defp now, do: System.system_time(:millisecond)
 
-  def boards, do: String.split(System.get_env("TASTE_BOARDS", ""), ",", trim: true)
+  @domains ~w(food film)
+  defp list(domain) do
+    key = "TASTE_" <> String.upcase(domain) <> "_BOARDS"
+    scoped = Enum.any?(@domains, &System.get_env("TASTE_" <> String.upcase(&1) <> "_BOARDS"))
+    value = System.get_env(if(scoped, do: key, else: "TASTE_BOARDS"), "")
+    String.split(value, ",") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+  end
+
+  def domains(id), do: Enum.filter(@domains, &(id in list(&1)))
+  def boards, do: Enum.flat_map(@domains, &list/1) |> Enum.uniq()
+
+  defp paused?(domain),
+    do:
+      System.get_env("TASTE_PAUSE_MATCHING") == "1" or
+        System.get_env("TASTE_PAUSE_" <> String.upcase(domain)) == "1"
 
   def call(conn, id, parts) do
     c =
@@ -24,18 +38,45 @@ defmodule AnsibleRelay.Taste do
       |> put_resp_header("cache-control", "private, no-store")
       |> put_resp_content_type("application/json")
 
+    {status, body} =
+      case {c.method, parts, c.query_params} do
+        {"GET", ["candidates"], %{"domain" => domain} = q}
+        when map_size(q) == 1 and domain in @domains ->
+          if id in boards(),
+            do: AnsibleRelay.TasteReads.read(id, domain),
+            else: {404, ~s({"code":"not_found"})}
+
+        _ ->
+          response(c, id, parts, c.method, c.query_params, c.body_params)
+      end
+
+    send_resp(c, status, body)
+  end
+
+  # No session, request headers or reader preferences enter the shared task.
+  def candidates(id, domain),
+    do: response(nil, id, ["candidates"], "GET", %{"domain" => domain}, %{})
+
+  defp response(c, id, parts, method, query, params) do
     result =
       Repo.transaction(fn ->
         b =
           PublicBoardAccess.board(id, boards())
 
         check(b, 404, "not_found")
-        dispatch(c, b, id, parts, c.method, c.query_params, c.body_params)
+        dispatch(c, b, id, parts, method, query, params)
       end)
 
     case result do
-      {:ok, data} -> send_resp(c, 200, Jason.encode!(data))
-      {:error, {status, code, _}} -> send_resp(c, status, Jason.encode!(%{code: code}))
+      {:ok, {:catalog, rows, removed, items, domain, paused}} ->
+        data = catalog_response(rows, removed, items, domain, paused)
+        {200, Jason.encode!(data)}
+
+      {:ok, data} ->
+        {200, Jason.encode!(data)}
+
+      {:error, {status, code, _}} ->
+        {status, Jason.encode!(%{code: code})}
     end
   end
 
@@ -45,8 +86,9 @@ defmodule AnsibleRelay.Taste do
 
   defp dispatch(_, b, id, [type], "GET", %{"domain" => domain} = q, _)
        when type in ~w(catalog candidates) do
-    paused = System.get_env("TASTE_PAUSE_MATCHING") == "1"
     check(map_size(q) == 1 and domain in ~w(food film))
+    check(domain in domains(id), 404, "not_found")
+    paused = paused?(domain)
     items = Enum.filter(@items, &(&1["domain"] == domain))
     removed = hidden(b)
 
@@ -56,8 +98,10 @@ defmodule AnsibleRelay.Taste do
         else:
           Repo.query!(
             """
-            SELECT r.state,h.payload->>'title',h.author_handle,h.entity_id,
-              (SELECT count(*) FROM hosted_contents v WHERE v.entity_type='reaction' AND NOT v.deleted AND v.payload->>'targetId'=h.entity_id AND v.visibility='public')
+            SELECT r.state::text,h.payload->>'title',h.author_handle,h.entity_id,
+              (SELECT count(*) FROM hosted_contents v
+                 WHERE v.entity_type='reaction' AND NOT v.deleted AND v.sig_verified
+                   AND v.visibility='public' AND v.payload->>'targetId'=h.entity_id)
             FROM taste_reviews r JOIN hosted_contents h ON h.board_id=r.board AND h.entity_type='thread' AND h.entity_id=r.post
             WHERE r.board=$1 AND NOT h.deleted AND h.visibility='public' AND h.sig_verified
               AND r.state->>'domain'=$2 AND r.state->>'publication_id'=h.publication_id
@@ -70,29 +114,8 @@ defmodule AnsibleRelay.Taste do
 
     check(length(rows) <= 500, 503, "incomplete")
 
-    reviews =
-      for [r, title, handle, p, likes] <- rows, not MapSet.member?(removed, p) do
-        Map.take(
-          r,
-          @fields ++
-            ~w(author post_id at version revision signed_document signature public_key until)
-        )
-        |> Map.merge(%{
-          "handle" => handle,
-          "title" => title,
-          "likes" => likes,
-          "pending" => (r["until"] || 0) > now()
-        })
-      end
-
-    %{
-      paused: paused,
-      catalog_version: 1,
-      complete: true,
-      items: items,
-      reviews: reviews,
-      assist: if(System.get_env("TASTE_ASSIST") == "1", do: @examples[domain])
-    }
+    # Return the connection before decoding and projecting up to 500 signed documents.
+    {:catalog, rows, removed, items, domain, paused}
   end
 
   defp dispatch(c, b, id, [kind, p], method, q, params)
@@ -187,6 +210,34 @@ defmodule AnsibleRelay.Taste do
 
   defp dispatch(_, _, _, _, _, _, _), do: Repo.rollback({422, "invalid_request", %{}})
 
+  defp catalog_response(rows, removed, items, domain, paused) do
+    reviews =
+      for [raw, title, handle, p, likes] <- rows, not MapSet.member?(removed, p) do
+        r = Jason.decode!(raw)
+
+        Map.take(
+          r,
+          @fields ++
+            ~w(author post_id at version revision signed_document signature public_key until)
+        )
+        |> Map.merge(%{
+          "handle" => handle,
+          "title" => title,
+          "likes" => likes,
+          "pending" => (r["until"] || 0) > now()
+        })
+      end
+
+    %{
+      paused: paused,
+      catalog_version: 1,
+      complete: true,
+      items: items,
+      reviews: reviews,
+      assist: if(System.get_env("TASTE_ASSIST") == "1", do: @examples[domain])
+    }
+  end
+
   defp review(c, b, h, a, old, p, m) do
     fields =
       if m == "DELETE" do
@@ -199,6 +250,8 @@ defmodule AnsibleRelay.Taste do
             p["disclosure"] in ~w(self independent gift paid related unknown)
         )
 
+        check(p["domain"] in domains(h.board_id), 404, "not_found")
+        check(not paused?(p["domain"]), 403, "paused")
         check(Enum.any?(@items, &(&1["domain"] == p["domain"] and &1["item_id"] == p["item_id"])))
         aspects = p["confirmed_aspects"]
         labels = if p["domain"] == "food", do: ~w(flavor service ambience), else: ~w(story acting)

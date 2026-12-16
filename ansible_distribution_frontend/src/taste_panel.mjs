@@ -81,9 +81,14 @@ export function registerTaste(session, resolveBoard) {
     'elix-taste',
     class extends HTMLElement {
       async connectedCallback() {
-        const generation = this.generation = (this.generation ?? 0) + 1;
+        const generation = (this.generation = (this.generation ?? 0) + 1);
         const key = this.getAttribute('board');
-        const board = resolveBoard ? await resolveBoard(key) : key;
+        const pilot = resolveBoard ? await resolveBoard(key) : key;
+        const board = typeof pilot === 'string' ? pilot : pilot?.id;
+        const domains = ['food', 'film'].filter(
+          (d) => !pilot?.taste_domains || pilot.taste_domains.includes(d),
+        );
+        if (!domains.length) return;
         if (!this.isConnected || generation !== this.generation || !board) return;
         sync();
         const post = this.getAttribute('thread');
@@ -91,7 +96,7 @@ export function registerTaste(session, resolveBoard) {
         const base = '/api/v3/boards/' + board + '/taste/',
           resource = 'reviews/' + encodeURIComponent(post),
           root = this.shadowRoot || this.attachShadow({ mode: 'open' });
-        let domain = 'food',
+        let domain = domains[0],
           mode = 'latest',
           enabled = false,
           only = false,
@@ -149,7 +154,7 @@ small{display:block}
 [role=status]:not(:empty){padding:12px 0;font-weight:600}
 </style>`;
         function reset() {
-          domain = 'food';
+          domain = domains[0];
           target = '';
           serial++;
           proposals = [];
@@ -214,7 +219,7 @@ small{display:block}
           let html =
             '<section>' +
             button('close', '收合') +
-            select('domain', '領域', ['food', 'film'], domain) +
+            select('domain', '領域', domains, domain) +
             '<p>僅比對本領域的公開心得。私人選擇與關注只留本分頁記憶體，重新載入、登出後消失。合作皆為作者自述，可能不完整。</p>';
           const rev = meta.review;
           if (rev)
@@ -243,7 +248,9 @@ small{display:block}
                   '<div id="suggestions" role="status"></div></div>'
                 : '') +
               aspectOptions +
-              button('publish', '預覽公開欄位') +
+              (meta.paused
+                ? '<p>暫停新增配對，仍可撤銷授權。</p>'
+                : button('publish', '預覽公開欄位')) +
               (rev ? button('withdraw', '撤銷授權並保留文章') : '') +
               '</details>';
           if (rev || meta.audit.length)
@@ -335,12 +342,21 @@ small{display:block}
               const r = x.lead,
                 i = rows.indexOf(r);
               html +=
-                '<article><strong>' +
+                '<article><strong><a href="#/profiles/' +
+                encodeURIComponent(x.author) +
+                '">' +
                 e(r.handle) +
-                '</strong> · ' +
+                ' · 作者頁</a></strong> · ' +
                 (x.n < 5
                   ? '共同經驗不足'
-                  : (x.n < 10 ? '初步比較 · ' : '') + '共同 ' + x.n + ' 項，' + x.m + ' 項同向') +
+                  : (x.n < 10 ? '初步比較 · ' : '') +
+                    '共同 ' +
+                    x.n +
+                    ' 項，' +
+                    x.m +
+                    ' 項同向，' +
+                    (x.n - x.m) +
+                    ' 項異向') +
                 '<p>' +
                 link(board, r) +
                 ' · ' +
@@ -350,25 +366,39 @@ small{display:block}
                   'follow' + i,
                   follow.includes(x.author) ? '取消關注' : '只關注這位作者的' + labels[domain],
                 ) +
-                '<details><summary>比較依據</summary>' +
-                x.evidence
-                  .map(
-                    (v) =>
-                      '<p>' +
-                      e(names[v.id]) +
-                      ' · 你' +
-                      labels[reader[v.id].sentiment] +
-                      '，對方' +
-                      labels[v.r.sentiment] +
-                      ' ' +
-                      link(board, v.r) +
-                      v.reasons
-                        .map(([k, same]) => ' · ' + labels[k] + (same ? '相同' : '不同'))
-                        .join('') +
-                      '</p>',
-                  )
+                '<details><summary>' +
+                e(r.handle) +
+                ' 的' +
+                labels[domain] +
+                '公開心得</summary>' +
+                rows
+                  .filter((v) => v.author === x.author)
+                  .map((v) => '<p>' + link(board, v) + ' · ' + labels[v.disclosure] + '</p>')
                   .join('') +
-                '</details></article>';
+                button('block' + i, '本領域隱藏作者') +
+                '</details>' +
+                (x.n < 5
+                  ? ''
+                  : '<details><summary>比較依據</summary>' +
+                    x.evidence
+                      .map(
+                        (v) =>
+                          '<p>' +
+                          e(names[v.id]) +
+                          ' · 你' +
+                          labels[reader[v.id].sentiment] +
+                          '，對方' +
+                          labels[v.r.sentiment] +
+                          ' ' +
+                          link(board, v.r) +
+                          v.reasons
+                            .map(([k, same]) => ' · ' + labels[k] + (same ? '相同' : '不同'))
+                            .join('') +
+                          '</p>',
+                      )
+                      .join('') +
+                    '</details>') +
+                '</article>';
             }
           }
           html += '<h4>全部公開心得</h4>';
@@ -530,7 +560,11 @@ small{display:block}
                   ? s.follow.filter((v) => v !== a)
                   : [...s.follow, a];
               }
-              if (action.startsWith('block')) s.blocked.push(rows[+action.slice(5)].author);
+              if (action.startsWith('block')) {
+                const author = rows[+action.slice(5)].author;
+                s.blocked.push(author);
+                s.follow = s.follow.filter((v) => v !== author);
+              }
               if (action === 'clear' || action === 'all') {
                 if (!confirm('清除後無法復原，確定清除？')) return;
                 if (action === 'all') store = {};

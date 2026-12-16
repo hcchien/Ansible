@@ -830,6 +830,10 @@ defmodule AnsibleRelay.Web.Router do
     )
   end
 
+  match "/api/v3/boards/:board_id/companions/:post" do
+    AnsibleRelay.Companions.call(conn, board_id, post)
+  end
+
   match "/api/v3/boards/:board_id/taste/*parts" do
     AnsibleRelay.Taste.call(conn, board_id, parts)
   end
@@ -838,11 +842,12 @@ defmodule AnsibleRelay.Web.Router do
     # Only advertise readable first-party boards. Every operation checks again.
     consensus = AnsibleRelay.Consensus.boards()
     taste = AnsibleRelay.Taste.boards()
-    allowed = Enum.uniq(consensus ++ taste)
+    companions = AnsibleRelay.Companions.boards()
+    allowed = Enum.uniq(consensus ++ taste ++ companions)
     boards = for id <- allowed,
                  b = AnsibleRelay.PublicBoardAccess.board(id, allowed),
                  not is_nil(b) do
-      %{id: id, board_id: to_string(b.board_id), consensus: id in consensus, taste: id in taste}
+      %{id: id, board_id: to_string(b.board_id), consensus: id in consensus, taste: id in taste, taste_domains: AnsibleRelay.Taste.domains(id), companions: id in companions}
     end
     conn |> Plug.Conn.put_resp_header("cache-control", "no-store") |> send_json(200, %{boards: boards})
   end

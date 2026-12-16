@@ -656,6 +656,7 @@ function renderThreadDetail(viewModel, uiState = {}) {
             <div class="thread-tools">
               <elix-consensus board="${escapeAttribute(board.legacyHostedBoardId || boardId)}" thread="${escapeAttribute(thread.id)}"></elix-consensus>
               <elix-taste board="${escapeAttribute(board.legacyHostedBoardId || boardId)}" thread="${escapeAttribute(thread.id)}"></elix-taste>
+              <elix-companions board="${escapeAttribute(board.legacyHostedBoardId || boardId)}" thread="${escapeAttribute(thread.id)}"></elix-companions>
             </div>
             <a class="button" href="${escapeAttribute(threadLink + (humansOnly ? '' : '?min_trust_tier=2'))}">${escapeHtml(t(humansOnly ? 'thread.showAll' : 'feed.humansOnly'))}</a>
             ${renderCommunityNotes(viewModel.communityNotes ?? [], context)}

@@ -60,13 +60,16 @@ try {
       id = next;
       listeners.forEach((f) => f());
     };
-    registerTaste({
-      onAccountChange: (f) => {
-        listeners.add(f);
-        return () => listeners.delete(f);
+    registerTaste(
+      {
+        onAccountChange: (f) => {
+          listeners.add(f);
+          return () => listeners.delete(f);
+        },
+        getState: () => ({ viewModel: { subjectDid: id } }),
       },
-      getState: () => ({ viewModel: { subjectDid: id } }),
-    });
+      async (key) => (key === 'cinema' ? { id: key, taste_domains: ['film'] } : key),
+    );
   });
   const click = (t) => page.getByText(t, { exact: true }).first().click();
   await click('找口味相近的人 · 公開心得');
@@ -103,7 +106,17 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   for (let i = 0; i < 8; i++) await page.locator('#food' + i).selectOption('like');
   await click('更新比較');
-  await page.getByText(/共同 8 項，6 項同向/).waitFor();
+  await page.getByText(/共同 8 項，6 項同向，2 項異向/).waitFor();
+  assert.match(
+    await page
+      .getByText(/作者頁/)
+      .first()
+      .getAttribute('href'),
+    /^#\/profiles\//,
+  );
+  const author = page.locator('article details').filter({ hasText: '的美食公開心得' }).first();
+  await author.locator('summary').click();
+  assert.ok((await author.locator('a').count()) >= 8);
   await click('只關注這位作者的美食');
   await page.locator('#domain').selectOption('film');
   await page.locator('#film0').waitFor();
@@ -174,8 +187,93 @@ try {
       ([m, p, q]) => m === 'GET' && !p && ['', '?domain=food', '?domain=film'].includes(q),
     ),
   );
+  paused = false;
+  await page.evaluate(() => {
+    document.body.innerHTML = '<elix-taste board="cinema" thread="p1"></elix-taste>';
+  });
+  await click('找口味相近的人 · 公開心得');
+  await page.locator('#domain').waitFor();
+  assert.equal(await page.locator('#domain').inputValue(), 'film');
+  assert.equal(await page.locator('#domain option').count(), 1);
+  const actions = [];
+  const activity = {
+    domain: 'film',
+    day: '2026-12-21',
+    period: '晚上',
+    area: '北部',
+    until: 10000,
+    members: {},
+  };
+  let event = null;
+  await page.route('**/companions/p1', (r) => {
+    if (r.request().method() === 'POST') {
+      const body = r.request().postDataJSON();
+      actions.push(body);
+      if (body.action === 'invite') event = activity;
+      if (body.action === 'join') event.members.Bob = { handle: 'Bob', confirmed: false };
+      if (body.action === 'confirm') event.members.Bob.confirmed = true;
+      if (body.action === 'leave') delete event.members.Bob;
+      if (body.action === 'cancel') event = null;
+    }
+    return r.fulfill({
+      json: { version: actions.length, revision: 1, now: 1, author: 'Alice', event },
+    });
+  });
+  await page.evaluate(async () => {
+    document.body.replaceChildren();
+    let user = 'Alice',
+      refresh;
+    const { registerCompanions } = await import('/src/companions.mjs');
+    registerCompanions(
+      {
+        getState: () => ({ viewModel: { subjectDid: user } }),
+        onAccountChange: (f) => {
+          refresh = f;
+        },
+      },
+      async () => [{ id: 'general', companions: true }],
+    );
+    window.switchMember = (name) => {
+      user = name;
+      refresh();
+    };
+    document.body.innerHTML = '<elix-companions board="general" thread="p1"></elix-companions>';
+  });
+  async function openAs(name) {
+    await page.evaluate((x) => window.switchMember(x), name);
+    await click('公開找伴');
+  }
+  await click('公開找伴');
+  await page.addStyleTag({ url: '/src/styles.css' });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.locator('select').first().selectOption('film');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.locator('input[type=date]').fill('2026-12-21');
+  assert.equal(actions.length, 0);
+  await click('預覽並公開邀約');
+  await page.getByText('取消活動').waitFor();
+  await openAs('Bob');
+  await click('公開表達參加意願');
+  await page.getByText(/等待主辦人確認/).waitFor();
+  await openAs('Alice');
+  await click('確認參加');
+  await page.getByText(/雙方已確認/).waitFor();
+  await openAs('Bob');
+  await click('退出活動');
+  await page.getByText('公開表達參加意願').waitFor();
+  await openAs('Alice');
+  await click('取消活動');
+  await page.getByText('預覽並公開邀約').waitFor();
+  assert.deepEqual(
+    actions.map((x) => x.action),
+    ['invite', 'join', 'confirm', 'leave', 'cancel'],
+  );
+  assert.ok(actions.every((x, i) => x.consent === true && x.version === i && x.revision === 1));
+  assert.equal(actions[2].target, 'Bob');
   assert.deepEqual(pageErrors, []);
-  console.log('Chrome: comparison, scoped follow, switch account, private choices stay local');
+  console.log(
+    'Chrome: scoped taste comparison, account change, invitation, join, confirmation, exit',
+  );
 } finally {
   await browser.close();
   server.close();

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:ansible_node/screens/taste_screen.dart';
+import 'package:ansible_node/screens/companions_screen.dart';
 
 import 'v3_native_lifecycle_test.dart' as fixture;
 
@@ -139,6 +140,66 @@ void main() {
     expect(x.n, 1);
     expect(x.evidence.single['reasons'], isEmpty);
   });
+  testWidgets(
+    'single public activity requires explicit confirmation and permits exit',
+    (tester) async {
+      final h = (await tester.runAsync(() async {
+        SharedPreferences.setMockInitialValues({});
+        final app = fixture.Harness();
+        await app.login();
+        return app;
+      }))!;
+      addTearDown(h.dispose);
+      final writes = <String>[];
+      h.override = (r) async {
+        if (r.method == 'POST') {
+          final body = jsonDecode(r.body);
+          expect(body['consent'], true);
+          writes.add(body['action']);
+          return fixture.jsonResponse({'version': writes.length});
+        }
+        return fixture.jsonResponse({
+          'version': writes.length,
+          'revision': 1,
+          'author': 'other',
+          'now': 12,
+          'event': {
+            'day': '2026-12-21',
+            'until': 500,
+            'area': '北部',
+            'period': '晚上',
+            'domain': 'film',
+            'members': {
+              if (writes.length == 1)
+                h.service.account!.did: {'handle': 'me', 'confirmed': false},
+            },
+          },
+        });
+      };
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CompanionsScreen(
+            service: h.service,
+            board: 'general',
+            post: 'p1',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final label in ['公開表達參加意願', '退出活動']) {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(writes.length, label == '退出活動' ? 1 : 0);
+        await tester.tap(find.text('確認'));
+        await tester.pumpAndSettle();
+        if (writes.length == 1) {
+          expect(find.textContaining('等待主辦人確認'), findsOneWidget);
+        }
+      }
+      expect(writes, ['join', 'leave']);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
   testWidgets('author applies only one quote without a network request', (
     tester,
   ) async {

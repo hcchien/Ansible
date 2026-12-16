@@ -25,17 +25,23 @@ def verify(directory):
             "FLUTTER_ROOT", "MIX_HOME", "HEX_HOME") if key in os.environ}
     env.update(MIX_ENV="test", POSTGRES_USER="postgres", POSTGRES_PASSWORD=password,
                POSTGRES_HOST="127.0.0.1", POSTGRES_PORT=db_port, POSTGRES_DB="review_v3",
-               RELAY_TEST_PORT=port(), CONSENSUS_CHROME="1")
+               RELAY_TEST_PORT=port(), CONSENSUS_CHROME="1", PILOT_LOAD="1",
+               CONSENSUS_LOAD=os.environ.get("CONSENSUS_LOAD", "0"))
 
     def run(*args, cwd=RELAY, **extra):
         result = subprocess.run(args, cwd=cwd, env={**env, **extra}, text=True,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         output = result.stdout.replace(password, "[temporary]")
         if result.returncode or "--- SKIP" in output:
+            if args[:2] == ("mix", "test"):
+                # Show the failing case even if SQL debug output follows it.
+                for line in output.splitlines():
+                    if line.lstrip().startswith(("1) test ", "test/")):
+                        print(line[:240])
             print(output[-3000:])
             raise RuntimeError(f"{args[0]} failed or skipped required coverage")
         for line in output.splitlines():
-            if " tests, " in line or line.startswith(("Result:", "ok\t", "ok ", "== Running")):
+            if " tests, " in line or line.startswith(("P67 ", "P2 recompute_ms=", "Result:", "ok\t", "ok ", "== Running")):
                 print(line, flush=True)
         return output
 
@@ -77,7 +83,11 @@ def verify(directory):
         if sql("SELECT count(*) FROM staged_drafts") != "0":
             raise RuntimeError("rollback restored unpublished content")
         sql("DELETE FROM hosted_accounts WHERE did='did:example:draft'")
-        up = run("mix", "ecto.migrate")
+        up = run("mix", "ecto.migrate", "--to", "20261216000002")
+        reverted = run("mix", "ecto.rollback", "--step", "1")
+        if "20261216000002" not in reverted or sql("SELECT to_regclass('public.companion_events') IS NULL") != "t":
+            raise RuntimeError("activity migration rollback failed")
+        run("mix", "ecto.migrate")
         for version in (*range(20261215000000, 20261215000003), 20261216000000):
             if str(version) not in down or str(version) not in up:
                 raise RuntimeError(f"missing rollback/reapply evidence for {version}")
@@ -87,6 +97,10 @@ def verify(directory):
             "consensus", "community_session", "community_badge", "client_integrity", "recaptcha_verifier"))
         run("node", "--test", "tools/consensus_p1/service.test.mjs", cwd=ROOT)
         result = run("mix", "test", *suites)
+        if any(f"P67 {name} n=150 " not in result for name in ("food", "film", "activity")):
+            raise RuntimeError("missing pilot load evidence")
+        if env["CONSENSUS_LOAD"] == "1" and "P2 recompute_ms=" not in result:
+            raise RuntimeError("missing consensus load evidence")
         if " excluded" in result or " skipped" in result or "Result: 0 passed" in result:
             raise RuntimeError("incomplete Relay suite")
         url = f"postgres://postgres:{password}@127.0.0.1:{db_port}/cv_synthetic_test?sslmode=disable"

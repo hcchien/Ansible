@@ -1,6 +1,6 @@
 # Elix Taste Graph、公共審議與 Trusted Chain｜合併工程待辦
 
-2026-12-15 · P2 開發完成，驗收與試辦另列 · **目前進行 P5 整合與發行準備** · 依據 [PRD v0.4](../specs/2026-12-15-elix-consensus-and-disagreement-prd.md)
+2026-12-16 · P2 開發完成，驗收與試辦另列 · **P5 補驗與 P6、P7 開發** · 依據 [PRD v0.5](../specs/2026-12-15-elix-consensus-and-disagreement-prd.md)
 
 ## 開發順序
 
@@ -15,8 +15,10 @@
 | **P3C** | **TC08–TC09** | 逐平台驗收，通過的平台才可自願試辦 |
 | P4 | TG09 | 已完成分項取捨與 Web／Flutter 合成配對驗收，待 TG07 真人結果複核 |
 | P5 | P5A–P5D | 正式介面整合、跨端、驗收與測試發行 |
+| P6 | A–E | 隔離交換與分領域探索已通過本機測試。待正式提供端、平台與真人驗收 |
+| P7 | 共同活動 | 雙方同意和退出已通過本機測試。待實機與安全驗收 |
 
-三條工作線各自驗收與回退。TC02 若無法證明裝置限制，該平台停在合成內測。§13 找伴仍不排程。
+三條工作線各自驗收與回退。TC02 若無法證明裝置限制，該平台停在合成內測。§13 找伴另排入 P7。
 
 **P0 驗收紀錄**　[實測、隱私判定表與重跑方式](../../../tools/consensus_p0/README.md) · [跨端 mock JSON](../../../tools/consensus_p0/mock.json)。V3 session 無法沿用 v1 審議授權。P1 工作區已見 V3 路由與雙端實作。正式重新授權、統計金鑰管理及跨版本隱私保護仍須附驗收證據，不能以合成結果推定已上線。
 
@@ -159,7 +161,7 @@
 
 - [x] **C1 合成演練**　重跑防重、錯誤綁定、併發、停發時隱藏及撤回，記錄重跑指令。
 - [ ] **C2 逐平台放行**　完成 TC08 與 §18.3，附實機、日誌、備份、網路及復原證據。
-  - 兩平台皆無連線實機，維持停發。合成測試不能代替 TC02、TC08。
+  - 2026-12-16 可列出一部 iOS 實機，沒有 Android 實機。兩平台都無 TC02、TC08 完整證據，維持停發。
 
 ### P5D　測試部署與發行
 
@@ -216,3 +218,80 @@ Constitution Review 見 PRD 第 20 節。依 Base Rule 2 移除伺服器暫存�
 - [x] V310 隔離庫遷移、回退與跨端自動化回歸。實機驗收仍列 V303，正式部署另行追蹤。
 
 12/16 本機證據：[隔離驗收](../../../scripts/release/v3_isolated.py)以未到期合成草稿驗證刪表、不代發、回退只重建空表及重新套用。[Chrome](../../../tools/elix_p2/local_draft_browser.mjs)以模擬 API 驗證原頁編輯、只傳等級的 QR、手動重查、取消、切換帳號、失敗保留文字、相同 ID 重試與文章／回覆發布。Relay 完整 638 項、Flutter 指定 130 項、Web npm test 通過。發布新版 App 前可從原 App 帳號頁手動驗證。正式遷移會刪除所有舊暫存草稿，回退不復原內容。
+
+## P6–P7 產品化 · 2026-12-16
+
+Constitution Review 見 PRD §21–22。沿用 P5 放行條件，逐項附證，合成測試不取代真人驗收。
+
+- [x] P6A1 Issuer 固定交換路徑、V3 資格與票證整合，拒絕未設定或測試來源。隔離驗收，正式提供端見 P6A2。
+- [ ] P6A2 串接正式跨來源與裝置提供端，補 A3、B2、C2、D1、D2。
+- [x] P6B1 分領域設定與雙端入口，支援個別停用。
+- [ ] P6B2 TG06 通過後開放指定看板並驗證撤回及停用。
+- [x] P6C 雙端呈現共同經驗、相似與差異，證據不足不誤導。
+- [x] P6D 相近人物、原文、作者頁、分領域關注及隱藏。
+- [x] P6E1 合成回歸與試辦指標驗算。
+- [ ] P6E2 iOS、Android 實機、跨端隱私複驗及 TC09、TG07 小規模自願試辦。
+- [x] P7A 單場活動公開邀約、加入與雙向確認。
+- [x] P7B 撤回、封鎖、檢舉及失效驗收。
+- [ ] P7C 實機與安全驗收後另行放行。
+
+### 本機驗收與放行缺口
+
+2026-12-16 共 7 項通過本機驗收、4 項待驗。未開放正式看板、未部署、未發行、未招募。以下記錄不取代 P5 或 TG06 的實機、環境檢查。
+
+| 工作 | 證據及限制 |
+|---|---|
+| P6A1 | [Issuer 組裝](../../../ansible_issuer/go/internal/trustedchain/service.go)與[整合測試](../../../ansible_issuer/go/internal/trustedchain/service_test.go)。固定 POST `/trusted-chain/v1/exchange`，獨立金鑰、原子兌換、重放拒絕、無有效證明或主體不符時不提交。合成 Authority 使用 V3 格式，實際 server 尚未注入正式 Authority，回傳 503。 |
+| P6B1、P6C、P6D | [Relay](../../../ansible_relay/phoenix/lib/ansible_relay/taste.ex) 與 [Chrome](../../../tools/taste/browser.mjs)、[Flutter](../../../ansible_node/app/test/taste_test.dart)。電影限定看板、同向及異向、作者頁連結、領域關注、切帳清除。美食暫停後讀不到候選、不可新增，作者仍可撤回。 |
+| P6E1 | 依 [TG07](../../../tools/elix_p2/PILOT.md#tg07) 和 [P4](../../../tools/elix_p4/README.md) 驗算合成分組、涵蓋率及幫助率。真人結果空白。 |
+| P7A、P7B | [活動 API](../../../ansible_relay/phoenix/lib/ansible_relay/companions.ex)、[Web](../../../ansible_distribution_frontend/src/companions.mjs)、[App](../../../ansible_node/app/lib/screens/companions_screen.dart) 及 [Relay 測試](../../../ansible_relay/phoenix/test/consensus_test.exs)。預覽、加入、主辦確認、版本衝突、單場封鎖、檢舉、暫停後退出及到期失效。資料表遷移已在空白隔離庫回退再套用。 |
+
+**開關與回退**　Web 和 App 正式入口需 `ELIX_DISCUSSION_PILOTS=true`，App 需要重新建置。Relay 使用 `TASTE_FOOD_BOARDS` 和 `TASTE_FILM_BOARDS`，逗號分隔公開看板 ID。任一有設定即停用雙領域共用的舊 `TASTE_BOARDS`。找伴另用 `COMPANION_BOARDS`。暫停請保留原看板清單，按需設定 `TASTE_PAUSE_FOOD=1`、`TASTE_PAUSE_FILM=1`、`TASTE_PAUSE_MATCHING=1` 或 `COMPANION_PAUSED=1`，避免一併移除撤回入口。不得為關閉功能刪除正式表格。
+
+**重跑**　使用本機 PostgreSQL、Chrome、Playwright、Go、Flutter 及既有開發依賴。由專案根目錄執行。
+
+```sh
+python3 -B scripts/release/v3_isolated.py
+node tools/taste/browser.mjs
+node --test tools/taste/*.test.mjs tools/elix_p2/*.test.mjs tools/elix_p4/*.test.mjs tools/trusted_chain/*.test.mjs ansible_distribution_frontend/test/{forum_page_renderers,page_routes,runtime_config,css_contract}.test.mjs
+(cd ansible_issuer/go && go test ./internal/trustedchain ./cmd/server)
+(cd ansible_node/app && flutter test --no-pub test/taste_test.dart test/community_witness_test.dart)
+```
+
+Relay 66 項、Issuer 見證 22 項、Node 52 項及 Flutter 41 項通過。Issuer API、nullifier、Chrome 情境及改動檔案 Dart 靜態分析通過。
+
+**仍待驗收**　P6A2 缺可信跨來源與裝置占位提供端、正式票證交付、對帳、備份復原及雙手機端到端驗收。P6B2 待 TG06 與指定看板。P6E2 待逐平台驗收和真人自願試辦，美食、電影各 60 人，每組 30 人，分領域判斷。P7C 待實機、活動安全與治理複驗，保持關閉。
+
+### P6、P7 效能回歸 · 2026-12-16
+
+- [x] 檢查正式建置大小、首次訪問和回訪，確認首頁 Explore 只讀取一次。執行逾時、重試及下一頁測試。
+- [x] 依 PRD §8 表列負載重跑審議快照。另對兩個品味領域及單場找伴分別做三輪 50 並行，暫用同一個 500 ms p95 作為回歸門檻。此數值不代表正式網路承諾。
+
+**Web**　以 `31a7030d` 和本次工作區分別正式建置。Chrome 模擬 80 ms 延遲、4 Mbps 下載，本機合成 Explore 回應，各取五次中第一篇可見時間居中的樣本。
+
+| 項目 | 上版 | P6、P7 |
+|---|---:|---:|
+| JS 與 CSS Brotli 總量，須低於 130,000 bytes | 98,557 | 100,129 |
+| 首訪第一篇可見／客戶端就緒 | 280 / 402 ms | 276 / 399 ms |
+| 回訪第一篇可見／客戶端就緒 | 187 / 189 ms | 190 / 191 ms |
+| 每次首頁 Explore 查詢 | 1 | 1 |
+
+**Relay**　一次性 PostgreSQL、Ecto SQL Sandbox 共用交易、Plug 路由和 JSON 解碼。每條路徑計 150 次，p95 取第 143 筆。審議以 1 萬帳號、200 句、50 萬加密回應重算。另建美食及電影各 500 筆公開心得、1 萬筆有效互動及 1 筆未驗證互動，逐筆核對領域及互動計數。找伴使用 50 名參與者。下表取同一輪 22 項測試的讀值。
+
+| 項目 | p95 | 最大值 |
+|---|---:|---:|
+| 審議快照，完整重算 37.500 秒，門檻 300 秒 | 41.053 ms | 43.389 ms |
+| 美食候選 | 40.306 ms | 40.997 ms |
+| 電影候選 | 38.738 ms | 39.323 ms |
+| 找伴活動 | 32.582 ms | 36.460 ms |
+
+以完整隔離驗收腳本複測，Relay 68 項、見證 22 項及 Issuer API、nullifier、瀏覽器草稿測試均通過。第二輪審議重算 38.710 秒，審議、美食、電影、活動 p95 分別為 40.595、39.082、37.835、31.719 ms。兩輪各 600 筆計時讀取皆成功。
+
+首次加入大量互動後，單次美食讀取 402.677 ms，併發出現排隊失敗。修正後只計入公開且通過簽章驗證的互動，符合既有目標索引條件。候選 JSON 在釋放資料庫連線後解碼。同節點相同看板與領域的公開候選請求在查詢前合併，查詢開始後不再併入，無回應快取或定時輪詢。
+
+**重跑方式**　在已安裝依賴的開發環境執行。隔離驗收預設檢查 P6、P7。加上 `CONSENSUS_LOAD=1` 一併驗算審議。以上未測正式 Cloud Run 冷啟動、真實裝置、外網傳輸、跨節點吞吐或混合寫入。
+
+```sh
+CONSENSUS_LOAD=1 python3 -B scripts/release/v3_isolated.py
+(cd ansible_distribution_frontend && npm run build && node test-build.mjs && node --test test/{frontend_server,home_session_lookup,home_ssr,route_request_budget}.test.mjs && node benchmark.mjs)
+```

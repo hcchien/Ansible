@@ -148,6 +148,107 @@ defmodule AnsibleRelay.ConsensusTest do
     assert %{"boards" => []} == request(:get, "/api/v3/discussion-pilots", nil)
   end
 
+  test "activity needs two decisions, rejects replay, allows exits while paused", c do
+    id = c.b.hosted_board_id
+    post = "event-" <> uuid()
+    path = "/api/v3/boards/#{id}/companions/#{post}"
+    old = Map.new(~w(COMPANION_BOARDS COMPANION_PAUSED), &{&1, System.get_env(&1)})
+
+    on_exit(fn ->
+      for {k, v} <- old, do: if(v, do: System.put_env(k, v), else: System.delete_env(k))
+    end)
+
+    System.put_env("COMPANION_BOARDS", id)
+    System.delete_env("COMPANION_PAUSED")
+
+    request(
+      :post,
+      "/api/v3/content",
+      c.token,
+      %{
+        entity_type: "thread",
+        entity_id: post,
+        payload: %{boardId: id, title: "Movie", content: "Discuss"}
+      },
+      201
+    )
+
+    {a, token} = account()
+    get = fn -> request(:get, path, nil) end
+    base = %{version: 0, revision: get.()["revision"], consent: true}
+
+    invite =
+      Map.merge(base, %{
+        action: "invite",
+        domain: "film",
+        day: Date.to_iso8601(Date.add(Date.utc_today(), 2)),
+        area: "北部",
+        period: "晚上"
+      })
+
+    request(:post, path, token, invite, 403)
+    request(:post, path, c.token, Map.put(invite, :phone, "private"), 422)
+    request(:post, path, c.token, invite)
+    join = Map.merge(base, %{version: 1, action: "join"})
+    request(:post, path, c.token, join, 403)
+    request(:post, path, token, join)
+    request(:post, path, token, join, 409)
+    refute get.()["event"]["members"][a.did]["confirmed"]
+    confirm = Map.merge(base, %{version: 2, action: "confirm", target: a.did})
+    request(:post, path, token, confirm, 403)
+    request(:post, path, c.token, confirm)
+    assert get.()["event"]["members"][a.did]["confirmed"]
+    request(:post, path, token, Map.merge(base, %{version: 3, action: "report"}))
+    System.put_env("COMPANION_PAUSED", "1")
+    request(:post, path, token, Map.merge(base, %{version: 3, action: "leave"}))
+    assert get.()["event"]["members"] == %{}
+    request(:post, path, token, %{join | version: 4}, 403)
+    request(:post, path, c.token, Map.merge(base, %{version: 4, action: "cancel"}))
+    assert get.()["event"] == nil
+    System.delete_env("COMPANION_PAUSED")
+    request(:post, path, c.token, %{invite | version: 5})
+    request(:post, path, token, %{join | version: 6})
+    request(:post, path, c.token, %{confirm | version: 7, action: "remove"})
+    refute Map.has_key?(get.(), "excluded")
+    request(:post, path, token, %{join | version: 8}, 403)
+
+    Repo.query!(
+      "UPDATE companion_events SET state=jsonb_set(state,'{until}','0') WHERE post=$1",
+      [post]
+    )
+
+    assert get.()["event"] == nil
+    request(:post, path, token, %{join | version: 8}, 409)
+  end
+
+  test "independent domains override the legacy list and pause separately", c do
+    keys = ~w(TASTE_FOOD_BOARDS TASTE_FILM_BOARDS TASTE_PAUSE_FOOD)
+    old = Map.new(keys, &{&1, System.get_env(&1)})
+
+    on_exit(fn ->
+      for {k, v} <- old, do: if(v, do: System.put_env(k, v), else: System.delete_env(k))
+    end)
+
+    id = c.b.hosted_board_id
+    System.put_env("TASTE_FOOD_BOARDS", id)
+    System.put_env("TASTE_FILM_BOARDS", c.other.hosted_board_id)
+    System.put_env("TASTE_PAUSE_FOOD", "1")
+
+    assert Enum.find(request(:get, "/api/v3/discussion-pilots", nil)["boards"], &(&1["id"] == id))[
+             "taste_domains"
+           ] == ["food"]
+
+    path = "/api/v3/boards/#{id}/taste/candidates?domain="
+    request(:get, path <> "film", nil, %{}, 404)
+    assert %{"paused" => true, "reviews" => []} = request(:get, path <> "food", nil)
+
+    refute request(
+             :get,
+             "/api/v3/boards/#{c.other.hosted_board_id}/taste/candidates?domain=film",
+             nil
+           )["paused"]
+  end
+
   test "taste signed reviews, closed schema, author rights, review and withdrawal", c do
     {a, token} = account()
     id = c.b.hosted_board_id
@@ -227,7 +328,13 @@ defmodule AnsibleRelay.ConsensusTest do
 
     request(:put, path, token, %{body | version: 3, intent_id: uuid(), disclosure: "gift"})
     assert hd(get.())["disclosure"] == "gift"
-    request(:delete, path, token, %{version: 4, revision: 1, intent_id: uuid()})
+
+    paused("TASTE_PAUSE_FOOD", fn ->
+      assert get.() == []
+      request(:put, path, token, %{body | version: 4, intent_id: uuid()}, 403)
+      request(:delete, path, token, %{version: 4, revision: 1, intent_id: uuid()})
+    end)
+
     assert get.() == []
     request(:put, path, token, %{body | version: 4, intent_id: uuid()}, 409)
     assert get.() == []
@@ -1036,6 +1143,140 @@ defmodule AnsibleRelay.ConsensusTest do
       assert request(:post, path <> "/viewer", web.token)["versions"]
              |> Map.values()
              |> Enum.sort() == [1, 1, 2]
+    end
+  end
+
+  if System.get_env("PILOT_LOAD") == "1" do
+    @tag timeout: 180_000
+    test "P67 full public pilot reads", c do
+      id = c.b.hosted_board_id
+      previous = System.get_env("COMPANION_BOARDS")
+
+      on_exit(fn ->
+        if previous,
+          do: System.put_env("COMPANION_BOARDS", previous),
+          else: System.delete_env("COMPANION_BOARDS")
+      end)
+
+      System.put_env("COMPANION_BOARDS", id)
+      # Only the read path is timed. Synthetic publications carry realistic field sizes.
+      Repo.query!(
+        """
+        INSERT INTO hosted_contents(publication_id,entity_type,entity_id,author_did,author_handle,board_id,payload,signed_document,signature,signature_format,public_key_hex,created_at,inserted_at,updated_at)
+        SELECT 'pub-'||i,'thread','sample-'||i,'did:example:'||i,'reader'||i,$1,
+          jsonb_build_object('title','Public pilot review '||i),'{}','fixture','fixture','fixture',now(),now(),now()
+        FROM generate_series(1,1000) i
+        """,
+        [id],
+        log: false
+      )
+
+      Repo.query!(
+        """
+        INSERT INTO taste_reviews(board,post,state)
+        SELECT $1,'sample-'||i,doc || jsonb_build_object('signed_document',doc,'signature',repeat('a',88),'public_key',repeat('b',64))
+        FROM generate_series(1,1000) i CROSS JOIN LATERAL (
+          SELECT jsonb_build_object('domain',CASE WHEN i<=500 THEN 'food' ELSE 'film' END,
+          'item_id',CASE WHEN i<=500 THEN 'food0' ELSE 'film0' END,'revision',1,'version',1,'at',1700000000000,
+          'publication_id','pub-'||i,'author','did:example:'||i,'post_id','sample-'||i,
+          'sentiment','like','experienced',true,'disclosure','self','confirmed_aspects','{}'::jsonb,'matching_opt_in',true) AS doc
+        ) signed
+        """,
+        [id],
+        log: false
+      )
+
+      Repo.query!(
+        """
+        INSERT INTO hosted_contents(publication_id,entity_type,entity_id,author_did,board_id,payload,signed_document,signature,signature_format,public_key_hex,created_at,inserted_at,updated_at)
+        SELECT 'react-'||i,'reaction','reaction-'||i,'did:example:reactor-'||i,$1,
+          jsonb_build_object('targetId','sample-'||(((i-1)%1000)+1)),'{}','fixture','fixture','fixture',now(),now(),now()
+        FROM generate_series(1,10000) i
+        """,
+        [id],
+        log: false
+      )
+
+      # Exclude unverified engagement, and keep the public target index usable.
+      Repo.query!(
+        """
+        INSERT INTO hosted_contents(publication_id,entity_type,entity_id,author_did,board_id,payload,signed_document,signature,signature_format,public_key_hex,created_at,inserted_at,updated_at,sig_verified)
+        VALUES ('bad','reaction','bad','did:example:bad',$1,'{"targetId":"sample-1"}','{}','fixture','fixture','fixture',now(),now(),now(),false)
+        """,
+        [id],
+        log: false
+      )
+
+      Repo.query!("ANALYZE hosted_contents", [], log: false)
+      Repo.query!("ANALYZE taste_reviews", [], log: false)
+
+      members =
+        Map.new(1..50, fn i ->
+          {"did:example:member#{i}", %{handle: "member#{i}", confirmed: rem(i, 2) == 0}}
+        end)
+
+      until = System.system_time(:second) + 3600
+
+      state = %{
+        version: 51,
+        revision: 1,
+        publication: "pub-1",
+        until: until,
+        event: %{domain: "film", area: "北部", period: "晚上", until: until, members: members}
+      }
+
+      Repo.query!(
+        "INSERT INTO companion_events(board,post,state) VALUES ($1,'sample-1',$2)",
+        [id, state],
+        log: false
+      )
+
+      base = "/api/v3/boards/#{id}"
+
+      for domain <- ~w(food film) do
+        measure_pilot(domain, base <> "/taste/candidates?domain=" <> domain, fn r ->
+          assert r["complete"] && length(r["reviews"]) == 500
+          assert Enum.all?(r["reviews"], &(&1["domain"] == domain and &1["likes"] == 10))
+        end)
+      end
+
+      measure_pilot("activity", base <> "/companions/sample-1", fn r ->
+        assert map_size(r["event"]["members"]) == 50
+      end)
+    end
+
+    defp measure_pilot(name, path, check) do
+      {single, result} = :timer.tc(fn -> request(:get, path, nil) end)
+      check.(result)
+      IO.puts("P67 #{name} first_ms=#{single / 1000}")
+      assert single <= 500_000
+
+      times =
+        Enum.flat_map(1..3, fn _ ->
+          jobs =
+            for _ <- 1..50 do
+              Task.async(fn ->
+                receive do
+                  :go ->
+                    {elapsed, result} = :timer.tc(fn -> request(:get, path, nil) end)
+                    check.(result)
+                    elapsed
+                end
+              end)
+            end
+
+          Enum.each(jobs, &send(&1.pid, :go))
+          Task.await_many(jobs, 30000)
+        end)
+        |> Enum.sort()
+
+      p95 = Enum.at(times, 142)
+
+      IO.puts(
+        "P67 #{name} n=#{length(times)} p50_ms=#{Enum.at(times, 74) / 1000} p95_ms=#{p95 / 1000} max_ms=#{List.last(times) / 1000}"
+      )
+
+      assert p95 <= 500_000
     end
   end
 end

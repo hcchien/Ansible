@@ -1,5 +1,4 @@
-// Package trustedchain is an isolated Issuer pilot. It has no production
-// constructor or forum database dependency. Only synthetic subjects are enabled.
+// Package trustedchain isolates witness state from forum storage.
 package trustedchain
 
 import (

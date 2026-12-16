@@ -28,6 +28,8 @@ defmodule AnsibleRelay.Application do
         abuse_limiter_children() ++
         [
           AnsibleRelay.Repo,
+          {Task.Supervisor, name: AnsibleRelay.TasteReadSupervisor},
+          AnsibleRelay.TasteReads,
           AnsibleRelay.Consensus.Clock,
           AnsibleRelay.Metrics,
           AnsibleRelay.IdentityCache,

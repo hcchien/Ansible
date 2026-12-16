@@ -462,6 +462,27 @@ class V3RelayClient {
     return _boardRequest(path, token, body, method);
   }
 
+  Future<Map<String, dynamic>> companions(
+    String board,
+    String post, {
+    String? token,
+    Map<String, dynamic>? body,
+  }) {
+    if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(board) ||
+        post.isEmpty ||
+        post.contains(RegExp(r'[/#?]')) ||
+        post == '.' ||
+        post == '..') {
+      throw ArgumentError('Invalid event path');
+    }
+    return _boardRequest(
+      '/api/v3/boards/$board/companions/${Uri.encodeComponent(post)}',
+      token,
+      body,
+      body == null ? 'GET' : 'POST',
+    );
+  }
+
   Future<Map<String, dynamic>> taste(
     String board,
     String resource, {

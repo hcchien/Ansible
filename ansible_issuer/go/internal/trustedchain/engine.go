@@ -7,7 +7,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
-	"strings"
+	"regexp"
 	"time"
 )
 
@@ -87,12 +87,32 @@ type state struct {
 	Rates            map[string][]int64
 	Version, Last    int64
 }
+
+var formalDID = regexp.MustCompile("^did:elix:z[a-z2-7]{51}[aq]$")
+var fixtureDID = regexp.MustCompile("^did:example:")
+
+func (e *engine) accepts(did string) bool {
+	if e.issuer != "" {
+		return formalDID.MatchString(did)
+	}
+	return fixtureDID.MatchString(did)
+}
+func (e *engine) issuerID() string {
+	if e.issuer != "" {
+		return e.issuer
+	}
+	return "did:example:isolated-issuer"
+}
+
 type engine struct {
+	issuer                     string
+	ready                      func() bool
 	db                         *vault
 	index                      []byte
 	signer                     ed25519.PrivateKey
 	clock                      func() time.Time
 	lookup                     func(string) principal
+	transferLookup             func(string) principal
 	stopApply, stopIssue, hide bool
 }
 
@@ -272,7 +292,12 @@ func (e *engine) run(ctx context.Context, k string, c command) result {
 	if len(e.index) != 32 || len(e.signer) != ed25519.PrivateKeySize {
 		return result{Error: "verification_pending"}
 	}
-	err := e.db.update(ctx, nil, func(s *state) error {
+	err := e.db.update(ctx, nil, func(s *state) (err error) {
+		defer func() {
+			if e.ready != nil && !e.ready() {
+				err = unavailable
+			}
+		}()
 		now := e.clock().Unix()
 		if now < s.Last {
 			return unavailable
@@ -283,7 +308,7 @@ func (e *engine) run(ctx context.Context, k string, c command) result {
 			return nil
 		}
 		p := e.lookup(k)
-		if !strings.HasPrefix(p.DID, "did:example:") || k != e.key("actor", p.DID) {
+		if !e.accepts(p.DID) || k != e.key("actor", p.DID) {
 			out.Error = "cannot_complete"
 			return nil
 		}
@@ -432,7 +457,7 @@ func (e *engine) change(s *state, k string, p principal, c command, now int64) r
 				app.Pair = pair
 				app.Phase = "active"
 				app.Deadline = now + 180*day
-				vc := credential{Type: "CommunityAttestationCredential", Issuer: "did:example:isolated-issuer", Subject: h.DID, From: now, Until: app.Deadline, Ref: nonce()}
+				vc := credential{Type: "CommunityAttestationCredential", Issuer: e.issuerID(), Subject: h.DID, From: now, Until: app.Deadline, Ref: nonce()}
 				raw, _ := json.Marshal(vc)
 				vc.Proof = enc.EncodeToString(ed25519.Sign(e.signer, raw))
 				app.VC = &vc
@@ -497,8 +522,12 @@ func (e *engine) change(s *state, k string, p principal, c command, now int64) r
 		if a.Phase != "active" || !p.deviceOK() || device != a.Device || !c.Accept {
 			return deviceErr
 		}
-		// New binding must already be independently attested by the fixture directory.
-		next := e.lookup(e.key("transfer", c.Target))
+		// A transfer is indexed by its challenge, not by the actor.
+		lookup := e.transferLookup
+		if lookup == nil {
+			lookup = e.lookup
+		}
+		next := lookup(e.key("transfer", c.Target))
 		dest := e.key("device", next.Device)
 		if !next.deviceOK() || !next.Fresh || next.DID != p.DID || !s.deviceFree(dest) {
 			return deviceErr

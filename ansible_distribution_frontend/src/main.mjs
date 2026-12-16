@@ -1,4 +1,5 @@
 import {registerLocalDraft} from './local_draft.mjs';
+import {registerCompanions} from './companions.mjs';
 import {registerTaste} from './taste_panel.mjs';
 import { createForumDataAdapter } from './forum_data_adapter.mjs';
 import { createForumUiApp } from './forum_ui_app.mjs';
@@ -78,9 +79,12 @@ async function pilotBoards() {
   }
   return directory.request;
 }
+if (discussionPilots && globalThis.customElements && !customElements.get('elix-companions')) {
+  registerCompanions(sessionLifecycle, pilotBoards);
+}
 if (discussionPilots && globalThis.customElements && !customElements.get('elix-taste')) {
   registerTaste(sessionLifecycle, async id => (await pilotBoards()).find(
-    board => board.taste === true && [board.id,board.board_id].includes(id))?.id);
+    board => board.taste === true && [board.id,board.board_id].includes(id)));
 }
 
 if (discussionPilots && globalThis.customElements && !customElements.get('elix-consensus')) {

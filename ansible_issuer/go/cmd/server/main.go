@@ -29,6 +29,7 @@ import (
 	"github.com/trisaura/ansible_issuer/internal/otp"
 	"github.com/trisaura/ansible_issuer/internal/pgstore"
 	"github.com/trisaura/ansible_issuer/internal/provider"
+	"github.com/trisaura/ansible_issuer/internal/trustedchain"
 	"github.com/trisaura/ansible_issuer/internal/vc"
 )
 
@@ -155,6 +156,8 @@ func main() {
 		log.Println("credential revocation endpoint disabled: set ISSUER_ADMIN_TOKEN to enable")
 	}
 	handler.Register(mux)
+	// No platform has completed device acceptance yet. Keep this separate from mock providers.
+	trustedchain.Register(mux, nil)
 	configureHostedIssuer(mux, pgPool)
 	configureV3VerificationEngine(mux, peppers, pgPool, issuer, cfg.IssuerURL, mockMode)
 

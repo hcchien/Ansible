@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'consensus_screen.dart';
 import 'taste_screen.dart';
+import 'companions_screen.dart';
 
 import '../config/app_environment.dart';
 import '../l10n/app_l10n.dart';
@@ -994,6 +995,22 @@ class _V3ThreadDetailScreenState extends State<V3ThreadDetailScreen> {
                     child: Wrap(
                       spacing: 8,
                       children: [
+                        if (_pilot?['companions'] == true &&
+                            widget.thread.entityType == 'thread')
+                          TextButton.icon(
+                            icon: const Icon(Icons.group_outlined),
+                            label: const Text('公開找伴'),
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => CompanionsScreen(
+                                  service: widget.service,
+                                  board: _pilot!['id'] as String,
+                                  post: widget.thread.entityId,
+                                ),
+                              ),
+                            ),
+                          ),
                         if (_pilot?['taste'] == true &&
                             widget.thread.entityType == 'thread')
                           TextButton.icon(
@@ -1003,6 +1020,10 @@ class _V3ThreadDetailScreenState extends State<V3ThreadDetailScreen> {
                               context,
                               MaterialPageRoute(
                                 builder: (_) => TasteScreen(
+                                  domains:
+                                      (_pilot!['taste_domains'] as List?)
+                                          ?.cast<String>() ??
+                                      const ['food', 'film'],
                                   service: widget.service,
                                   board: _pilot!['id'] as String,
                                   post: widget.thread.entityId,
