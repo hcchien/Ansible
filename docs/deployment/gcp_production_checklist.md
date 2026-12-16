@@ -144,7 +144,7 @@ Relay first (everything else points at it), then issuer (so `did.json` and
   curl -fsS "https://$RELAY_HOST/health" && curl -fsS "https://$RELAY_HOST/readyz" && curl -fsS -o /dev/null "https://$RELAY_HOST/metrics"
   curl -fsS "https://$ISSUER_HOST/healthz" && curl -fsS "https://$ISSUER_HOST/readyz" && curl -fsS -o /dev/null "https://$ISSUER_HOST/metrics"
   curl -fsS "https://<appview-host>/health" && curl -fsS -o /dev/null "https://<appview-host>/metrics"
-  curl -fsS "https://$WEB_HOST/healthz"    && curl -fsS -o /dev/null "https://$WEB_HOST/metrics"
+  curl -fsS "https://$WEB_HOST/health" | jq -e '.ok == true and .service == "elix-web-frontend"' && curl -fsS -o /dev/null "https://$WEB_HOST/metrics"
   ```
 - [ ] Relay discovery: `curl -fsS "https://$RELAY_HOST/api/v1/discovery"`
       advertises the real `https://$RELAY_HOST` origin (no localhost).

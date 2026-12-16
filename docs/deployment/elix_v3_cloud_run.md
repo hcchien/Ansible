@@ -34,8 +34,12 @@ previously verified V3 revision can temporarily resume traffic while the cleanup
 is corrected; first confirm no partial database change occurred. Before returning traffic, the candidate revision must pass
 `/health` (direct content storage) and `/readyz` (database). Frontend deployment
 waits for a healthy direct-content Core. Other services also deploy a candidate
-before moving traffic. Issuer DID-document and frontend homepage candidates receive HTTP checks;
-private verifier candidates rely on Cloud Run startup readiness and retain IAM.
+before moving traffic. Issuer DID-document and frontend homepage candidates receive HTTP checks.
+Private verifier candidates rely on Cloud Run startup readiness and retain IAM.
+The Web build tests its packaged `/health` response before publishing the image.
+After traffic moves, Cloud Build checks the service URL for the Web-specific
+JSON response. A failed post-deployment check fails the build without rolling
+back traffic. Use `/health` on Cloud Run because `/healthz` can be reserved.
 
 Core and issuer are capped at one instance while integrity challenges, OAuth
 state and some rate limit state remain process-local. Shared durable state is a

@@ -114,12 +114,18 @@ try {
   assert.equal(spaRoute.status, 200);
   assert.match(spaRoute.body, /<script type="module" src=".\/src\/main.mjs"><\/script>/);
 
-  const health = await request(`${baseUrl}/healthz`);
-  assert.equal(health.status, 200);
-  assert.deepEqual(JSON.parse(health.body), {
-    ok: true,
-    service: 'elix-web-frontend',
-  });
+  const beforeHealth = [relayRequests.length, appViewRequests.length];
+  for (const path of ['/health', '/healthz']) {
+    const health = await request(baseUrl + path, { headers: { accept: 'text/html' } });
+    assert.equal(health.status, 200);
+    assert.match(health.headers['content-type'], /^application\/json/);
+    assert.equal(health.headers['cache-control'], 'no-store');
+    assert.deepEqual(JSON.parse(health.body), { ok: true, service: 'elix-web-frontend' });
+    const head = await request(baseUrl + path, { method: 'HEAD' });
+    assert.equal(head.status, 200);
+    assert.equal(head.body, '');
+  }
+  assert.deepEqual([relayRequests.length, appViewRequests.length], beforeHealth);
 
   const proxied = await request(`${baseUrl}/api/v1/forum-host`, {
     headers: { authorization: 'Bearer wst_test' },

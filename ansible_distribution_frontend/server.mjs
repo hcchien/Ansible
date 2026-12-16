@@ -303,7 +303,8 @@ async function handleRequest(request, response, context) {
     return;
   }
 
-  if (url.pathname === '/healthz') {
+  // Cloud Run reserves some paths ending in z. Keep the old local alias.
+  if (url.pathname === '/health' || url.pathname === '/healthz') {
     // Do not include relayBaseUrl in the response — it reveals internal service
     // topology (host, port) to any caller that can reach this endpoint.
     metrics.inc('frontend_requests_total', 'health');

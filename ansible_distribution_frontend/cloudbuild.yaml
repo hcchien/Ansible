@@ -45,6 +45,24 @@ steps:
       - --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_IMAGE_NAME}:$BUILD_ID
     waitFor: [push-image]
 
+  # Check the live Web service after traffic moves. A 200 SPA fallback is not a health response.
+  - id: verify-web-health
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    dir: scripts/gcp
+    entrypoint: /usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3
+    args:
+      - -c
+      - |
+        import sys
+        from v3_deploy import target, wait_for
+        _, _, web = target(sys.argv[1], sys.argv[2], 'frontend', sys.argv[3])
+        wait_for(web['url'] + '/health', {'ok': True, 'service': 'elix-web-frontend'})
+        print('Web health verified', web['service'])
+      - $PROJECT_ID
+      - ${_ENVIRONMENT}
+      - ${_SERVICE_NAME}
+    waitFor: [deploy]
+
 images:
   - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_IMAGE_NAME}:$BUILD_ID
 

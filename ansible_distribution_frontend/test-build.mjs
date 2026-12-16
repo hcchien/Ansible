@@ -24,6 +24,9 @@ function request(path, encoding = 'identity', method = 'GET') {
 }
 
 try {
+  const health = await request('/health');
+  assert.equal(health.status, 200);
+  assert.deepEqual(JSON.parse(health.body), { ok: true, service: 'elix-web-frontend' });
   const index = await request('/');
   assert.equal(index.headers['cache-control'], 'no-store');
   assert.equal((await request('/runtime-config.js')).headers['cache-control'], 'no-store');

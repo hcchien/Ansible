@@ -59,6 +59,13 @@ by the server, so the browser hides and discards the preview for other routes.
 The benchmark measures the first visible post separately from the client
 render and checks that each default visit made just one upstream Explore read.
 
+## Health check
+
+Use `GET /health` for the Web service. Expect HTTP 200 and the JSON object
+`{"ok":true,"service":"elix-web-frontend"}`. This checks the Web process without
+querying Core or rendering the feed. Cloud Run can intercept `/healthz`, so use
+that alias only for local compatibility.
+
 ## Environment variables
 
 | Var | Purpose | Default |
