@@ -148,16 +148,16 @@ defmodule AnsibleRelay.Web.V3ReadPlaneTest do
     exp_chrono = get_json("/api/v1/explore?sort=chronological")
     assert exp_chrono.status == 200
     chrono_ids = Enum.map(Jason.decode!(exp_chrono.resp_body)["items"], & &1["entity_id"])
-    assert Enum.take(chrono_ids, 3) == ["post_reply_1", "thr_guest_2", "thr_human_1"]
+    assert chrono_ids == ["thr_guest_2", "thr_human_1"]
 
     # 2. Human-weighted sort ranks Lv.2 items ahead of Lv.0 items
     exp_human = get_json("/api/v1/explore?sort=human_weighted")
     assert exp_human.status == 200
     human_ids = Enum.map(Jason.decode!(exp_human.resp_body)["items"], & &1["entity_id"])
-    assert Enum.take(human_ids, 2) == ["post_reply_1", "thr_human_1"]
+    assert human_ids == ["thr_human_1", "thr_guest_2"]
 
     first =
-      get_json("/api/v1/explore?sort=human_weighted&limit=2")
+      get_json("/api/v1/explore?sort=human_weighted&limit=1")
       |> Map.fetch!(:resp_body)
       |> Jason.decode!()
 
@@ -165,7 +165,7 @@ defmodule AnsibleRelay.Web.V3ReadPlaneTest do
     assert first["next_cursor"] <= 9_007_199_254_740_991
 
     second =
-      get_json("/api/v1/explore?sort=human_weighted&limit=2&cursor=#{first["next_cursor"]}")
+      get_json("/api/v1/explore?sort=human_weighted&limit=1&cursor=#{first["next_cursor"]}")
       |> Map.fetch!(:resp_body)
       |> Jason.decode!()
 

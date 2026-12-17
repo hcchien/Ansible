@@ -16,6 +16,7 @@ defmodule AnsibleRelay.LegacyClaimTest do
   alias AnsibleRelay.Identity.AnchorStore
   alias AnsibleRelay.Db.{LegacyAccountMapping, IdentityAccountFreeze, ReadFollowEdge}
   alias AnsibleRelay.Web.Router
+  alias AnsibleRelay.ReadModel.Queries
 
   defmodule Attestation do
     def verify(%{"platform" => platform}, %{action: action}, _) do
@@ -200,6 +201,39 @@ defmodule AnsibleRelay.LegacyClaimTest do
     AnsibleRelay.AbuseDetector.reset()
     assert %{"step" => "complete"} = preview(c)
     assert PrivateAuthors.list(reader.id) == []
+  end
+
+  test "claimed comments remain in the thread, never standalone feed entries", c do
+    reader = account()
+
+    publish(c, "comment", "legacy-comment", %{
+      "threadId" => "legacy-note",
+      "targetId" => "legacy-note",
+      "content" => "reply-only-marker"
+    })
+
+    Repo.insert_all("private_author_subscriptions", [
+      %{account_id: Ecto.UUID.dump!(reader.id), author_did: c.did}
+    ])
+
+    assert %{"publications" => 2} = review = preview(c)
+    assert %{"step" => "complete"} = post(c, signed(c, review))
+    authors = PrivateAuthors.list(reader.id)
+    assert authors == [c.target.did]
+
+    for page <- [
+          Queries.explore(),
+          Queries.home(reader.did, private_authors: authors, limit: 1),
+          Queries.for_authors([c.did]),
+          Queries.for_authors(authors)
+        ] do
+      assert [%{entity_id: "legacy-note", comment_count: 1}] = page.items
+      refute page.has_more
+    end
+
+    assert Queries.search("reply-only-marker").posts == []
+    assert %{thread_id: "legacy-note"} = Queries.content("comment", "legacy-comment")
+    assert Enum.any?(Queries.thread_feed("legacy-note").items, &(&1.entity_id == "legacy-comment"))
   end
 
   test "wrong key, wrong account, replay, missing integrity and expiry fail closed", c do

@@ -144,6 +144,9 @@ defmodule AnsibleRelay.PublicReadsTest do
     assert {:ok, post} = PublicReads.content("post", "p")
     assert post.board_id == to_string(board.board_id)
     assert post.payload["threadTitle"] == "Thread"
+    assert [%{entity_id: "t"}] = PublicReads.explore(%{}).items
+    assert [%{entity_id: "t"}] = PublicReads.timeline([did], %{}).items
+    assert PublicReads.search(%{"q" => "Opening"}).posts == []
     append(did, "t", %{}, type: "thread", op: "delete")
     assert PublicReads.thread("t", %{}).items == []
 

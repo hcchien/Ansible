@@ -351,7 +351,9 @@ defmodule AnsibleRelay.LegacyContentMigrationTest do
 
     migrate()
     assert apply_link(opts).linked == 4
-    assert length(Queries.for_authors([account.did]).items) == 4
+    roots = Queries.for_authors([account.did]).items
+    assert Enum.sort(Enum.map(roots, & &1.entity_id)) == ~w(link-idea link-note link-thread)
+    assert Enum.any?(Queries.thread_feed("link-thread").items, &(&1.entity_id == "link-reply"))
 
     Repo.update!(
       Ecto.Changeset.change(b, access_policy: %{"read" => %{"requirement" => "credential"}})

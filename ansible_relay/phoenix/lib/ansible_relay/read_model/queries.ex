@@ -14,7 +14,9 @@ defmodule AnsibleRelay.ReadModel.Queries do
   alias AnsibleRelay.ForumHost.{Moderation, PostingGate}
 
   @relayable_visibilities ~w(public unlisted)
-  @explore_types ~w(thread post murmur note)
+  # A post is a contribution inside a thread, even without parentPostId.
+  # Select roots before pagination so replies never displace a discussion.
+  @root_types ~w(thread murmur note)
 
   def content(type, id)
       when type in ~w(thread post comment murmur note context_note profile reaction) do
@@ -49,7 +51,7 @@ defmodule AnsibleRelay.ReadModel.Queries do
       from(f in HostedContent,
         where:
           f.deleted == false and f.sig_verified == true and
-            f.entity_type in @explore_types and
+            f.entity_type in @root_types and
             f.visibility in @relayable_visibilities
       )
 
@@ -89,10 +91,8 @@ defmodule AnsibleRelay.ReadModel.Queries do
         from(f in HostedContent,
           where: f.deleted == false and f.sig_verified == true,
           where: f.visibility in ^@relayable_visibilities,
-          where: f.entity_type in ^AnsibleRelay.HostedContentStore.feed_types(),
-          where:
-            f.author_did in ^following or
-              (f.board_id in ^boards and f.entity_type in ~w(thread murmur note))
+          where: f.entity_type in ^@root_types,
+          where: f.author_did in ^following or f.board_id in ^boards
         )
 
       paginate(base, opts)
@@ -103,7 +103,7 @@ defmodule AnsibleRelay.ReadModel.Queries do
     from(f in HostedContent,
       where:
         f.author_did == ^did and f.visibility == "public" and
-          not f.deleted and f.sig_verified and f.entity_type in ^@explore_types,
+          not f.deleted and f.sig_verified and f.entity_type in ~w(thread post murmur note),
       order_by: [desc: f.sequence],
       limit: 20
     )
@@ -130,7 +130,7 @@ defmodule AnsibleRelay.ReadModel.Queries do
           where:
             f.deleted == false and f.sig_verified == true and
               f.author_did in ^dids and
-              f.entity_type in ^AnsibleRelay.HostedContentStore.feed_types() and
+              f.entity_type in ^@root_types and
               f.visibility in ^@relayable_visibilities
         )
 
@@ -153,7 +153,7 @@ defmodule AnsibleRelay.ReadModel.Queries do
 
     base =
       if Keyword.get(opts, :roots_only, false),
-        do: from(f in base, where: f.entity_type in ~w(thread murmur note)),
+        do: from(f in base, where: f.entity_type in ^@root_types),
         else: base
 
     paginate(base, opts)
@@ -190,7 +190,7 @@ defmodule AnsibleRelay.ReadModel.Queries do
           where:
             f.deleted == false and f.sig_verified == true and
               f.visibility in ^@relayable_visibilities and
-              f.entity_type in ^AnsibleRelay.HostedContentStore.feed_types() and
+              f.entity_type in ^@root_types and
               fragment("CAST(? AS TEXT) ILIKE ?", f.payload, ^like),
           order_by: [desc: f.sequence],
           limit: ^limit

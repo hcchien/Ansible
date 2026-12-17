@@ -12,7 +12,8 @@ defmodule AnsibleRelay.PublicReads do
   alias AnsibleRelay.ForumHost.{PostingGate, Moderation}
   alias AnsibleRelay.Web.Controllers.OpsController
 
-  @top ~w(murmur note thread post)
+  @roots ~w(murmur note thread)
+  @addressable @roots ++ ["post"]
 
   @doc false
   # Shared with the explicit V3 legacy adoption boundary. Never bypass the
@@ -91,13 +92,13 @@ defmodule AnsibleRelay.PublicReads do
   @doc false
   def mapping_authority_valid?(evidence), do: valid_authority?(evidence)
 
-  def explore(params), do: page(from(r in PublicReadItem, where: r.entity_type in ^@top), params)
+  def explore(params), do: page(from(r in PublicReadItem, where: r.entity_type in ^@roots), params)
 
   def timeline(dids, params) do
     dids = aliases(dids)
 
     page(
-      from(r in PublicReadItem, where: r.author_did in ^dids and r.entity_type in ^@top),
+      from(r in PublicReadItem, where: r.author_did in ^dids and r.entity_type in ^@roots),
       params
     )
   end
@@ -128,7 +129,7 @@ defmodule AnsibleRelay.PublicReads do
   def content("item", id) do
     case Repo.one(
            from(r in PublicReadItem,
-             where: r.entity_id == ^id and r.entity_type in ^@top,
+             where: r.entity_id == ^id and r.entity_type in ^@addressable,
              order_by: [desc: r.log_id],
              limit: 1
            )
@@ -138,7 +139,7 @@ defmodule AnsibleRelay.PublicReads do
     end
   end
 
-  def content(type, id) when type in @top do
+  def content(type, id) when type in @addressable do
     case Repo.get_by(PublicReadItem, entity_type: type, entity_id: id) do
       nil ->
         {:error, :not_found}
@@ -210,7 +211,7 @@ defmodule AnsibleRelay.PublicReads do
       page(
         from(r in PublicReadItem,
           where:
-            r.entity_type in ^@top and
+            r.entity_type in ^@roots and
               ilike(
                 fragment(
                   "coalesce(?->>'body','') || ' ' || coalesce(?->>'content','') || ' ' || coalesce(?->>'title','')",
@@ -248,7 +249,7 @@ defmodule AnsibleRelay.PublicReads do
     target_row =
       Repo.one(
         from(r in PublicReadItem,
-          where: r.entity_id == ^id and r.entity_type in ^@top,
+          where: r.entity_id == ^id and r.entity_type in ^@addressable,
           order_by: [desc: r.log_id],
           limit: 1
         )

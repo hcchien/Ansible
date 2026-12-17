@@ -58,8 +58,10 @@ defmodule AnsibleRelay.FeedEngagementTest do
     assert row.my_reaction.revision == mine.publication_id
     refute Map.has_key?(row, :reactions)
     assert item("root").my_reaction == nil
-    assert item("reply").reaction_count == 1
-    assert item("reply").comment_count == 0
+    assert item("reply") == nil
+    reply = Enum.find(Queries.thread_feed("root").items, &(&1.entity_id == "reply"))
+    assert reply.reaction_count == 1
+    assert reply.comment_count == 0
     assert {:error, :active_reaction_exists} = reaction(c.viewer, "duplicate", "note", "root")
 
     assert {:error, :not_original_author} =
