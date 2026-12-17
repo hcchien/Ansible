@@ -19,10 +19,11 @@ type pilotBinding struct {
 	Until       int64
 }
 type passportAuthority struct {
-	db     *vault
-	index  []byte
-	relay  [32]byte
-	client *http.Client
+	db        *vault
+	index     []byte
+	relay     [32]byte
+	client    *http.Client
+	statusURL string
 }
 type accountStatus struct {
 	Nonce, Handle, Status string
@@ -31,8 +32,13 @@ type accountStatus struct {
 	Expires               time.Time
 }
 
-func NewPassportPilot(c Config) Authority {
-	return &passportAuthority{db: &vault{pool: c.Pool, key: c.VaultKey[:]}, index: c.IndexKey[:],
+// The caller validates Cloud Run service identity before selecting the environment.
+func NewPassportPilot(c Config, production bool) Authority {
+	url := "https://ansible-relay-dev-un73ay33jq-de.a.run.app/api/v3/auth/community-status"
+	if production {
+		url = "https://ansible-relay-prod-un73ay33jq-de.a.run.app/api/v3/auth/community-status"
+	}
+	return &passportAuthority{statusURL: url, db: &vault{pool: c.Pool, key: c.VaultKey[:]}, index: c.IndexKey[:],
 		client: &http.Client{Timeout: 3 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 
@@ -68,7 +74,7 @@ func (a *passportAuthority) status(ctx context.Context, did string) (accountStat
 	raw, _ := json.Marshal([]any{"elix:cv:account:v1", did, time.Now().Unix(), n})
 	mac := hmac.New(sha256.New, a.relay[:])
 	mac.Write(raw)
-	req, err := http.NewRequestWithContext(ctx, "POST", "https://ansible-relay-dev-un73ay33jq-de.a.run.app/api/v3/auth/community-status", nil)
+	req, err := http.NewRequestWithContext(ctx, "POST", a.statusURL, nil)
 	if err != nil {
 		return st, unavailable
 	}

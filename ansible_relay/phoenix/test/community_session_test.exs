@@ -94,6 +94,14 @@ defmodule AnsibleRelay.CommunitySessionTest do
   test "private single account lookup requires a fresh issuer MAC", %{did: did} do
     key = :crypto.strong_rand_bytes(32)
     previous = System.get_env("K_SERVICE")
+    old_flag = System.get_env("ELIX_CV_PRODUCTION")
+    System.delete_env("ELIX_CV_PRODUCTION")
+
+    on_exit(fn ->
+      if old_flag,
+        do: System.put_env("ELIX_CV_PRODUCTION", old_flag),
+        else: System.delete_env("ELIX_CV_PRODUCTION")
+    end)
 
     on_exit(fn ->
       if previous, do: System.put_env("K_SERVICE", previous), else: System.delete_env("K_SERVICE")
@@ -131,6 +139,11 @@ defmodule AnsibleRelay.CommunitySessionTest do
              Jason.decode!(call.(now, key).resp_body)
 
     System.put_env("K_SERVICE", "ansible-relay-prod")
+    assert call.(now, key).status == 403
+    System.put_env("ELIX_CV_PRODUCTION", "true")
+    assert call.(now, key).status == 200
+    assert call.(now, "wrong").status == 403
+    System.put_env("K_SERVICE", "other")
     assert call.(now, key).status == 403
   end
 end

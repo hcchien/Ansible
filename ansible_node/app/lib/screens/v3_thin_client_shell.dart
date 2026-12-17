@@ -30,6 +30,12 @@ import 'v3_safety_screen.dart';
 import 'consensus_screen.dart';
 
 String _v3PasskeyErrorMessage(BuildContext context, Object error) {
+  if (error is V3RelayException && error.error == 'invalid_handle') {
+    return context.uiCopy(
+      zh: '代稱須為 3 至 63 個英文字母或數字，中間可用 .、_ 或 -。已有帳號請切換到登入。',
+      en: 'Use 3–63 letters or digits. Dots, underscores and hyphens are allowed between them. Already registered? Switch to sign in.',
+    );
+  }
   if (error is passkeys.PasskeyAuthCancelledException) {
     return context.uiCopy(
       zh: 'Passkey 驗證未完成，可能已取消或沒有可用的 Passkey。請重試，並在系統視窗選擇原本帳號的 Passkey。',
@@ -608,6 +614,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
 
   Future<void> _openAuthSheet() async {
     if (!await ensureV3Terms(context, beforeAuth: true) || !mounted) return;
+    final testSite = Uri.parse(widget.service.relayClient.baseUrl).host ==
+        'relay-dev.elix.cool';
     final handleController = TextEditingController();
     var isRegister = true;
     String? errorMessage;
@@ -634,12 +642,12 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                     Text(
                       isRegister
                           ? context.uiCopy(
-                              zh: '建立你的 Elix 帳號',
-                              en: 'Passkey Sign Up',
+                              zh: testSite ? '建立開發站測試帳號' : '建立你的 Elix 帳號',
+                              en: testSite ? 'Create a test account' : 'Passkey Sign Up',
                             )
                           : context.uiCopy(
-                              zh: '用 Passkey 登入',
-                              en: 'Passkey Sign In',
+                              zh: testSite ? '登入開發站測試帳號' : '用 Passkey 登入',
+                              en: testSite ? 'Sign in to the test site' : 'Passkey Sign In',
                             ),
                       style: const TextStyle(
                         fontSize: 18,
@@ -648,10 +656,15 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      context.uiCopy(
-                        zh: '使用 Face ID、Touch ID 或其他裝置的 Passkey 登入。帳號由伺服器代管，你的 Passkey 控制登入；不同裝置可登入同一個帳號。',
-                        en: 'Sign in with Face ID, Touch ID, or a passkey from another device. This is a server-managed account controlled by your passkey; you can use the same account across devices.',
-                      ),
+                      testSite
+                          ? context.uiCopy(
+                              zh: '開發站 dev.elix.cool｜僅限測試帳號。正式站的 Passkey 請到 elix.cool 使用。首次測試請另建帳號，保留原本的 Passkey。',
+                              en: 'Test site dev.elix.cool uses separate accounts. Use your existing passkey at elix.cool. For your first test, create a test account and keep your original passkey.',
+                            )
+                          : context.uiCopy(
+                              zh: '使用 Face ID、Touch ID 或其他裝置的 Passkey 登入。帳號由伺服器代管，你的 Passkey 控制登入；不同裝置可登入同一個帳號。',
+                              en: 'Sign in with Face ID, Touch ID, or a passkey from another device. This is a server-managed account controlled by your passkey; you can use the same account across devices.',
+                            ),
                       style: const TextStyle(
                         fontSize: 12.5,
                         color: AnsibleDesign.inkMuted,

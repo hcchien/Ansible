@@ -137,9 +137,14 @@ void main() {
       expect(find.textContaining('簽章已驗證'), findsOneWidget);
       expect(find.textContaining('private'), findsNothing);
       expect(await store.read(key), contains('private'));
-      await tester.tap(find.byType(Switch));
-      await tester.pumpAndSettle();
-      expect(client.visible, isTrue);
+      if (const bool.fromEnvironment('ELIX_CV_PASSPORT_PILOT')) {
+        expect(find.byType(Switch), findsNothing);
+        expect(client.visible, isFalse);
+      } else {
+        await tester.tap(find.byType(Switch));
+        await tester.pumpAndSettle();
+        expect(client.visible, isTrue);
+      }
       network.add([ConnectivityResult.none]);
       await tester.pumpAndSettle();
       expect(find.textContaining('簽章已驗證'), findsNothing);

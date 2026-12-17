@@ -40,11 +40,12 @@ func TestPassportPilot(t *testing.T) {
 	for _, key := range []*[32]byte{&c.IndexKey, &c.VaultKey, &c.SigningSeed, &c.TicketKey} {
 		rand.Read(key[:])
 	}
-	a := NewPassportPilot(c).(*passportAuthority)
+	a := NewPassportPilot(c, true).(*passportAuthority)
 	c.Authority = a
 	svc, err := NewService(c)
 	check(t, err == nil)
 	a.client.Transport = appleTransport(func(r *http.Request) (*http.Response, error) {
+		check(t, r.URL.Host == "ansible-relay-prod-un73ay33jq-de.a.run.app")
 		raw, _ := enc.DecodeString(strings.Split(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), ".")[0])
 		var f []any
 		check(t, json.Unmarshal(raw, &f) == nil && f[0] == "elix:cv:account:v1")

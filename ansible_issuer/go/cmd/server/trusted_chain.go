@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/ecdh"
+	"crypto/ed25519"
 	"encoding/hex"
 	"errors"
 	"io"
@@ -24,7 +26,8 @@ func configureTrustedChain(pool *pgxpool.Pool, mock bool) (*trustedchain.Service
 		return nil, nil, invalid
 	}
 	pilot := os.Getenv("ELIX_CV_PASSPORT_PILOT") == "true"
-	if pilot && (os.Getenv("K_SERVICE") != "issuer-dev" || os.Getenv("ELIX_CV_MOBILE") != "true") {
+	production := os.Getenv("ELIX_CV_PRODUCTION") == "true"
+	if pilot && (!validPilotTarget(os.Getenv("K_SERVICE"), os.Getenv("ISSUER_URL"), production) || os.Getenv("ELIX_CV_MOBILE") != "true") {
 		return nil, nil, invalid
 	}
 	c := trustedchain.Config{
@@ -56,7 +59,7 @@ func configureTrustedChain(pool *pgxpool.Pool, mock bool) (*trustedchain.Service
 		c.IOSApproved = true
 		c.AndroidApproved = false
 		c.Hide = true
-		c.Authority = trustedchain.NewPassportPilot(c)
+		c.Authority = trustedchain.NewPassportPilot(c, production)
 		if os.Getenv("ELIX_CV_PROVISION") == "true" && trustedchain.ProvisionPilot(ctx, pool) != nil {
 			return nil, nil, invalid
 		}
@@ -91,6 +94,13 @@ func configureTrustedChain(pool *pgxpool.Pool, mock bool) (*trustedchain.Service
 			}
 			copy(target[:], raw)
 			clear(raw)
+		}
+		if pilot && production {
+			key, err := ecdh.X25519().NewPrivateKey(mobile.Transport[:])
+			if err != nil || hex.EncodeToString(key.PublicKey().Bytes()) != os.Getenv("ELIX_CV_TRANSPORT_PUBLIC_KEY") ||
+				hex.EncodeToString(ed25519.NewKeyFromSeed(c.SigningSeed[:]).Public().(ed25519.PublicKey)) != os.Getenv("ELIX_CV_VERIFY_KEY") {
+				return nil, nil, invalid
+			}
 		}
 		if service.EnableMobile(mobile) != nil {
 			return nil, nil, invalid
@@ -129,4 +139,11 @@ func registerTrustedChainConsensus(mux *http.ServeMux, service *trustedchain.Ser
 		}
 	}
 	service.RegisterConsensusStatus(mux, [32]byte(key))
+}
+
+func validPilotTarget(service, origin string, production bool) bool {
+	if production {
+		return service == "issuer-prod" && origin == "https://issuer.elix.cool"
+	}
+	return service == "issuer-dev" && origin == "https://issuer-dev.elix.cool"
 }

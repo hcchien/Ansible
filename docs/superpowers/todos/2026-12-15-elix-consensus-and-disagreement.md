@@ -311,7 +311,7 @@ Constitution Review 與驗收證據見 [P6 社群見證紀錄](../../../tools/tr
 
 ### P6A2a · 2026-12-17 護照限定實機驗收
 
-Constitution Review 見 PRD §17.1。P6A2b 追蹤 TW FidO，P6A2a 不開放正式站。
+Constitution Review 見 PRD §17.1。P6A2b 追蹤 TW FidO，P6A2a 正式站依下列試辦範圍開放。
 - [x] 實作真實護照限定資格與狀態查核，排除其他來源和重複主體。
 - [x] 申請裝置持鑰、App Attest、DeviceCheck bit0、單一交易占位與 2/2 簽發、撤回。
 - [x] iOS 告知限制、掃碼和本人授權、憑證查閱、撤回及帳號切換。
@@ -322,3 +322,12 @@ Constitution Review 見 PRD §17.1。P6A2b 追蹤 TW FidO，P6A2a 不開放正�
 ### 高信任性意見樣本更新
 
 - [ ] 驗收 Web／Flutter 的兩個樣本標籤、見證同意預設不勾、有效 Lv.2 或有效社群見證的雙時點查核、重疊只計一次、失效／撤回及小樣本隱藏。不改等級、權限或排序。部署仍需驗證隔離通道與回退。憲章依 PRD 的 Constitution Review。
+
+### P6A2a 正式帳號試辦
+
+Constitution Review 見 PRD §17.1。僅私人見證，無權限或排名變更。
+- [x] 環境檢查、三機限制、私人簽發與撤回隔離回歸。
+- [ ] 正式站獨立金鑰及服務權限。
+- [ ] 候選版驗證授權、就緒、拒絕無效交換，再確認正式站流量。
+- [ ] 正式站 TestFlight 驗證 elix.cool、簽發者與公鑰，核對 Apple 處理結果。
+- [ ] 實機驗收原帳號登入、三人三機、跨環境重裝風險與撤回。未確認前不開放公開展示。

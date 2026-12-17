@@ -64,10 +64,13 @@ defmodule AnsibleRelay.Web.Controllers.ClientIntegrityController do
   def community_status(conn, _) do
     conn = put_resp_header(conn, "cache-control", "private, no-store")
 
-    with "ansible-relay-dev" <- System.get_env("K_SERVICE"),
+    with service when service in ["ansible-relay-dev", "ansible-relay-prod"] <-
+           System.get_env("K_SERVICE"),
+         true <- service == "ansible-relay-dev" or System.get_env("ELIX_CV_PRODUCTION") == "true",
          key when is_binary(key) <-
            Application.get_env(:ansible_relay, :community_authorization_key),
          {:ok, <<secret::binary-size(32)>>} <- Base.decode16(key, case: :mixed),
+         true <- secret != <<0::256>>,
          ["Bearer " <> token] <- get_req_header(conn, "authorization"),
          [body, sig] <- String.split(token, ".", parts: 2),
          {:ok, raw} <- Base.url_decode64(body, padding: false),

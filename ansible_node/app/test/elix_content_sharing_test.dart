@@ -1,3 +1,4 @@
+import 'package:ansible_node/config/app_environment.dart';
 import 'package:ansible_node/screens/posts_view_screen.dart';
 import 'package:ansible_node/screens/threads_list_screen.dart';
 import 'package:ansible_node/services/elix_content_link.dart';
@@ -189,7 +190,7 @@ void main() {
 
       expect(
         sharedText,
-        'https://forum.elix.cool/boards/hosted-1/threads/thread-9',
+        '${AppEnvironment.forumWebBaseUrl}/boards/hosted-1/threads/thread-9',
       );
       expect(sharedSubject, '分享測試討論串');
 
@@ -198,7 +199,7 @@ void main() {
       await tester.pump();
       expect(
         sharedText,
-        'https://forum.elix.cool/boards/hosted-1/threads/thread-9',
+        '${AppEnvironment.forumWebBaseUrl}/boards/hosted-1/threads/thread-9',
       );
       await tester.pumpWidget(const SizedBox.shrink());
       // Let Drift close the reaction stream after the last listener leaves.
@@ -235,7 +236,10 @@ void main() {
       await tester.tap(shareButton);
       await tester.pump();
 
-      expect(sharedText, 'https://forum.elix.cool/boards/hosted-1');
+      expect(
+        sharedText,
+        '${AppEnvironment.forumWebBaseUrl}/boards/hosted-1',
+      );
     });
 
     testWidgets('local-only thread shows no share affordance', (tester) async {
