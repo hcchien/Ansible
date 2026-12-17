@@ -398,6 +398,28 @@ class V3RelayClient {
     );
   }
 
+  Future<bool> privateAuthor(
+    String token,
+    String owner,
+    String did,
+    bool? subscribed,
+  ) async {
+    final data = await _postJson('/api/v3/private-authors', {
+      'expected_author_did': owner,
+      'author_did': did,
+      if (subscribed != null) 'subscribed': subscribed,
+    }, sessionToken: token).timeout(const Duration(seconds: 15));
+    if (data['author_did'] != did ||
+        data['subscribed'] is! bool ||
+        subscribed != null && data['subscribed'] != subscribed) {
+      throw const V3RelayException(
+        statusCode: 502,
+        error: 'invalid_subscription_receipt',
+      );
+    }
+    return data['subscribed'] as bool;
+  }
+
   Future<Set<String>> boardSubscriptions(String token) async {
     final data = await _getJson(
       '/api/v3/board-subscriptions',

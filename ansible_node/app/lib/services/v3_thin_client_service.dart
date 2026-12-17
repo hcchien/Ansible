@@ -123,6 +123,27 @@ class V3ThinClientService extends ChangeNotifier {
     subscriptionSaving = false;
   }
 
+  int _privateHomeRevision = 0;
+  int get privateHomeRevision => _privateHomeRevision;
+
+  Future<bool> privateAuthor(
+    String owner,
+    String did, {
+    bool? subscribed,
+  }) async {
+    if (account?.did != owner || did == owner || isAuthorBlocked(did)) {
+      throw StateError('invalid_private_author');
+    }
+    final active = await _authenticated(
+      (token) => relayClient.privateAuthor(token, owner, did, subscribed),
+    );
+    if (subscribed != null) {
+      _privateHomeRevision++;
+      notifyListeners();
+    }
+    return active;
+  }
+
   Future<void> reloadSubscriptions() async {
     if (!isAuthenticated || subscriptionSaving || subscriptionsLoading) return;
     final request = ++_subscriptionRequest;

@@ -104,3 +104,69 @@ test('clicking subscription controls updates both directory and detail after ser
     assert.match(root.innerHTML,/data-board-id="general"\s+data-subscribed="false"/);
   } finally {app.stop();}
 });
+
+test('private profile subscription uses only the hosted account and never publishes a follow', async () => {
+  const did = 'did:elix:legacy';
+  const {adapter} = setup(async (url, options) => {
+    assert.equal(new URL(url).pathname, '/api/v3/private-authors');
+    assert.equal(options.credentials, 'same-origin');
+    assert.equal(options.method, 'POST');
+    const data = JSON.parse(options.body);
+    assert.equal(data.expected_author_did, session.subjectDid);
+    assert.equal(data.author_did, did);
+    return Response.json({author_did:did,subscribed:data.subscribed ?? false});
+  });
+  for (const subscribed of [undefined,true,false]) {
+    assert.equal(await adapter.privateAuthor({did,sessionViewModel:session,subscribed}), subscribed ?? false);
+  }
+  await assert.rejects(adapter.privateAuthor({did:session.subjectDid,sessionViewModel:session}));
+  const vm = {session,route:parseRoute('#/profiles/did%3Aelix%3Alegacy'),profile:{did,handle:'author'},privateAuthor:true};
+  assert.match(renderPageBody(vm), /Stop private follow/);
+  assert.doesNotMatch(renderPageBody({...vm,session:{authenticated:false}}), /toggle-private-author/);
+});
+
+test('profile action changes the authenticated feed and supports undo', async()=>{
+  const {createForumUiApp} = await import('../src/forum_ui_app.mjs');
+  const did='did:elix:legacy';
+  const item={entity_type:'murmur',entity_id:'one',author_did:did,author_handle:'legacy.elix.cool',
+    payload:{body:'Private feed example',content:'Private feed example'}};
+  const hash='#/profiles/'+encodeURIComponent(did);
+  let active=false;
+  const adapter=createForumDataAdapter({
+    relayBaseUrl:'https://fixture.test',appViewBaseUrl:'https://fixture.test',storage:null,
+    forumHostClient:{fetchForumHostInfo:async()=>({}),fetchHostedBoards:async()=>({boards})},
+    fetchImpl:async(url,opts)=>{
+      const path=new URL(url).pathname;
+      if(path==='/api/v3/private-authors'){
+        const body=JSON.parse(opts.body);
+        active=body.subscribed ?? active;
+        return Response.json({author_did:did,subscribed:active});
+      }
+      if(path==='/api/v3/home'){
+        assert.equal(opts.credentials,'same-origin');
+        return Response.json({items:active?[item]:[]});
+      }
+      if(path.startsWith('/api/v1/profiles/'))return Response.json({did,handle:item.author_handle});
+      return Response.json({items:path==='/api/v1/timeline'?[item]:[],board_ids:[]});
+    },
+  });
+  adapter.loadNotifications=async()=>({items:[]});
+  const lifecycle={restore:async()=>({viewModel:session})};
+  const win={dispatchesHashchange:false,location:{hash},addEventListener(){},removeEventListener(){},setInterval(){return 1;},clearInterval(){}};
+  const root={innerHTML:'',listeners:new Map(),contains(node){return node.parentElement===this;},
+    addEventListener(type,fn){this.listeners.set(type,fn);},removeEventListener(type){this.listeners.delete(type);}};
+  const controller=createPageController({forumDataAdapter:adapter,sessionLifecycle:lifecycle,getCurrentHash:()=>win.location.hash});
+  const app=createForumUiApp({root,pageController:controller,sessionLifecycle:lifecycle,forumDataAdapter:adapter,windowLike:win});
+  try {
+    await app.start();
+    for(const next of [true,false]){
+      await app.navigate(hash);await tick();await tick();
+      assert.equal(root.innerHTML.includes('toggle-private-author'),true);
+      await root.listeners.get('click')({preventDefault(){},target:{parentElement:root,dataset:{action:'toggle-private-author',did,owner:session.subjectDid}}});
+      await tick();await tick();
+      assert.equal(active,next);
+      await app.navigate('#/');await tick();await tick();
+      assert.equal(root.innerHTML.includes('Private feed example'),next);
+    }
+  } finally { app.stop(); }
+});

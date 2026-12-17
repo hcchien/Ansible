@@ -65,6 +65,7 @@ defmodule AnsibleRelay.ReadModel.Queries do
       )
       |> Repo.all()
 
+    following = Enum.uniq(following ++ Keyword.get(opts, :private_authors, []))
     subscribed = Keyword.get(opts, :subscribed_boards, [])
 
     boards =
@@ -96,6 +97,24 @@ defmodule AnsibleRelay.ReadModel.Queries do
 
       paginate(base, opts)
     end
+  end
+
+  def public_byline(did) do
+    from(f in HostedContent,
+      where:
+        f.author_did == ^did and f.visibility == "public" and
+          not f.deleted and f.sig_verified and f.entity_type in ^@explore_types,
+      order_by: [desc: f.sequence],
+      limit: 20
+    )
+    |> Repo.all()
+    |> current_item_maps()
+    |> apply_moderation_overlay()
+    |> public_board_items()
+    |> Enum.find_value(fn item ->
+      if item.author_did == did and item.visibility == "public" and is_binary(item.author_handle) and
+           item.author_handle != "", do: item.author_handle
+    end)
   end
 
   @doc "Timeline for a list of author DIDs (`POST /api/v1/timeline`)."

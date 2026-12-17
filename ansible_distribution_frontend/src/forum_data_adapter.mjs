@@ -327,15 +327,33 @@ export function createForumDataAdapter({
     }};
   }
 
+  async function privateAuthor({did, subscribed, sessionViewModel: session}) {
+    if (!session?.authenticated || session.authRail !== 'v3_hosted' || !session.subjectDid || session.subjectDid === did) {
+      throw new Error('hosted_session_required');
+    }
+    const receipt = await createRelayApiClient({relayBaseUrl, fetchImpl}).postJson(
+      '/api/v3/private-authors', {author_did:did, expected_author_did:session.subjectDid, subscribed},
+      {authenticated:true, signal:AbortSignal.timeout(15000)});
+    if (receipt?.author_did !== did || typeof receipt.subscribed !== 'boolean' ||
+        (subscribed !== undefined && receipt.subscribed !== subscribed)) throw new Error('invalid_subscription_receipt');
+    return receipt.subscribed;
+  }
+
   async function loadProfilePage({ did, sessionViewModel, progressive = false } = {}) {
     const identity = String(did ?? '').trim();
+    const preference = async () => {
+      if (!sessionViewModel?.authenticated || sessionViewModel.authRail !== 'v3_hosted' ||
+          identity === sessionViewModel.subjectDid) return {};
+      try { return {privateAuthor:await privateAuthor({did:identity,sessionViewModel})}; }
+      catch { return {privateAuthor:'error'}; }
+    };
     if (progressive) {
       let page;
       try { page = await appViewClient.fetchAuthorTimeline({appViewBaseUrl, fetchImpl, did:identity, limit:100, includeEngagement:false}); }
       catch { page = {items:[], unavailable:true}; }
       return {...emptyHome(sessionViewModel), profile:{did:identity, missing:false},
         profilePosts:buildPublicProfileEntries(page.items ?? []), profilePostsUnavailable:Boolean(page.unavailable),
-        deferred:[metadataTask(sessionViewModel), async () => {
+        deferred:[metadataTask(sessionViewModel), preference, async () => {
           try { return {profile:normalizePublicProfile(await appViewClient.fetchPublicProfile({appViewBaseUrl, fetchImpl, did:identity}), identity)}; }
           catch (error) { return {profile:{did:identity, missing:true, unavailable:error?.status !== 404}}; }
         }]};
@@ -373,6 +391,7 @@ export function createForumDataAdapter({
     return {
       ...home,
       profile,
+      ...await preference(),
       profilePosts,
       profilePostsUnavailable: timelineResult.status === 'rejected',
       error: null,
@@ -1291,6 +1310,7 @@ export function createForumDataAdapter({
     loadProfilePage,
     loadContentPage,
     loadBoardPage,
+    privateAuthor,
     setBoardSubscription,
     loadDeliberationPage,
     loadThreadPage,

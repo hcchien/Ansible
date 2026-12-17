@@ -785,6 +785,10 @@ defmodule AnsibleRelay.Web.Router do
     AnsibleRelay.Web.Controllers.BoardSubscriptionsController.update(conn, conn.body_params)
   end
 
+  post "/api/v3/private-authors" do
+    AnsibleRelay.Web.Controllers.BoardSubscriptionsController.author(conn, conn.body_params)
+  end
+
   get "/api/v3/home" do
     AnsibleRelay.Web.Controllers.ReadPlaneController.private_home(conn, conn.query_params)
   end

@@ -344,6 +344,13 @@ class V3PublicProfile extends StatelessWidget {
                       handle: author?.authorHandle ?? handle,
                       displayName: author?.authorDisplayName,
                     ),
+                    if (service.account case final owner? when owner.did != did)
+                      _PrivateAuthorButton(
+                        key: ValueKey((owner.did, did)),
+                        service: service,
+                        owner: owner.did,
+                        did: did,
+                      ),
                     if (visible.isEmpty)
                       V3Surface(
                         child: Text(
@@ -368,6 +375,87 @@ class V3PublicProfile extends StatelessWidget {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+class _PrivateAuthorButton extends StatefulWidget {
+  const _PrivateAuthorButton({
+    super.key,
+    required this.service,
+    required this.owner,
+    required this.did,
+  });
+  final V3ThinClientService service;
+  final String owner;
+  final String did;
+  @override
+  State<_PrivateAuthorButton> createState() => _PrivateAuthorButtonState();
+}
+
+class _PrivateAuthorButtonState extends State<_PrivateAuthorButton> {
+  bool? active;
+  bool busy = true;
+  @override
+  void initState() {
+    super.initState();
+    _request(null);
+  }
+
+  Future<void> _request(bool? value) async {
+    bool? result;
+    try {
+      result = await widget.service.privateAuthor(
+        widget.owner,
+        widget.did,
+        subscribed: value,
+      );
+    } catch (_) {
+      // The server may have accepted a timed-out write. Read again before retrying.
+      result = null;
+    }
+    if (mounted) {
+      setState(() {
+        active = result;
+        busy = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label = active == null
+        ? context.uiCopy(zh: '重新載入追蹤狀態', en: 'Retry private follow status')
+        : active!
+        ? context.uiCopy(zh: '取消私人追蹤', en: 'Stop private follow')
+        : context.uiCopy(zh: '私人追蹤', en: 'Follow privately');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        children: [
+          OutlinedButton(
+            onPressed: busy
+                ? null
+                : () {
+                    setState(() => busy = true);
+                    _request(active == null ? null : !active!);
+                  },
+            child: busy
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(label),
+          ),
+          Text(
+            context.uiCopy(
+              zh: '只加入你的首頁，不公開、不通知對方。',
+              en: 'Only on your home feed. No notification is sent.',
+            ),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
       ),
     );
   }
@@ -483,6 +571,7 @@ class V3PostCard extends StatelessWidget {
     this.expanded = false,
     this.service,
     this.onReply,
+    this.onAuthor,
     this.boardLabel,
   });
   final AppViewTimelineItem item;
@@ -490,6 +579,7 @@ class V3PostCard extends StatelessWidget {
   final bool expanded;
   final V3ThinClientService? service;
   final VoidCallback? onReply;
+  final VoidCallback? onAuthor;
   final String? boardLabel;
 
   @override
@@ -550,11 +640,21 @@ class V3PostCard extends StatelessWidget {
                     child: Row(
                       children: [
                         Flexible(
-                          child: Text(
-                            author,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelLarge,
+                          child: InkWell(
+                            onTap: onAuthor,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 44),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                widthFactor: 1,
+                                child: Text(
+                                  author,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelLarge,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                         if (V3TrustTier.fromReputationTier(

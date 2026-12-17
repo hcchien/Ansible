@@ -305,6 +305,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
   Map<String, dynamic>? _activeBoard;
   final _searchController = TextEditingController();
   String? _readerDid;
+  int _privateHomeRevision = 0;
   _V3FeedSort _sort = _V3FeedSort.chronological;
   bool _verifiedHumansOnly = false;
   bool _loading = true;
@@ -352,6 +353,51 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
     _notifications.setPollingEnabled(state == AppLifecycleState.resumed);
   }
 
+  Future<void> _openAuthor(
+    BuildContext context,
+    String did,
+    String? handle,
+  ) async {
+    final service = widget.service;
+    if (service.isAuthorBlocked(did)) return;
+    final owner = service.account?.did;
+    try {
+      final page = await service.appViewClient.fetch(
+        viewerDid: owner,
+        dids: [did],
+      );
+      if (!context.mounted || !mounted || owner != service.account?.did) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (profileContext) => V3PublicProfile(
+            service: service,
+            did: did,
+            handle: handle,
+            posts: page.items.where((item) => item.authorDid == did).toList(),
+            onOpen: (post) => Navigator.push(
+              profileContext,
+              MaterialPageRoute(
+                builder: (_) =>
+                    V3ThreadDetailScreen(service: service, thread: post),
+              ),
+            ),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.uiCopy(zh: '無法載入個人檔案', en: 'Could not load profile'),
+            ),
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _openNotifications() async {
     unawaited(_notifications.refresh());
     await Navigator.push(
@@ -361,32 +407,12 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
           notifications: _notifications,
           onOpen: (item) async {
             if (item['targetType'] == 'profile') {
-              final page = await widget.service.appViewClient.fetch(
-                viewerDid: widget.service.account?.did,
-                dids: [item['targetId'] as String],
-              );
-              if (!notificationContext.mounted) return;
-              await Navigator.push(
+              await _openAuthor(
                 notificationContext,
-                MaterialPageRoute(
-                  builder: (profileContext) => V3PublicProfile(
-                    service: widget.service,
-                    did: item['targetId'] as String,
-                    handle: item['actorDid'] == item['targetId']
-                        ? item['actorHandle'] as String?
-                        : null,
-                    posts: page.items,
-                    onOpen: (post) => Navigator.push(
-                      profileContext,
-                      MaterialPageRoute(
-                        builder: (_) => V3ThreadDetailScreen(
-                          service: widget.service,
-                          thread: post,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                item['targetId'] as String,
+                item['actorDid'] == item['targetId']
+                    ? item['actorHandle'] as String?
+                    : null,
               );
               return;
             }
@@ -426,7 +452,10 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
   void _onServiceChanged() {
     if (!mounted) return;
     final did = widget.service.account?.did;
-    if (_readerDid != did) {
+    final changed = _privateHomeRevision != widget.service.privateHomeRevision;
+    _privateHomeRevision = widget.service.privateHomeRevision;
+    if (_readerDid != did ||
+        (changed && _tabIndex == 0 && _activeBoard == null)) {
       _readerDid = did;
       unawaited(_refresh());
     }
@@ -1187,6 +1216,11 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                     V3PostCard(
                       service: widget.service,
                       item: item,
+                      onAuthor: () => _openAuthor(
+                        context,
+                        item.authorDid,
+                        item.authorHandle,
+                      ),
                       boardLabel: _activeBoard == null
                           ? _postBoardLabel(item)
                           : null,

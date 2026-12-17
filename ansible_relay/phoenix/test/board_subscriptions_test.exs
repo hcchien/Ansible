@@ -183,4 +183,82 @@ defmodule AnsibleRelay.BoardSubscriptionsTest do
     assert request(:get, "/api/v3/home", c.token) |> body() |> Map.fetch!("items") |> length() ==
              2
   end
+
+  test "private authors are session-bound, reversible and never projected as follows", c do
+    path = "/api/v3/private-authors"
+    args = %{expected_author_did: c.account.did, author_did: c.other.did}
+    assert request(:post, path, nil, args).status == 401
+    assert request(:post, path, c.other_token, args).status == 409
+    assert request(:post, path, c.token, %{args | author_did: c.account.did}).status == 422
+    assert request(:post, path, c.token, Map.put(args, :subscribed, nil)).status == 422
+
+    assert request(:post, path, c.token, %{
+             author_did: "did:test:missing",
+             expected_author_did: c.account.did,
+             subscribed: true
+           }).status == 404
+
+    {:ok, _} =
+      HostedContentStore.write(nil, c.other, %{
+        "entity_type" => "note",
+        "entity_id" => "personal",
+        "payload" => %{"content" => "example"}
+      })
+
+    assert set(c, true).status == 200
+    assert body(request(:get, "/api/v3/home", c.token))["items"] == []
+
+    for _ <- 1..2 do
+      assert body(request(:post, path, c.token, Map.put(args, :subscribed, true)))["subscribed"]
+    end
+
+    assert body(request(:post, path, c.token, args))["subscribed"]
+    assert AnsibleRelay.PrivateAuthors.list(c.other.id) == []
+    assert Repo.aggregate(ReadFollowEdge, :count) == 0
+    assert Repo.aggregate(HostedContent, :count) == 1
+    assert [%{"entity_id" => "personal"}] = body(request(:get, "/api/v3/home", c.token))["items"]
+    assert body(request(:get, "/api/v3/home?min_trust_tier=2", c.token))["items"] == []
+
+    assert body(request(:post, path, c.token, Map.put(args, :subscribed, false)))["subscribed"] ==
+             false
+
+    assert body(request(:get, "/api/v3/home", c.token))["items"] == []
+  end
+
+  test "a public byline can represent a legacy DID but unlisted content cannot", c do
+    did = "did:elix:legacy"
+
+    {:ok, _} =
+      HostedContentStore.write(nil, c.other, %{
+        "entity_type" => "note",
+        "entity_id" => "byline",
+        "payload" => %{"content" => "example"}
+      })
+
+    item = from(f in HostedContent, where: f.entity_id == "byline")
+    Repo.update_all(item, set: [author_did: did])
+    path = "/api/v1/profiles/" <> did
+
+    assert %{"reason" => "public_byline", "did" => ^did, "trust_tier" => 0} =
+             body(request(:get, path, nil))
+
+    Repo.update_all(item, set: [visibility: "unlisted"])
+    assert request(:get, path, nil).status == 404
+  end
+
+  test "federated scope remains valid only for follows", c do
+    params = %{
+      "entity_type" => "follow",
+      "entity_id" => c.other.did,
+      "payload" => %{"visibility" => "federated"}
+    }
+
+    assert {:ok, _} = HostedContentStore.write(nil, c.account, params)
+
+    assert {:ok, %{deleted: true}} =
+             HostedContentStore.write(nil, c.account, Map.put(params, "action", "delete"))
+
+    assert {:error, :invalid_visibility} =
+             HostedContentStore.write(nil, c.account, Map.put(params, "entity_type", "note"))
+  end
 end

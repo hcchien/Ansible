@@ -28,6 +28,32 @@ defmodule AnsibleRelay.Web.Controllers.BoardSubscriptionsController do
     end)
   end
 
+  # Keep author identifiers out of request URLs. Omitting subscribed is a status read.
+  def author(conn, params) do
+    authenticated(conn, fn conn, account ->
+      did = params["author_did"]
+      value = Map.get(params, "subscribed", :read)
+
+      cond do
+        not valid_origin?(conn) ->
+          json(conn, 403, %{error: "invalid_origin"})
+
+        params["expected_author_did"] != account.did ->
+          json(conn, 409, %{error: "account_changed"})
+
+        not (is_binary(did) and byte_size(did) in 5..255 and String.starts_with?(did, "did:") and
+               did != account.did and value in [true, false, :read]) ->
+          json(conn, 422, %{error: "invalid_subscription"})
+
+        true ->
+          case AnsibleRelay.PrivateAuthors.change(account, did, value) do
+            {:ok, active} -> json(conn, 200, %{author_did: did, subscribed: active})
+            :missing -> json(conn, 404, %{error: "profile_not_found"})
+          end
+      end
+    end)
+  end
+
   defp valid_origin?(conn) do
     case get_req_header(conn, "authorization") do
       ["Bearer " <> _] ->

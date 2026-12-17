@@ -107,6 +107,17 @@ function renderProfile(viewModel) {
             <h1 id="profile-title">${escapeHtml(displayName)}</h1>
             ${handle && name && name.replace(/^@/, '') !== handle ? `<p class="public-profile-handle">@${escapeHtml(handle)}</p>` : ''}
           </div>
+          ${!status && viewModel.privateAuthor !== undefined && viewModel.session?.authenticated && viewModel.session.subjectDid !== did ? `
+            <div class="public-profile-bio">
+              <button class="board-subscription-button${viewModel.privateAuthor === true ? ' is-subscribed' : ''}" type="button"
+                data-action="${viewModel.privateAuthor === 'error' ? 'reload-board-subscriptions' : 'toggle-private-author'}"
+                data-did="${escapeAttribute(did)}" data-owner="${escapeAttribute(viewModel.session.subjectDid)}"
+                aria-pressed="${viewModel.privateAuthor === true}">
+                <span class="board-subscription-pill">${escapeHtml(t(viewModel.privateAuthor === 'error' ? 'profile.retryPrivate' :
+                  viewModel.privateAuthor ? 'profile.unfollowPrivate' : 'profile.followPrivate'))}</span>
+              </button>
+              <small>${escapeHtml(t('profile.onlyMe'))}</small>
+            </div>` : ''}
           ${bio ? `<p class="public-profile-bio">${escapeHtml(bio)}</p>` : ''}
           ${status ? `<p class="profile-status" role="status">${escapeHtml(t(status))}</p>` : ''}
         </header>

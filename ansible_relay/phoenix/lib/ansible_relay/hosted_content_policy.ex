@@ -5,7 +5,7 @@ defmodule AnsibleRelay.HostedContentPolicy do
   @gated_entity_types ~w(thread post comment)
 
   def authorize(conn, account, entity_type, entity_id, action, payload) do
-    with :ok <- visibility(payload),
+    with :ok <- visibility(entity_type, payload),
          :ok <- rate_limit(conn, account.did),
          :ok <- check_posting_gate(conn, entity_type, entity_id, action, payload, account.did),
          :ok <- thread_lock(entity_type, action, payload) do
@@ -17,9 +17,10 @@ defmodule AnsibleRelay.HostedContentPolicy do
   defp rate_limit(nil, _), do: :ok
   defp rate_limit(_, did), do: AbuseDetector.check_did(did)
 
-  defp visibility(%{"visibility" => "private"}), do: {:error, :private_content}
+  defp visibility("follow", %{"visibility" => "federated"}), do: :ok
+  defp visibility(_, %{"visibility" => "private"}), do: {:error, :private_content}
 
-  defp visibility(payload) do
+  defp visibility(_, payload) do
     if Map.get(payload, "visibility", "public") in ["public", "unlisted"],
       do: :ok,
       else: {:error, :invalid_visibility}

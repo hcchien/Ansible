@@ -87,7 +87,23 @@ export function createForumUiApp({
         await pageController.refreshNotifications?.({cursor: state.route.params?.cursor ?? null});
         return;
       }
-      if (action === 'toggle-board-subscription') {
+      if (action === 'toggle-private-author') {
+        const session = currentSessionViewModel();
+        const {did,owner} = actionElement.dataset;
+        const view = state?.viewModel;
+        if (subscriptionSaving || !owner || owner !== session?.subjectDid || view?.profile?.did !== did ||
+            typeof view.privateAuthor !== 'boolean') return;
+        subscriptionSaving = true;
+        actionElement.disabled = true;
+        try {
+          await forumDataAdapter.privateAuthor({did, subscribed:!view.privateAuthor, sessionViewModel:session});
+          if (currentSessionViewModel()?.subjectDid !== owner || state?.viewModel?.profile?.did !== did) return;
+          uiError = null;
+          const loaded = await pageController.loadCurrentRoute();
+          state = pageController.getState?.() ?? loaded;
+          render();
+        } finally { subscriptionSaving = false; actionElement.disabled = false; }
+      } else if (action === 'toggle-board-subscription') {
         if (subscriptionSaving) return;
         subscriptionSaving = true;
         actionElement.disabled = true;

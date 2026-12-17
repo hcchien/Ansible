@@ -44,8 +44,30 @@ defmodule AnsibleRelay.HostedPublicActors do
 
   def profile(did) do
     case Repo.one(from([a, _] in public_accounts(), where: a.did == ^did)) do
-      nil -> nil
+      nil -> legacy_profile(did)
       row -> present(row)
+    end
+  end
+
+  # A migrated public byline is not an account claim. Use the same proof,
+  # moderation and board checks as the timeline; never read private profile Ops.
+  defp legacy_profile(did) do
+    case AnsibleRelay.ReadModel.Queries.public_byline(did) do
+      nil ->
+        nil
+
+      handle ->
+        %{
+          did: did,
+          handle: handle,
+          display_name: handle,
+          bio: nil,
+          avatar_url: nil,
+          trust_tier: 0,
+          reputation_tier: "basic",
+          public_credentials: [],
+          reason: "public_byline"
+        }
     end
   end
 

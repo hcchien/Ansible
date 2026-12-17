@@ -44,6 +44,7 @@ defmodule AnsibleRelay.Web.Controllers.ReadPlaneController do
       opts =
         query_opts(params)
         |> Keyword.put(:viewer_did, account.did)
+        |> Keyword.put(:private_authors, AnsibleRelay.PrivateAuthors.list(account.id))
         |> Keyword.put(:subscribed_boards, AnsibleRelay.BoardSubscriptions.list(account.id))
 
       read_json(conn, fn -> Queries.home(account.did, opts) end)
