@@ -430,6 +430,81 @@ defmodule AnsibleRelay.Web.ForumHostModerationTest do
     assert Jason.decode!(response.resp_body)["error"] == "not_board_moderator"
   end
 
+  test "V3 moderation honors scope, board ownership, report binding and cookie precedence" do
+    id = System.unique_integer([:positive])
+
+    {:ok, account} =
+      AnsibleRelay.HostedCustody.register(%{
+        handle: "mod_#{id}",
+        auth_method: "email",
+        auth_subject: "mod-#{id}@example.test"
+      })
+
+    {:ok, session} = AnsibleRelay.HostedCustody.create_session(account, "web", "test")
+    cookie = [{"cookie", "elix_session=" <> session.token}]
+    reports = "/api/v1/forum-host/web/moderation/reports"
+    actions = "/api/v1/forum-host/web/moderation/actions"
+
+    access = fn ->
+      Jason.decode!(get_json("/api/v3/auth/me", cookie).resp_body)["session"]["can_moderate"]
+    end
+
+    assert access.() == false
+    assert get_json(reports, cookie).status == 403
+    assert get_json(actions, cookie).status == 403
+
+    {:ok, board} =
+      AnsibleRelay.ForumHost.Store.create_board(%{
+        intent_id: Ecto.UUID.generate(),
+        author_did: account.did,
+        title: "Mod #{id}",
+        description: "",
+        tags: [],
+        posting_policy: %{"min_post_tier" => 0}
+      })
+
+    assert access.() == true
+    other = insert_hosted_board()
+    other_report = web_report(session.token, other, %{"target_ref" => "other"})
+    other_id = Jason.decode!(other_report.resp_body)["report"]["id"]
+
+    attrs = %{
+      board_id: board.hosted_board_id,
+      target_kind: "post",
+      target_ref: "local",
+      reason_code: "spam"
+    }
+
+    assert post_json("/api/v1/forum-host/web/reports", attrs, cookie).status == 201
+
+    assert [%{"id" => report_id, "target_ref" => "local"}] =
+             Jason.decode!(get_json(reports, cookie).resp_body)["reports"]
+
+    body = Map.merge(attrs, %{action: "dismiss_report", report_id: report_id})
+    assert post_json(actions, %{body | board_id: other}, cookie).status == 403
+
+    assert post_json(actions, %{body | report_id: other_id, target_ref: "other"}, cookie).status ==
+             422
+
+    assert post_json(actions, %{body | target_ref: "wrong"}, cookie).status == 422
+    assert Repo.get!(ForumHostReport, other_id).status == "open"
+
+    {:ok, read_only} =
+      AnsibleRelay.HostedCustody.create_session(account, "web", "test", scopes: ["forum:read"])
+
+    assert post_json(actions, body, auth(read_only.token)).status == 403
+    legacy = approved_session_token(["forum:read"], account.did)
+
+    assert get_json(reports, [{"cookie", "elix_session=expired; trisaura_session=#{legacy}"}]).status ==
+             401
+
+    assert post_json(actions, body, cookie).status == 201
+    assert Jason.decode!(get_json(reports, cookie).resp_body)["reports"] == []
+
+    assert [%{"report_id" => ^report_id, "reason_code" => "spam"}] =
+             Jason.decode!(get_json(actions, auth(session.token)).resp_body)["actions"]
+  end
+
   # ---- Moderation actions: audit trail + report transitions ----
 
   test "remove_post_from_board writes an audit row and transitions the report to actioned" do

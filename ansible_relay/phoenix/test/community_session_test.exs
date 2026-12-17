@@ -61,4 +61,33 @@ defmodule AnsibleRelay.CommunitySessionTest do
     Application.put_env(:ansible_relay, :client_integrity, enabled: false)
     assert {:error, _} = CommunitySession.check(token, proof("community_exchange"))
   end
+
+  test "V3 authorization binds only an opaque commitment to a fresh iOS session", %{
+    token: token,
+    did: did
+  } do
+    key = :crypto.strong_rand_bytes(32)
+    Application.put_env(:ansible_relay, :community_authorization_key, Base.encode16(key))
+    on_exit(fn -> Application.delete_env(:ansible_relay, :community_authorization_key) end)
+    commitment = Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
+    params = %{"commitment" => commitment, "client_integrity" => proof("community_exchange")}
+
+    call = fn args ->
+      Plug.Test.conn(:post, "/api/v3/auth/community-authorization", Jason.encode!(args))
+      |> Plug.Conn.put_req_header("content-type", "application/json")
+      |> Plug.Conn.put_req_header("authorization", "Bearer " <> token)
+      |> AnsibleRelay.Web.Router.call(AnsibleRelay.Web.Router.init([]))
+    end
+
+    assert call.(Map.put(params, "commitment", "bad")).status == 403
+    r = call.(params)
+    assert r.status == 200
+    assert ["private, no-store"] == Plug.Conn.get_resp_header(r, "cache-control")
+    [data, signature] = String.split(Jason.decode!(r.resp_body)["authorization"], ".")
+    raw = Base.url_decode64!(data, padding: false)
+    assert :crypto.mac(:hmac, :sha256, key, raw) == Base.url_decode64!(signature, padding: false)
+    assert ["elix:cv:authorization:v1", ^did, "ios", ^commitment, _, expires] = Jason.decode!(raw)
+    assert expires > System.system_time(:second)
+    assert call.(params).status == 403
+  end
 end

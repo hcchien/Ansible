@@ -25,7 +25,7 @@ defmodule AnsibleRelay.Web.Controllers.ForumHostController do
     TrustedMembershipIssuer
   }
 
-  alias AnsibleRelay.Web.Plugs.VerifyWebSession
+  alias AnsibleRelay.Web.Plugs.{VerifyHostedSession, VerifyWebSession}
 
   def info(conn, _params) do
     send_json(conn, 200, Store.host_info())
@@ -459,12 +459,29 @@ defmodule AnsibleRelay.Web.Controllers.ForumHostController do
     end
   end
 
+  # Prefer an explicit credential, then the V3 cookie. Never retry a failed
+  # V3 check as another account from a legacy cookie.
+  defp verify_moderation_session(conn, scopes) do
+    hosted =
+      case get_req_header(conn, "authorization") do
+        ["Bearer elix_v3_" <> _] -> true
+        [] -> Map.has_key?(fetch_cookies(conn).req_cookies, VerifyHostedSession.cookie_name())
+        _ -> false
+      end
+
+    if hosted do
+      VerifyHostedSession.call(conn, scopes)
+    else
+      VerifyWebSession.call(conn, scopes, audience: Store.base_url())
+    end
+  end
+
   # --- Content reporting (web-session rail) ---
 
   # POST /api/v1/forum-host/web/reports
   def create_web_report(conn, params) do
     AnsibleRelay.Metrics.inc("relay_reports_total", %{rail: "web_session"})
-    conn = VerifyWebSession.call(conn, ["forum:post"], audience: Store.base_url())
+    conn = verify_moderation_session(conn, ["forum:post"])
 
     if conn.halted do
       conn
@@ -564,7 +581,7 @@ defmodule AnsibleRelay.Web.Controllers.ForumHostController do
 
   # GET /api/v1/forum-host/web/moderation/reports?status=open
   def list_web_moderation_reports(conn, params) do
-    conn = VerifyWebSession.call(conn, ["forum:read"], audience: Store.base_url())
+    conn = verify_moderation_session(conn, ["forum:read"])
 
     if conn.halted do
       conn
@@ -578,7 +595,7 @@ defmodule AnsibleRelay.Web.Controllers.ForumHostController do
 
   # POST /api/v1/forum-host/web/moderation/actions
   def create_web_moderation_action(conn, params) do
-    conn = VerifyWebSession.call(conn, ["forum:post"], audience: Store.base_url())
+    conn = verify_moderation_session(conn, ["forum:post"])
 
     if conn.halted do
       conn
@@ -608,7 +625,7 @@ defmodule AnsibleRelay.Web.Controllers.ForumHostController do
 
   # GET /api/v1/forum-host/web/moderation/actions — the audit list.
   def list_web_moderation_actions(conn, _params) do
-    conn = VerifyWebSession.call(conn, ["forum:read"], audience: Store.base_url())
+    conn = verify_moderation_session(conn, ["forum:read"])
 
     if conn.halted do
       conn

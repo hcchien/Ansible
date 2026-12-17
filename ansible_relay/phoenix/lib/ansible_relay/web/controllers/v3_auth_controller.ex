@@ -187,7 +187,8 @@ defmodule AnsibleRelay.Web.Controllers.V3AuthController do
       {:error, :hosted_custody_unconfigured} ->
         send_json(conn, 503, %{error: "hosted_custody_unconfigured"})
 
-      {:error, reason} when reason in [:invalid_challenge, :expired_challenge, :consumed_challenge] ->
+      {:error, reason}
+      when reason in [:invalid_challenge, :expired_challenge, :consumed_challenge] ->
         send_json(conn, 401, %{error: Atom.to_string(reason)})
 
       {:error, reason} ->
@@ -324,7 +325,8 @@ defmodule AnsibleRelay.Web.Controllers.V3AuthController do
       {:error, :too_many_attempts} ->
         send_json(conn, 429, %{error: "too_many_attempts"})
 
-      {:error, reason} when reason in [:handle_taken, :account_already_exists, :self_custody_handle_protected] ->
+      {:error, reason}
+      when reason in [:handle_taken, :account_already_exists, :self_custody_handle_protected] ->
         send_json(conn, 409, %{error: Atom.to_string(reason)})
 
       {:error, reason} ->
@@ -346,6 +348,8 @@ defmodule AnsibleRelay.Web.Controllers.V3AuthController do
         account: HostedCustody.public_account_view(account),
         session: %{
           session_id: conn.assigns.hosted_session_id,
+          can_moderate:
+            AnsibleRelay.ForumHost.Moderation.can_moderate?(account.did, session.scopes),
           client_type: session.client_type,
           integrity_platform: session.integrity_platform,
           scopes: session.scopes,
@@ -373,6 +377,11 @@ defmodule AnsibleRelay.Web.Controllers.V3AuthController do
   defp auth_response(account, session_bundle, integrity, client_type) do
     session_payload = %{
       session_id: session_bundle.session_id,
+      can_moderate:
+        AnsibleRelay.ForumHost.Moderation.can_moderate?(
+          account.did,
+          session_bundle.session.scopes
+        ),
       client_type: client_type,
       integrity_platform: integrity.platform,
       integrity_verdict: integrity.verdict,
@@ -397,7 +406,8 @@ defmodule AnsibleRelay.Web.Controllers.V3AuthController do
   end
 
   defp maybe_set_session_cookie(conn, "web", session_bundle) do
-    max_age = max(DateTime.diff(session_bundle.session.expires_at, DateTime.utc_now(), :second), 0)
+    max_age =
+      max(DateTime.diff(session_bundle.session.expires_at, DateTime.utc_now(), :second), 0)
 
     put_resp_cookie(conn, VerifyHostedSession.cookie_name(), session_bundle.token,
       http_only: true,

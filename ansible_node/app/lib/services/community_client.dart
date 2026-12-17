@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:cryptography/cryptography.dart';
 import 'package:http/http.dart' as http;
 
 import 'community_exchange.dart';
@@ -15,22 +16,30 @@ typedef WitnessAuthorize = Future<WitnessGrant> Function(String action);
 class CommunityClient {
   CommunityClient({
     required this.issuer,
+    required this.issuerDid,
+    required this.verifyKey,
     required this.httpClient,
     required this.did,
     required this.device,
     required this.authorize,
     required this.sign,
     this.clock,
+    this.onClose,
   });
   final Uri issuer;
+  final String issuerDid;
+  final List<int> verifyKey;
   final http.Client httpClient;
   final String did, device;
   final WitnessAuthorize authorize;
   final WitnessSigner sign;
   final int Function()? clock;
+  final void Function()? onClose;
   bool _closed = false;
   void invalidate() {
+    if (_closed) return;
     _closed = true;
+    onClose?.call();
   }
 
   void _current() {
@@ -93,10 +102,16 @@ class CommunityClient {
     _current();
     if (result['error'] != null) throw StateError(result['error'] as String);
     if (result['version'] is! int ||
-        (result['credential'] != null &&
-            result['credential']['subject'] != did)) {
+        !await verifyCommunityCredential(
+          result,
+          did,
+          issuerDid,
+          verifyKey,
+          _now(),
+        )) {
       throw StateError('verification_pending');
     }
+    _current();
     return result;
   }
 
@@ -132,4 +147,59 @@ class CommunityClient {
     int version, {
     required bool accept,
   }) => _invoke('transfer', target: target, version: version, accept: accept);
+}
+
+/// Verify an authenticated current response against the independently pinned
+/// issuer key. Cached credentials alone never establish current validity.
+Future<bool> verifyCommunityCredential(
+  WitnessResult state,
+  String did,
+  String issuer,
+  List<int> key,
+  int now,
+) async {
+  if (state['phase'] != 'active') return !state.containsKey('credential');
+  final vc = state['credential'];
+  if (vc is! Map<String, dynamic> ||
+      vc.length != 7 ||
+      did.isEmpty ||
+      issuer.isEmpty ||
+      key.length != 32 ||
+      vc['type'] != 'CommunityAttestationCredential' ||
+      vc['issuer'] != issuer ||
+      vc['subject'] != did ||
+      vc['valid_from'] is! int ||
+      vc['valid_until'] is! int ||
+      vc['valid_from'] > now ||
+      vc['valid_until'] <= now ||
+      vc['valid_until'] != state['until'] ||
+      vc['valid_until'] - vc['valid_from'] != 180 * 86400 ||
+      vc['proof'] is! String ||
+      vc['status'] is! String ||
+      !RegExp(r'^[a-zA-Z0-9_-]{43}$').hasMatch(vc['status']) ||
+      !RegExp(r'^[a-zA-Z0-9_-]{86}$').hasMatch(vc['proof'])) {
+    return false;
+  }
+  final doc = {
+    for (final k in [
+      'type',
+      'issuer',
+      'subject',
+      'valid_from',
+      'valid_until',
+      'status',
+    ])
+      k: vc[k],
+  };
+  try {
+    return await Ed25519().verify(
+      utf8.encode(jsonEncode(doc)),
+      signature: Signature(
+        base64Url.decode(base64Url.normalize(vc['proof'])),
+        publicKey: SimplePublicKey(key, type: KeyPairType.ed25519),
+      ),
+    );
+  } catch (_) {
+    return false;
+  }
 }

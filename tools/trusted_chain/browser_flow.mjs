@@ -42,6 +42,8 @@ try {
 
     mountCommunityAccount(document.querySelector('main'), {
       did: data.did,
+      issuer: data.issuer,
+      verifyKey: decode(data.verifyKey),
       device: data.device,
       now: () => data.now,
       onAccountChange: (f) => {
@@ -66,13 +68,17 @@ try {
     });
   }, data);
   const press = (name) => page.getByRole('button', { name, exact: true }).press('Enter');
+  await page.getByText(/簽章已驗證/).waitFor();
+  assert.ok((await page.locator('dl').innerText()).includes(data.issuer));
+  assert.doesNotMatch(await page.locator('main').innerText(), /did:example:(A|B|holder)|proof|status/);
   await press('公開社群見證');
   await page.locator('strong').filter({ hasText: '社群見證' }).waitFor();
   await press('隱藏社群見證');
   await page.getByRole('button', { name: '公開社群見證' }).waitFor();
   assert.equal(await page.locator('strong').textContent(), '');
   await press('撤銷資格');
-  await page.locator('main p').waitFor();
+  await page.getByText(/資格已失效，冷卻至/).waitFor();
+  assert.equal(await page.locator('dl').count(), 0);
   assert.equal(await page.locator('button').count(), 0);
   await page.evaluate(() => window.changeAccount());
   assert.equal(await page.locator('main').textContent(), '');

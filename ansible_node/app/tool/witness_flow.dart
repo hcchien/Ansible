@@ -23,6 +23,8 @@ Future<void> main() async {
     final user = data['actors'][index];
     return CommunityClient(
       issuer: origin,
+      issuerDid: data['issuer'],
+      verifyKey: base64Decode(data['verifyKey']),
       httpClient: httpClient,
       did: user['did'],
       device: user['device'],
@@ -82,7 +84,40 @@ Future<void> main() async {
       state = await holder.me();
       check(state['progress'] == i + 1 && state['public'] == false);
     }
-    check(state['phase'] == 'active');
+    check(
+      state['phase'] == 'active' &&
+          state['credential']['subject'] == holder.did,
+    );
+    final vc = state['credential'];
+    for (final change in [
+      {'issuer': 'other'},
+      {'subject': 'other'},
+      {'status': 'wrong'},
+      {'extra': 'relation'},
+      {'proof': 'wrong'},
+    ]) {
+      check(
+        !await verifyCommunityCredential(
+          {
+            ...state,
+            'credential': <String, dynamic>{...vc, ...change},
+          },
+          holder.did,
+          holder.issuerDid,
+          holder.verifyKey,
+          data['now'],
+        ),
+      );
+    }
+    check(
+      !await verifyCommunityCredential(
+        state,
+        holder.did,
+        holder.issuerDid,
+        holder.verifyKey,
+        state['until'],
+      ),
+    );
     state = await holder.visibility(state['version'], true);
     check(state['public'] == true);
     state = await holder.visibility(state['version'], false);

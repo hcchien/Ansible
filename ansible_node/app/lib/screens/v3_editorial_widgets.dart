@@ -179,6 +179,200 @@ String v3ContentLabel(BuildContext context, String type) => switch (type) {
   _ => context.uiCopy(zh: '討論', en: 'Discussion'),
 };
 
+class V3ProfileHeader extends StatelessWidget {
+  const V3ProfileHeader({
+    super.key,
+    required this.did,
+    this.handle,
+    this.displayName,
+    this.tier,
+  });
+  final String did;
+  final String? handle, displayName;
+  final V3TrustTier? tier;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final username = (handle ?? '').trim().replaceFirst(RegExp(r'^@'), '');
+    final name = displayName?.trim() ?? '';
+    final label = name.isNotEmpty
+        ? name
+        : username.isNotEmpty
+        ? '@$username'
+        : context.uiCopy(zh: 'Elix 使用者', en: 'Elix member');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        V3Surface(
+          child: Row(
+            children: [
+              ExcludeSemantics(
+                child: CircleAvatar(
+                  radius: 28,
+                  backgroundColor: theme.colorScheme.primary.withValues(
+                    alpha: .1,
+                  ),
+                  foregroundColor: theme.colorScheme.primary,
+                  child: Text(
+                    (name.isEmpty ? username : name).characters.firstOrNull
+                            ?.toUpperCase() ??
+                        'E',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(label, style: theme.textTheme.titleLarge),
+                    ),
+                    if (name.isNotEmpty && username.isNotEmpty)
+                      Text(
+                        '@$username',
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        V3Surface(
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (tier != null) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    children: [
+                      Text(
+                        context.uiCopy(zh: '信任層級', en: 'Trust tier'),
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                      V3VerificationBadge(tier: tier!),
+                    ],
+                  ),
+                ),
+                const Divider(indent: 16, endIndent: 16, height: 1),
+              ],
+              ExpansionTile(
+                title: Text(
+                  context.uiCopy(zh: '帳號識別碼（DID）', en: 'Account ID (DID)'),
+                ),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                expandedAlignment: Alignment.centerLeft,
+                children: [SelectableText(did)],
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 24, 6, 10),
+          child: Semantics(
+            header: true,
+            child: Text(
+              context.uiCopy(zh: '公開貼文', en: 'Public posts'),
+              style: theme.textTheme.titleMedium,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Profile opened from a notification. Use only the target's public identity.
+class V3PublicProfile extends StatelessWidget {
+  const V3PublicProfile({
+    super.key,
+    required this.did,
+    required this.handle,
+    required this.posts,
+    required this.service,
+    required this.onOpen,
+  });
+  final String did;
+  final String? handle;
+  final List<AppViewTimelineItem> posts;
+  final V3ThinClientService service;
+  final ValueChanged<AppViewTimelineItem> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = context.uiCopy(zh: '個人檔案', en: 'Profile');
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: service,
+          builder: (context, _) {
+            if (service.isAuthorBlocked(did)) {
+              return Center(
+                child: Text(
+                  context.uiCopy(zh: '無法顯示此個人檔案', en: 'Profile unavailable'),
+                ),
+              );
+            }
+            final visible = posts
+                .where((p) => !service.isAuthorBlocked(p.authorDid))
+                .toList();
+            final author = visible.where((p) => p.authorDid == did).firstOrNull;
+            return Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    V3ProfileHeader(
+                      did: did,
+                      handle: author?.authorHandle ?? handle,
+                      displayName: author?.authorDisplayName,
+                    ),
+                    if (visible.isEmpty)
+                      V3Surface(
+                        child: Text(
+                          context.uiCopy(
+                            zh: '目前沒有公開貼文。',
+                            en: 'No public posts yet.',
+                          ),
+                        ),
+                      ),
+                    for (final post in visible)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: V3PostCard(
+                          service: service,
+                          item: post,
+                          onTap: () => onOpen(post),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
 /// Verification is not an endorsement of a post or a public legal identity.
 class V3VerificationBadge extends StatelessWidget {
   const V3VerificationBadge({

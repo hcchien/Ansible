@@ -55,6 +55,8 @@ export const response = object(
     public: bool,
     application: opaque,
     challenge: opaque,
+    challenge_until: integer,
+    scanned: bool,
     code,
     handle: { type: 'string' },
     phase: { enum: ['none', 'pending', 'active', 'review', 'cooldown'] },

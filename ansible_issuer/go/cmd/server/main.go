@@ -157,7 +157,14 @@ func main() {
 	}
 	handler.Register(mux)
 	// No platform has completed device acceptance yet. Keep this separate from mock providers.
-	trustedchain.Register(mux, nil)
+	community, private, err := configureTrustedChain(pgPool, mockMode)
+	if err != nil {
+		log.Print("community verification unavailable, exchange closed")
+	}
+	if private != nil {
+		defer private.Close()
+	}
+	trustedchain.Register(mux, community)
 	configureHostedIssuer(mux, pgPool)
 	configureV3VerificationEngine(mux, peppers, pgPool, issuer, cfg.IssuerURL, mockMode)
 

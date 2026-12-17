@@ -1,0 +1,13 @@
+{
+  "time": "2026-12-17T00:38:27.814015Z",
+  "checks": {
+    "signature": true,
+    "wrongAccount": true,
+    "expiry": true,
+    "changedSignature": true,
+    "revocation": true,
+    "keychainRead": true,
+    "keychainDelete": true
+  },
+  "result": "7 項檢查通過"
+}

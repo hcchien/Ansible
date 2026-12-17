@@ -38,6 +38,7 @@ func qualify(ctx context.Context, store nullifier.Store, p principal, v evidence
 		return unknown()
 	case !now.Before(v.ValidUntil):
 		p.Level = "expired"
+		p.expiredAt = v.ValidUntil.Unix()
 	}
 	return p
 }

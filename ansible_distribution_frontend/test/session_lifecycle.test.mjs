@@ -32,6 +32,21 @@ function test(name, body) {
   tests.push({ name, body });
 }
 
+test('restores moderation only from the private V3 session', async () => {
+  let allowed = true;
+  const lifecycle = createSessionLifecycle({
+    relayBaseUrl: 'http://localhost:4001',
+    v3AuthClient: {
+      async fetchV3CurrentAccount() {
+        return { account: { did: 'did:elix:test' }, session: { can_moderate: allowed } };
+      },
+    },
+  });
+  assert.equal((await lifecycle.restore()).viewModel.canModerate, true);
+  allowed = false;
+  assert.equal((await lifecycle.restore()).viewModel.canModerate, false);
+});
+
 test('restores public mode when the httpOnly cookie session is absent', async () => {
   let fetchCount = 0;
   const lifecycle = createSessionLifecycle({
@@ -82,6 +97,7 @@ test('restores an app-approved DID session into a capability view model', async 
   assert.deepEqual(state.viewModel, {
     mode: 'app_approved_did',
     authenticated: true,
+    canModerate: false,
     trustTier: 'self_custody_did',
     subjectDid: 'did:plc:abc',
     identityAliases: ['did:elix:legacy-abc'],

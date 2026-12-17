@@ -51,6 +51,33 @@ import WebKit
   }
 
   /// V3 Phase 1 — P0 Apple App Attest bridge (`io.trisaura.ansible_node/client_integrity`).
+  // A single installation key across account switches. Never synchronize it
+  // with iCloud or silently replace an inaccessible Keychain item.
+  private static func communityKey() throws -> Curve25519.Signing.PrivateKey {
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: "elix.community.device.v1",
+      kSecAttrAccount as String: "signing",
+      kSecAttrSynchronizable as String: false,
+    ]
+    var read = query
+    read[kSecReturnData as String] = true
+    var value: CFTypeRef?
+    let status = SecItemCopyMatching(read as CFDictionary, &value)
+    if status == errSecSuccess, let data = value as? Data {
+      return try Curve25519.Signing.PrivateKey(rawRepresentation: data)
+    }
+    guard status == errSecItemNotFound else { throw CocoaError(.fileReadNoPermission) }
+    let key = Curve25519.Signing.PrivateKey()
+    var insert = query
+    insert[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+    insert[kSecValueData as String] = key.rawRepresentation
+    guard SecItemAdd(insert as CFDictionary, nil) == errSecSuccess else {
+      throw CocoaError(.fileWriteNoPermission)
+    }
+    return key
+  }
+
   private func registerClientIntegrityChannel(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(
       name: "io.trisaura.ansible_node/client_integrity",
@@ -62,6 +89,62 @@ import WebKit
         switch call.method {
         case "isSupported":
           result(service.isSupported)
+        case "communityOpen":
+          let auth = LAContext()
+          auth.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "確認本人以管理社群見證憑證") { ok, _ in
+            DispatchQueue.main.async {
+              guard ok, let key = try? AppDelegate.communityKey() else {
+                result(FlutterError(code: "verification_pending", message: nil, details: nil))
+                return
+              }
+              result(FlutterStandardTypedData(bytes: key.publicKey.rawRepresentation))
+            }
+          }
+        case "communitySign":
+          guard let data = (call.arguments as? FlutterStandardTypedData)?.data,
+                data.count <= 8192, let text = String(data: data, encoding: .utf8),
+                !text.isEmpty else {
+            result(FlutterError(code: "verification_pending", message: nil, details: nil))
+            return
+          }
+          let sign: (Bool) -> Void = { approved in
+            guard approved, let signature = try? AppDelegate.communityKey().signature(for: data) else {
+              result(FlutterError(code: "verification_pending", message: nil, details: nil))
+              return
+            }
+            result(FlutterStandardTypedData(bytes: signature))
+          }
+          if text.hasPrefix("elix:cv:grant:v1:") {
+            sign(true)
+          } else if let parts = try? JSONSerialization.jsonObject(with: data) as? [Any],
+                    parts.count == 4, parts[0] as? String == "elix:cv:v1",
+                    let command = parts[3] as? [String: Any],
+                    let action = command["action"] as? String {
+            if action == "confirm" && command["accept"] as? Bool == true {
+              let auth = LAContext()
+              auth.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "確認本人同意本次社群見證") { ok, _ in
+                DispatchQueue.main.async { sign(ok) }
+              }
+            } else {
+              sign(true)
+            }
+          } else {
+            sign(false)
+          }
+        case "communityRecall":
+          guard DCDevice.current.isSupported else {
+            result(FlutterError(code: "device_unavailable", message: nil, details: nil))
+            return
+          }
+          DCDevice.current.generateToken { token, _ in
+            DispatchQueue.main.async {
+              guard let token = token else {
+                result(FlutterError(code: "device_unavailable", message: nil, details: nil))
+                return
+              }
+              result(token.base64EncodedString())
+            }
+          }
         case "attestKey":
           guard service.isSupported else {
             result(FlutterError(

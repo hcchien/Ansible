@@ -99,7 +99,7 @@ defmodule AnsibleRelay.ForumHost.Moderation do
          {:ok, board} <- resolve_board(attrs[:board_id]),
          :ok <- authorize_moderator(attrs[:moderator_did], board),
          :ok <- validate_target_ref(attrs[:target_ref]),
-         {:ok, report} <- resolve_report(attrs[:action], attrs[:report_id]) do
+         {:ok, report} <- resolve_report(attrs, board.hosted_board_id) do
       insert_action(
         %{
           action: attrs[:action],
@@ -307,13 +307,20 @@ defmodule AnsibleRelay.ForumHost.Moderation do
 
   # dismiss_report acts on a report, so it requires one; other actions take an
   # optional report_id linking the action back to the originating report.
-  defp resolve_report("dismiss_report", nil), do: {:error, :unknown_report}
-  defp resolve_report(_action, nil), do: {:ok, nil}
+  defp resolve_report(attrs, board_id) do
+    case attrs[:report_id] do
+      nil ->
+        if attrs[:action] == "dismiss_report", do: {:error, :unknown_report}, else: {:ok, nil}
 
-  defp resolve_report(_action, report_id) do
-    case Repo.get(ForumHostReport, report_id) do
-      nil -> {:error, :unknown_report}
-      report -> {:ok, report}
+      id ->
+        case Repo.get_by(ForumHostReport,
+               id: id,
+               board_id: board_id,
+               target_ref: attrs[:target_ref]
+             ) do
+          nil -> {:error, :unknown_report}
+          report -> {:ok, report}
+        end
     end
   end
 
@@ -409,17 +416,28 @@ defmodule AnsibleRelay.ForumHost.Moderation do
     )
   end
 
-  defp policy_moderated_board_ids(did) do
-    Repo.all(
-      from(b in ForumHostBoard,
-        where:
-          fragment(
-            "? @> ?",
-            b.moderation_policy,
-            type(^%{"moderators" => [did]}, :map)
-          ),
-        select: b.hosted_board_id
-      )
+  # A private navigation hint only. Each request still checks board authority.
+  def can_moderate?(did, scopes) do
+    "forum:read" in scopes and
+      (host_owner?(did) or
+         Repo.exists?(
+           creator_intents(did)
+           |> select([i], i.result_id)
+           |> union_all(^policy_boards(did))
+         ))
+  end
+
+  defp policy_moderated_board_ids(did), do: Repo.all(policy_boards(did))
+
+  defp policy_boards(did) do
+    from(b in ForumHostBoard,
+      where:
+        fragment(
+          "? @> ?",
+          b.moderation_policy,
+          type(^%{"moderators" => [did]}, :map)
+        ),
+      select: b.hosted_board_id
     )
   end
 

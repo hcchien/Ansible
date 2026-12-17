@@ -70,7 +70,7 @@ func TestThreeClients(t *testing.T) {
 		}
 		users = append(users, map[string]any{"did": l.people[k].DID, "device": l.people[k].Device, "tickets": grants})
 	}
-	check(t, json.NewEncoder(stdin).Encode(map[string]any{"actors": users, "now": l.now, "url": server.URL}) == nil)
+	check(t, json.NewEncoder(stdin).Encode(map[string]any{"actors": users, "now": l.now, "issuer": l.issuerID(), "verifyKey": []byte(l.signer.Public().(ed25519.PublicKey)), "url": server.URL}) == nil)
 	stdin.Close()
 	if err := cmd.Wait(); err != nil {
 		t.Fatalf("three-party exchange: %v", err)
@@ -106,7 +106,7 @@ func TestBrowserAccount(t *testing.T) {
 	check(t, err == nil)
 	check(t, cmd.Start() == nil)
 	p := l.people[h]
-	check(t, json.NewEncoder(in).Encode(map[string]any{"url": server.URL, "did": p.DID, "device": p.Device, "now": l.now, "tickets": grants}) == nil)
+	check(t, json.NewEncoder(in).Encode(map[string]any{"url": server.URL, "did": p.DID, "device": p.Device, "now": l.now, "issuer": l.issuerID(), "verifyKey": []byte(l.signer.Public().(ed25519.PublicKey)), "tickets": grants}) == nil)
 	var pub []byte
 	check(t, json.NewDecoder(out).Decode(&pub) == nil && len(pub) == ed25519.PublicKeySize)
 	// Publish the newly registered synthetic key before allowing the browser's

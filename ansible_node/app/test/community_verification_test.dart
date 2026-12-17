@@ -1,0 +1,108 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:ansible_node/screens/community_verification.dart';
+import 'package:ansible_node/services/community_client.dart';
+import 'package:ansible_node/services/v3_session_store.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _Client extends Fake implements CommunityClient {
+  @override
+  String get did => 'did:example:reader';
+  @override
+  String get issuerDid => 'did:example:issuer';
+  @override
+  Uri get issuer => Uri.parse('https://example.test');
+  bool closed = false;
+  bool revoked = false;
+  bool visible = false;
+  @override
+  void invalidate() {
+    closed = true;
+  }
+
+  @override
+  Future<WitnessResult> me() async {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return {
+      'phase': revoked ? 'cooldown' : 'active',
+      'public': visible,
+      'version': 1,
+      'until': now + 86400,
+      if (!revoked)
+        'credential': {
+          'issuer': issuerDid,
+          'subject': did,
+          'valid_from': now,
+          'valid_until': now + 86400,
+          'proof': 'private',
+        },
+    };
+  }
+
+  @override
+  Future<WitnessResult> visibility(int version, bool value) async {
+    visible = value;
+    return me();
+  }
+
+  @override
+  Future<WitnessResult> revoke(int version) async {
+    revoked = true;
+    return me();
+  }
+}
+
+void main() {
+  testWidgets(
+    'account-only credential, visibility, offline clearing, revocation and session switch',
+    (tester) async {
+      final client = _Client();
+      final account = ValueNotifier(true);
+      final store = InMemoryV3Store();
+      final key =
+          'elix_cv_v1_${base64Url.encode(utf8.encode(jsonEncode([client.issuer.origin, client.issuerDid, client.did])))}';
+      final network = StreamController<List<ConnectivityResult>>();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CommunityVerification(
+            client: client,
+            witness: false,
+            account: account,
+            current: () => account.value,
+            store: store,
+            connectivity: network.stream,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('簽章已驗證'), findsOneWidget);
+      expect(find.textContaining('private'), findsNothing);
+      expect(await store.read(key), contains('private'));
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(client.visible, isTrue);
+      network.add([ConnectivityResult.none]);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('簽章已驗證'), findsNothing);
+      network.add([ConnectivityResult.wifi]);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('撤銷資格'));
+      await tester.tap(find.text('撤銷資格'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('確認'));
+      await tester.pumpAndSettle();
+      expect(await store.read(key), isNull);
+      expect(find.textContaining('資格已失效'), findsOneWidget);
+      account.value = false;
+      await tester.pumpAndSettle();
+      expect(client.closed, isTrue);
+      expect(find.textContaining('資格已失效'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      unawaited(network.close());
+      account.dispose();
+    },
+  );
+}

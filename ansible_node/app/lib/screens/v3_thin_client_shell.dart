@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kDebugMode;
 
 import 'community_witness_preview.dart';
+import 'community_verification.dart';
 
 import 'package:app_links/app_links.dart';
 import 'package:ansible_domain/ansible_domain.dart';
@@ -362,30 +363,21 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
               await Navigator.push(
                 notificationContext,
                 MaterialPageRoute(
-                  builder: (_) => Scaffold(
-                    appBar: AppBar(
-                      title: Text(
-                        (item['actorHandle'] as String?) ??
-                            item['actorDid'] as String,
+                  builder: (profileContext) => V3PublicProfile(
+                    service: widget.service,
+                    did: item['targetId'] as String,
+                    handle: item['actorDid'] == item['targetId']
+                        ? item['actorHandle'] as String?
+                        : null,
+                    posts: page.items,
+                    onOpen: (post) => Navigator.push(
+                      profileContext,
+                      MaterialPageRoute(
+                        builder: (_) => V3ThreadDetailScreen(
+                          service: widget.service,
+                          thread: post,
+                        ),
                       ),
-                    ),
-                    body: ListView(
-                      children: [
-                        for (final post in page.items)
-                          V3PostCard(
-                            service: widget.service,
-                            item: post,
-                            onTap: () => Navigator.push(
-                              notificationContext,
-                              MaterialPageRoute(
-                                builder: (_) => V3ThreadDetailScreen(
-                                  service: widget.service,
-                                  thread: post,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
                     ),
                   ),
                 ),
@@ -1005,7 +997,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
 
   Widget _buildFeedTab(BuildContext context) {
     final items = _visibleItems;
-    final theme = Theme.of(context);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1038,51 +1030,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
               ),
             ),
           ),
-        if (_tabIndex == 3)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
-            child: V3Surface(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CircleAvatar(
-                    radius: 26,
-                    backgroundColor: theme.colorScheme.secondaryContainer,
-                    child: Icon(
-                      Icons.person_outline,
-                      color: theme.colorScheme.onSecondaryContainer,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    '@${widget.service.account!.handle}',
-                    style: theme.textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  V3HumanBadge(tier: widget.service.trustTier),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      for (final type in ['all', 'murmur', 'note', 'thread'])
-                        ChoiceChip(
-                          label: Text(
-                            type == 'all'
-                                ? context.uiCopy(zh: '全部', en: 'All')
-                                : v3ContentLabel(context, type),
-                          ),
-                          selected: _personalType == type,
-                          onSelected: (_) =>
-                              setState(() => _personalType = type),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          )
-        else
+        if (_tabIndex != 3)
           Padding(
             padding: const EdgeInsets.fromLTRB(22, 0, 22, 10),
             child: Align(
@@ -1139,6 +1087,31 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
               children: [
+                if (_tabIndex == 3 && widget.service.account != null) ...[
+                  V3ProfileHeader(
+                    did: widget.service.account!.did,
+                    handle: widget.service.account!.handle,
+                    tier: widget.service.trustTier,
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final type in ['all', 'murmur', 'note', 'thread'])
+                        ChoiceChip(
+                          label: Text(
+                            type == 'all'
+                                ? context.uiCopy(zh: '全部', en: 'All')
+                                : v3ContentLabel(context, type),
+                          ),
+                          selected: _personalType == type,
+                          onSelected: (_) =>
+                              setState(() => _personalType = type),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 if (_loading)
                   const Padding(
                     padding: EdgeInsets.all(40),
@@ -1703,6 +1676,35 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
           ),
         ),
         const SizedBox(height: 12),
+        Card(
+          child: ListTile(
+            key: const Key('community_verification'),
+            leading: const Icon(Icons.verified_user_outlined),
+            title: Text(context.uiCopy(zh: '我的驗證', en: 'My verification')),
+            subtitle: Text(!widget.service.communityAvailable
+              ? context.uiCopy(zh: '此裝置目前無法查詢社群見證憑證。', en: 'Community attestation is unavailable on this device.')
+              : context.uiCopy(zh: '社群見證、憑證有效期限與公開設定', en: 'Community attestation, expiry and visibility')),
+            enabled: widget.service.communityAvailable,
+            trailing: !widget.service.communityAvailable ? null : const Icon(Icons.chevron_right),
+            onTap: () async {
+              final client = await widget.service.openCommunity(account.did).catchError((Object _) => null);
+              if (!context.mounted) {
+                client?.invalidate();
+                return;
+              }
+              if (client == null || client.did != account.did || widget.service.account?.did != account.did) {
+                client?.invalidate();
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('暫時無法確認，請稍後再試。')));
+                return;
+              }
+              final current = widget.service.communityAccountGuard();
+              Navigator.push(context,MaterialPageRoute(builder: (_) => CommunityVerification(
+                client: client, witness: account.trustTier.level == 2,
+                account: widget.service,current:current,
+              )));
+            },
+          ),
+        ),
         if (kDebugMode && const bool.fromEnvironment('ELIX_CV_PREVIEW'))
           ListTile(
             title: const Text('社群見證 · 合成演練'),

@@ -79,6 +79,43 @@ void main() {
     TestWidgetsFlutterBinding.instance.platformDispatcher
         .clearLocaleTestValue();
   });
+  testWidgets(
+    'public profile keeps long identifiers in a disclosure at large text',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final did = 'did:elix:z${'a' * 52}';
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: v3EditorialTheme(Brightness.dark),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: V3PublicProfile(
+              service: h.service,
+              did: did,
+              handle: 'mira.elix.cool',
+              posts: const [],
+              onOpen: (_) {},
+            ),
+          ),
+        ),
+      );
+      expect(find.text('@mira.elix.cool'), findsOneWidget);
+      expect(find.text(did), findsNothing);
+      expect(find.text('目前沒有公開貼文。'), findsOneWidget);
+      await tester.tap(find.byType(ExpansionTile));
+      await tester.pumpAndSettle();
+      expect(find.text(did), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
   setUpAll(() async {
     final loader = FontLoader('Noto Sans TC')
       ..addFont(rootBundle.load('assets/fonts/NotoSansTC-400.ttf'));

@@ -295,3 +295,15 @@ Relay 66 項、Issuer 見證 22 項、Node 52 項及 Flutter 41 項通過。Issu
 CONSENSUS_LOAD=1 python3 -B scripts/release/v3_isolated.py
 (cd ansible_distribution_frontend && npm run build && node test-build.mjs && node --test test/{frontend_server,home_session_lookup,home_ssr,route_request_budget}.test.mjs && node benchmark.mjs)
 ```
+
+### P6A2 與 P6E2 補驗 · 2026-12-17
+
+Constitution Review 與驗收證據見 [P6 社群見證紀錄](../../../tools/trusted_chain/P6.md)。P6A2、P6E2 保留未完成，以下分項追蹤。
+
+- [x] 隔離環境完成第二位見證後自動簽發，補第一位裝置複驗、簽章與持有人查核、私有票證及占位對帳測試。
+- [x] 「我的驗證」Web 與 Flutter 介面、本人公開同意與撤銷、離線及換帳清除、App 憑證安全儲存。以注入的測試工作階段驗收。
+- [x] iOS 獨立 App 完成離線合成憑證及 Keychain 七項實測。TC09 群組統計工具與 TG07 分組指標回歸通過。
+- [x] P6A2 隔離測試涵蓋目錄簽章、錯誤來源拒絕、Relay 授權、Dart 與 Go 加密票證、DeviceCheck 模擬回應、雙裝置三帳號、撤回及逾期複核。
+- [ ] P6A2 TestFlight 建置所指環境補齊 App Attest、目錄與裝置服務、金鑰及公鑰設定，完成簽章上傳、Apple 處理和雙 iPhone 驗收。詳見 P6 紀錄。
+- [ ] P6A2 正式跨來源目錄、裝置占位提供端及補償、正式用戶端再授權與票證交付、Relay 版本對帳、金鑰與復原驗收。
+- [ ] P6E2 雙手機與 Android 實機、跨端隱私、備份及實際發行複驗，逐平台完成 TC09 與分領域 TG07 自願試辦。

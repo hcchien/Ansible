@@ -28,6 +28,7 @@ type Config struct {
 	IOSApproved, AndroidApproved, StopApply, StopIssue, Hide bool
 }
 type Service struct {
+	mobile  *mobileGateway
 	auth    Authority
 	policy  exchange
 	tickets ticketStore
@@ -52,7 +53,7 @@ func NewService(c Config) (*Service, error) {
 	x := exchange{engine: e, iosApproved: c.IOSApproved, androidApproved: c.AndroidApproved, directory: directory{store: nullifier.NewPostgresStore(c.Pool)}}
 	t := ticketStore{pool: c.Pool, key: c.TicketKey, clock: e.clock, policy: x}
 	x.redeem = t.take
-	return &Service{c.Authority, x, t}, nil
+	return &Service{auth: c.Authority, policy: x, tickets: t}, nil
 }
 
 // Ticket is internal only. Deliver keys over the authenticated private channel.
@@ -75,6 +76,13 @@ func (s *Service) scoped(ctx context.Context) exchange {
 	e := *x.engine
 	ok := true
 	e.ready = func() bool { return ok }
+	if provider, has := s.auth.(interface {
+		Reserve(context.Context, string, string, int64) bool
+	}); has {
+		e.reserve = func(device, lease string, until int64) bool {
+			return ok && provider.Reserve(ctx, device, lease, until)
+		}
+	}
 	resolve := func(k string) principal {
 		p, v, err := s.auth.Resolve(ctx, k)
 		if err != nil || !e.accepts(p.DID) || len(p.Key) != ed25519.PublicKeySize {
@@ -84,6 +92,13 @@ func (s *Service) scoped(ctx context.Context) exchange {
 		if (p.Level == "lv0" || p.Level == "lv1") && (!v.CrossSource || !e.clock().Before(v.ValidUntil) || p.Root == "") {
 			ok = false
 			return principal{}
+		}
+		if p.Level == "expired" {
+			if v.ValidUntil.IsZero() || e.clock().Before(v.ValidUntil) {
+				ok = false
+				return principal{}
+			}
+			p.expiredAt = v.ValidUntil.Unix()
 		}
 		if p.Level == "lv2" {
 			p = qualify(ctx, x.directory.store, p, v, e.clock())
@@ -118,6 +133,6 @@ func Register(mux *http.ServeMux, s *Service) {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		s.scoped(r.Context()).ServeHTTP(w, r)
+		s.exchangeHTTP(w, r)
 	})
 }

@@ -104,6 +104,22 @@ const profileHtml = renderPageBody(buildAppViewModel({
 }));
 assert.match(profileHtml, /class="cols profile-layout"/);
 assert.match(profileHtml, /Mira Lin/);
+assert.match(profileHtml, /profile-title[\s\S]*profile-info-title[\s\S]*profile-posts-title/);
+assert.match(profileHtml, /<details><summary>帳號識別碼（DID）<\/summary>/);
+assert.equal(profileHtml.match(/Lv\.2 強驗證真人/g)?.length, 1);
+const unavailableProfile = renderPageBody(buildAppViewModel({
+  route: {pageId: PAGE_IDS.profile, params: {did: 'did:elix:test'}},
+  forum: {profile: {missing:true, unavailable:true}, profilePostsUnavailable:true},
+}));
+assert.match(unavailableProfile, /暫時無法載入個人檔案/);
+assert.doesNotMatch(unavailableProfile, /尚未公開個人檔案|profile-tier|公開貼文 <span>/);
+const credentialProfile = renderPageBody(buildAppViewModel({
+  route: {pageId: PAGE_IDS.profile, params: {did: 'did:elix:test'}},
+  forum: {profile: {handle:'mira', publicCredentials:[{badge:'age_over_18', issuerDid:'<issuer>'}]}},
+}));
+assert.match(credentialProfile, /<details>\s*<summary>公開驗證證明 \(1\)<\/summary>/);
+assert.match(credentialProfile, /&lt;issuer&gt;/);
+assert.equal(credentialProfile.match(/已滿 18 歲/g)?.length, 1);
 assert.match(profileHtml, /@mira\.elix\.cool/);
 assert.match(profileHtml, /寫字，也聽別人說話。/);
 assert.match(profileHtml, /Lv\.2 強驗證真人/);
@@ -751,7 +767,7 @@ assert.match(lockedThreadDetailHtml, /鎖定中的討論串不接受新回覆/);
 // Moderation console: queue grouped by board, action buttons, audit history.
 const moderationConsoleVm = buildAppViewModel({
   route: { pageId: PAGE_IDS.moderation, params: {} },
-  session: moderatedSession,
+  session: { ...moderatedSession, canModerate: true },
   forum: {
     host: normalizeForumHost(CONTRACT_FIXTURES.forum.host),
     boards: [generalBoard],
@@ -770,8 +786,9 @@ const moderationConsoleVm = buildAppViewModel({
 const moderationConsoleHtml = renderPageBody(moderationConsoleVm);
 assert.match(moderationConsoleHtml, /板務主控台/);
 assert.match(moderationConsoleHtml, /待處理檢舉 · 3/);
-assert.match(moderationConsoleHtml, /BOARD · #general/);
-assert.match(moderationConsoleHtml, /BOARD · #verified-humans/);
+assert.match(moderationConsoleHtml, /href="#\/moderation"/);
+assert.match(moderationConsoleHtml, /<h3 class="moderation-board-title">#general/);
+assert.match(moderationConsoleHtml, /#verified-humans/);
 assert.match(moderationConsoleHtml, /data-action="moderation-action"/);
 assert.match(moderationConsoleHtml, /data-mod-action="dismiss_report"/);
 assert.match(moderationConsoleHtml, /data-mod-action="remove_post_from_board"/);
@@ -804,6 +821,7 @@ const forbiddenConsoleHtml = renderPageBody(
 );
 assert.match(forbiddenConsoleHtml, /403 · NOT BOARD MODERATOR/);
 assert.match(forbiddenConsoleHtml, /需要板主權限/);
+assert.doesNotMatch(forbiddenConsoleHtml, /href="#\/moderation"/);
 assert.doesNotMatch(forbiddenConsoleHtml, /data-action="moderation-action"/);
 assert.doesNotMatch(forbiddenConsoleHtml, /待處理檢舉/);
 

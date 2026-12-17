@@ -89,77 +89,60 @@ function renderProfile(viewModel) {
   const profile = viewModel.profile ?? {};
   const did = String(profile.did ?? viewModel.route?.params?.did ?? '').trim();
   const handle = String(profile.handle ?? '').trim().replace(/^@/, '');
-  const displayName = String(profile.displayName ?? '').trim() || handle || shortIdentity(did);
+  const name = String(profile.displayName ?? '').trim();
+  const displayName = name || (handle ? '@' + handle : shortIdentity(did));
   const bio = String(profile.bio ?? '').trim();
   const posts = viewModel.profilePosts ?? [];
-  const initial = threadInitial(displayName, did);
-  const tier = profile.reputationTier ?? 'basic';
+  const initial = Array.from(name || handle || 'E')[0].toUpperCase();
   const credentials = Array.isArray(profile.publicCredentials) ? profile.publicCredentials : [];
-  const privacyCopy = profile.missing
-    ? t('profile.missingPrivacyBody')
-    : t('profile.privacyBody');
-
+  const status = profile.unavailable ? 'profile.unavailable' : profile.missing ? 'profile.notPublished' : null;
+  const tier = !status && profile.reputationTier;
   return `
     <section class="cols profile-layout" aria-labelledby="profile-title">
       ${renderLeftRail(viewModel, 'sessions')}
-      <section class="feed profile-feed" aria-labelledby="profile-title">
+      <div class="feed profile-feed">
         <header class="public-profile-head">
           <span class="public-profile-avatar" aria-hidden="true">${escapeHtml(initial)}</span>
           <div class="public-profile-copy">
-            <p class="section-label">${escapeHtml(t('profile.publicLabel'))}</p>
             <h1 id="profile-title">${escapeHtml(displayName)}</h1>
-            ${handle ? `<p class="public-profile-handle">@${escapeHtml(handle)}</p>` : ''}
-            <p class="public-profile-did" title="${escapeAttribute(did)}">${escapeHtml(shortIdentity(did))}</p>
-            ${bio ? `<p class="public-profile-bio">${escapeHtml(bio)}</p>` : ''}
-            <div class="public-profile-badges">
-              ${profile.missing ? '' : `<span class="profile-badge">${icon('eye', 14)}${escapeHtml(t('profile.publicLabel'))}</span>`}
-              <span class="profile-badge is-trust">${sealIcon(14)}${escapeHtml(trustTierLabel(tier))}</span>
-              ${credentials.map(renderPublicCredentialBadge).join('')}
-            </div>
+            ${handle && name && name.replace(/^@/, '') !== handle ? `<p class="public-profile-handle">@${escapeHtml(handle)}</p>` : ''}
           </div>
+          ${bio ? `<p class="public-profile-bio">${escapeHtml(bio)}</p>` : ''}
+          ${status ? `<p class="profile-status" role="status">${escapeHtml(t(status))}</p>` : ''}
         </header>
-        ${profile.missing ? `<p class="profile-not-published">${escapeHtml(t('profile.notPublished'))}</p>` : ''}
-        <div class="profile-posts-head">
-          <h2>${escapeHtml(t('profile.publicPosts'))}</h2>
-          <span class="label-mono">${escapeHtml(String(posts.length))}</span>
-        </div>
-        <div class="profile-post-list">
-          ${viewModel.profilePostsUnavailable
-            ? `<p class="empty-state">${escapeHtml(t('profile.postsUnavailable'))}</p>`
-            : posts.length
-              ? posts.map(post => renderProfilePost(post, viewModel)).join('')
-              : `<p class="empty-state">${escapeHtml(t('profile.noPosts'))}</p>`}
-        </div>
-      </section>
-      <aside class="side profile-context">
-        <section class="card">
-          <h5>${escapeHtml(t('profile.privacyTitle'))}</h5>
-          <p>${escapeHtml(privacyCopy)}</p>
-        </section>
-        <section class="card profile-trust-card">
-          <h5>${escapeHtml(t('profile.trustTitle'))}</h5>
-          <span class="profile-trust-line">${sealIcon(16)}${escapeHtml(trustTierLabel(tier))}</span>
-        </section>
-        ${credentials.length ? `
-          <section class="card profile-credential-card">
-            <h5>${escapeHtml(t('profile.credentialsTitle'))}</h5>
-            <div class="profile-credential-list">
-              ${credentials.map((credential) => `
-                <div>
+        <section aria-labelledby="profile-info-title">
+          <h2 class="profile-group-title" id="profile-info-title">${escapeHtml(t('profile.publicLabel'))}</h2>
+          <div class="profile-group">
+            ${tier ? `<div class="profile-tier"><span>${escapeHtml(t('profile.trustTitle'))}</span>
+              <strong>${sealIcon(16)}${escapeHtml(trustTierLabel(tier))}</strong></div>` : ''}
+            ${credentials.length ? `<details>
+              <summary>${escapeHtml(t('profile.credentialsTitle'))} (${credentials.length})</summary>
+              <ul class="profile-credentials">
+                ${credentials.map(credential => `<li>
                   <strong>${escapeHtml(publicCredentialLabel(credential))}</strong>
-                  <span>${escapeHtml(credential.issuerDid)}</span>
-                </div>
-              `).join('')}
-            </div>
-          </section>
-        ` : ''}
-      </aside>
+                  ${credential.issuerDid ? `<span>${escapeHtml(t('profile.issuer'))} <bdi>${escapeHtml(credential.issuerDid)}</bdi></span>` : ''}
+                </li>`).join('')}
+              </ul>
+            </details>` : ''}
+            ${did ? `<details><summary>${escapeHtml(t('profile.identifier'))}</summary><p class="profile-identifier"><bdi>${escapeHtml(did)}</bdi></p></details>` : ''}
+            <details><summary>${escapeHtml(t('profile.privacyTitle'))}</summary>
+              <p>${escapeHtml(t(profile.missing && !profile.unavailable ? 'profile.missingPrivacyBody' : 'profile.privacyBody'))}</p>
+            </details>
+          </div>
+        </section>
+        <section aria-labelledby="profile-posts-title">
+          <h2 class="profile-group-title" id="profile-posts-title">${escapeHtml(t('profile.publicPosts'))}${viewModel.profilePostsUnavailable ? '' : ` <span>(${posts.length})</span>`}</h2>
+          <div class="profile-post-list">
+            ${viewModel.profilePostsUnavailable
+              ? `<p class="empty-state" role="status">${escapeHtml(t('profile.postsUnavailable'))}</p>`
+              : posts.length
+                ? posts.map(post => renderProfilePost(post, viewModel)).join('')
+                : `<p class="empty-state">${escapeHtml(t('profile.noPosts'))}</p>`}
+          </div>
+        </section>
+      </div>
     </section>
   `;
-}
-
-function renderPublicCredentialBadge(credential) {
-  return `<span class="profile-badge is-credential">${sealIcon(14)}${escapeHtml(publicCredentialLabel(credential))}</span>`;
 }
 
 function publicCredentialLabel(credential) {
@@ -1424,6 +1407,10 @@ function renderV3AccountSettings(viewModel, uiState) {
           ${attributes.length ? `<p>${attributes.map(value => escapeHtml(t(`account.${value}`))).join(' · ')}</p>` : ''}
           <a href="#/profiles/${encodeURIComponent(session.subjectDid)}">${escapeHtml(t('account.profile'))}</a>
         </section>
+        <section class="settings-session-card" aria-labelledby="community-title">
+          <h2 id="community-title">${escapeHtml(t('account.myVerification'))}</h2>
+          <div data-community-account><p>${escapeHtml(t('account.communityUnavailable'))}</p></div>
+        </section>
         <section class="settings-session-card" aria-labelledby="verification-title">
           <h2 id="verification-title">${escapeHtml(t('account.verification'))}</h2>
           <p>${escapeHtml(t('account.validity'))}</p>
@@ -1737,7 +1724,7 @@ function renderLeftRail(viewModel, active) {
     },
   ];
 
-  if (authenticated) {
+  if (authenticated && viewModel.session.canModerate) {
     navItems.push({
       id: 'moderation',
       label: t('common.moderation'),
@@ -2138,7 +2125,7 @@ function renderModerationBody(moderation) {
   if (moderation.status === 'signed_out') {
     return `
       <section class="card moderation-state" aria-labelledby="moderation-signed-out-title">
-        <h3 id="moderation-signed-out-title">${escapeHtml(t('moderation.signedOut.title'))}</h3>
+        <h2 id="moderation-signed-out-title">${escapeHtml(t('moderation.signedOut.title'))}</h2>
         <p>${escapeHtml(t('moderation.signedOut.body'))}</p>
         <a class="primary-action" href="#/login">${escapeHtml(t('common.login'))}</a>
       </section>
@@ -2149,7 +2136,7 @@ function renderModerationBody(moderation) {
     return `
       <section class="card moderation-state moderation-forbidden" aria-labelledby="moderation-forbidden-title">
         <p class="section-label">${escapeHtml(t('moderation.notModerator.kicker'))}</p>
-        <h3 id="moderation-forbidden-title">${escapeHtml(t('moderation.notModerator.title'))}</h3>
+        <h2 id="moderation-forbidden-title">${escapeHtml(t('moderation.notModerator.title'))}</h2>
         <p>${escapeHtml(t('moderation.notModerator.body'))}</p>
       </section>
     `;
@@ -2170,7 +2157,7 @@ function renderModerationQueue(reportGroups) {
   if (!reportCount) {
     return `
       <section class="card moderation-queue" aria-labelledby="moderation-queue-title">
-        <h3 id="moderation-queue-title">${escapeHtml(t('moderation.queueTitle', { count: 0 }))}</h3>
+        <h2 id="moderation-queue-title">${escapeHtml(t('moderation.queueTitle', { count: 0 }))}</h2>
         <p class="empty-state">${escapeHtml(t('moderation.queueEmpty'))}</p>
       </section>
     `;
@@ -2178,7 +2165,7 @@ function renderModerationQueue(reportGroups) {
 
   return `
     <section class="card moderation-queue" aria-labelledby="moderation-queue-title">
-      <h3 id="moderation-queue-title">${escapeHtml(t('moderation.queueTitle', { count: reportCount }))}</h3>
+      <h2 id="moderation-queue-title">${escapeHtml(t('moderation.queueTitle', { count: reportCount }))}</h2>
       ${reportGroups.map(renderModerationBoardGroup).join('')}
     </section>
   `;
@@ -2187,7 +2174,7 @@ function renderModerationQueue(reportGroups) {
 function renderModerationBoardGroup(group) {
   return `
     <section class="moderation-board-group" data-board-id="${escapeAttribute(group.boardId)}">
-      <p class="label-mono">${escapeHtml(t('moderation.boardGroup', { board: group.boardId }))}</p>
+      <h3 class="moderation-board-title">${escapeHtml(t('moderation.boardGroup', { board: group.boardId }))}</h3>
       ${group.reports.map(renderModerationReport).join('')}
     </section>
   `;
@@ -2221,7 +2208,7 @@ function renderModerationAudit(auditActions) {
   if (!auditActions.length) {
     return `
       <section class="card moderation-audit" aria-labelledby="moderation-audit-title">
-        <h3 id="moderation-audit-title">${escapeHtml(t('moderation.auditTitle'))}</h3>
+        <h2 id="moderation-audit-title">${escapeHtml(t('moderation.auditTitle'))}</h2>
         <p class="empty-state">${escapeHtml(t('moderation.auditEmpty'))}</p>
       </section>
     `;
@@ -2229,7 +2216,7 @@ function renderModerationAudit(auditActions) {
 
   return `
     <section class="card moderation-audit" aria-labelledby="moderation-audit-title">
-      <h3 id="moderation-audit-title">${escapeHtml(t('moderation.auditTitle'))}</h3>
+      <h2 id="moderation-audit-title">${escapeHtml(t('moderation.auditTitle'))}</h2>
       <ul>
         ${auditActions.map(renderModerationAuditEntry).join('')}
       </ul>

@@ -1,0 +1,88 @@
+package main
+
+import (
+	"context"
+	"encoding/hex"
+	"errors"
+	"io"
+	"os"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/trisaura/ansible_issuer/internal/trustedchain"
+)
+
+// Keep off unless a separately provisioned verifier, vault and keys exist.
+// Never initialize an empty vault on startup: a missing row can mean data loss.
+func configureTrustedChain(pool *pgxpool.Pool, mock bool) (*trustedchain.Service, io.Closer, error) {
+	invalid := errors.New("isolated witness configuration unavailable")
+	if os.Getenv("ELIX_CV_ENABLED") != "true" {
+		return nil, nil, nil
+	}
+	if pool == nil || mock {
+		return nil, nil, invalid
+	}
+	directory, err := hex.DecodeString(os.Getenv("ELIX_CV_DIRECTORY_PUBLIC_KEY"))
+	if err != nil {
+		return nil, nil, invalid
+	}
+	auth, err := trustedchain.NewVerifier(os.Getenv("ELIX_CV_VERIFIER_SOCKET"), directory)
+	if err != nil {
+		return nil, nil, invalid
+	}
+	c := trustedchain.Config{
+		Pool:            pool,
+		Authority:       auth,
+		Issuer:          os.Getenv("ELIX_CV_ISSUER_DID"),
+		IOSApproved:     os.Getenv("ELIX_CV_IOS_APPROVED") == "true",
+		AndroidApproved: os.Getenv("ELIX_CV_ANDROID_APPROVED") == "true",
+		StopApply:       os.Getenv("ELIX_CV_ALLOW_APPLY") != "true",
+		StopIssue:       os.Getenv("ELIX_CV_ALLOW_ISSUE") != "true",
+		Hide:            os.Getenv("ELIX_CV_ALLOW_DISPLAY") != "true",
+	}
+	for name, target := range map[string]*[32]byte{
+		"VAULT_KEY":    &c.VaultKey,
+		"TICKET_KEY":   &c.TicketKey,
+		"INDEX_KEY":    &c.IndexKey,
+		"SIGNING_SEED": &c.SigningSeed,
+	} {
+		raw, err := hex.DecodeString(os.Getenv("ELIX_CV_" + name))
+		if err != nil || len(raw) != 32 {
+			return nil, nil, invalid
+		}
+		copy(target[:], raw)
+		clear(raw)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var ok bool
+	if pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM verified_nullifiers.cv_vault WHERE singleton) AND to_regclass('verified_nullifiers.cv_tickets') IS NOT NULL").Scan(&ok) != nil || !ok {
+		return nil, nil, invalid
+	}
+	service, err := trustedchain.NewService(c)
+	if err != nil {
+		return nil, nil, invalid
+	}
+	if os.Getenv("ELIX_CV_MOBILE") == "true" {
+		if os.Getenv("ELIX_CV_DEVICECHECK_P8") != "" && os.Getenv("ELIX_CV_DEVICECHECK_BIT0_RESERVED") != "true" {
+			return nil, nil, invalid
+		}
+		mobile := trustedchain.MobileConfig{AppleTeam: os.Getenv("ELIX_CV_APPLE_TEAM"), AppleKeyID: os.Getenv("ELIX_CV_DEVICECHECK_KEY_ID"), ApplePrivateKey: []byte(os.Getenv("ELIX_CV_DEVICECHECK_P8"))}
+		for name, target := range map[string]*[32]byte{"AUTH_KEY": &mobile.Relay, "TRANSPORT_KEY": &mobile.Transport} {
+			raw, err := hex.DecodeString(os.Getenv("ELIX_CV_" + name))
+			if err != nil || len(raw) != 32 {
+				return nil, nil, invalid
+			}
+			copy(target[:], raw)
+			clear(raw)
+		}
+		if service.EnableMobile(mobile) != nil {
+			return nil, nil, invalid
+		}
+	}
+	listener, err := service.ListenPrivate(os.Getenv("ELIX_CV_GRANT_SOCKET"))
+	if err != nil {
+		return nil, nil, invalid
+	}
+	return service, listener, nil
+}

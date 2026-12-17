@@ -158,7 +158,7 @@ func TestPrivacyAndRevocation(t *testing.T) {
 	check(t, len(s.Revoked) == 0)
 }
 func TestRecovery(t *testing.T) {
-	for _, action := range []string{"renew", "transferred", "revoked", "upgrade", "deadline", "natural", "suspension", "lost", "transfer"} {
+	for _, action := range []string{"renew", "transferred", "revoked", "upgrade", "deadline", "late-check", "natural", "suspension", "lost", "transfer"} {
 		t.Run(action, func(t *testing.T) {
 			l := newLab()
 			h, a, _ := l.issue(t)
@@ -188,6 +188,13 @@ func TestRecovery(t *testing.T) {
 				check(t, l.apply(y).Error == "device_unavailable")
 				l.now += 30 * day
 				check(t, l.apply(y).Phase == "pending")
+				return
+			case "late-check":
+				p.Level = "expired"
+				p.expiredAt = l.now
+				l.people[a] = p
+				l.now += 8 * day
+				check(t, l.get(h).Phase == "cooldown")
 				return
 			case "suspension":
 				owner.Level = "suspended"
@@ -357,4 +364,68 @@ func TestIntentAndPurpose(t *testing.T) {
 	l.now += day + 1
 	c.Action = "apply"
 	check(t, l.call(h, c).Error != "" && l.get(h).Phase == "none")
+}
+
+func TestIssuanceRequiresFirstDeviceAndBoundCredential(t *testing.T) {
+	for _, change := range []string{"recall", "device", "success"} {
+		l := newLab()
+		h, a, b := l.add("owner", "lv1"), l.add("one", "lv2"), l.add("two", "lv2")
+		check(t, l.apply(h).Phase == "pending" && l.attest(h, a).Used == 1 && l.get(h).VC == nil)
+		c := l.prepare(h, b)
+		p := l.people[a]
+		switch change {
+		case "recall":
+			p.Recall = false
+		case "device":
+			p.Device = "new"
+		}
+		l.people[a] = p
+		r := l.call(b, c)
+		if change != "success" {
+			check(t, r.Error != "" && l.get(h).VC == nil)
+			continue
+		}
+		vc := l.get(h).VC
+		check(t, r.VC == nil && vc != nil && l.call(b, c).Error == "" && l.get(h).VC.Ref == vc.Ref)
+		check(t, l.db.update(context.Background(), nil, func(s *state) error {
+			s.Apps[h].VC.Subject = l.people[a].DID
+			return nil
+		}) == nil)
+		check(t, l.get(h).VC == nil && l.get(h).Error == "verification_pending")
+	}
+}
+
+func TestReservationReconciliation(t *testing.T) {
+	l := newLab()
+	h, a, b := l.add("holder", "lv0"), l.add("one", "lv2"), l.add("two", "lv2")
+	service := Service{policy: exchange{engine: l.engine}}
+	var held reservation
+	allow := false
+	l.reserve = func(device, lease string, until int64) bool {
+		held = reservation{device, lease, until}
+		return allow
+	}
+	check(t, l.apply(h).Error == "device_unavailable")
+	slot, _, err := service.reconcile(context.Background(), held.Device)
+	check(t, err == nil && slot.Until == 0)
+	allow = true
+	check(t, l.apply(h).Phase == "pending")
+	first := held
+	check(t, l.attest(h, a).Used == 1)
+	c := l.prepare(h, b)
+	allow = false
+	check(t, l.call(b, c).Error == "device_unavailable" && l.get(h).VC == nil)
+	slot, v, err := service.reconcile(context.Background(), held.Device)
+	check(t, err == nil && slot.Lease == first.Lease && slot.Until == first.Until)
+	allow = true
+	check(t, l.attest(h, b).Used == 1)
+	r := l.get(h)
+	slot, next, err := service.reconcile(context.Background(), held.Device)
+	check(t, err == nil && next > v && slot.Until == r.VC.Until && slot.Lease == held.Lease)
+	check(t, l.call(h, command{Action: "revoke", Version: r.Version}).Phase == "cooldown")
+	slot, _, err = service.reconcile(context.Background(), held.Device)
+	check(t, err == nil && slot.Until == l.now+30*day)
+	l.now += 31 * day
+	slot, _, err = service.reconcile(context.Background(), held.Device)
+	check(t, err == nil && slot.Until == 0)
 }

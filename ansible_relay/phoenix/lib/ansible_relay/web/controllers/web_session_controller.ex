@@ -148,7 +148,10 @@ defmodule AnsibleRelay.Web.Controllers.WebSessionController do
   def me(conn, _headers) do
     with {:ok, token} <- session_token_from_conn(conn),
          {:ok, session} <- WebSessionStore.get_session(token) do
-      send_json(conn, 200, session_response(session))
+      access =
+        AnsibleRelay.ForumHost.Moderation.can_moderate?(session.subject_did, session.scopes)
+
+      send_json(conn, 200, Map.put(session_response(session), :can_moderate, access))
     else
       _ -> send_json(conn, 401, %{error: "invalid_web_session"})
     end

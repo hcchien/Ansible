@@ -9,6 +9,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'app_view_timeline_client.dart';
 import 'client_integrity_service.dart';
+import 'community_client.dart';
+import 'community_ios.dart';
 import 'forum_host_client.dart';
 import 'webauthn_platform.dart';
 import 'zkpassport_srs_service.dart';
@@ -40,6 +42,7 @@ class V3ThinClientService extends ChangeNotifier {
     V3VerificationClient? verificationClient,
     WebAuthnPlatform? webAuthnPlatform,
     V3SilentWalletStore? silentWalletStore,
+    this.communitySession,
     String? clientTypeOverride,
     Future<bool> Function(Uri)? openExternalUrl,
   }) : _forumHostClient =
@@ -74,6 +77,28 @@ class V3ThinClientService extends ChangeNotifier {
   final AppViewTimelineClient appViewClient;
   final ClientIntegrityService integrityService;
   final V3SessionStore sessionStore;
+  final CommunityClient? Function(String did)? communitySession;
+
+  bool get communityAvailable => communitySession != null ||
+      (_clientType == 'ios' && CommunityIOS.configured && account?.custodyClass == 'hosted_custody');
+
+  Future<CommunityClient?> openCommunity(String did) async {
+    if (!communityAvailable || account?.did != did) return null;
+    if (communitySession != null) return communitySession!(did);
+    final current = communityAccountGuard();
+    return CommunityIOS.open(did, (commitment) => _authenticated((token) async {
+      if (!current()) throw StateError('session_changed');
+      final proof = await _proof('community_exchange', token: token);
+      if (!current()) throw StateError('session_changed');
+      return relayClient.communityAuthorization(token, commitment, proof);
+    }), current);
+  }
+
+  bool Function() communityAccountGuard() {
+    final epoch = _epoch;
+    final did = account?.did;
+    return () => !_disposed && did != null && epoch == _epoch && did == account?.did;
+  }
   late final V3SafetyState safety;
   bool isAuthorBlocked(String did) =>
       account != null &&

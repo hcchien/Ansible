@@ -554,6 +554,14 @@ class V3RelayClient {
     }
   }
 
+  Future<String> communityAuthorization(String sessionToken,String commitment,ClientIntegrityProof proof) async {
+    final json = await _postJson('/api/v3/auth/community-authorization',{
+      'commitment':commitment,
+      'client_integrity':proof.toJson(),
+    },sessionToken:sessionToken);
+    return json['authorization'] as String;
+  }
+
   Future<Map<String, dynamic>> _postJson(
     String path,
     Map<String, dynamic> body, {

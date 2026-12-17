@@ -79,6 +79,7 @@ export function renderCommandHeader(viewModel) {
           <summary aria-label="${escapeAttribute(t('account.menu'))}">⋯</summary>
           <div class="account-menu-panel">
             <a href="#/sessions">${escapeHtml(t('account.title'))}</a>
+            ${viewModel.session.canModerate ? `<a href="#/moderation">${escapeHtml(t('common.moderation'))}</a>` : ''}
             <button type="button" data-action="sign-out">${escapeHtml(t('account.signOut'))}</button>
           </div>
         </details>`}

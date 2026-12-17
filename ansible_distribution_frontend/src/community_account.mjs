@@ -57,15 +57,17 @@ export function mountCommunityAccount(root, session) {
       if (
         result.error ||
         !Number.isSafeInteger(result.version) ||
-        (result.credential && result.credential.subject !== did)
+        !(await verifyCommunityCredential(result, session, now()))
       )
         throw Error('verification_pending');
+      current(id);
       return result;
     } finally {
       for (const item of [grant.ticket, grant.request, grant.response]) item.fill(0);
     }
   }
   const refresh = setupWitnessPreview(root, {
+    now,
     me: () => invoke('me'),
     read,
     visibility: (visible, version) => invoke('visibility', version, visible),
@@ -103,4 +105,42 @@ export function mountCommunityAccount(root, session) {
   window.addEventListener('pageshow', resume);
   resume();
   return dispose;
+}
+
+// The expected Issuer and public key come from the isolated session provider,
+// never from the credential or a public profile.
+export async function verifyCommunityCredential(state, { did, issuer, verifyKey }, now) {
+  const vc = state.credential;
+  if (state.phase !== 'active') return vc === undefined;
+  if (
+    !vc ||
+    !issuer ||
+    !did ||
+    !(verifyKey instanceof Uint8Array) ||
+    verifyKey.length !== 32 ||
+    Object.keys(vc).length !== 7 ||
+    vc.type !== 'CommunityAttestationCredential' ||
+    vc.issuer !== issuer ||
+    vc.subject !== did ||
+    state.until !== vc.valid_until ||
+    !Number.isSafeInteger(vc.valid_from) ||
+    !Number.isSafeInteger(vc.valid_until) ||
+    vc.valid_from > now ||
+    vc.valid_until <= now ||
+    vc.valid_until - vc.valid_from !== 180 * 86400 ||
+    typeof vc.status !== 'string' ||
+    typeof vc.proof !== 'string' ||
+    !/^[A-Za-z0-9_-]{43}$/.test(vc.status) ||
+    !/^[A-Za-z0-9_-]{86}$/.test(vc.proof)
+  )
+    return false;
+  const { type, subject, valid_from, valid_until, status } = vc;
+  const bytes = new TextEncoder().encode(
+    JSON.stringify({ type, issuer, subject, valid_from, valid_until, status }),
+  );
+  const sig = Uint8Array.from(atob(vc.proof.replaceAll('-', '+').replaceAll('_', '/')), (c) =>
+    c.charCodeAt(0),
+  );
+  const key = await crypto.subtle.importKey('raw', verifyKey, 'Ed25519', false, ['verify']);
+  return crypto.subtle.verify('Ed25519', key, sig, bytes);
 }

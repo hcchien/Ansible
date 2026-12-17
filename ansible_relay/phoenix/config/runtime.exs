@@ -356,6 +356,8 @@ if config_env() == :prod do
       raise "HOSTED_CUSTODY_MASTER_KEY must contain at least 32 bytes"
   end
 
+  config :ansible_relay, :community_authorization_key, System.get_env("ELIX_CV_AUTH_KEY")
+
   # V3 Phase 1 — P0 ClientIntegrityVerifier production settings.
   # allow_dev_bypass is hard-forced to false in prod.
   app_attest_root_ca_der =

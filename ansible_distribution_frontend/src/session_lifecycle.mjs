@@ -79,7 +79,7 @@ export function createSessionLifecycle({
         });
         const account = me?.account ?? me;
         if (account?.did) {
-          return setSessionState(v3AccountToSession(account, scopes));
+          return setSessionState(v3AccountToSession(account, scopes, me?.session));
         }
       } catch {
         // Fall through to legacy app-approved web session lookup.
@@ -114,7 +114,7 @@ export function createSessionLifecycle({
       fetchImpl,
     });
     const account = result?.account ?? result;
-    return setSessionState(v3AccountToSession(account, scopes));
+    return setSessionState(v3AccountToSession(account, scopes, result?.session));
   }
 
   async function loginV3Hosted({ authMethod = 'email', authSubject, recaptchaToken, clientIntegrity }) {
@@ -127,7 +127,7 @@ export function createSessionLifecycle({
       fetchImpl,
     });
     const account = result?.account ?? result;
-    return setSessionState(v3AccountToSession(account, scopes));
+    return setSessionState(v3AccountToSession(account, scopes, result?.session));
   }
 
   async function registerV3WithPasskey({ handle, label, recaptchaToken, clientIntegrity, getClientIntegrity, credentialsApi }) {
@@ -142,7 +142,7 @@ export function createSessionLifecycle({
       getClientIntegrity,
     });
     const account = result?.account ?? result;
-    return setSessionState(v3AccountToSession(account, scopes));
+    return setSessionState(v3AccountToSession(account, scopes, result?.session));
   }
 
   async function loginV3WithPasskey({ handle, recaptchaToken, clientIntegrity, getClientIntegrity, credentialsApi } = {}) {
@@ -156,7 +156,7 @@ export function createSessionLifecycle({
       getClientIntegrity,
     });
     const account = result?.account ?? result;
-    return setSessionState(v3AccountToSession(account, scopes));
+    return setSessionState(v3AccountToSession(account, scopes, result?.session));
   }
 
   async function startAppLogin() {
@@ -292,7 +292,7 @@ export function createSessionLifecycle({
   };
 }
 
-function v3AccountToSession(account, scopes) {
+function v3AccountToSession(account, scopes, session) {
   const tierLevel = Number(account?.trust_tier ?? 0);
   const trustTier = tierLevel >= 2
     ? TRUST_TIERS.verifiedHuman
@@ -300,6 +300,7 @@ function v3AccountToSession(account, scopes) {
       ? TRUST_TIERS.webPasskey
       : TRUST_TIERS.basicWeb;
   return {
+    can_moderate: session?.can_moderate === true,
     subject_did: account?.did ?? null,
     handle: account?.handle ?? null,
     custody_class: account?.custody_class ?? 'hosted_custody',
@@ -320,6 +321,7 @@ export function sessionViewModel(session) {
     mode: sessionModeForTrustTier(tier),
     authenticated: true,
     trustTier: tier,
+    canModerate: session.can_moderate === true,
     subjectDid: session.subject_did ?? null,
     ...(session.auth_rail ? { authRail: session.auth_rail } : {}),
     ...(session.auth_rail === 'v3_hosted' ? {

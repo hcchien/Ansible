@@ -95,11 +95,13 @@ export function deriveNavigationItems(session = DEFAULT_SESSION_VIEW_MODEL) {
       label: t('home.notifications'),
       href: '#/notifications',
     });
-    items.push({
-      id: PAGE_IDS.moderation,
-      label: t('common.moderation'),
-      href: '#/moderation',
-    });
+    if (session.canModerate) {
+      items.push({
+        id: PAGE_IDS.moderation,
+        label: t('common.moderation'),
+        href: '#/moderation',
+      });
+    }
     items.push({ id: PAGE_IDS.sessions, label: t('common.you'), href: '#/sessions' });
   } else {
     items.push({ id: PAGE_IDS.login, label: t('common.login'), href: '#/login' });

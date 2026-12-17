@@ -20,6 +20,7 @@ type principal struct {
 	DID, Handle, Root, Device, Level, Source string
 	Key                                      ed25519.PublicKey
 	Integrity, Possession, Recall, Fresh     bool
+	expiredAt                                int64
 }
 
 func (p principal) deviceOK() bool { return p.Device != "" && p.Integrity && p.Possession && p.Recall }
@@ -48,21 +49,23 @@ type credential struct {
 	Proof   string `json:"proof,omitempty"`
 }
 type result struct {
-	Version  int64       `json:"version"`
-	ID       string      `json:"application,omitempty"`
-	QR       string      `json:"challenge,omitempty"`
-	Code     string      `json:"code,omitempty"`
-	Handle   string      `json:"handle,omitempty"`
-	Phase    string      `json:"phase,omitempty"`
-	Progress int         `json:"progress"`
-	Used     int         `json:"used"`
-	Public   bool        `json:"public"`
-	Receipts []string    `json:"receipts,omitempty"`
-	VC       *credential `json:"credential,omitempty"`
-	Until    int64       `json:"until,omitempty"`
-	Error    string      `json:"error,omitempty"`
+	ChallengeUntil int64       `json:"challenge_until,omitempty"`
+	Scanned        bool        `json:"scanned,omitempty"`
+	Version        int64       `json:"version"`
+	ID             string      `json:"application,omitempty"`
+	QR             string      `json:"challenge,omitempty"`
+	Code           string      `json:"code,omitempty"`
+	Handle         string      `json:"handle,omitempty"`
+	Phase          string      `json:"phase,omitempty"`
+	Progress       int         `json:"progress"`
+	Used           int         `json:"used"`
+	Public         bool        `json:"public"`
+	Receipts       []string    `json:"receipts,omitempty"`
+	VC             *credential `json:"credential,omitempty"`
+	Until          int64       `json:"until,omitempty"`
+	Error          string      `json:"error,omitempty"`
 }
-type seat struct{ Subject, Controller, Receipt string }
+type seat struct{ Subject, Controller, Receipt, Device string }
 type challenge struct {
 	Token, Code, Scanner, Device string
 	Until                        int64
@@ -105,6 +108,7 @@ func (e *engine) issuerID() string {
 }
 
 type engine struct {
+	reserve                    func(device, lease string, until int64) bool
 	issuer                     string
 	ready                      func() bool
 	db                         *vault
@@ -117,6 +121,16 @@ type engine struct {
 }
 
 func (e *engine) key(kind, value string) string { return tag(e.index, kind, value) }
+func (e *engine) lease(device, id string) string {
+	return tag(e.index, "device-lease", device, id)
+}
+func (e *engine) hold(device, id string, until int64) bool {
+	if e.reserve == nil {
+		return e.issuer == ""
+	}
+	return e.reserve(device, e.lease(device, id), until)
+}
+
 func (e *engine) pair(a, b string) string {
 	if a > b {
 		a, b = b, a
@@ -141,6 +155,7 @@ func (s *state) end(k string, a *application, now int64, cool bool) {
 	for i := range a.Seats {
 		a.Seats[i].Receipt = ""
 		a.Seats[i].Controller = ""
+		a.Seats[i].Device = ""
 	}
 }
 func (e *engine) sweep(s *state, now int64) {
@@ -182,11 +197,15 @@ func (e *engine) sweep(s *state, now int64) {
 			continue
 		}
 		terminal := h.Level == "deleted" || h.Level == "revoked" || h.Level == "transferred" || h.Root != "" && e.key("seat", h.Root) != a.Root
+		reviewUntil := now + 7*day
 		pending := h.Level != "lv0" && h.Level != "lv1" || h.Root == ""
 		for _, w := range a.Seats {
 			p := e.lookup(w.Controller)
 			switch {
 			case p.Level == "expired" && p.Root != "" && e.key("seat", p.Root) == w.Subject:
+				if p.expiredAt > 0 && p.expiredAt+7*day < reviewUntil {
+					reviewUntil = p.expiredAt + 7*day
+				}
 				pending = true
 			case p.Level == "unknown" || p.Level == "":
 				pending = true
@@ -200,13 +219,13 @@ func (e *engine) sweep(s *state, now int64) {
 			}
 			continue
 		}
-		if terminal || a.Review > 0 && now >= a.Review {
+		if terminal || now >= reviewUntil || a.Review > 0 && now >= a.Review {
 			s.end(k, a, now, true)
 			continue
 		}
 		if pending && a.Phase == "active" {
 			a.Phase = "review"
-			a.Review = now + 7*day
+			a.Review = reviewUntil
 			a.Visible = false
 			s.bump(a)
 		}
@@ -261,11 +280,16 @@ func (e *engine) me(s *state, k string, p principal) result {
 			r.Progress = len(a.Seats)
 			r.ID = a.ID
 			if a.Scan != nil {
+				r.ChallengeUntil = a.Scan.Until
+				r.Scanned = a.Scan.Scanner != ""
 				r.Code = a.Scan.Code
 				r.QR = a.Scan.Token
 			}
 		}
 		if a.Phase == "active" {
+			if !e.validCredential(a.VC, p.DID, a.Deadline, s) {
+				return result{Error: "verification_pending"}
+			}
 			r.Progress = 2
 			r.VC = a.VC
 		}
@@ -282,6 +306,21 @@ func (e *engine) me(s *state, k string, p principal) result {
 	}
 	return r
 }
+
+// Never project a stale, revoked or incorrectly bound credential, even after restore.
+func (e *engine) validCredential(vc *credential, did string, deadline int64, s *state) bool {
+	if vc == nil || vc.Type != "CommunityAttestationCredential" || vc.Subject != did ||
+		vc.Issuer != e.issuerID() || !opaqueFormat.MatchString(vc.Ref) || vc.From > s.Last ||
+		vc.Until != deadline || vc.Until <= s.Last || vc.Until-vc.From != 180*day || s.Revoked[vc.Ref] != 0 {
+		return false
+	}
+	doc := *vc
+	doc.Proof = ""
+	raw, _ := json.Marshal(doc)
+	sig, err := enc.DecodeString(vc.Proof)
+	return err == nil && ed25519.Verify(e.signer.Public().(ed25519.PublicKey), raw, sig)
+}
+
 func payload(c command, p principal) []byte {
 	c.Signature = ""
 	b, _ := json.Marshal([]any{"elix:cv:v1", p.DID, p.Device, c})
@@ -445,7 +484,7 @@ func (e *engine) change(s *state, k string, p principal, c command, now int64) r
 			if len(app.Seats) == 1 {
 				first := app.Seats[0]
 				prior := e.lookup(first.Controller)
-				if first.Subject == wk || !prior.strong() || e.key("seat", prior.Root) != first.Subject {
+				if first.Subject == wk || !prior.strong() || !prior.deviceOK() || first.Device != e.key("device", prior.Device) || first.Device == app.Device || e.key("seat", prior.Root) != first.Subject {
 					return denied
 				}
 				pair := e.pair(first.Subject, wk)
@@ -454,6 +493,10 @@ func (e *engine) change(s *state, k string, p principal, c command, now int64) r
 						return denied
 					}
 				}
+				if !e.hold(app.Device, app.ID, now+180*day) {
+					return deviceErr
+				}
+				app.Seats[0].Device = "" // No witness device history after issuance.
 				app.Pair = pair
 				app.Phase = "active"
 				app.Deadline = now + 180*day
@@ -462,7 +505,11 @@ func (e *engine) change(s *state, k string, p principal, c command, now int64) r
 				vc.Proof = enc.EncodeToString(ed25519.Sign(e.signer, raw))
 				app.VC = &vc
 			}
-			app.Seats = append(app.Seats, seat{wk, q.Scanner, nonce()})
+			entry := seat{Subject: wk, Controller: q.Scanner, Receipt: nonce()}
+			if app.Phase == "pending" {
+				entry.Device = q.Device
+			}
+			app.Seats = append(app.Seats, entry)
 			return e.me(s, k, p)
 		}
 		return result{Error: "challenge_expired"}
@@ -481,6 +528,9 @@ func (e *engine) change(s *state, k string, p principal, c command, now int64) r
 			return deviceErr
 		}
 		a = &application{ID: nonce(), Device: device, Root: subject, Phase: "pending", Deadline: now + day}
+		if !e.hold(device, a.ID, a.Deadline) {
+			return deviceErr
+		}
 		s.Apps[k] = a
 		s.bump(a)
 		return e.me(s, k, p)
@@ -530,6 +580,9 @@ func (e *engine) change(s *state, k string, p principal, c command, now int64) r
 		next := lookup(e.key("transfer", c.Target))
 		dest := e.key("device", next.Device)
 		if !next.deviceOK() || !next.Fresh || next.DID != p.DID || !s.deviceFree(dest) {
+			return deviceErr
+		}
+		if !e.hold(dest, a.ID, a.Deadline) {
 			return deviceErr
 		}
 		s.Devices[a.Device] = now + 30*day

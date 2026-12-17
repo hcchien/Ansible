@@ -1,3 +1,4 @@
+import { mountCommunityAccount } from './community_account.mjs';
 import {createNotificationPoller} from './notification_polling.mjs';
 import { normalizeFrontendError } from './error_taxonomy.mjs';
 import { renderPageBody } from './forum_page_renderers.mjs';
@@ -30,6 +31,7 @@ const DEFAULT_UI_PREFERENCES = Object.freeze({
 });
 
 export function createForumUiApp({
+  communitySession = null,
   root,
   pageController,
   sessionLifecycle,
@@ -40,6 +42,7 @@ export function createForumUiApp({
   windowLike = globalThis.window,
   notificationPollIntervalMs,
 }) {
+  let closeCommunity;
   let state = initialAppState();
   let loginState = null;
   let uiError = null;
@@ -1186,7 +1189,15 @@ export function createForumUiApp({
       deliberationResponses,
       accountBusy,
     });
+    closeCommunity?.();
+    closeCommunity = null;
     root.innerHTML = renderAppShell({ viewModel, bodyHtml, uiPreferences });
+    const panel = root.querySelector?.('[data-community-account]');
+    if (panel && communitySession && viewModel.session?.authenticated) {
+      const session = communitySession(viewModel.session.subjectDid);
+      if (session && session.did === viewModel.session.subjectDid)
+        closeCommunity = mountCommunityAccount(panel, session);
+    }
     if (focusedReply && previousDraftId === replyDraft?.id && !replyDraft?.submitting) {
       const field = root.querySelector?.('[data-reply-body]');
       field?.focus?.({ preventScroll: true });
@@ -1197,6 +1208,8 @@ export function createForumUiApp({
   }
 
   function stop() {
+    closeCommunity?.();
+    closeCommunity = null;
     notificationPoller.stop();
     unsubscribePage?.();
     unsubscribePage = null;
