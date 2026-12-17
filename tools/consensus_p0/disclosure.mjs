@@ -63,13 +63,13 @@ function safe(pair, G, history, id) {
 }
 
 // Return fresh allowlisted objects, never the internally ranked order.
-export function publish(snapshot, { as_of, history = [], blocked = null } = {}) {
+export function publish(snapshot, { as_of, history = [], blocked = null, algorithm_version = "1.0" } = {}) {
   const ids = snapshot.all_accounts.items.map((i) => i.statement_id).sort();
   const reports = {};
   for (const cohort of cohorts) {
     reports[cohort] = {
       mode: 'consensus_v1',
-      algorithm_version: '1.0',
+      algorithm_version,
       cohort,
       as_of,
       status: blocked?.status ?? 'insufficient',

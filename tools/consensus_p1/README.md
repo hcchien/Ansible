@@ -113,3 +113,19 @@ node tools/taste/browser.mjs
 依[工程憲章](../../docs/superpowers/specs/2026-05-24-tris-aura-engineering-constitution-design.md)與[現況檢視](../../docs/superpowers/specs/2026-05-24-engineering-constitution-compliance-review.md)，兩條線共用 V3 既有公開板與登入檢查，資料及排序隔離，不新增身分聲明、去重碼、外部主機或背景偏好收集。內測證據不代表通過正式合規驗收。
 
 真人試辦仍受 15–17 與 TG06 阻擋。須驗證實機 Passkey、完整性服務、讀屏、部署權限隔離、KMS 輪替與備份銷毀、日誌與快取、資格事件漏送、壓測與回退。現行每題使用一把鍵，P0 的輪替原型未接到正式 KMS。跨版本計數保護屬保守規則，尚未完成獨立隱私審查。
+
+### 高信任性意見（統計方法 1.1）
+
+全體意見一帳號一份。高信任性意見取「作答及統計時均有效的 Lv.2」，或「本輪
+明確同意且作答及統計時均有效的社群見證」的聯集。兩者重疊不重複、不加權，
+不新增公開見證切片。既有答案不回填見證資格；要納入需重新作答並同意。
+`verified_human` 為既有 API 識別字，方法 1.0 的歷史快照仍是 Lv.2 樣本。
+
+部署前先套用 Relay 的見證回應遷移，部署同版統計程序與 Issuer，並以隔離的
+合成議題驗證同意、撤回、到期與服務失聯。只有非護照試辦模式且已通過驗收的
+Trusted Chain Issuer 才能開啟。以機密管理設定獨立 32 位元組十六進位
+`ELIX_CV_CONSENSUS_KEY` 給 Relay／Issuer；Relay 的
+`ELIX_CV_CONSENSUS_ISSUER` 設可信 HTTPS Issuer 來源。未設定不顯示見證同意。
+只將該項已同意所需的 DID 送交 Issuer；該通道不得有內容日誌，不能給統計程序
+機密或 DID。曾納入見證的未到保留期限報告不使用只監看帳號級別的快取；
+見證查核中斷時暫停這類報告，而不是沿用舊的肯定資格。

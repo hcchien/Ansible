@@ -14,7 +14,7 @@ defmodule AnsibleRelay.Consensus do
   import AnsibleRelay.PublicBoardAccess, only: [auth: 1, minimum: 1, allowed?: 2]
   alias AnsibleRelay.Db.HostedAccount
   alias AnsibleRelay.ForumHost.{PostingGate, Moderation}
-  alias AnsibleRelay.Consensus.{Clock, Stats}
+  alias AnsibleRelay.Consensus.{Clock, Stats, Witness}
 
   @cohorts ~w(verified_human all_accounts)
   @retention 90 * 86400
@@ -425,26 +425,59 @@ defmodule AnsibleRelay.Consensus do
 
   defp active(t), do: Enum.reject(t["items"], &(&1["removed"] || &1["deleted"]))
 
-  defp grants(t, b) do
+  defp witnessed_participants(t) do
+    sql(
+      "SELECT DISTINCT participant FROM consensus_responses WHERE topic=$1 AND witnessed AND box IS NOT NULL",
+      [t["id"]]
+    )
+    |> MapSet.new(&hd/1)
+  end
+
+  defp grants(t, b, check_witnesses \ true) do
     ids = Map.values(t["members"])
 
     accounts =
       Repo.all(from(a in HostedAccount, where: a.did in ^ids), log: false)
       |> Map.new(&{&1.did, HostedQualifications.effective(&1)})
 
-    Map.new(t["members"], fn {k, did} ->
-      a = accounts[did]
+    grants =
+      Map.new(t["members"], fn {k, did} ->
+        a = accounts[did]
 
-      {k,
-       %{
-         "tier" => if(a, do: a.trust_tier, else: 0),
-         "eligible" => !!allowed?(a, b) and !t["muted"][k]
-       }}
-    end)
+        {k,
+         %{
+           "tier" => if(a, do: a.trust_tier, else: 0),
+           "eligible" => !!allowed?(a, b) and !t["muted"][k]
+         }}
+      end)
+
+    if check_witnesses and !t["expired"] do
+      # Only participants who explicitly consented and qualified on a current
+      # answer are looked up. Exclude ineligible accounts before calling Issuer.
+      candidates =
+        t
+        |> witnessed_participants()
+        |> Enum.filter(&(grants[&1]["eligible"] == true))
+        |> Map.new(&{&1, t["members"][&1]})
+
+      case Witness.check(Map.values(candidates)) do
+        {:ok, active} ->
+          Enum.reduce(candidates, grants, fn {k, did}, acc ->
+            put_in(acc, [k, "witnessed"], MapSet.member?(active, did))
+          end)
+
+        :error ->
+          :witness_unavailable
+      end
+    else
+      grants
+    end
   end
 
-  defp valid?(t, b) do
-    t["expired"] || Enum.all?(t["published_grants"] || %{}, fn {k, g} -> g == b[k] end)
+  defp valid?(_, :witness_unavailable), do: false
+
+  defp valid?(t, grants) do
+    t["expired"] || Enum.all?(t["published_grants"] || %{}, fn {k, g} -> g == grants[k] end)
   end
 
   defp public(t, b, cohort) do
@@ -468,7 +501,7 @@ defmodule AnsibleRelay.Consensus do
       "cohort" => cohort,
       "participant_count" => nil,
       "as_of" => iso(t["created"]),
-      "algorithm_version" => "1.0",
+      "algorithm_version" => "1.1",
       "items" => []
     }
 
@@ -490,6 +523,7 @@ defmodule AnsibleRelay.Consensus do
     |> Map.merge(%{
       "canonical_url" => url(t),
       "min_post_tier" => minimum(b),
+      "witness_available" => Witness.enabled?(),
       "report" => responses,
       "locked" => !!t["locked"],
       "rules" => rules(b),
@@ -505,22 +539,22 @@ defmodule AnsibleRelay.Consensus do
   defp rows(t, k),
     do:
       for(
-        [sid, v, tier, box] <-
+        [sid, v, tier, box, witnessed] <-
           sql(
-            "SELECT sid,version,tier,box FROM consensus_responses WHERE topic=$1 AND participant=$2",
+            "SELECT sid,version,tier,box,witnessed FROM consensus_responses WHERE topic=$1 AND participant=$2",
             [t["id"], k]
           ),
-        do: %{"sid" => sid, "version" => v, "tier" => tier, "box" => box}
+        do: %{"sid" => sid, "version" => v, "tier" => tier, "box" => box, "witnessed" => witnessed}
       )
 
   defp input(t, b, g) do
     votes =
       sql(
-        "SELECT participant,sid,version,tier,box FROM consensus_responses WHERE topic=$1 AND box IS NOT NULL",
+        "SELECT participant,sid,version,tier,box,witnessed FROM consensus_responses WHERE topic=$1 AND box IS NOT NULL",
         [t["id"]]
       )
-      |> Enum.group_by(&hd/1, fn [_, sid, v, tier, box] ->
-        %{sid: sid, version: v, tier: tier, box: box}
+      |> Enum.group_by(&hd/1, fn [_, sid, v, tier, box, witnessed] ->
+        %{sid: sid, version: v, tier: tier, box: box, witnessed: witnessed}
       end)
 
     require!(Enum.all?(votes, fn {k, _} -> g[k] != nil end), 503, "qualification_pending")
@@ -540,7 +574,7 @@ defmodule AnsibleRelay.Consensus do
 
     assignment =
       if t["status"] == "collecting" && now() < t["end"] do
-        data = input(t, c.b, grants(t, c.b))
+        data = input(t, c.b, grants(t, c.b, false))
 
         Stats.run(
           t,
@@ -701,7 +735,7 @@ defmodule AnsibleRelay.Consensus do
     version = old["version"] || 0
     require!(version == p["supersedes"], 409, "stale_vote_intent", %{current_version: version})
 
-    t =
+    {t, witnessed} =
       if method == "PUT" do
         t = rate(t, c, "vote")
         require!(!i["removed"] && p["consent"] == true, 403, "board_restricted")
@@ -709,7 +743,8 @@ defmodule AnsibleRelay.Consensus do
 
         require!(
           p["mode"] == "consensus_v1" and p["key_id"] == 1 and is_map(box) and map_size(box) == 3 and
-            Map.keys(p) -- ~w(mode box key_id intent_id supersedes consent) == [] and
+            Map.keys(p) -- ~w(mode box key_id intent_id supersedes consent witness_consent) == [] and
+            is_boolean(Map.get(p, "witness_consent", false)) and
             Enum.all?([{"epk", 44}, {"iv", 16}, {"ciphertext", 24}], fn {k, n} ->
               is_binary(box[k]) and byte_size(box[k]) == n
             end),
@@ -720,6 +755,16 @@ defmodule AnsibleRelay.Consensus do
         Stats.run(t, "validate", %{
           people: [%{key: c.k, rows: [%{sid: sid, version: version + 1, box: box}]}]
         })
+
+        witnessed =
+          if p["witness_consent"] == true do
+            case Witness.check([c.a.did]) do
+              {:ok, active} -> MapSet.member?(active, c.a.did)
+              :error -> Repo.rollback({503, "qualification_pending", %{}})
+            end
+          else
+            false
+          end
 
         require!(now() < t["end"], 409, "deliberation_closed")
 
@@ -732,25 +777,29 @@ defmodule AnsibleRelay.Consensus do
 
         t = put_in(t, ["members", c.k], c.a.did)
 
-        if i["kind"] == "ordinary" do
-          cohorts = if c.a.trust_tier == 2, do: @cohorts, else: ["all_accounts"]
+        t =
+          if i["kind"] == "ordinary" do
+            cohorts = if c.a.trust_tier == 2, do: @cohorts, else: ["all_accounts"]
 
-          Enum.reduce(cohorts, t, fn name, acc ->
-            update_in(acc, ["first", name], &Map.put_new(&1, c.k, c.time))
-          end)
-        else
-          t
-        end
+            Enum.reduce(cohorts, t, fn name, acc ->
+              update_in(acc, ["first", name], &Map.put_new(&1, c.k, c.time))
+            end)
+          else
+            t
+          end
+
+        {t, witnessed}
       else
         require!(old && old["box"], 404, "not_found")
-        invalidate(t)
+        {invalidate(t), false}
       end
 
     write = method == "PUT"
+    if witnessed or (old && old["witnessed"]), do: evict(t["id"])
 
     sql(
-      "INSERT INTO consensus_responses(topic,participant,sid,version,tier,box) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(topic,participant,sid) DO UPDATE SET version=excluded.version,tier=excluded.tier,box=excluded.box",
-      [t["id"], c.k, sid, version + 1, if(write, do: c.a.trust_tier), if(write, do: p["box"])]
+      "INSERT INTO consensus_responses(topic,participant,sid,version,tier,box,witnessed) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(topic,participant,sid) DO UPDATE SET version=excluded.version,tier=excluded.tier,box=excluded.box,witnessed=excluded.witnessed",
+      [t["id"], c.k, sid, version + 1, if(write, do: c.a.trust_tier), if(write, do: p["box"]), witnessed]
     )
 
     {t, %{"version" => version + 1}}
@@ -1120,6 +1169,7 @@ defmodule AnsibleRelay.Consensus do
     with {:ok, data} <-
            Repo.transaction(
              fn ->
+               require!(is_map(g), 503, "qualification_pending")
                inputs = input(t, b, g)
                unchanged!(t)
                Map.merge(inputs, %{as_of: iso(time), history: t["history"]})
@@ -1203,10 +1253,14 @@ defmodule AnsibleRelay.Consensus do
 
     evict(t["id"])
 
-    sql(
-      "INSERT INTO consensus_cache(topic,board,policy,watch,expires,reports) VALUES ($1,$2,$3,$4,$5,$6)",
-      [t["id"], t["board"], policy(b), ids, Enum.min(expires, fn -> nil end), reports]
-    )
+    # Witness withdrawal is independent of account updates. These reports
+    # must use the live qualification path, never the tier-only fast cache.
+    if MapSet.size(witnessed_participants(t)) == 0 do
+      sql(
+        "INSERT INTO consensus_cache(topic,board,policy,watch,expires,reports) VALUES ($1,$2,$3,$4,$5,$6)",
+        [t["id"], t["board"], policy(b), ids, Enum.min(expires, fn -> nil end), reports]
+      )
+    end
 
     AnsibleRelay.Metrics.set(
       "elix_consensus_snapshot_seconds",

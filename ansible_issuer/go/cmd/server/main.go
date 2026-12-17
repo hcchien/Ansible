@@ -165,6 +165,7 @@ func main() {
 		defer private.Close()
 	}
 	trustedchain.Register(mux, community)
+	registerTrustedChainConsensus(mux, community)
 	configureHostedIssuer(mux, pgPool)
 	configureV3VerificationEngine(mux, peppers, pgPool, issuer, cfg.IssuerURL, mockMode)
 

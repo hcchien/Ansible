@@ -71,7 +71,7 @@ export function summary(t) {
         a.statement_id.localeCompare(b.statement_id),
     );
   const text = (i) => esc(t.statements.find((s) => s.id === i.statement_id)?.text);
-  const sample = v ? '強驗證帳號' : '全部帳號（含強驗證）';
+  const sample = v ? '高信任性意見' : '全體意見';
   const example = (test, empty) => {
     const i = items.find(test);
     return i
@@ -86,15 +86,15 @@ export function summary(t) {
   };
   return `<header><span class="tag">${stages[t.status]} · Lv.${esc(t.min_post_tier)} 可參與</span><h1>${esc(t.title)}</h1>
  <p>${esc(t.prompt)}</p><small>由 ${esc(t.host)} 發起<br>截止 ${displayTime(t.closes_at)}</small>
- <nav aria-label="比較參與帳號"><a aria-current="${v}" href="${path}">強驗證帳號</a><a aria-current="${!v}" href="${path}?cohort=all_accounts">全部帳號（含強驗證）</a></nav>
- <p role="status">${v && r.status === 'insufficient' ? '強驗證回應不足 · ' : ''}${status[r.status]} · ${sample}${shown.participant_count ? ' ' + shown.participant_count + ' 人' : ''}</p>
+ <nav aria-label="比較參與帳號"><a aria-current="${v}" href="${path}">高信任性意見</a><a aria-current="${!v}" href="${path}?cohort=all_accounts">全體意見</a></nav>
+ <p role="status">${v && r.status === 'insufficient' ? '高信任性意見樣本不足 · ' : ''}${status[r.status]} · ${sample}${shown.participant_count ? ' ' + shown.participant_count + ' 個帳號' : ''}</p>
  <small>${shown !== r ? '上次安全結果' : '統計時間'} ${displayTime(shown.as_of)} · 方法 v${esc(r.algorithm_version)}${shown.reason_codes.includes('pending_changes') ? ' · 未含最後一批變動' : ''}</small>
  <div class="pair"><section><b>交集</b>${example((i) => i.classification.startsWith('cross_group'), '目前沒有符合條件的共識')}</section>
  <section><b>歧異</b>${example((i) => i.classification === 'polarized', '目前沒有符合條件的歧異')}</section></div>
  ${t.status === 'collecting' ? '<button data-act="start">回答幾題</button>' : ''} <button class="light" data-act="share">複製公開連結</button>
  <details><summary>背景、原始來源與計算方式</summary><p>${rules(t)}</p><p>${esc(t.context)}</p>
  ${t.source_urls.map((u) => '<a rel="noreferrer" href="' + esc(u) + '">' + esc(u) + '</a>').join('<br>')}
- <p>立場題「${esc(t.statements.find((s) => s.kind === 'anchor')?.text ?? '已撤回')}」同意者為甲，不同意者為乙。未答或跳過者只計整體。兩樣本重疊，不能相加。每人每句計一次，強驗證需作答與統計時都達 Lv.2。同意率排除跳過。統計每 15 分鐘更新，可能因隱私門檻隱藏。</p></details></header>
+ <p>立場題「${esc(t.statements.find((s) => s.kind === 'anchor')?.text ?? '已撤回')}」同意者為甲，不同意者為乙。未答或跳過者只計整體。兩樣本重疊，不能相加。每個帳號每句只算一次，不加權。高信任性意見納入作答與統計時均具有效 Lv.2 資格，或已同意且兩個時間點均有有效社群見證的帳號。這反映參與來源的驗證，不代表意見較正確或較具代表性。同意率排除跳過。統計每 15 分鐘更新，可能因隱私門檻隱藏。</p></details></header>
  <aside>結果來自主動參與這場討論的帳號。驗證可減少重複參與，無法排除集體動員。結果不代表全體民意。</aside>`;
 }
 export function results(t, mine = {}) {
@@ -118,7 +118,7 @@ export function results(t, mine = {}) {
      i.classification
        ? `<p>整體同意率 ${num(i.agree, e)}（${i.agree}/${e}） · 跳過 ${i.pass}</p>
    ${i.classification.startsWith('cross_group') || i.classification === 'polarized' ? i.groups.map((g, n) => `<span class="tag">${n ? '乙' : '甲'} ${num(g.agree, g.decisive)}（${g.agree}/${g.decisive}）</span>`).join(' ') : ''}
-   ${i.different ? '<p>兩組樣本結果不同，相差至少 15 個百分點。強驗證及全部有效回答數 ' + esc((i.denominators ?? []).join(' / ')) + '。</p>' : ''}${i.reason_codes.length ? '<p>跨立場比較未涵蓋所有人。</p>' : ''}`
+   ${i.different ? '<p>兩組樣本結果不同，相差至少 15 個百分點。高信任性及全體有效回答數 ' + esc((i.denominators ?? []).join(' / ')) + '。</p>' : ''}${i.reason_codes.length ? '<p>跨立場比較未涵蓋所有人。</p>' : ''}`
        : ''
    }
    ${mine[s.id] != null ? '<p>我的回應 · ' + ['同意', '不同意', '跳過'][mine[s.id]] + '</p>' : ''}

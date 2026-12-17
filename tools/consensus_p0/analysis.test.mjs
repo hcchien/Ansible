@@ -152,3 +152,30 @@ test('close retains only a certified safe previous release and never after inval
   const invalid = close(analyze(f), { as_of, last, history });
   assert.deepEqual(invalid.verified_human, { ...expected.hidden, as_of });
 });
+
+test('high trust is the union of still-valid Lv.2 and consented witnessed answers, with no duplicate counts', () => {
+  const f = fixture(cases[0]);
+  const p = (key, tier, currentWitness, castTier, castWitness, anchorWitness = true) => ({
+    key, tier, witnessed: currentWitness, eligible: true,
+    answers: {
+      s: { ...vote('agree', castTier), tier: castTier, witnessed: castWitness },
+      anchor: { ...vote('agree', castTier), tier: castTier, witnessed: anchorWitness },
+    },
+  });
+  const active = p('active-witness', 1, true, 1, true, false);
+  const dual = p('both-qualifications', 2, true, 2, true);
+  const revoked = p('revoked', 1, false, 1, true);
+  const late = p('qualified-later', 1, true, 1, false);
+  const changedPath = p('different-path-at-each-time', 2, false, 1, true);
+  const ineligible = { ...p('suspended', 1, true, 1, true), eligible: false };
+  f.people.push(active, dual, revoked, late, changedPath, ineligible);
+  let result = analyze(f);
+  assert.equal(result.all_accounts.n, 45);
+  assert.equal(result.verified_human.n, 42);
+  assert.equal(result.verified_human.items[0].groups[2].agree, 1);
+  active.witnessed = false;
+  result = analyze(f);
+  assert.equal(result.all_accounts.n, 45);
+  assert.equal(result.verified_human.n, 41);
+  assert.equal(publish(result, { as_of: '2026-12-17T00:00:00Z', algorithm_version: '1.1' }).verified_human.algorithm_version, '1.1');
+});

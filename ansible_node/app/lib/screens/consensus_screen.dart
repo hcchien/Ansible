@@ -118,7 +118,11 @@ class _ConsensusState extends State<ConsensusScreen> {
   List boards = [], queue = [];
   String? creating, error, target, original, duplicate;
   String sort = '最新優先';
-  bool all = false, busy = false, consent = false, allowExport = true;
+  bool all = false,
+      busy = false,
+      consent = false,
+      witnessConsent = false,
+      allowExport = true;
   int seen = 0;
   bool chronological = false;
   String? answerOwner;
@@ -229,6 +233,7 @@ class _ConsensusState extends State<ConsensusScreen> {
     if (service.account?.did != answerOwner) {
       answers.clear();
       consent = false;
+      witnessConsent = false;
     }
     viewer = null;
     if (service.isAuthenticated) {
@@ -427,7 +432,8 @@ class _ConsensusState extends State<ConsensusScreen> {
     final v = viewer!['versions'][sid] ?? 0;
     if (pending?['sid'] != sid ||
         pending?['choice'] != choice ||
-        pending?['v'] != v) {
+        pending?['v'] != v ||
+        (pending?['body']['witness_consent'] == true) != witnessConsent) {
       final k = await send('/response-key', {});
       final box = await ConsensusCrypto.seal(
         k['peer'],
@@ -441,6 +447,7 @@ class _ConsensusState extends State<ConsensusScreen> {
         'body': {
           'mode': 'consensus_v1',
           'consent': true,
+          if (witnessConsent) 'witness_consent': true,
           'box': box,
           'key_id': k['key_id'],
           'supersedes': v,
@@ -465,6 +472,14 @@ class _ConsensusState extends State<ConsensusScreen> {
           const Text(
             '主機知道參與帳號，選項在裝置上加密，僅供統計彙總。小樣本仍有推論風險。截止後 90 天內可撤回，期滿銷毀個別回應。',
           ),
+          if (topic?['witness_available'] == true)
+            CheckboxListTile(
+              value: witnessConsent,
+              title: const Text('若我有有效社群見證，同意將此輪回答納入高信任性意見的匿名彙總。'),
+              onChanged: busy
+                  ? null
+                  : (value) => setState(() => witnessConsent = value == true),
+            ),
           action('了解並同意，開始回答', () async {
             consent = true;
           }),
@@ -710,7 +725,7 @@ class _ConsensusState extends State<ConsensusScreen> {
           for (final v in [false, true])
             ChoiceChip(
               selected: all == v,
-              label: Text(v ? '全部帳號（含強驗證）' : '強驗證帳號'),
+              label: Text(v ? '全體意見' : '高信任性意見'),
               onSelected: busy
                   ? null
                   : (_) => run(() async {
@@ -721,7 +736,7 @@ class _ConsensusState extends State<ConsensusScreen> {
         ],
       ),
       Text(
-        '${!all && r["status"] == "insufficient" ? "強驗證回應不足 · " : ""}${_states[r["status"]]} · ${shown["participant_count"] ?? "—"} 人',
+        '${!all && r["status"] == "insufficient" ? "高信任性意見樣本不足 · " : ""}${_states[r["status"]]} · ${shown["participant_count"] ?? "—"} 個帳號',
       ),
       Text(
         '${t["last_safe"] != null ? "上次安全結果" : "統計時間"} ${_displayTime(shown["as_of"])} · v${shown["algorithm_version"]}',
@@ -752,7 +767,7 @@ class _ConsensusState extends State<ConsensusScreen> {
               await launchUrl(Uri.parse(u));
             }),
           const Text(
-            '立場題同意為甲、不同意為乙，跳過或未答不分組。每句每帳號一次，同意率不含跳過。強驗證需回答與統計時均為 Lv.2。兩樣本重疊，不能相加。每 15 分鐘更新。',
+            '立場題同意為甲、不同意為乙，跳過或未答不分組。每句每帳號一次，同意率不含跳過。高信任性意見納入作答與統計時均具有效 Lv.2 資格，或已同意且兩個時間點均有有效社群見證的帳號。不加權，不代表意見較正確或較具代表性。兩樣本重疊，不能相加。每 15 分鐘更新。',
           ),
         ],
       ),
@@ -823,7 +838,7 @@ class _ConsensusState extends State<ConsensusScreen> {
                     ),
                 if (i['different'] == true)
                   Text(
-                    '兩組樣本結果不同，相差至少 15 個百分點。強驗證及全部有效回答數 ${(i["denominators"] ?? []).join(" / ")}',
+                    '兩組樣本結果不同，相差至少 15 個百分點。高信任性及全體有效回答數 ${(i["denominators"] ?? []).join(" / ")}',
                   ),
                 if (i['reason_codes'].isNotEmpty) const Text('跨立場比較未涵蓋所有人。'),
               ],

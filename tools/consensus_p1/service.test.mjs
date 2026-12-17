@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { createConnection } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { seal } from '../../ansible_distribution_frontend/src/consensus_crypto.mjs';
 
 test(
   'isolated statistics service retains topic keys across restart and honors erasure',
@@ -32,10 +33,10 @@ test(
       }
       assert.fail('socket unavailable');
     }
-    async function request(op, peer) {
+    async function request(op, peer, data = {}) {
       const conn = createConnection(socket);
       conn.setTimeout(3000, () => conn.destroy(Error('timeout')));
-      const json = Buffer.from(JSON.stringify({ topic, op, peer, people: [] }));
+      const json = Buffer.from(JSON.stringify({ topic, op, peer, people: [], ...data }));
       const size = Buffer.alloc(4);
       size.writeUInt32BE(json.length);
       conn.write(Buffer.concat([size, json]));
@@ -58,6 +59,35 @@ test(
       const restarted = start();
       await ready();
       assert.deepEqual(await request('validate', created.peer), { valid: true });
+      const anchor = randomUUID();
+      const ordinary = randomUUID();
+      const statements = [
+        { id: anchor, kind: 'anchor', accepted: true },
+        { id: ordinary, kind: 'ordinary', accepted: true },
+      ];
+      const people = await Promise.all(Array.from({length:120}, async (_, i) => {
+        const key = i.toString(16).padStart(64, '0');
+        const tier = i < 40 ? 2 : 1;
+        const witnessed = i >= 40 && i < 80;
+        const rows = await Promise.all([anchor, ordinary].map(async sid => ({
+          sid, tier, witnessed, version:1,
+          box: await seal(created.peer, [topic, sid, key, 1, 1].join('/'),
+            sid === anchor ? i % 2 : Math.floor((i % 4) / 2)),
+        })));
+        return {key, tier, eligible:true, witnessed, rows};
+      }));
+      const as_of = '2026-12-17T00:00:00Z';
+      const initial = await request('publish', created.peer, {statements, people, as_of});
+      assert.equal(initial.reports.all_accounts.participant_count, 120);
+      assert.equal(initial.reports.verified_human.participant_count, 80);
+      assert.equal(initial.reports.verified_human.algorithm_version, '1.1');
+      assert.doesNotMatch(JSON.stringify(initial.reports), /witnessed|participant_key/);
+      // Revoking witnesses changes only high trust. Retain disclosure history.
+      for (const p of people) p.witnessed = false;
+      const revoked = await request('publish', created.peer,
+        {statements, people, as_of, history:initial.history});
+      assert.equal(revoked.reports.all_accounts.participant_count, 120);
+      assert.equal(revoked.reports.verified_human.participant_count, 40);
       await chmod(keys + '/' + topic, 0o644);
       assert.deepEqual(await request('validate', created.peer), { error: 'unavailable' });
       await chmod(keys + '/' + topic, 0o600);

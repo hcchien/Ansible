@@ -37,6 +37,7 @@ let topic,
   draft,
   queue = [],
   accepted = false,
+  witnessConsent = false,
   pending,
   previous = 0;
 const msg = (s) => (notice.textContent = s);
@@ -207,7 +208,7 @@ function stage() {
   }
   reader.hidden = true;
   work.innerHTML = `<section><small>${s.kind === 'anchor' ? '立場題，可略過' : '盲答 · 本輪剩 ' + queue.length + ' 題'}</small><h2>${esc(s.text)}</h2>
- ${accepted ? options.map((x, i) => btn('vote', x, i, 'primary')).join('') + (s.kind === 'anchor' ? btn('skip', '略過立場題') : '') : `<p>主機知道參與帳號，選項在裝置加密，僅供統計服務彙總。小樣本仍有推論風險。可在截止後 90 天內撤回，期滿銷毀個別回應。</p>${btn('consent', '了解並同意，開始回答')}`} ${btn('leave', '稍後繼續')}</section>`;
+ ${accepted ? options.map((x, i) => btn('vote', x, i, 'primary')).join('') + (s.kind === 'anchor' ? btn('skip', '略過立場題') : '') : `<p>主機知道參與帳號，選項在裝置加密，僅供統計服務彙總。小樣本仍有推論風險。可在截止後 90 天內撤回，期滿銷毀個別回應。</p>${topic.witness_available === true ? '<label><input type="checkbox" id="witness-consent"> 若我有有效社群見證，同意將此輪回答納入高信任性意見的匿名彙總。</label>' : ''}${btn('consent', '了解並同意，開始回答')}`} ${btn('leave', '稍後繼續')}</section>`;
   const title = work.querySelector('h2');
   title.id = 'blind-question';
   const prompt = work.querySelector('p');
@@ -354,6 +355,8 @@ async function action(act, id) {
   if (act === 'mine' || act === 'download') return readMine(act === 'download');
   if (act === 'start' || act === 'answer') {
     await identity();
+    accepted = false;
+    witnessConsent = false;
     if (viewer.queue_unavailable) throw { code: 'analysis_key_unavailable' };
     const anchor = topic.statements.find((i) => i.kind === 'anchor');
     queue = id
@@ -367,6 +370,7 @@ async function action(act, id) {
     return;
   }
   if (act === 'consent') {
+    witnessConsent = document.getElementById('witness-consent')?.checked === true;
     accepted = true;
     return stage();
   }
@@ -377,7 +381,7 @@ async function action(act, id) {
   if (act === 'vote') {
     const sid = queue[0],
       v = viewer.versions[sid] || 0;
-    if (!pending || pending.sid !== sid || pending.choice !== id || pending.v !== v) {
+    if (!pending || pending.sid !== sid || pending.choice !== id || pending.v !== v || Boolean(pending.body.witness_consent) !== witnessConsent) {
       const k = await api('/response-key', {});
       const box = await seal(
         k.peer,
@@ -394,6 +398,7 @@ async function action(act, id) {
           mode: 'consensus_v1',
           supersedes: v,
           consent: true,
+          ...(witnessConsent ? { witness_consent: true } : {}),
           intent_id: uid(),
         },
       };
