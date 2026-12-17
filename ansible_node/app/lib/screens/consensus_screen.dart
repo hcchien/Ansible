@@ -409,6 +409,9 @@ class _ConsensusState extends State<ConsensusScreen> {
     }),
   ];
   Future<void> start([String? id]) async {
+    // Consent covers this answer round only, including retries within it.
+    consent = false;
+    witnessConsent = false;
     viewer = await send('/viewer', {});
     if (viewer!['queue_unavailable'] == true) {
       error = '加密服務暫不可用';
@@ -700,6 +703,9 @@ class _ConsensusState extends State<ConsensusScreen> {
             s,
       ],
     };
+    final qualification = shown['algorithm_version'] == '1.0'
+        ? '這份報告的高信任性意見僅納入作答與統計時均具有效 Lv.2 資格的帳號。'
+        : '高信任性意見納入作答與統計時均具有效 Lv.2 資格，或已同意且兩個時間點均有有效社群見證的帳號。';
     final examples = <Widget>[];
     for (final kind in ['cross_group_', 'polarized']) {
       final found = ranked.where(
@@ -766,8 +772,8 @@ class _ConsensusState extends State<ConsensusScreen> {
             action(u, () async {
               await launchUrl(Uri.parse(u));
             }),
-          const Text(
-            '立場題同意為甲、不同意為乙，跳過或未答不分組。每句每帳號一次，同意率不含跳過。高信任性意見納入作答與統計時均具有效 Lv.2 資格，或已同意且兩個時間點均有有效社群見證的帳號。不加權，不代表意見較正確或較具代表性。兩樣本重疊，不能相加。每 15 分鐘更新。',
+          Text(
+            '立場題同意為甲、不同意為乙，跳過或未答不分組。每句每帳號一次，同意率不含跳過。$qualification不加權，不代表意見較正確或較具代表性。兩樣本重疊，不能相加。每 15 分鐘更新。',
           ),
         ],
       ),

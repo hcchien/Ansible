@@ -71,6 +71,9 @@ export function summary(t) {
         a.statement_id.localeCompare(b.statement_id),
     );
   const text = (i) => esc(t.statements.find((s) => s.id === i.statement_id)?.text);
+  const qualification = shown.algorithm_version === '1.0'
+    ? '這份報告的高信任性意見僅納入作答與統計時均具有效 Lv.2 資格的帳號。'
+    : '高信任性意見納入作答與統計時均具有效 Lv.2 資格，或已同意且兩個時間點均有有效社群見證的帳號。';
   const sample = v ? '高信任性意見' : '全體意見';
   const example = (test, empty) => {
     const i = items.find(test);
@@ -88,13 +91,13 @@ export function summary(t) {
  <p>${esc(t.prompt)}</p><small>由 ${esc(t.host)} 發起<br>截止 ${displayTime(t.closes_at)}</small>
  <nav aria-label="比較參與帳號"><a aria-current="${v}" href="${path}">高信任性意見</a><a aria-current="${!v}" href="${path}?cohort=all_accounts">全體意見</a></nav>
  <p role="status">${v && r.status === 'insufficient' ? '高信任性意見樣本不足 · ' : ''}${status[r.status]} · ${sample}${shown.participant_count ? ' ' + shown.participant_count + ' 個帳號' : ''}</p>
- <small>${shown !== r ? '上次安全結果' : '統計時間'} ${displayTime(shown.as_of)} · 方法 v${esc(r.algorithm_version)}${shown.reason_codes.includes('pending_changes') ? ' · 未含最後一批變動' : ''}</small>
+ <small>${shown !== r ? '上次安全結果' : '統計時間'} ${displayTime(shown.as_of)} · 方法 v${esc(shown.algorithm_version)}${shown.reason_codes.includes('pending_changes') ? ' · 未含最後一批變動' : ''}</small>
  <div class="pair"><section><b>交集</b>${example((i) => i.classification.startsWith('cross_group'), '目前沒有符合條件的共識')}</section>
  <section><b>歧異</b>${example((i) => i.classification === 'polarized', '目前沒有符合條件的歧異')}</section></div>
  ${t.status === 'collecting' ? '<button data-act="start">回答幾題</button>' : ''} <button class="light" data-act="share">複製公開連結</button>
  <details><summary>背景、原始來源與計算方式</summary><p>${rules(t)}</p><p>${esc(t.context)}</p>
  ${t.source_urls.map((u) => '<a rel="noreferrer" href="' + esc(u) + '">' + esc(u) + '</a>').join('<br>')}
- <p>立場題「${esc(t.statements.find((s) => s.kind === 'anchor')?.text ?? '已撤回')}」同意者為甲，不同意者為乙。未答或跳過者只計整體。兩樣本重疊，不能相加。每個帳號每句只算一次，不加權。高信任性意見納入作答與統計時均具有效 Lv.2 資格，或已同意且兩個時間點均有有效社群見證的帳號。這反映參與來源的驗證，不代表意見較正確或較具代表性。同意率排除跳過。統計每 15 分鐘更新，可能因隱私門檻隱藏。</p></details></header>
+ <p>立場題「${esc(t.statements.find((s) => s.kind === 'anchor')?.text ?? '已撤回')}」同意者為甲，不同意者為乙。未答或跳過者只計整體。兩樣本重疊，不能相加。每個帳號每句只算一次，不加權。${qualification}這反映參與來源的驗證，不代表意見較正確或較具代表性。同意率排除跳過。統計每 15 分鐘更新，可能因隱私門檻隱藏。</p></details></header>
  <aside>結果來自主動參與這場討論的帳號。驗證可減少重複參與，無法排除集體動員。結果不代表全體民意。</aside>`;
 }
 export function results(t, mine = {}) {

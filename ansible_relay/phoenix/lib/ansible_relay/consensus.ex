@@ -433,7 +433,7 @@ defmodule AnsibleRelay.Consensus do
     |> MapSet.new(&hd/1)
   end
 
-  defp grants(t, b, check_witnesses \ true) do
+  defp grants(t, b, check_witnesses \\ true) do
     ids = Map.values(t["members"])
 
     accounts =
@@ -544,7 +544,13 @@ defmodule AnsibleRelay.Consensus do
             "SELECT sid,version,tier,box,witnessed FROM consensus_responses WHERE topic=$1 AND participant=$2",
             [t["id"], k]
           ),
-        do: %{"sid" => sid, "version" => v, "tier" => tier, "box" => box, "witnessed" => witnessed}
+        do: %{
+          "sid" => sid,
+          "version" => v,
+          "tier" => tier,
+          "box" => box,
+          "witnessed" => witnessed
+        }
       )
 
   defp input(t, b, g) do
@@ -799,7 +805,15 @@ defmodule AnsibleRelay.Consensus do
 
     sql(
       "INSERT INTO consensus_responses(topic,participant,sid,version,tier,box,witnessed) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(topic,participant,sid) DO UPDATE SET version=excluded.version,tier=excluded.tier,box=excluded.box,witnessed=excluded.witnessed",
-      [t["id"], c.k, sid, version + 1, if(write, do: c.a.trust_tier), if(write, do: p["box"]), witnessed]
+      [
+        t["id"],
+        c.k,
+        sid,
+        version + 1,
+        if(write, do: c.a.trust_tier),
+        if(write, do: p["box"]),
+        witnessed
+      ]
     )
 
     {t, %{"version" => version + 1}}

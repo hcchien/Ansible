@@ -87,6 +87,15 @@ def verify(directory):
         reverted = run("mix", "ecto.rollback", "--step", "1")
         if "20261216000002" not in reverted or sql("SELECT to_regclass('public.companion_events') IS NULL") != "t":
             raise RuntimeError("activity migration rollback failed")
+        run("mix", "ecto.migrate", "--to", "20261217000000")
+        witness_column = ("SELECT count(*) FROM information_schema.columns "
+                          "WHERE table_schema='public' AND table_name='consensus_responses' "
+                          "AND column_name='witnessed' AND is_nullable='NO'")
+        if sql(witness_column) != "1":
+            raise RuntimeError("missing witness vote column")
+        run("mix", "ecto.rollback", "--step", "1")
+        if sql(witness_column) != "0":
+            raise RuntimeError("witness vote rollback failed")
         run("mix", "ecto.migrate")
         for version in (*range(20261215000000, 20261215000003), 20261216000000):
             if str(version) not in down or str(version) not in up:
@@ -94,7 +103,7 @@ def verify(directory):
         print("Pilot and draft removal migrations rolled back and reapplied", flush=True)
         suites = sorted(str(p.relative_to(RELAY)) for p in (RELAY / "test").glob("v3_*test.exs"))
         suites.extend(f"test/{name}_test.exs" for name in (
-            "consensus", "community_session", "community_badge", "client_integrity", "recaptcha_verifier"))
+            "consensus", "consensus_witness", "community_session", "community_badge", "client_integrity", "recaptcha_verifier"))
         run("node", "--test", "tools/consensus_p1/service.test.mjs", cwd=ROOT)
         result = run("mix", "test", *suites)
         if any(f"P67 {name} n=150 " not in result for name in ("food", "film", "activity")):

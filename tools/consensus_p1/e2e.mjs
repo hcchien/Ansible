@@ -71,7 +71,7 @@ try {
   await page.locator('#proposal').fill('A new idea');
   await click('公開陳述');
   await page.locator('#work article').getByText('A new idea', { exact: true }).first().waitFor();
-  await page.getByRole('link', { name: '全部帳號（含強驗證）' }).click();
+  await page.getByRole('link', { name: '全體意見' }).click();
   await page.getByText(/3 項已回答/).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   page.on('dialog', (dialog) => dialog.accept('review'));

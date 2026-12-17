@@ -77,12 +77,40 @@ void main() {
     h.override = (r) async => fixture.jsonResponse(t);
     await tester.pumpWidget(screen());
     await tester.pumpAndSettle();
-    expect(find.textContaining('強驗證回應不足'), findsOneWidget);
-    await tester.tap(find.text('全部帳號（含強驗證）'));
+    expect(find.textContaining('高信任性意見樣本不足'), findsOneWidget);
+    await tester.tap(find.text('全體意見'));
     await tester.pumpAndSettle();
     expect(h.requests.last.url.queryParameters['cohort'], 'all_accounts');
     expect(h.requests.last.headers['authorization'], isNull);
     expect(tester.takeException(), isNull);
+  });
+  testWidgets('witness consent starts unchecked in every round', (
+    tester,
+  ) async {
+    await tester.runAsync(h.login);
+    h.override = (r) async => fixture.jsonResponse(
+      r.url.path.endsWith('/viewer')
+          ? viewer
+          : {...t, 'witness_available': true},
+    );
+    await tester.pumpWidget(screen());
+    await tester.pumpAndSettle();
+    Future<void> tap(String label) async {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    await tap('回答幾題');
+    final toggle = find.byType(CheckboxListTile);
+    expect(tester.widget<CheckboxListTile>(toggle).value, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(toggle).value, isTrue);
+    await tap('了解並同意，開始回答');
+    await tap('稍後繼續');
+    await tap('回答幾題');
+    expect(tester.widget<CheckboxListTile>(toggle).value, isFalse);
   });
   testWidgets(
     'blind answer encrypts, failed retry reuses envelope, no premature progress',
@@ -128,6 +156,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(writes.length, 2);
       expect(writes.first, writes.last);
+      expect(jsonDecode(writes.first), isNot(contains('witness_consent')));
       expect(writes.first, isNot(contains('stance')));
       expect(
         await tester.runAsync(

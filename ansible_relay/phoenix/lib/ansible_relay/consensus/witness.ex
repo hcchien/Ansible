@@ -45,7 +45,10 @@ defmodule AnsibleRelay.Consensus.Witness do
 
   defp request(origin, secret, subjects) do
     nonce = Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
-    body = Jason.encode!(%{nonce: nonce, issued_at: System.system_time(:second), subjects: subjects})
+
+    body =
+      Jason.encode!(%{nonce: nonce, issued_at: System.system_time(:second), subjects: subjects})
+
     headers = [{"content-type", "application/json"}, {@header, mac(secret, "request", body)}]
 
     with {:ok, %Finch.Response{status: 200, headers: response_headers, body: raw}} <-

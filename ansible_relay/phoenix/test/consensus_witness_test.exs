@@ -20,9 +20,12 @@ defmodule AnsibleRelay.ConsensusWitnessTest do
     assert Witness.verify_response(raw, sign.(raw), secret, "different", [did], 100) == :error
     assert Witness.verify_response(raw, sign.(raw), secret, "request", [did], 116) == :error
     assert Witness.verify_response(raw, sign.(raw), secret, "request", [other_did], 100) == :error
-    assert Witness.verify_response(raw <> " ", sign.(raw), secret, "request", [did], 100) == :error
+
+    assert Witness.verify_response(raw <> " ", sign.(raw), secret, "request", [did], 100) ==
+             :error
 
     negative = Jason.encode!(%{nonce: "request", issued_at: 100, active: []})
+
     assert Witness.verify_response(negative, sign.(negative), secret, "request", [did], 100) ==
              {:ok, MapSet.new()}
   end
