@@ -94,6 +94,10 @@ Future<WitnessGrant> obtainCommunityGrant({
     ..headers['Content-Type'] = 'application/octet-stream'
     ..bodyBytes = body;
   final response = await client.send(req).timeout(const Duration(seconds: 15));
+  if (response.statusCode == 503) {
+    await response.stream.drain<void>().timeout(const Duration(seconds: 5));
+    throw StateError('community_unavailable');
+  }
   check(
     response.statusCode == 200 &&
         response.headers['content-type'] == 'application/octet-stream',

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../config/app_environment.dart';
 import '../services/community_client.dart';
 import '../services/v3_session_store.dart';
 
@@ -149,9 +150,14 @@ class _VerificationState extends State<CommunityVerification>
         data = result;
         scanned = scan;
       });
-    } catch (_) {
+    } catch (error) {
       if (current && id == generation) {
-        setState(() => message = '暫時無法確認，請重新整理後再試。');
+        setState(
+          () => message =
+              error is StateError && error.message == 'community_unavailable'
+              ? '社群見證服務尚未開放或暫時停用，目前無法確認憑證狀態。'
+              : '暫時無法確認，請重新整理後再試。',
+        );
       }
     } finally {
       if (mounted && id == generation) setState(() => busy = false);
@@ -237,6 +243,8 @@ class _VerificationState extends State<CommunityVerification>
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            if (AppEnvironment.name == AppEnvironmentName.staging)
+              const Text('開發環境 · 此處的操作與憑證只在開發站有效。'),
             Text('社群見證', style: Theme.of(context).textTheme.titleLarge),
             const Text('兩位有效 Lv.2 使用者確認後自動簽發。社群見證不保證唯一真人，不改變等級、權限或排序。'),
             if (!current) const Text('無法確認目前的帳號或連線。'),

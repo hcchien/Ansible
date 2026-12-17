@@ -16,6 +16,7 @@ class _Client extends Fake implements CommunityClient {
   @override
   Uri get issuer => Uri.parse('https://example.test');
   bool closed = false;
+  bool unavailable = false;
   bool revoked = false;
   bool visible = false;
   @override
@@ -25,6 +26,7 @@ class _Client extends Fake implements CommunityClient {
 
   @override
   Future<WitnessResult> me() async {
+    if (unavailable) throw StateError('community_unavailable');
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     return {
       'phase': revoked ? 'cooldown' : 'active',
@@ -56,6 +58,35 @@ class _Client extends Fake implements CommunityClient {
 }
 
 void main() {
+  testWidgets('disabled issuer never presents a cached credential as active', (
+    tester,
+  ) async {
+    final client = _Client()..unavailable = true;
+    final account = ValueNotifier(true);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CommunityVerification(
+          client: client,
+          witness: false,
+          account: account,
+          current: () => account.value,
+          store: InMemoryV3Store(),
+          connectivity: const Stream.empty(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('服務尚未開放'), findsOneWidget);
+    expect(find.byType(Switch), findsNothing);
+    expect(find.textContaining('簽章已驗證'), findsNothing);
+    client.unavailable = false;
+    await tester.tap(find.text('重新整理'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('上次線上確認'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    account.dispose();
+  });
+
   testWidgets(
     'account-only credential, visibility, offline clearing, revocation and session switch',
     (tester) async {
