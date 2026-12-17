@@ -46,7 +46,7 @@ function historyBox(key, value, decrypt = false) {
     : { iv: b64(iv), body: b64(payload), tag: b64(cipher.getAuthTag()) };
 }
 function release(snapshot, m, key) {
-  const reports = publish(snapshot, { as_of: m.as_of });
+  const reports = publish(snapshot, { as_of: m.as_of, algorithm_version: "1.1" });
   const history = m.history ? historyBox(key, m.history, true) : {};
   let pending = false;
   for (const v of snapshot.verified_human.items) {
@@ -141,7 +141,7 @@ async function handle(m) {
     if (!/^[0-9a-f]{64}$/.test(p.key)) throw Error();
     const answers = {};
     for (const row of p.rows) {
-      const { sid, version, box, tier } = row;
+      const { sid, version, box, tier, witnessed } = row;
       if (!id(sid)) throw Error();
       const choice = await open(privateKey, [m.topic, sid, p.key, version, 1].join('/'), box);
       if (m.op === 'mine')
@@ -151,9 +151,9 @@ async function handle(m) {
           reconfirm: tier !== 2 && p.tier === 2,
           box: await seal(m.receiver, ['mine', m.topic, sid, m.nonce, version].join('/'), choice),
         });
-      answers[sid] = { accepted: true, tier, choice: ['agree', 'disagree', 'pass'][choice] };
+      answers[sid] = { accepted: true, tier, witnessed: witnessed === true, choice: ['agree', 'disagree', 'pass'][choice] };
     }
-    people.push({ key: p.key, eligible: p.eligible, tier: p.tier, answers });
+    people.push({ key: p.key, eligible: p.eligible, tier: p.tier, witnessed: p.witnessed === true, answers });
   }
   if (m.op === 'mine') return { responses };
   if (m.op === 'validate') return { valid: true };

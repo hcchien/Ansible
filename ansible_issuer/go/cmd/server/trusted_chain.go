@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"net/http"
 	"os"
 	"time"
 
@@ -106,4 +107,26 @@ func configureTrustedChain(pool *pgxpool.Pool, mock bool) (*trustedchain.Service
 		return nil, nil, invalid
 	}
 	return service, listener, nil
+}
+
+// The preview passport deployment must not activate report eligibility.
+func registerTrustedChainConsensus(mux *http.ServeMux, service *trustedchain.Service) {
+	if service == nil || os.Getenv("ELIX_CV_PASSPORT_PILOT") == "true" {
+		return
+	}
+	key, err := hex.DecodeString(os.Getenv("ELIX_CV_CONSENSUS_KEY"))
+	if err != nil || len(key) != 32 {
+		return
+	}
+	defer clear(key)
+	for _, name := range []string{"VAULT_KEY", "TICKET_KEY", "INDEX_KEY", "SIGNING_SEED", "AUTH_KEY", "TRANSPORT_KEY"} {
+		if other, err := hex.DecodeString(os.Getenv("ELIX_CV_" + name)); err == nil {
+			reuse := len(other) == 32 && [32]byte(other) == [32]byte(key)
+			clear(other)
+			if reuse {
+				return
+			}
+		}
+	}
+	service.RegisterConsensusStatus(mux, [32]byte(key))
 }

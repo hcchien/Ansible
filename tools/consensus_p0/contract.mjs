@@ -85,7 +85,7 @@ const hidden = obj({
   different: nil,
   reason_codes: list(one('privacy_suppressed', 'insufficient_n'), 1),
 });
-const common = { mode, algorithm_version: one('1.0'), cohort, as_of: date, reason_codes };
+const common = { mode, algorithm_version: one('1.0', '1.1'), cohort, as_of: date, reason_codes };
 const report = {
   oneOf: [
     obj({
@@ -117,6 +117,7 @@ const topic = obj(
     export_mode,
     canonical_url: url,
     min_post_tier: one(0, 1, 2),
+    witness_available: flag,
     statements: list(statement),
     version,
     report,
@@ -141,7 +142,7 @@ const topic = obj(
       ),
     ),
   },
-  ['board', 'created', 'host', 'locked', 'last_safe', 'rules', 'replies', 'audit'],
+  ['board', 'created', 'host', 'locked', 'last_safe', 'rules', 'replies', 'audit', 'witness_available'],
 );
 export const schemas = {
   Create: obj({
@@ -166,7 +167,7 @@ export const schemas = {
     participant_key: { type: 'string', pattern: '^[a-f0-9]{64}$' },
     expires_at: date,
   }),
-  Vote: obj({ mode, box, key_id: count, intent_id, supersedes, consent: { const: true } }),
+  Vote: obj({ mode, box, key_id: count, intent_id, supersedes, consent: { const: true }, witness_consent: flag }, ['witness_consent']),
   Withdraw: obj({ intent_id, supersedes }),
   WithdrawStatement: obj({ intent_id, expected_version }),
   Receipt: obj({ receipt: id, version, pending: flag, id }, ['id']),

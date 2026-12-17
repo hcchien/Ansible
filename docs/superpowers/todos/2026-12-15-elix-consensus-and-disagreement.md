@@ -318,3 +318,7 @@ Constitution Review 見 PRD §17.1。P6A2b 追蹤 TW FidO，P6A2a 不開放正�
 - [x] 隔離驗收、開發站部署。見 [P6 紀錄](../../../tools/trusted_chain/P6.md)。
 - [x] TestFlight 1.0.17（2026121703）上傳成功，Apple 處理完成，Elix 內部群組 3 人。
 - [ ] 兩支 iPhone 驗收 1/2、換帳號拒絕第二席且不扣額。三位本人使用三支 iPhone 驗收簽發、撤回與重裝。記錄去識別結果。
+
+### 高信任性意見樣本更新
+
+- [ ] 驗收 Web／Flutter 的兩個樣本標籤、見證同意預設不勾、有效 Lv.2 或有效社群見證的雙時點查核、重疊只計一次、失效／撤回及小樣本隱藏。不改等級、權限或排序。部署仍需驗證隔離通道與回退。憲章依 PRD 的 Constitution Review。

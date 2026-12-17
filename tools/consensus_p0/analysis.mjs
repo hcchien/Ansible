@@ -82,13 +82,15 @@ export function analyze({ statements, people, min_report_participants = 30, min_
   function cohort(verified) {
     const members = new Map();
     for (const p of people) {
-      if (!p.eligible || (verified && p.tier !== 2)) continue;
+      if (!p.eligible || (verified && p.tier !== 2 && p.witnessed !== true)) continue;
       function answer(id) {
         const v = Object.hasOwn(p.answers, id) && p.answers[id];
         return v?.accepted &&
           !v.withdrawn &&
           choices.includes(v.choice) &&
-          (!verified || v.tier === 2)
+          (!verified ||
+            (p.tier === 2 && v.tier === 2) ||
+            (p.witnessed === true && v.witnessed === true))
           ? v.choice
           : 'missing';
       }
