@@ -54,6 +54,7 @@ export function buildAppViewModel({
     deliberation: forum?.deliberation ?? null,
     deliberations: forum?.deliberations ?? [],
     threads: forum?.threads ?? [],
+    legacyClaims: forum?.legacyClaims,
     privateAuthor: forum?.privateAuthor,
     profile: forum?.profile ?? null,
     content: forum?.content ?? null,

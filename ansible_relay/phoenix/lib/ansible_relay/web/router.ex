@@ -785,6 +785,14 @@ defmodule AnsibleRelay.Web.Router do
     AnsibleRelay.Web.Controllers.BoardSubscriptionsController.update(conn, conn.body_params)
   end
 
+  get "/api/v3/legacy-claim" do
+    AnsibleRelay.Web.Controllers.LegacyClaimController.call(conn, :status)
+  end
+
+  post "/api/v3/legacy-claim" do
+    AnsibleRelay.Web.Controllers.LegacyClaimController.call(conn, :claim)
+  end
+
   post "/api/v3/private-authors" do
     AnsibleRelay.Web.Controllers.BoardSubscriptionsController.author(conn, conn.body_params)
   end

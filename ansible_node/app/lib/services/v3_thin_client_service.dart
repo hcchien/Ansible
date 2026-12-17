@@ -123,6 +123,34 @@ class V3ThinClientService extends ChangeNotifier {
     subscriptionSaving = false;
   }
 
+  Future<bool> hasLegacyClaim(String owner, String did) => _authenticated((token) async {
+    final response = await relayClient.legacyClaim(token, null);
+    if (account?.did != owner || response['target_did'] != owner) {
+      throw StateError('account_changed');
+    }
+    return (response['claims'] as List).any((row) => row['source_did'] == did);
+  });
+
+  Future<Map<String, dynamic>> claimRequest(
+    String owner, Map<String, dynamic> request,
+  ) async {
+    final result = await _authenticated((token) async {
+      if (account?.did != owner || request['target_did'] != owner) {
+        throw StateError('account_changed');
+      }
+      final proof = request['step'] == 'start' ? null : await _proof('legacy_claim', token: token);
+      return relayClient.legacyClaim(token, {
+        ...request,
+        if (proof != null) 'client_integrity': proof.toJson(),
+      });
+    });
+    if (result['step'] == 'complete' && result['target_did'] == owner) {
+      _privateHomeRevision++;
+      _notify();
+    }
+    return result;
+  }
+
   int _privateHomeRevision = 0;
   int get privateHomeRevision => _privateHomeRevision;
 

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 
 import 'community_witness_preview.dart';
 import 'community_verification.dart';
+import 'legacy_claim_screen.dart';
 
 import 'package:app_links/app_links.dart';
 import 'package:ansible_domain/ansible_domain.dart';
@@ -162,6 +163,27 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
   }
 
   Future<void> _handleLink(Uri uri) async {
+    if (uri.toString() == 'elix://claim-v2') {
+      if (_verifyingLink) return;
+      _verifyingLink = true;
+      try {
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+        final owner = _service.account?.did;
+        if (owner == null) {
+          _messenger.currentState?.showSnackBar(const SnackBar(
+            content: Text('請先登入 V3 帳號再掃碼 / Sign in to V3 and scan again'),
+          ));
+          return;
+        }
+        await _consensusNavigator.currentState?.push(MaterialPageRoute(
+          builder: (_) => LegacyClaimScreen(service: _service, owner: owner),
+        ));
+      } finally {
+        _verifyingLink = false;
+      }
+      return;
+    }
     final parts = uri.pathSegments;
     if (AppEnvironment.showDiscussionPilots &&
         uri.scheme == 'https' &&
@@ -362,6 +384,9 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
     if (service.isAuthorBlocked(did)) return;
     final owner = service.account?.did;
     try {
+      // A verified V2 link changes the public byline, never the viewer.
+      did = await service.relayClient.profileDid(did).catchError((Object _) => did);
+      if (!mounted || service.isAuthorBlocked(did) || owner != service.account?.did) return;
       final page = await service.appViewClient.fetch(
         viewerDid: owner,
         dids: [did],
@@ -1739,6 +1764,19 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
           ),
         ),
         const SizedBox(height: 12),
+        if (account.isHostedCustody)
+          Card(
+            child: ListTile(
+              key: const Key('claim_v2'),
+              leading: const Icon(Icons.link),
+              title: Text(context.uiCopy(zh: '認領 V2 帳號', en: 'Claim a V2 account')),
+              subtitle: Text(context.uiCopy(zh: '用原裝置預覽公開內容與追蹤', en: 'Preview public content and follows on your original device')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context, MaterialPageRoute(
+                builder: (_) => LegacyClaimScreen(service: widget.service, owner: account.did),
+              )),
+            ),
+          ),
         Card(
           child: ListTile(
             key: const Key('community_verification'),

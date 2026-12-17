@@ -11,7 +11,7 @@ defmodule AnsibleRelay.ClientIntegrity.ChallengeStore do
   use GenServer
 
   @valid_platforms ~w(ios_app_attest android_play_integrity web_recaptcha)
-  @valid_actions ~w(auth_register auth_login bind_phone verify_document create_board community_exchange)
+  @valid_actions ~w(auth_register auth_login bind_phone verify_document create_board community_exchange legacy_claim)
   @default_ttl_seconds 300
   @default_sweep_interval_ms 60_000
   @consumed_retention_seconds 300
@@ -52,7 +52,8 @@ defmodule AnsibleRelay.ClientIntegrity.ChallengeStore do
   def handle_call({:issue, platform, action, opts}, _from, state) do
     cond do
       platform not in @valid_platforms ->
-        {:reply, {:error, "unsupported_integrity_platform", "Unsupported client integrity platform."},
+        {:reply,
+         {:error, "unsupported_integrity_platform", "Unsupported client integrity platform."},
          state}
 
       action not in @valid_actions ->
@@ -89,8 +90,8 @@ defmodule AnsibleRelay.ClientIntegrity.ChallengeStore do
         {:reply, {:error, "integrity_challenge_invalid", "Unknown integrity challenge."}, state}
 
       %{status: :consumed} ->
-        {:reply, {:error, "integrity_challenge_replayed", "Integrity challenge was already used."},
-         state}
+        {:reply,
+         {:error, "integrity_challenge_replayed", "Integrity challenge was already used."}, state}
 
       entry ->
         cond do

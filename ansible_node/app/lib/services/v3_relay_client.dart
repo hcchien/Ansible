@@ -398,6 +398,16 @@ class V3RelayClient {
     );
   }
 
+  Future<Map<String, dynamic>> legacyClaim(
+    String token, Map<String, dynamic>? body,
+  ) => _boardRequest('/api/v3/legacy-claim', token, body, 'POST');
+
+  Future<String> profileDid(String did) async {
+    final result = await _getJson('/api/v1/profiles/${Uri.encodeComponent(did)}');
+    final resolved = result['did'];
+    return resolved is String && resolved.startsWith('did:') ? resolved : did;
+  }
+
   Future<bool> privateAuthor(
     String token,
     String owner,

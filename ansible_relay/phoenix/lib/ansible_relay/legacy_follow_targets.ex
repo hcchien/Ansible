@@ -13,6 +13,21 @@ defmodule AnsibleRelay.LegacyFollowTargets do
 
   def canonical(did), do: did
 
+  def canonical_list([]), do: []
+
+  def canonical_list(dids) do
+    mapped =
+      Repo.all(
+        from(m in LegacyAccountMapping,
+          where: m.source_did in ^dids,
+          select: {m.source_did, m.target_did}
+        )
+      )
+      |> Map.new()
+
+    Enum.map(dids, &Map.get(mapped, &1, &1)) |> Enum.uniq()
+  end
+
   def aliases(did) do
     target = canonical(did)
 

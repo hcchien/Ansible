@@ -327,6 +327,13 @@ export function createForumDataAdapter({
     }};
   }
 
+  async function loadLegacyClaims(owner) {
+    const result = await createRelayApiClient({relayBaseUrl, fetchImpl}).getJson(
+      '/api/v3/legacy-claim', {authenticated:true, signal:AbortSignal.timeout(10000)});
+    if (result?.target_did !== owner || !Array.isArray(result.claims)) throw new Error('account_changed');
+    return result.claims.length;
+  }
+
   async function privateAuthor({did, subscribed, sessionViewModel: session}) {
     if (!session?.authenticated || session.authRail !== 'v3_hosted' || !session.subjectDid || session.subjectDid === did) {
       throw new Error('hosted_session_required');
@@ -1310,6 +1317,7 @@ export function createForumDataAdapter({
     loadProfilePage,
     loadContentPage,
     loadBoardPage,
+    loadLegacyClaims,
     privateAuthor,
     setBoardSubscription,
     loadDeliberationPage,

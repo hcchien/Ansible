@@ -113,12 +113,15 @@ defmodule AnsibleRelay.ReadModel.Queries do
     |> public_board_items()
     |> Enum.find_value(fn item ->
       if item.author_did == did and item.visibility == "public" and is_binary(item.author_handle) and
-           item.author_handle != "", do: item.author_handle
+           item.author_handle != "",
+         do: item.author_handle
     end)
   end
 
   @doc "Timeline for a list of author DIDs (`POST /api/v1/timeline`)."
   def for_authors(dids, opts \\ []) when is_list(dids) do
+    dids = AnsibleRelay.LegacyFollowTargets.canonical_list(dids)
+
     if dids == [] do
       %{items: [], next_cursor: nil, has_more: false}
     else

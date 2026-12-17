@@ -103,6 +103,7 @@ def verify(directory):
         print("Pilot and draft removal migrations rolled back and reapplied", flush=True)
         suites = sorted(str(p.relative_to(RELAY)) for p in (RELAY / "test").glob("v3_*test.exs"))
         suites.extend(f"test/{name}_test.exs" for name in (
+            "legacy_claim", "legacy_account_data_migration", "board_subscriptions", "hosted_public_actors",
             "consensus", "consensus_witness", "community_session", "community_badge", "client_integrity", "recaptcha_verifier"))
         run("node", "--test", "tools/consensus_p1/service.test.mjs", cwd=ROOT)
         result = run("mix", "test", *suites)

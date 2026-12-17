@@ -1418,6 +1418,16 @@ function renderV3AccountSettings(viewModel, uiState) {
           ${attributes.length ? `<p>${attributes.map(value => escapeHtml(t(`account.${value}`))).join(' · ')}</p>` : ''}
           <a href="#/profiles/${encodeURIComponent(session.subjectDid)}">${escapeHtml(t('account.profile'))}</a>
         </section>
+        <section class="settings-session-card" aria-labelledby="legacy-claim-title">
+          <h2 id="legacy-claim-title">${escapeHtml(t('claim.title'))}</h2>
+          <p>${escapeHtml(t('claim.instructions'))}</p>
+          <p role="status">${escapeHtml(viewModel.legacyClaims === null ? t('claim.unavailable') :
+            viewModel.legacyClaims > 0 ? t('claim.completed') : '')}</p>
+          <a class="secondary-action" href="elix://claim-v2">${escapeHtml(t('claim.open'))}</a>
+          <details><summary>${escapeHtml(t('claim.scan'))}</summary>
+            ${renderQrCodeSvg('elix://claim-v2',{ariaLabel:t('claim.scan')})}
+          </details>
+        </section>
         <section class="settings-session-card" aria-labelledby="community-title">
           <h2 id="community-title">${escapeHtml(t('account.myVerification'))}</h2>
           <div data-community-account><p>${escapeHtml(t('account.communityUnavailable'))}</p></div>

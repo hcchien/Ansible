@@ -170,3 +170,21 @@ test('profile action changes the authenticated feed and supports undo', async()=
     }
   } finally { app.stop(); }
 });
+
+test('sessions reads only own receipt and offers a static claim link without credentials', async()=>{
+  const calls=[];
+  const {controller,adapter}=setup(async(url,opts)=>{
+    calls.push([url,opts.credentials,opts.method]);
+    return Response.json({target_did:session.subjectDid,claims:[{source_did:'did:elix:oldprivate'}]});
+  });
+  await controller.loadRoute(parseRoute('#/sessions')); await tick(); await tick();
+  const html=renderPageBody(controller.getState().viewModel);
+  assert.equal(calls.length,1);
+  assert.match(calls[0][0],/legacy-claim$/);
+  assert.equal(calls[0][1],'same-origin');
+  assert.equal(calls[0][2]??'GET','GET');
+  assert.match(html,/href="elix:\/\/claim-v2"/);
+  assert.match(html,/Account linked/);
+  assert.doesNotMatch(html,/oldprivate/);
+  await assert.rejects(adapter.loadLegacyClaims('did:elix:bob'),/account_changed/);
+});

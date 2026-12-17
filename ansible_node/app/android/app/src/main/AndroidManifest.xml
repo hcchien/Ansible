@@ -51,6 +51,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="elix" android:host="verify-account" />
+                <data android:scheme="elix" android:host="claim-v2" />
             </intent-filter>
             <!-- Outbound sharing loop (PM review finding #2): custom-scheme deep
                  links for shared Elix board/thread content, e.g.

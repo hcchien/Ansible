@@ -33,6 +33,7 @@ defmodule AnsibleRelay.LegacyAccountDataMigration do
     target_id = Keyword.fetch!(opts, :v3_id)
     consent = Keyword.get(opts, :consent_ref)
     apply? = Keyword.get(opts, :apply, false)
+    claim = Keyword.get(opts, :claim)
 
     Repo.transaction(
       fn ->
@@ -45,20 +46,27 @@ defmodule AnsibleRelay.LegacyAccountDataMigration do
 
         Repo.query!("SET LOCAL lock_timeout = '5s'")
         Repo.query!("SET LOCAL statement_timeout = '60s'")
-        # Serialize with legacy adoption, V3 CRUD and synchronous follow projection.
-        Repo.query!("LOCK TABLE ops IN SHARE MODE")
-        Repo.query!("LOCK TABLE hosted_contents IN SHARE ROW EXCLUSIVE MODE")
-        Repo.query!("LOCK TABLE forum_host_boards IN SHARE MODE")
-        Repo.query!("LOCK TABLE legacy_account_mappings IN SHARE ROW EXCLUSIVE MODE")
-        Repo.query!("LOCK TABLE read_follow_edges IN SHARE ROW EXCLUSIVE MODE")
-        Repo.query!("LOCK TABLE did_accounts, identity_anchors IN SHARE MODE")
+        # An online preview cannot block writers. Apply recomputes the full
+        # fingerprint under the same locks as the operator path.
+        if apply? or is_nil(claim) do
+          # Serialize with legacy adoption, V3 CRUD and synchronous follow projection.
+          Repo.query!("LOCK TABLE ops IN SHARE MODE")
+          Repo.query!("LOCK TABLE hosted_contents IN SHARE ROW EXCLUSIVE MODE")
+          Repo.query!("LOCK TABLE forum_host_boards IN SHARE MODE")
+          Repo.query!("LOCK TABLE legacy_account_mappings IN SHARE ROW EXCLUSIVE MODE")
+          Repo.query!("LOCK TABLE read_follow_edges IN SHARE ROW EXCLUSIVE MODE")
+          Repo.query!("LOCK TABLE did_accounts, identity_anchors IN SHARE MODE")
 
-        Repo.query!(
-          "LOCK TABLE identity_account_freezes, verified_dids, webauthn_credentials, forum_host_moderation_actions IN SHARE MODE"
-        )
+          Repo.query!(
+            "LOCK TABLE identity_account_freezes, verified_dids, webauthn_credentials, forum_host_moderation_actions IN SHARE MODE"
+          )
+
+          if claim, do: Repo.query!("LOCK TABLE did_elix_migrations IN SHARE MODE")
+        end
 
         target = target!(target_id)
         sources = sources!(handle)
+        if claim, do: AnsibleRelay.LegacyClaim.authorize!(claim, sources, target)
         mappings = bounded(from(m in LegacyAccountMapping, order_by: m.source_did))
         completed = Enum.filter(mappings, &(&1.source_handle == handle))
 
@@ -130,6 +138,8 @@ defmodule AnsibleRelay.LegacyAccountDataMigration do
                   completed_at: now
                 })
               end
+
+              AnsibleRelay.PrivateAuthors.retarget!(sources, target)
 
               for item <- plan.content do
                 row =

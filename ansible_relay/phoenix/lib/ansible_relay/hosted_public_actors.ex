@@ -43,6 +43,8 @@ defmodule AnsibleRelay.HostedPublicActors do
   end
 
   def profile(did) do
+    did = AnsibleRelay.LegacyFollowTargets.canonical(did)
+
     case Repo.one(from([a, _] in public_accounts(), where: a.did == ^did)) do
       nil -> legacy_profile(did)
       row -> present(row)

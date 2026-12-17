@@ -150,6 +150,14 @@ export function createPageController({
     // session check finishes. Every active route still restores its session.
     if (request !== routeRequest) return state;
 
+    if (route.pageId === PAGE_IDS.sessions && session.authenticated && session.authRail === 'v3_hosted' &&
+        session.subjectDid && forumDataAdapter.loadLegacyClaims) {
+      return setStateWithNotifications(route, session, {deferred:[async () => {
+        try { return {legacyClaims:await forumDataAdapter.loadLegacyClaims(session.subjectDid)}; }
+        catch { return {legacyClaims:null}; }
+      }]}, request);
+    }
+
     if (route.pageId === PAGE_IDS.faq) {
       return setStateWithNotifications(route, session, null, request);
     }
