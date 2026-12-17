@@ -53,9 +53,10 @@ func TestGrantBinding(t *testing.T) {
 	_, _, _, err = m.verify(b, 100)
 	check(t, err != nil)
 }
-func TestTwoPhonesThreeAccounts(t *testing.T) {
+func TestTwoPhonesCannotFillThreeRoles(t *testing.T) {
 	l := newLab()
 	h, a, b := l.add("reader", "lv0"), l.add("A", "lv2"), l.add("B", "lv2")
+	original, priv := l.people[b], l.keys[b]
 	p := l.people[b]
 	p.Device = l.people[a].Device
 	p.Key = l.people[a].Key
@@ -64,6 +65,8 @@ func TestTwoPhonesThreeAccounts(t *testing.T) {
 	l.keys[b] = l.keys[a]
 	check(t, l.apply(h).Phase == "pending" && l.attest(h, a).Used == 1)
 	check(t, l.attest(h, a).Error != "" && l.get(h).VC == nil)
+	check(t, l.call(b, command{Action: "scan", Target: l.qr(h).QR}).Error == "device_unavailable" && l.get(b).Used == 0 && l.get(h).Progress == 1 && l.get(h).VC == nil)
+	l.people[b], l.keys[b] = original, priv
 	check(t, l.attest(h, b).Used == 1)
 	vc := l.get(h).VC
 	check(t, vc != nil && vc.Until == l.now+180*day)
@@ -171,4 +174,21 @@ func (a *testMobileAuthority) Authenticate(_ context.Context, proof []byte, acti
 		return "", "", unavailable
 	}
 	return a.p.DID, "ios", nil
+}
+
+func TestConfirmRejectsDuplicateDeviceEvenAfterScan(t *testing.T) {
+	l := newLab()
+	h, first, second := l.add("reader", "lv0"), l.add("first", "lv2"), l.add("second", "lv2")
+	check(t, l.apply(h).Phase == "pending" && l.attest(h, first).Used == 1)
+	confirm := l.prepare(h, second)
+	// Simulate an outstanding challenge accepted by an older worker.
+	p := l.people[second]
+	p.Device = l.people[first].Device
+	l.people[second] = p
+	check(t, l.db.update(context.Background(), nil, func(s *state) error {
+		s.Apps[h].Scan.Device = s.Apps[h].Seats[0].Device
+		return nil
+	}) == nil)
+	check(t, l.call(second, confirm).Error == "device_unavailable")
+	check(t, l.get(h).Progress == 1 && l.get(h).VC == nil && l.get(second).Used == 0)
 }

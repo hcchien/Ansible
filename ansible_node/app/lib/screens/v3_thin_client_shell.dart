@@ -1683,7 +1683,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
             title: Text(context.uiCopy(zh: '我的驗證', en: 'My verification')),
             subtitle: Text(!widget.service.communityAvailable
               ? context.uiCopy(zh: '此裝置目前無法查詢社群見證憑證。', en: 'Community attestation is unavailable on this device.')
-              : context.uiCopy(zh: '社群見證、憑證有效期限與公開設定', en: 'Community attestation, expiry and visibility')),
+              : context.uiCopy(zh: '社群見證、憑證效期與撤回', en: 'Community attestation, expiry and withdrawal')),
             enabled: widget.service.communityAvailable,
             trailing: !widget.service.communityAvailable ? null : const Icon(Icons.chevron_right),
             onTap: () async {

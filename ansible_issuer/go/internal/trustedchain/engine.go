@@ -84,6 +84,8 @@ type memo struct {
 	Until  int64
 }
 type state struct {
+	Pilot            map[string]pilotBinding `json:",omitempty"`
+	Marked           map[string]int64        `json:",omitempty"`
 	Apps             map[string]*application
 	Devices, Revoked map[string]int64
 	Seen             map[string]memo
@@ -108,6 +110,7 @@ func (e *engine) issuerID() string {
 }
 
 type engine struct {
+	passportOnly               bool
 	reserve                    func(device, lease string, until int64) bool
 	issuer                     string
 	ready                      func() bool
@@ -123,6 +126,23 @@ type engine struct {
 func (e *engine) key(kind, value string) string { return tag(e.index, kind, value) }
 func (e *engine) lease(device, id string) string {
 	return tag(e.index, "device-lease", device, id)
+}
+
+// Apps is also the lease ledger in the pilot. The caller updates the
+// application deadline and seats under the same cv_vault row lock.
+func (e *engine) holdInState(s *state, device, id string, until int64) bool {
+	if !e.passportOnly {
+		return e.hold(device, id, until)
+	}
+	if s.Devices[device] != 0 || until <= s.Last {
+		return false
+	}
+	for _, app := range s.Apps {
+		if app.Device == device && app.ID != id {
+			return false
+		}
+	}
+	return true
 }
 func (e *engine) hold(device, id string, until int64) bool {
 	if e.reserve == nil {
@@ -434,6 +454,9 @@ func (e *engine) change(s *state, k string, p principal, c command, now int64) r
 					return denied
 				}
 				for _, w := range app.Seats {
+					if w.Device == device {
+						return deviceErr
+					}
 					if w.Subject == subject {
 						return denied
 					}
@@ -483,6 +506,9 @@ func (e *engine) change(s *state, k string, p principal, c command, now int64) r
 			}
 			if len(app.Seats) == 1 {
 				first := app.Seats[0]
+				if first.Device == "" || first.Device == q.Device {
+					return deviceErr
+				}
 				prior := e.lookup(first.Controller)
 				if first.Subject == wk || !prior.strong() || !prior.deviceOK() || first.Device != e.key("device", prior.Device) || first.Device == app.Device || e.key("seat", prior.Root) != first.Subject {
 					return denied
@@ -493,7 +519,7 @@ func (e *engine) change(s *state, k string, p principal, c command, now int64) r
 						return denied
 					}
 				}
-				if !e.hold(app.Device, app.ID, now+180*day) {
+				if !e.holdInState(s, app.Device, app.ID, now+180*day) {
 					return deviceErr
 				}
 				app.Seats[0].Device = "" // No witness device history after issuance.
@@ -528,7 +554,7 @@ func (e *engine) change(s *state, k string, p principal, c command, now int64) r
 			return deviceErr
 		}
 		a = &application{ID: nonce(), Device: device, Root: subject, Phase: "pending", Deadline: now + day}
-		if !e.hold(device, a.ID, a.Deadline) {
+		if !e.holdInState(s, device, a.ID, a.Deadline) {
 			return deviceErr
 		}
 		s.Apps[k] = a
@@ -582,7 +608,7 @@ func (e *engine) change(s *state, k string, p principal, c command, now int64) r
 		if !next.deviceOK() || !next.Fresh || next.DID != p.DID || !s.deviceFree(dest) {
 			return deviceErr
 		}
-		if !e.hold(dest, a.ID, a.Deadline) {
+		if !e.holdInState(s, dest, a.ID, a.Deadline) {
 			return deviceErr
 		}
 		s.Devices[a.Device] = now + 30*day

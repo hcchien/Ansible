@@ -91,13 +91,22 @@ type MobileConfig struct {
 }
 
 func (s *Service) EnableMobile(c MobileConfig) error {
-	verifier, ok := s.auth.(*localVerifier)
-	if !ok || c.Relay == [32]byte{} || c.Transport == [32]byte{} || c.Relay == c.Transport || bytes.Equal(verifier.directory, c.Relay[:]) || bytes.Equal(verifier.directory, c.Transport[:]) {
+	verifier, ok := s.auth.(interface {
+		recognized(context.Context, string) bool
+	})
+	var directory []byte
+	pilot, isPilot := s.auth.(*passportAuthority)
+	if local, yes := s.auth.(*localVerifier); yes {
+		directory = local.directory
+	} else if !isPilot || len(c.ApplePrivateKey) == 0 {
+		return unavailable
+	}
+	if !ok || c.Relay == [32]byte{} || c.Transport == [32]byte{} || c.Relay == c.Transport || bytes.Equal(directory, c.Relay[:]) || bytes.Equal(directory, c.Transport[:]) {
 		return unavailable
 	}
 	e := s.policy.engine
 	for _, secret := range [][]byte{e.index, e.signer.Seed(), e.db.key, s.tickets.key[:]} {
-		if bytes.Equal(c.Relay[:], secret) || bytes.Equal(c.Transport[:], secret) || bytes.Equal(verifier.directory, secret) {
+		if bytes.Equal(c.Relay[:], secret) || bytes.Equal(c.Transport[:], secret) || bytes.Equal(directory, secret) {
 			return unavailable
 		}
 	}
@@ -122,6 +131,9 @@ func (s *Service) EnableMobile(c MobileConfig) error {
 			if err != nil {
 				return unavailable
 			}
+			if isPilot && action == "challenge" && (!marked || !pilot.recognized(ctx, e.key("device", device))) {
+				return unavailable
+			}
 			if action != "apply" && action != "transfer" {
 				return nil
 			}
@@ -131,16 +143,25 @@ func (s *Service) EnableMobile(c MobileConfig) error {
 				if !verifier.recognized(ctx, e.key("device", device)) {
 					return unavailable
 				}
+				if isPilot {
+					return pilot.mark(ctx, e.key("device", device))
+				}
 				return nil
 			}
 			if update == token {
 				return unavailable
 			}
 			_, err = apple.call(ctx, update, true)
+			if err == nil && isPilot {
+				return pilot.mark(ctx, e.key("device", device))
+			}
 			return err
 		}
 	}
 
+	if isPilot {
+		pilot.relay = c.Relay
+	}
 	s.mobile = m
 	return nil
 }

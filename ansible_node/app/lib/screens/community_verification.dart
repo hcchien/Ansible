@@ -156,7 +156,12 @@ class _VerificationState extends State<CommunityVerification>
           () => message =
               error is StateError && error.message == 'community_unavailable'
               ? '社群見證服務尚未開放或暫時停用，目前無法確認憑證狀態。'
-              : '暫時無法確認，請重新整理後再試。',
+              : switch (error is StateError ? error.message : '') {
+                  'challenge_expired' => 'QR 已失效，請申請人重新產生後再掃描。',
+                  'device_unavailable' => '這支手機已占用或無法驗證。申請人和兩位見證人須各用一支手機。',
+                  'cooldown' => '仍在冷卻期，請重新整理查看截止時間。',
+                  _ => '暫時無法確認，請重新整理後再試。',
+                },
         );
       }
     } finally {
@@ -236,6 +241,7 @@ class _VerificationState extends State<CommunityVerification>
     final r = current ? data : null;
     final phase = r?['phase'], version = r?['version'], vc = r?['credential'];
     final token = scanned ?? r?['challenge'];
+    const pilot = bool.fromEnvironment('ELIX_CV_PASSPORT_PILOT');
     const warning = '資格會立即失效，名額與申請裝置將冷卻 30 天。';
     return Scaffold(
       appBar: AppBar(title: const Text('我的驗證')),
@@ -247,6 +253,12 @@ class _VerificationState extends State<CommunityVerification>
               const Text('開發環境 · 此處的操作與憑證只在開發站有效。'),
             Text('社群見證', style: Theme.of(context).textTheme.titleLarge),
             const Text('兩位有效 Lv.2 使用者確認後自動簽發。社群見證不保證唯一真人，不改變等級、權限或排序。'),
+            if (pilot)
+              Text(
+                widget.witness
+                    ? '限有效的 NFC 護照驗證。請用另一支手機掃描申請人的 QR，雙方核對後各自確認。三人須使用三支不同的手機，換帳號也不能重複見證。'
+                    : '請在 24 小時內邀請兩位已通過 NFC 護照驗證的朋友，各自用不同手機掃描不同的 QR。憑證最長有效 180 天，任一人撤回即失效。',
+              ),
             if (!current) const Text('無法確認目前的帳號或連線。'),
             if (busy) const LinearProgressIndicator(),
             if (message != null) Text(message!),
@@ -270,13 +282,14 @@ class _VerificationState extends State<CommunityVerification>
                   ),
                 ),
               ),
-              SwitchListTile(
-                title: const Text('公開社群見證徽章'),
-                subtitle: const Text('只展示徽章，不公開憑證或見證關係。'),
-                value: r!['public'] == true,
-                onChanged: (value) =>
-                    run(() => client.visibility(version, value)),
-              ),
+              if (!pilot)
+                SwitchListTile(
+                  title: const Text('公開社群見證徽章'),
+                  subtitle: const Text('只展示徽章，不公開憑證或見證關係。'),
+                  value: r!['public'] == true,
+                  onChanged: (value) =>
+                      run(() => client.visibility(version, value)),
+                ),
               button(
                 '遺失裝置，停用憑證',
                 () => ask('停用憑證？', warning, () => client.lost(version)),
@@ -294,7 +307,9 @@ class _VerificationState extends State<CommunityVerification>
                 '申請社群見證',
                 () => ask(
                   '開始申請？',
-                  '請在 24 小時內分別請兩位認識你的見證人掃碼。完成後預設僅自己可見。',
+                  pilot
+                      ? '申請會占用這支 iPhone，並以 Apple DeviceCheck 標記裝置。重裝 App 不會清除標記。憑證僅自己可見。'
+                      : '請在 24 小時內分別請兩位認識你的見證人掃碼。完成後預設僅自己可見。',
                   () => client.apply(accept: true),
                 ),
               ),

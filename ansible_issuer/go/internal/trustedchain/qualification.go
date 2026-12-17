@@ -16,11 +16,14 @@ type evidence struct {
 }
 
 func qualify(ctx context.Context, store nullifier.Store, p principal, v evidence, now time.Time) principal {
+	return qualifyBinding(ctx, store, p, v, now, v.CrossSource)
+}
+func qualifyBinding(ctx context.Context, store nullifier.Store, p principal, v evidence, now time.Time, eligible bool) principal {
 	unknown := func() principal { p.Level = "unknown"; p.Root = ""; return p }
 	if p.Level != "lv2" {
 		return p
 	}
-	if store == nil || !v.CrossSource || !p.strong() || v.Account == "" || v.Hash == "" || v.ValidUntil.IsZero() {
+	if store == nil || !eligible || !p.strong() || v.Account == "" || v.Hash == "" || v.ValidUntil.IsZero() {
 		return unknown()
 	}
 	b, err := store.FindByAnyHash(ctx, []string{v.Hash})

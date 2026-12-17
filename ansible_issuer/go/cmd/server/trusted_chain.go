@@ -22,17 +22,13 @@ func configureTrustedChain(pool *pgxpool.Pool, mock bool) (*trustedchain.Service
 	if pool == nil || mock {
 		return nil, nil, invalid
 	}
-	directory, err := hex.DecodeString(os.Getenv("ELIX_CV_DIRECTORY_PUBLIC_KEY"))
-	if err != nil {
-		return nil, nil, invalid
-	}
-	auth, err := trustedchain.NewVerifier(os.Getenv("ELIX_CV_VERIFIER_SOCKET"), directory)
-	if err != nil {
+	pilot := os.Getenv("ELIX_CV_PASSPORT_PILOT") == "true"
+	if pilot && (os.Getenv("K_SERVICE") != "issuer-dev" || os.Getenv("ELIX_CV_MOBILE") != "true") {
 		return nil, nil, invalid
 	}
 	c := trustedchain.Config{
-		Pool:            pool,
-		Authority:       auth,
+		Pool: pool,
+
 		Issuer:          os.Getenv("ELIX_CV_ISSUER_DID"),
 		IOSApproved:     os.Getenv("ELIX_CV_IOS_APPROVED") == "true",
 		AndroidApproved: os.Getenv("ELIX_CV_ANDROID_APPROVED") == "true",
@@ -55,6 +51,25 @@ func configureTrustedChain(pool *pgxpool.Pool, mock bool) (*trustedchain.Service
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	if pilot {
+		c.IOSApproved = true
+		c.AndroidApproved = false
+		c.Hide = true
+		c.Authority = trustedchain.NewPassportPilot(c)
+		if os.Getenv("ELIX_CV_PROVISION") == "true" && trustedchain.ProvisionPilot(ctx, pool) != nil {
+			return nil, nil, invalid
+		}
+	} else {
+		directory, err := hex.DecodeString(os.Getenv("ELIX_CV_DIRECTORY_PUBLIC_KEY"))
+		if err != nil {
+			return nil, nil, invalid
+		}
+		auth, err := trustedchain.NewVerifier(os.Getenv("ELIX_CV_VERIFIER_SOCKET"), directory)
+		if err != nil {
+			return nil, nil, invalid
+		}
+		c.Authority = auth
+	}
 	var ok bool
 	if pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM verified_nullifiers.cv_vault WHERE singleton) AND to_regclass('verified_nullifiers.cv_tickets') IS NOT NULL").Scan(&ok) != nil || !ok {
 		return nil, nil, invalid
@@ -79,6 +94,12 @@ func configureTrustedChain(pool *pgxpool.Pool, mock bool) (*trustedchain.Service
 		if service.EnableMobile(mobile) != nil {
 			return nil, nil, invalid
 		}
+	}
+	if pilot {
+		if os.Getenv("ELIX_CV_PROVISION") == "true" && service.CheckPilot(ctx) != nil {
+			return nil, nil, invalid
+		}
+		return service, nil, nil
 	}
 	listener, err := service.ListenPrivate(os.Getenv("ELIX_CV_GRANT_SOCKET"))
 	if err != nil {

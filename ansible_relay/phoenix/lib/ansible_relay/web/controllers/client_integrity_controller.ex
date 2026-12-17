@@ -60,6 +60,45 @@ defmodule AnsibleRelay.Web.Controllers.ClientIntegrityController do
     end
   end
 
+  # Issuer-only lookup. The request never carries a peer, role or operation.
+  def community_status(conn, _) do
+    conn = put_resp_header(conn, "cache-control", "private, no-store")
+
+    with "ansible-relay-dev" <- System.get_env("K_SERVICE"),
+         key when is_binary(key) <-
+           Application.get_env(:ansible_relay, :community_authorization_key),
+         {:ok, <<secret::binary-size(32)>>} <- Base.decode16(key, case: :mixed),
+         ["Bearer " <> token] <- get_req_header(conn, "authorization"),
+         [body, sig] <- String.split(token, ".", parts: 2),
+         {:ok, raw} <- Base.url_decode64(body, padding: false),
+         {:ok, <<mac::binary-size(32)>>} <- Base.url_decode64(sig, padding: false),
+         true <- Plug.Crypto.secure_compare(mac, :crypto.mac(:hmac, :sha256, secret, raw)),
+         {:ok, ["elix:cv:account:v1", did, ts, nonce]}
+         when is_binary(did) and is_integer(ts) and is_binary(nonce) <- Jason.decode(raw),
+         true <- abs(System.system_time(:second) - ts) <= 30,
+         true <- Regex.match?(~r/^did:elix:z[a-z2-7]{51}[aq]$/, did) do
+      case AnsibleRelay.HostedQualifications.current(did) do
+        %{exported_at: nil, custody_class: "hosted_custody"} = account ->
+          grant = (account.verification_grants || %{})["passport_nfc"] || %{}
+
+          send_json(conn, 200, %{
+            nonce: nonce,
+            hosted: true,
+            handle: account.handle,
+            tier: account.trust_tier,
+            passport: grant["tier"] == 2,
+            status: grant["status"],
+            expires: grant["expires_at"]
+          })
+
+        _ ->
+          send_json(conn, 200, %{nonce: nonce, hosted: false})
+      end
+    else
+      _ -> send_json(conn, 403, %{error: "verification_pending"})
+    end
+  end
+
   defp send_json(conn, status, body) do
     conn
     |> put_resp_content_type("application/json")

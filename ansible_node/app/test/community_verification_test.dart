@@ -58,6 +58,31 @@ class _Client extends Fake implements CommunityClient {
 }
 
 void main() {
+  if (const bool.fromEnvironment('ELIX_CV_PASSPORT_PILOT')) {
+    testWidgets('passport pilot requires three phones and hides visibility', (
+      tester,
+    ) async {
+      final account = ValueNotifier(true);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CommunityVerification(
+            client: _Client(),
+            witness: true,
+            account: account,
+            current: () => account.value,
+            store: InMemoryV3Store(),
+            connectivity: const Stream.empty(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('三支不同的手機'), findsOneWidget);
+      expect(find.textContaining('簽章已驗證'), findsOneWidget);
+      expect(find.byType(SwitchListTile), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      account.dispose();
+    });
+  }
   testWidgets('disabled issuer never presents a cached credential as active', (
     tester,
   ) async {

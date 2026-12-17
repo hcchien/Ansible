@@ -726,6 +726,10 @@ defmodule AnsibleRelay.Web.Router do
     AnsibleRelay.Web.Controllers.VerificationStatusController.update(conn, conn.body_params)
   end
 
+  post "/api/v3/auth/community-status" do
+    AnsibleRelay.Web.Controllers.ClientIntegrityController.community_status(conn, conn.body_params)
+  end
+
   post "/api/v3/auth/community-authorization" do
     AnsibleRelay.Web.Controllers.ClientIntegrityController.community_authorization(conn, conn.body_params)
   end

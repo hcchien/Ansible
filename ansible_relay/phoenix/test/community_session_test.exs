@@ -90,4 +90,47 @@ defmodule AnsibleRelay.CommunitySessionTest do
     assert expires > System.system_time(:second)
     assert call.(params).status == 403
   end
+
+  test "private single account lookup requires a fresh issuer MAC", %{did: did} do
+    key = :crypto.strong_rand_bytes(32)
+    previous = System.get_env("K_SERVICE")
+
+    on_exit(fn ->
+      if previous, do: System.put_env("K_SERVICE", previous), else: System.delete_env("K_SERVICE")
+      Application.delete_env(:ansible_relay, :community_authorization_key)
+    end)
+
+    Application.put_env(:ansible_relay, :community_authorization_key, Base.encode16(key))
+    System.put_env("K_SERVICE", "ansible-relay-dev")
+
+    call = fn ts, secret ->
+      raw = Jason.encode!(["elix:cv:account:v1", did, ts, "nonce"])
+      mac = :crypto.mac(:hmac, :sha256, secret, raw)
+
+      token =
+        Base.url_encode64(raw, padding: false) <> "." <> Base.url_encode64(mac, padding: false)
+
+      Plug.Test.conn(:post, "/api/v3/auth/community-status")
+      |> Plug.Conn.put_req_header("authorization", "Bearer " <> token)
+      |> AnsibleRelay.Web.Router.call(AnsibleRelay.Web.Router.init([]))
+    end
+
+    now = System.system_time(:second)
+    assert call.(now - 60, key).status == 403
+    assert call.(now, "wrong").status == 403
+
+    assert %{"hosted" => true, "passport" => false, "nonce" => "nonce"} =
+             Jason.decode!(call.(now, key).resp_body)
+
+    assert {:ok, _} =
+             AnsibleRelay.HostedQualifications.grant(did, "passport_nfc", 2,
+               expires_at: DateTime.add(DateTime.utc_now(), 3600)
+             )
+
+    assert %{"tier" => 2, "passport" => true, "status" => "active"} =
+             Jason.decode!(call.(now, key).resp_body)
+
+    System.put_env("K_SERVICE", "ansible-relay-prod")
+    assert call.(now, key).status == 403
+  end
 end

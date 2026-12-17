@@ -21,7 +21,7 @@
       "issuer": {
         "service": "issuer-dev",
         "url": "https://issuer-dev-un73ay33jq-de.a.run.app",
-        "service_account": "943588706060-compute@developer.gserviceaccount.com",
+        "service_account": "issuer-passport-dev@elix-498805.iam.gserviceaccount.com",
         "public_origin": "https://issuer-dev.elix.cool",
         "database_secret": "issuer-dev-database-url"
       },

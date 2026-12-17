@@ -74,6 +74,7 @@ func (s *Service) Ticket(ctx context.Context, proof []byte, action string) ([32]
 func (s *Service) scoped(ctx context.Context) exchange {
 	x := s.policy
 	e := *x.engine
+	_, e.passportOnly = s.auth.(*passportAuthority)
 	ok := true
 	e.ready = func() bool { return ok }
 	if provider, has := s.auth.(interface {
@@ -83,13 +84,14 @@ func (s *Service) scoped(ctx context.Context) exchange {
 			return ok && provider.Reserve(ctx, device, lease, until)
 		}
 	}
+	store := x.directory.store
 	resolve := func(k string) principal {
 		p, v, err := s.auth.Resolve(ctx, k)
-		if err != nil || !e.accepts(p.DID) || len(p.Key) != ed25519.PublicKeySize {
+		if err != nil || !e.accepts(p.DID) || (len(p.Key) != ed25519.PublicKeySize && !(e.passportOnly && p.Device == "" && !p.Fresh)) {
 			ok = false
 			return principal{}
 		}
-		if (p.Level == "lv0" || p.Level == "lv1") && (!v.CrossSource || !e.clock().Before(v.ValidUntil) || p.Root == "") {
+		if (p.Level == "lv0" || p.Level == "lv1") && (p.Root == "" || (!e.passportOnly && (!v.CrossSource || !e.clock().Before(v.ValidUntil)))) {
 			ok = false
 			return principal{}
 		}
@@ -101,7 +103,11 @@ func (s *Service) scoped(ctx context.Context) exchange {
 			p.expiredAt = v.ValidUntil.Unix()
 		}
 		if p.Level == "lv2" {
-			p = qualify(ctx, x.directory.store, p, v, e.clock())
+			if e.passportOnly {
+				p = qualifyBinding(ctx, store, p, v, e.clock(), p.Source == "passport_nfc" && p.DID == v.Account)
+			} else {
+				p = qualify(ctx, store, p, v, e.clock())
+			}
 			if p.Level == "unknown" {
 				ok = false
 			}
