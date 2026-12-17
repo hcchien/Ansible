@@ -338,21 +338,27 @@ void main() {
   });
 
   testWidgets(
-    'V3ThinClientApp renders zero-login feed with transparent sort and human filter',
+    'V3ThinClientApp trusts the server-filtered feed even without a display tier',
     (tester) async {
       final mockHttp = MockClient((request) async {
         if (request.url.path == '/api/v1/explore') {
+          final filtered = request.url.queryParameters['min_trust_tier'] == '2';
+          expect(request.url.queryParameters['limit'], '10');
           return http.Response(
             jsonEncode({
               'items': [
-                {
-                  'author_did': 'did:elix:zguest',
-                  'entity_type': 'thread',
-                  'entity_id': 't2',
-                  'created_at': '2026-12-09T03:05:00Z',
-                  'payload': {'title': 'Guest thread', 'content': 'Guest post'},
-                  'reputation_tier': 'basic',
-                },
+                if (!filtered)
+                  {
+                    'author_did': 'did:elix:zguest',
+                    'entity_type': 'thread',
+                    'entity_id': 't2',
+                    'created_at': '2026-12-09T03:05:00Z',
+                    'payload': {
+                      'title': 'Guest thread',
+                      'content': 'Guest post',
+                    },
+                    'reputation_tier': 'basic',
+                  },
                 {
                   'author_did': 'did:elix:zhuman',
                   'entity_type': 'thread',
@@ -362,7 +368,9 @@ void main() {
                     'title': 'Human thread',
                     'content': 'Verified human post',
                   },
-                  'reputation_tier': 'verified_human',
+                  // Current Core uses this field for filtering. Some items
+                  // lack the deprecated display label.
+                  'trust_tier': 2,
                 },
               ],
               'has_more': false,

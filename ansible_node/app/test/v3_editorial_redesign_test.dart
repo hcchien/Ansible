@@ -587,6 +587,7 @@ void main() {
       h.override = (r) async {
         if (r.url.path == '/api/v1/explore') {
           final second = r.url.queryParameters['cursor'] == '10';
+          expect(r.url.queryParameters['limit'], second ? '50' : '10');
           return fixture.jsonResponse({
             'items': [
               post('first', 'First post'),

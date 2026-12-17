@@ -627,15 +627,17 @@ class V3ThinClientService extends ChangeNotifier {
 
   Future<AppViewTimelinePage> fetchHomeFeed({
     int? cursor,
-    int limit = 50,
+    int? limit,
     String sort = 'chronological',
     int minTrustTier = 0,
   }) {
     final current = _session;
+    // Match Web Home: small first page, up to 50 older items per cursor.
+    final pageSize = limit ?? (cursor == null ? 10 : 50);
     if (!isAuthenticated) {
       return fetchExploreFeed(
         cursor: cursor,
-        limit: limit,
+        limit: pageSize,
         sort: sort,
         minTrustTier: minTrustTier,
       );
@@ -647,7 +649,7 @@ class V3ThinClientService extends ChangeNotifier {
       sort: sort,
       minTrustTier: minTrustTier,
       cursor: cursor,
-      limit: limit,
+      limit: pageSize,
     );
   }
 

@@ -50,6 +50,14 @@ void main() {
     final home = h.requests.lastWhere((r) => r.url.path == '/api/v3/home');
     expect(home.headers['authorization'], 'Bearer token-1');
     expect(home.url.queryParameters['include_engagement'], 'false');
+    expect(home.url.queryParameters['limit'], '10');
+
+    await h.service.fetchHomeFeed(cursor: 42, minTrustTier: 2);
+    final older = h.requests.lastWhere((r) => r.url.path == '/api/v3/home');
+    expect(older.headers['authorization'], 'Bearer token-1');
+    expect(older.url.queryParameters['cursor'], '42');
+    expect(older.url.queryParameters['limit'], '50');
+    expect(older.url.queryParameters['min_trust_tier'], '2');
   });
 
   test('late reads do not undo a successful change', () async {

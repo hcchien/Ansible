@@ -455,7 +455,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
     if (_tabIndex == 2 && _query.isNotEmpty) {
       return widget.service.search(query: _query);
     }
-    if (_tabIndex == 2 || !widget.service.isAuthenticated) {
+    if (_tabIndex == 2) {
       return widget.service.fetchExploreFeed(
         cursor: cursor,
         sort: sort,
@@ -585,7 +585,10 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
     var list = _items
         .where((item) => !widget.service.isAuthorBlocked(item.authorDid))
         .toList();
-    if (_verifiedHumansOnly && _tabIndex != 3) {
+    // Home, Explore and Boards already enforce the requested trust tier on
+    // Core. Do not drop returned rows by interpreting a legacy display label.
+    // Text search does not yet apply a minimum tier on the server.
+    if (_verifiedHumansOnly && _tabIndex == 2 && _query.isNotEmpty) {
       list = list.where((item) {
         final tier = V3TrustTier.fromReputationTier(item.authorReputationTier);
         return tier.level == 2;
@@ -945,6 +948,19 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                                   en: 'Your ideas, notes, and public conversations.',
                                 ),
                               }, style: theme.textTheme.bodySmall),
+                            if (_tabIndex == 0 &&
+                                Uri.tryParse(
+                                      widget.service.relayClient.baseUrl,
+                                    )?.host ==
+                                    'relay-dev.elix.cool')
+                              Text(
+                                context.uiCopy(
+                                  zh: '測試環境：不會顯示正式站的貼文。',
+                                  en: 'Test environment: production posts are not shown.',
+                                ),
+                                key: const Key('v3_feed_test_environment'),
+                                style: theme.textTheme.bodySmall,
+                              ),
                           ],
                         ),
                       ),
