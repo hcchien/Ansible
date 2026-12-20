@@ -1,3 +1,4 @@
+import { TRUST_TIERS, meetsMinPostTier } from './web_session_client.mjs';
 import { ERROR_TYPES } from './error_taxonomy.mjs';
 import { t } from './web_i18n.mjs';
 
@@ -215,5 +216,37 @@ export function describeError(error) {
     tone: 'danger',
     title: t('error.forum.title'),
     message: error.message || t('error.forum.message'),
+  };
+}
+
+// Both the page and the shell must apply board policy in addition to session scopes.
+export function boardPostingGate(board, session) {
+  const minPostTier = board?.postingPolicy?.minPostTier ?? null;
+  const credential = board?.accessPolicy?.credentialRequirement ?? null;
+  const credentialGated = Boolean(credential);
+  const lv1Gated = minPostTier === TRUST_TIERS.smsVerified;
+  const lv2Gated = minPostTier === TRUST_TIERS.verifiedHuman || credentialGated;
+  const gated = lv1Gated || lv2Gated;
+  const trustTier = session?.trustTier ?? TRUST_TIERS.anonymous;
+  const effectiveMinTier = lv2Gated
+    ? TRUST_TIERS.verifiedHuman
+    : lv1Gated
+      ? TRUST_TIERS.smsVerified
+      : minPostTier;
+
+  return {
+    gated,
+    kind: credentialGated ? 'credential' : lv1Gated ? 'lv1' : 'tier',
+    tierLevel: lv2Gated ? 2 : lv1Gated ? 1 : 0,
+    requiredTier: effectiveMinTier,
+    credential,
+    description: credentialGated
+      ? t('board.credentialRequirement')
+      : lv1Gated
+        ? t('board.lv1GateRequirement')
+        : t('board.gateRequirement', { tier: trustTierLabel(effectiveMinTier) }),
+    blocked:
+      Boolean(session?.authenticated) &&
+      (credentialGated || (gated && !meetsMinPostTier(trustTier, effectiveMinTier))),
   };
 }

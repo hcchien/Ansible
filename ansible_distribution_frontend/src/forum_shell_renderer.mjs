@@ -1,4 +1,4 @@
-import { shortIdentity, trustTierLabel } from './forum_ui_text.mjs';
+import { boardPostingGate, shortIdentity, trustTierLabel } from './forum_ui_text.mjs';
 import { icon } from './icons.mjs';
 import { getCurrentLocale, t } from './web_i18n.mjs';
 
@@ -154,6 +154,9 @@ export function renderPrimaryAction(viewModel) {
   }
 
   if (viewModel.actions?.canCreateThread && viewModel.page.id === 'board') {
+    if (boardPostingGate(viewModel.board, viewModel.session).blocked) {
+      return `<button class="header-action" type="button" disabled>${escapeHtml(t('common.newThread'))}</button>`;
+    }
     const boardId = viewModel.board?.id || viewModel.board?.slug || viewModel.route?.params?.boardId || '';
     const boardAttribute = boardId ? ` data-board-id="${escapeAttribute(boardId)}"` : '';
     return `<button class="header-action" type="button" data-action="new-thread"${boardAttribute}>${escapeHtml(t('common.newThread'))}</button>`;

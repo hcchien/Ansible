@@ -1,3 +1,4 @@
+import { renderPrimaryAction } from '../src/forum_shell_renderer.mjs';
 import assert from 'node:assert/strict';
 
 import { CONTRACT_FIXTURES } from '../src/contract_fixtures.mjs';
@@ -322,6 +323,33 @@ assert.match(verifiedHumanHtml, /data-action="new-thread"/);
 assert.doesNotMatch(verifiedHumanHtml, /class="gate-blocked"/);
 assert.doesNotMatch(verifiedHumanHtml, /請先完成對應等級的匿名真人驗證/);
 
+// A session with posting scope can still be read-only on this board.
+const nationalityBoard = normalizeHostedBoard({
+  board_id: 42,
+  access_policy: {post: {requirement: 'member'}, requirements: {
+    member: {credential_type: 'NationalityCredential'},
+  }},
+});
+for (const [board, trustTier] of [
+  [gatedBoard, 'sms_verified'],
+  [nationalityBoard, 'sms_verified'],
+  [nationalityBoard, 'verified_human'],
+]) {
+  const vm = buildAppViewModel({
+    route: gatedRoute,
+    session: {...belowTierVm.session, trustTier},
+    forum: {...gatedForum, board},
+  });
+  const header = renderPrimaryAction(vm);
+  const body = renderPageBody(vm);
+  assert.match(header, /class="header-action" type="button" disabled/);
+  assert.doesNotMatch(header + body, /data-action="new-(thread|poll)"/);
+  assert.match(body, /<span class="val">唯讀<\/span>/);
+  if (board === nationalityBoard) assert.match(body, /此看板另有憑證要求/);
+}
+assert.match(renderPrimaryAction(verifiedHumanVm), /data-action="new-thread"/);
+assert.match(verifiedHumanHtml, /<span class="val">可發布<\/span>/);
+
 const anonymousGatedVm = buildAppViewModel({
   route: gatedRoute,
   session: { authenticated: false, trustTier: 'anonymous', scopes: [] },
@@ -402,9 +430,9 @@ const credentialBoardVm = buildAppViewModel({
   },
 });
 const credentialBoardHtml = renderPageBody(credentialBoardVm);
-assert.match(credentialBoardHtml, /Lv\.2 強驗證真人版/);
-assert.match(credentialBoardHtml, /強驗證真人專區（Lv\.2）/);
-assert.match(credentialBoardHtml, /不儲存個資/);
+assert.match(credentialBoardHtml, /需看板指定憑證/);
+assert.match(credentialBoardHtml, /僅完成 Lv\.2 真人驗證仍不足以取得發文資格/);
+assert.doesNotMatch(credentialBoardHtml.split('class="board-head"')[1].split('</section>')[0], /護照 NFC/);
 assert.doesNotMatch(credentialBoardHtml, /MembershipCredential|NationalityCredential|membership = member|Wallet 憑證/);
 assert.match(credentialBoardHtml, /<button class="primary-action" type="button" disabled>/);
 assert.doesNotMatch(credentialBoardHtml, /data-action="new-thread"/);

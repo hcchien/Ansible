@@ -1,5 +1,6 @@
 import { PAGE_IDS } from './state_model.mjs';
 import {
+  boardPostingGate,
   describeError,
   formatExpiry,
   formatScope,
@@ -22,7 +23,7 @@ import {
   getCurrentLocale,
   t,
 } from './web_i18n.mjs';
-import { TRUST_TIERS, meetsMinPostTier } from './web_session_client.mjs';
+import { TRUST_TIERS } from './web_session_client.mjs';
 import { renderElixFaq } from './faq_page.mjs';
 
 export function renderPageBody(viewModel, uiState = {}) {
@@ -358,7 +359,7 @@ function renderBoard(viewModel, uiState = {}) {
           </div>
           <div class="permission-state" aria-label="${escapeAttribute(t('common.permission'))}">
             <span class="lbl">${escapeHtml(t('common.permission'))}</span>
-            <span class="val">${renderPermissionLabel(viewModel)}</span>
+            <span class="val">${renderPermissionLabel(viewModel, gate)}</span>
             <span class="lbl">${escapeHtml(t('common.trustTier'))}</span>
             <span class="val">${escapeHtml(trustTierLabel(viewModel.session?.trustTier ?? 'anonymous'))}</span>
           </div>
@@ -1123,7 +1124,7 @@ function renderThreadContextRail(viewModel, board = {}) {
   const boardId = board.id || '';
   const boardTitle = board.title || board.id || t('common.board');
   const href = boardId ? `#/boards/${encodeURIComponent(boardId)}` : '#/boards';
-  const permission = renderPermissionLabel(viewModel);
+  const permission = renderPermissionLabel(viewModel, boardPostingGate(board, viewModel.session));
   const trustTier = trustTierLabel(viewModel.session?.trustTier ?? TRUST_TIERS.anonymous);
 
   return `
@@ -1138,41 +1139,6 @@ function renderThreadContextRail(viewModel, board = {}) {
       </section>
     </aside>
   `;
-}
-
-// V3 trust-ladder posting gate: maps both V3 `min_post_tier` (`sms_verified`,
-// `verified_human`) and legacy V2 board credential policies onto the clear
-// 3-tier human ladder (Lv.0 Open / Lv.1 SMS Human / Lv.2 Strong Human) without
-// exposing VC Wallet or raw credential claim jargon.
-function boardPostingGate(board, session) {
-  const minPostTier = board?.postingPolicy?.minPostTier ?? null;
-  const credential = board?.accessPolicy?.credentialRequirement ?? null;
-  const credentialGated = Boolean(credential);
-  const lv1Gated = minPostTier === TRUST_TIERS.smsVerified;
-  const lv2Gated = minPostTier === TRUST_TIERS.verifiedHuman || credentialGated;
-  const gated = lv1Gated || lv2Gated;
-  const trustTier = session?.trustTier ?? TRUST_TIERS.anonymous;
-  const effectiveMinTier = lv2Gated
-    ? TRUST_TIERS.verifiedHuman
-    : lv1Gated
-      ? TRUST_TIERS.smsVerified
-      : minPostTier;
-
-  return {
-    gated,
-    kind: credentialGated ? 'credential' : lv1Gated ? 'lv1' : 'tier',
-    tierLevel: lv2Gated ? 2 : lv1Gated ? 1 : 0,
-    requiredTier: effectiveMinTier,
-    credential,
-    description: credentialGated
-      ? t('board.credentialRequirement')
-      : lv1Gated
-        ? t('board.lv1GateRequirement')
-        : t('board.gateRequirement', { tier: trustTierLabel(effectiveMinTier) }),
-    blocked:
-      Boolean(session?.authenticated) &&
-      (credentialGated || (gated && !meetsMinPostTier(trustTier, effectiveMinTier))),
-  };
 }
 
 function renderGateBadge(gate = {}) {
@@ -2318,10 +2284,10 @@ function renderChallengePayloadPreview(challenge) {
   `;
 }
 
-function renderPermissionLabel(viewModel) {
-  if (viewModel.actions?.canCreateThread) return t('common.postingAvailable');
-  if (viewModel.session?.authenticated) return t('common.readOnly');
-  return t('common.readOnly');
+function renderPermissionLabel(viewModel, gate) {
+  return viewModel.actions?.canCreateThread && !gate.blocked
+    ? t('common.postingAvailable')
+    : t('common.readOnly');
 }
 
 function loginStatusCopy(status) {
