@@ -256,7 +256,7 @@ class _VerificationState extends State<CommunityVerification>
             if (pilot)
               Text(
                 widget.witness
-                    ? '限有效的 NFC 護照驗證。請用另一支手機掃描申請人的 QR，雙方核對後各自確認。三人須使用三支不同的手機，換帳號也不能重複見證。'
+                    ? '限有效的 NFC 護照驗證。若舊驗證無法確認真人憑證，請返回個人頁點「重新驗證護照 NFC」。請用另一支手機掃描申請人的 QR，雙方核對後各自確認。三人須使用三支不同的手機，換帳號也不能重複見證。'
                     : '請在 24 小時內邀請兩位已通過 NFC 護照驗證的朋友，各自用不同手機掃描不同的 QR。憑證最長有效 180 天，任一人撤回即失效。',
               ),
             if (!current) const Text('無法確認目前的帳號或連線。'),
@@ -277,7 +277,7 @@ class _VerificationState extends State<CommunityVerification>
                       Text('簽發時間\n${date(vc['valid_from'])}'),
                       Text('最晚到期日\n${date(vc['valid_until'])}'),
                       Text('上次線上確認\n${date(checkedAt!)}'),
-                      const Text('任一人撤回見證，憑證立即失效。到期後需要兩人重新見證。'),
+                      const Text('任一人撤回見證或真人憑證遭撤銷，社群見證立即失效。社群見證到期後須重新申請。'),
                     ],
                   ),
                 ),
@@ -295,7 +295,7 @@ class _VerificationState extends State<CommunityVerification>
                 () => ask('停用憑證？', warning, () => client.lost(version)),
               ),
             ],
-            if (phase == 'review') const Text('複核中，已暫停顯示。'),
+            if (phase == 'review') const Text('複核中，暫停採計。見證人的真人憑證到期後有 7 天可續驗，逾期社群見證即失效。'),
             if (phase == 'active' || phase == 'review')
               button(
                 '撤銷資格',

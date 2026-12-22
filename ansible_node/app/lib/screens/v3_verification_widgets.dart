@@ -298,7 +298,7 @@ Future<bool?> showV3HumanVerificationWizard({
                           ),
                           key: const Key('v3_oauth_verified'),
                         ),
-                      if (service.trustTier.level >= targetTier)
+                      if (targetTier == 1 && service.trustTier.level >= targetTier)
                         TextButton(
                           key: const Key('v3_verify_return'),
                           onPressed: () => Navigator.of(sheetContext).pop(true),
@@ -548,7 +548,7 @@ Future<bool?> showV3HumanVerificationWizard({
                         ),
                       ],
                       if (statusMessage != null &&
-                          service.trustTier.level < targetTier) ...[
+                          (targetTier == 2 || service.trustTier.level < targetTier)) ...[
                         const SizedBox(height: 8),
                         Text(
                           statusMessage!,
@@ -559,7 +559,7 @@ Future<bool?> showV3HumanVerificationWizard({
                         ),
                       ],
                       if (errorMessage != null &&
-                          service.trustTier.level < targetTier) ...[
+                          (targetTier == 2 || service.trustTier.level < targetTier)) ...[
                         const SizedBox(height: 8),
                         Text(
                           errorMessage!,

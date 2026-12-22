@@ -682,6 +682,13 @@ void main() {
       expect(env['nationality'], 'TWN');
       expect(env['circuit_version'], ZkpProof.kCircuitVersion);
       expect((await service.loadSilentCredentials()).length, 1);
+      // Existing Lv.2 accounts must be able to renew an older passport grant.
+      await tester.tap(find.text('Verify Lv2'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('v3_verify_return')), findsNothing);
+      await tester.tap(find.byKey(const Key('v3_verify_passport_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('v3_verify_error')), findsOneWidget);
     },
   );
 }

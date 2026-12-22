@@ -1,0 +1,6 @@
+{
+  "method": "did:elix",
+  "method_version": 1,
+  "genesis_key": "479607f3904eecde9dc18af9bdab529006db575a665eadf6a730cefa861ee54b",
+  "genesis_nonce": "33f4e8f06f3a3682fcaac14e91061629aa606a36cb574e20f92d600f2c607f53"
+}

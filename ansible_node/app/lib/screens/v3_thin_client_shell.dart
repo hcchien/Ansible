@@ -1816,7 +1816,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
               ),
             ),
           ),
-        if (account.trustTier.level < 2)
+        if (account.trustTier.level < 2 || widget.service.communityAvailable)
           FilledButton.icon(
             key: const Key('v3_upgrade_human_button'),
             onPressed: () async {
@@ -1824,6 +1824,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                 context: context,
                 service: widget.service,
                 initialTier: account.trustTier.level == 0 ? 1 : 2,
+                fixedTier: account.trustTier.level == 2,
               );
               if (ok == true) await _refresh();
             },
@@ -1834,6 +1835,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                       zh: '驗證帳號',
                       en: 'Verify Account (Lv.1 OAuth / Lv.2 Passport)',
                     )
+                  : account.trustTier.level == 2
+                  ? context.uiCopy(zh: '重新驗證護照 NFC', en: 'Verify passport NFC again')
                   : context.uiCopy(
                       zh: '完成進階驗證（護照 NFC）',
                       en: 'Upgrade to Lv.2 (Passport NFC)',
