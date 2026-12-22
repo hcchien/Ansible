@@ -76,6 +76,15 @@ func (s *Service) scoped(ctx context.Context) exchange {
 	e := *x.engine
 	_, e.passportOnly = s.auth.(*passportAuthority)
 	ok := true
+	if a, pilot := s.auth.(*passportAuthority); pilot {
+		e.originalActive = func(id, did string) bool {
+			var active bool
+			if err := a.db.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM public.personhood_bindings WHERE credential_id=$1 AND holder_did=$2 AND passport_human_until IS NOT NULL AND status=0)`, id, did).Scan(&active); err != nil {
+				ok = false
+			}
+			return active
+		}
+	}
 	e.ready = func() bool { return ok }
 	if provider, has := s.auth.(interface {
 		Reserve(context.Context, string, string, int64) bool

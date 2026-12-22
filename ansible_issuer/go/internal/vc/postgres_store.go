@@ -20,7 +20,9 @@ const pgOpTimeout = 5 * time.Second
 // duplicate-prevention is enforced by partial unique indexes (see pgstore), so
 // correctness holds across concurrent issuer instances.
 type PostgresStore struct {
-	pool *pgxpool.Pool
+	// Wired at startup. The durable status remains authoritative even if delivery fails.
+	OnPassportRevoked func(context.Context, string) error
+	pool              *pgxpool.Pool
 }
 
 func NewPostgresStore(pool *pgxpool.Pool) *PostgresStore {
@@ -113,14 +115,14 @@ func (s *PostgresStore) add(r record) error {
 	_, err := s.pool.Exec(
 		ctx,
 		`INSERT INTO personhood_bindings
-			(credential_id, holder_did, commitment, national_id_hash, passport_number_hash, status)
-			VALUES ($1, $2, $3, $4, $5, $6)`,
+			(credential_id, holder_did, commitment, national_id_hash, passport_number_hash, status, passport_human_from, passport_human_until)
+            VALUES ($1,$2,$3,$4,$5,$6,$7::text::timestamptz,$8::text::timestamptz)`,
 		r.credentialID,
 		r.holderDID,
 		nullable(r.commitment),
 		nullable(r.nationalIDHash),
 		nullable(r.passportNumberHash),
-		int(r.status),
+		int(r.status), nullable(r.passportFrom), nullable(r.passportUntil),
 	)
 
 	var pgErr *pgconn.PgError
@@ -175,17 +177,17 @@ func (s *PostgresStore) Status(credentialID string) (CredentialStatus, bool) {
 func (s *PostgresStore) Revoke(credentialID string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), pgOpTimeout)
 	defer cancel()
-	tag, err := s.pool.Exec(
-		ctx,
-		`UPDATE personhood_bindings SET status = $1 WHERE credential_id = $2`,
-		int(StatusRevoked),
-		credentialID,
-	)
+	var human bool
+	err := s.pool.QueryRow(ctx, `UPDATE personhood_bindings SET status=$1 WHERE credential_id=$2
+        RETURNING passport_human_until IS NOT NULL`, int(StatusRevoked), credentialID).Scan(&human)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrCredentialNotFound
+	}
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
-		return ErrCredentialNotFound
+	if human && s.OnPassportRevoked != nil {
+		return s.OnPassportRevoked(ctx, credentialID)
 	}
 	return nil
 }

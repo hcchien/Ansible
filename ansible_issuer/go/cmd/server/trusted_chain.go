@@ -119,9 +119,9 @@ func configureTrustedChain(pool *pgxpool.Pool, mock bool) (*trustedchain.Service
 	return service, listener, nil
 }
 
-// The preview passport deployment must not activate report eligibility.
+// The passport pilot requires separate explicit consent to enable the status endpoint.
 func registerTrustedChainConsensus(mux *http.ServeMux, service *trustedchain.Service) {
-	if service == nil || os.Getenv("ELIX_CV_PASSPORT_PILOT") == "true" {
+	if service == nil || (os.Getenv("ELIX_CV_PASSPORT_PILOT") == "true" && os.Getenv("ELIX_CV_ALLOW_CONSENSUS") != "true") {
 		return
 	}
 	key, err := hex.DecodeString(os.Getenv("ELIX_CV_CONSENSUS_KEY"))

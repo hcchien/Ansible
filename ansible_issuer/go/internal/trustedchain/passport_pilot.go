@@ -225,6 +225,21 @@ func (a *passportAuthority) Resolve(ctx context.Context, k string) (principal, e
 			p.Level = "lv1"
 		}
 	} else if count == 1 && p.Source == "passport_nfc" && st.Passport && st.Status == "active" && !st.Expires.IsZero() && (st.Tier == 2 || !time.Now().Before(st.Expires)) {
+		// A tier or a document binding alone cannot identify the credential.
+		// Ambiguous matches and grants issued before the metadata migration fail closed.
+		var active bool
+		var issued time.Time
+		var count int
+		err := a.db.pool.QueryRow(ctx, `SELECT count(*), coalesce(min(credential_id),''), coalesce(min(passport_human_from),to_timestamp(0)),coalesce(bool_and(status=0),false)
+            FROM public.personhood_bindings WHERE holder_did=$1 AND passport_human_until=$2 AND passport_human_from IS NOT NULL`, b.DID, st.Expires).Scan(&count, &p.human.ID, &issued, &active)
+		if err != nil {
+			return principal{}, evidence{}, unavailable
+		}
+		if count != 1 || !active || p.human.ID == "" || issued.After(time.Now()) || !issued.Before(st.Expires) {
+			return p, v, nil
+		}
+		p.human.From = issued.Unix()
+		p.human.Until = st.Expires.Unix()
 		p.Root = tag(a.index, "passport-seat", v.Hash)
 		p.Level = "lv2"
 		p.Recall = true
@@ -242,6 +257,9 @@ func (s *Service) CheckPilot(ctx context.Context) error {
 		return err
 	}
 	if _, err := a.db.pool.Exec(ctx, "SELECT nullifier_hash,source FROM public.verified_nullifiers WHERE account_id=$1 AND tier=2 LIMIT 0", s.policy.engine.issuer); err != nil {
+		return err
+	}
+	if _, err := a.db.pool.Exec(ctx, "SELECT passport_human_from,passport_human_until,status FROM public.personhood_bindings LIMIT 0"); err != nil {
 		return err
 	}
 	_, err := a.status(ctx, s.policy.engine.issuer)

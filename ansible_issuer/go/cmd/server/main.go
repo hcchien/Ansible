@@ -159,10 +159,16 @@ func main() {
 	// No platform has completed device acceptance yet. Keep this separate from mock providers.
 	community, private, err := configureTrustedChain(pgPool, mockMode)
 	if err != nil {
+		if os.Getenv("ELIX_CV_PROVISION") == "true" {
+			log.Fatal("community verification provisioning failed")
+		}
 		log.Print("community verification unavailable, exchange closed")
 	}
 	if private != nil {
 		defer private.Close()
+	}
+	if pg, ok := store.(*vc.PostgresStore); ok && community != nil {
+		pg.OnPassportRevoked = community.RevokeHumanity
 	}
 	trustedchain.Register(mux, community)
 	registerTrustedChainConsensus(mux, community)

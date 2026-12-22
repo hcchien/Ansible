@@ -72,10 +72,11 @@ func (s CredentialStatus) String() string {
 
 // record is the issuer's internal entry for a credential.
 type record struct {
-	credentialID       string
-	holderDID          string
-	commitment         string // HMAC of provider subject — used for duplicate check
-	nationalIDHash     string // Server-keyed national ID commitment
-	passportNumberHash string // Server-keyed passport number commitment
-	status             CredentialStatus
+	passportFrom, passportUntil string // Set only by the verified silent passport path.
+	credentialID                string
+	holderDID                   string
+	commitment                  string // HMAC of provider subject — used for duplicate check
+	nationalIDHash              string // Server-keyed national ID commitment
+	passportNumberHash          string // Server-keyed passport number commitment
+	status                      CredentialStatus
 }

@@ -37,6 +37,11 @@ func EnsureSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			passport_number_hash text,
 			status               int  NOT NULL
 		)`,
+		`ALTER TABLE personhood_bindings
+		 ADD COLUMN IF NOT EXISTS passport_human_from timestamptz,
+		 ADD COLUMN IF NOT EXISTS passport_human_until timestamptz`,
+		`CREATE INDEX IF NOT EXISTS passport_human_grant ON personhood_bindings(holder_did,passport_human_until)
+		 WHERE passport_human_until IS NOT NULL`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS personhood_active_commitment
 			ON personhood_bindings (commitment)
 			WHERE status = 0 AND commitment IS NOT NULL AND commitment <> ''`,

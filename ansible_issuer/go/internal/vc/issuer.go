@@ -237,7 +237,7 @@ func (iss *Issuer) IssueSilentPassportCredentials(holderDID, nationality string,
 		return nil, fmt.Errorf("holder DID is required")
 	}
 
-	humanity, err := iss.issue(
+	humanity, err := iss.issueWithOrigin(true,
 		credentialType,
 		CredentialSubject{
 			ID:                      holderDID,
@@ -417,7 +417,11 @@ func (iss *Issuer) DIDDocument() map[string]any {
 	}
 }
 
-func (iss *Issuer) issue(
+func (iss *Issuer) issue(typ string, subject CredentialSubject, commitment, nationalID, passport string) (map[string]any, error) {
+	return iss.issueWithOrigin(false, typ, subject, commitment, nationalID, passport)
+}
+
+func (iss *Issuer) issueWithOrigin(passportHuman bool,
 	credentialType string,
 	subject CredentialSubject,
 	subjectCommitment string,
@@ -458,14 +462,18 @@ func (iss *Issuer) issue(
 		return nil, err
 	}
 
-	if err := iss.store.add(record{
+	rec := record{
 		credentialID:       cred.ID,
 		holderDID:          subject.ID,
 		commitment:         subjectCommitment,
 		nationalIDHash:     nationalIDHash,
 		passportNumberHash: passportNumberHash,
 		status:             StatusActive,
-	}); err != nil {
+	}
+	if passportHuman && credentialType == "TrisAuraHumanityCredential" {
+		rec.passportFrom, rec.passportUntil = cred.ValidFrom, cred.ValidUntil
+	}
+	if err := iss.store.add(rec); err != nil {
 		return nil, err
 	}
 

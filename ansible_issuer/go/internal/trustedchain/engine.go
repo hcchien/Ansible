@@ -21,6 +21,7 @@ type principal struct {
 	Key                                      ed25519.PublicKey
 	Integrity, Possession, Recall, Fresh     bool
 	expiredAt                                int64
+	human                                    humanGrant
 }
 
 func (p principal) deviceOK() bool { return p.Device != "" && p.Integrity && p.Possession && p.Recall }
@@ -65,7 +66,16 @@ type result struct {
 	Until          int64       `json:"until,omitempty"`
 	Error          string      `json:"error,omitempty"`
 }
-type seat struct{ Subject, Controller, Receipt, Device string }
+
+// Stored only inside the sealed vault. Never serialized into a public proof.
+type humanGrant struct {
+	ID          string
+	From, Until int64
+}
+type seat struct {
+	Subject, Controller, Receipt, Device string
+	Human                                humanGrant
+}
 type challenge struct {
 	Token, Code, Scanner, Device string
 	Until                        int64
@@ -111,6 +121,7 @@ func (e *engine) issuerID() string {
 
 type engine struct {
 	passportOnly               bool
+	originalActive             func(string, string) bool
 	reserve                    func(device, lease string, until int64) bool
 	issuer                     string
 	ready                      func() bool
@@ -173,6 +184,7 @@ func (s *state) end(k string, a *application, now int64, cool bool) {
 	a.Visible = false
 	a.VC = nil
 	for i := range a.Seats {
+		a.Seats[i].Human = humanGrant{}
 		a.Seats[i].Receipt = ""
 		a.Seats[i].Controller = ""
 		a.Seats[i].Device = ""
@@ -219,8 +231,13 @@ func (e *engine) sweep(s *state, now int64) {
 		terminal := h.Level == "deleted" || h.Level == "revoked" || h.Level == "transferred" || h.Root != "" && e.key("seat", h.Root) != a.Root
 		reviewUntil := now + 7*day
 		pending := h.Level != "lv0" && h.Level != "lv1" || h.Root == ""
-		for _, w := range a.Seats {
+		for i := range a.Seats {
+			w := &a.Seats[i]
 			p := e.lookup(w.Controller)
+			if e.passportOnly && !e.continuity(w, p, now) {
+				terminal = true
+				continue
+			}
 			switch {
 			case p.Level == "expired" && p.Root != "" && e.key("seat", p.Root) == w.Subject:
 				if p.expiredAt > 0 && p.expiredAt+7*day < reviewUntil {
@@ -531,7 +548,7 @@ func (e *engine) change(s *state, k string, p principal, c command, now int64) r
 				vc.Proof = enc.EncodeToString(ed25519.Sign(e.signer, raw))
 				app.VC = &vc
 			}
-			entry := seat{Subject: wk, Controller: q.Scanner, Receipt: nonce()}
+			entry := seat{Human: w.human, Subject: wk, Controller: q.Scanner, Receipt: nonce()}
 			if app.Phase == "pending" {
 				entry.Device = q.Device
 			}
