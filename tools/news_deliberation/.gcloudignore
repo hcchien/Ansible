@@ -1,0 +1,6 @@
+*
+!Dockerfile
+!cloudbuild.yaml
+!feed.mjs
+!worker.mjs
+!gemini.mjs

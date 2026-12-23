@@ -95,7 +95,7 @@ function requireCurrent(db, s, now) {
 
 export async function generate(db, get, policy, model, version, clock = Date.now) {
   const { board, topic, existing, sources } = policy;
-  check(policy.allow_local_titles === true, 'local_processing_not_approved');
+  check(policy.allow_gemini_titles === true, 'gemini_processing_not_approved');
   check(
     typeof board === 'string' &&
       /^[a-z][a-z0-9_-]{0,63}$/.test(board) &&
@@ -119,13 +119,17 @@ export async function generate(db, get, policy, model, version, clock = Date.now
     if (row?.state === 'needs_review' && row.rev === s.revision) {
       const draft = JSON.parse(row.body);
       check(
+        draft.model_version === version && draft.prompt_version === promptVersion,
+        'different_model',
+      );
+      check(
         Object.keys(s).every((k) => digest(draft[k]) === digest(s[k])),
         'stale_evidence',
       );
       check(!clash(draft.title) && !clash(draft.anchor_text), 'existing_issue');
       return draft;
     }
-    check(!row || row.state !== 'running' || row.started < now - 180000, 'already_running');
+    check(!row || row.state !== 'running' || row.started < now - 780000, 'already_running');
     check(!row || row.rev !== s.revision || row.attempts < 2, 'attempt_limit');
     check(
       !db
@@ -152,7 +156,7 @@ export async function generate(db, get, policy, model, version, clock = Date.now
   if (cached) return cached;
 
   try {
-    const response = validate(await model(input, s.evidence), s.evidence);
+    const response = validate(await model(input, s.evidence, s.expiry), s.evidence);
     check(!clash(response.title) && !clash(response.anchor_text), 'existing_issue');
     const fresh = await snapshot(get, policy, clock());
     check(digest(fresh) === digest(s), 'stale_evidence');

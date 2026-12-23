@@ -96,7 +96,7 @@ export async function prepare(get, id) {
     revision: event.revision,
     board: '',
     topic: '',
-    allow_local_titles: false,
+    allow_gemini_titles: false,
     sources: Array.from(sources, ([id, group]) => ({ id, group })),
     existing: [],
   };

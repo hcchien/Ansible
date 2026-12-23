@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { client, prepare } from './feed.mjs';
 import { store, sync, generate } from './pipeline.mjs';
-import { localModel } from './model.mjs';
+import { cloudModel } from './cloud.mjs';
 
 const example = JSON.parse(readFileSync(new URL('./example.json', import.meta.url)));
 const uuid = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
@@ -35,7 +35,7 @@ function fixture(t) {
     excerpt: '不要傳給模型',
   }));
   const policy = {
-    allow_local_titles: true,
+    allow_gemini_titles: true,
     event: e.event_id,
     revision: 1,
     board: 'demo',
@@ -74,9 +74,9 @@ test('replay reuses one private draft, rechecks existing issues and evidence', a
 });
 test('reject missing approval, low coverage, expired rights and injection before inference', async (t) => {
   const { db, e, docs, policy, run } = fixture(t);
-  policy.allow_local_titles = false;
+  policy.allow_gemini_titles = false;
   await assert.rejects(run(), /not_approved/);
-  policy.allow_local_titles = true;
+  policy.allow_gemini_titles = true;
   e.publisher_count = 3;
   await assert.rejects(run(), /candidate_changed/);
   e.publisher_count = 4;
@@ -188,16 +188,11 @@ test('HTTP refuses insecure origins and redirects', async () => {
   });
   await assert.rejects(get('/v1/events'), /expired_cursor/);
 });
-test('on-device synthetic bus trial', { skip: !process.env.ND_TEST_MODEL }, async (t) => {
-  const { run } = fixture(t);
-  assert.equal((await run(localModel(process.env.ND_TEST_MODEL))).state, 'needs_review');
-});
-
 test('policy template never grants permission or embeds headlines', async (t) => {
   const { get, e, policy } = fixture(t);
   const template = await prepare(get, e.event_id);
   assert.deepEqual(template.sources, policy.sources);
-  assert.equal(template.allow_local_titles, false);
+  assert.equal(template.allow_gemini_titles, false);
   assert.equal(template.topic, '');
   assert.doesNotMatch(JSON.stringify(template), /公車/);
 });
@@ -207,4 +202,65 @@ test('only one concurrent model call per task', async (t) => {
     await assert.rejects(run(), /already_running/);
     return response;
   });
+});
+
+test('Gemini execution sends only topic and titles plus control metadata, resolves citations locally', async (t) => {
+  const { run, response, policy, docs } = fixture(t);
+  let payload, id;
+  const { context, language, duplicate_candidates, ...proposal } = response;
+  const draft = await run(
+    cloudModel(async (args, body) => {
+      if (args[1] === 'cp') {
+        payload = JSON.parse(body);
+        assert.deepEqual(Object.keys(payload).sort(), [
+          'expiry',
+          'model',
+          'promptVersion',
+          'titles',
+          'topic',
+        ]);
+        assert.equal(payload.topic, policy.topic);
+        assert.deepEqual(
+          payload.titles,
+          docs.map((d) => d.title),
+        );
+        id = args[3].split('/').at(-1);
+      } else if (args[1] === 'jobs') {
+        assert.ok(args.includes('--update-env-vars=ND_REQUEST=' + id));
+        assert.doesNotMatch(args.join(' '), /公車/);
+      } else {
+        assert.ok(args[2].endsWith('output/' + id));
+        return JSON.stringify({
+          proposal,
+          id,
+          model: payload.model,
+          promptVersion: payload.promptVersion,
+        });
+      }
+    }),
+  );
+  assert.equal(draft.context, context);
+});
+test('old local-only authorization is insufficient for Gemini', async (t) => {
+  const { run, policy } = fixture(t);
+  delete policy.allow_gemini_titles;
+  policy.allow_local_titles = true;
+  await assert.rejects(run(), /gemini_processing_not_approved/);
+});
+
+test('Gemini rejects blocked, truncated, malformed and overprivileged output', async () => {
+  const { parseResult } = await import('./gemini.mjs');
+  const wrap = (text) => ({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text }] } }] });
+  assert.throws(() => parseResult({ candidates: [] }), /generation_blocked/);
+  assert.throws(
+    () => parseResult({ candidates: [{ finishReason: 'MAX_TOKENS' }] }),
+    /generation_blocked/,
+  );
+  assert.throws(() => parseResult(wrap('{')), /bad_json/);
+  const { context, language, duplicate_candidates, ...proposal } = example.response;
+  assert.deepEqual(parseResult(wrap(JSON.stringify(proposal))), proposal);
+  assert.throws(
+    () => parseResult(wrap(JSON.stringify({ ...proposal, state: 'published' }))),
+    /invalid_draft/,
+  );
 });
