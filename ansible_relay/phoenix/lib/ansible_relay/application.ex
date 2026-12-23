@@ -19,6 +19,24 @@ defmodule AnsibleRelay.Application do
     end
   end
 
+  # Finch's HTTP/2 pool can reject the first request before it connects.
+  # Use HTTP/1 for the private Cloud Run origins, preserving HTTP/2 for APNs.
+  @doc false
+  def finch_pools(get_env \\ &System.get_env/1) do
+    pools = %{
+      "http://metadata.google.internal" => [protocols: [:http1]],
+      "https://recaptchaenterprise.googleapis.com" => [protocols: [:http1]],
+      :default => [protocols: [:http2]]
+    }
+
+    Enum.reduce(~w(EDITORIAL_MESH_URL CONSENSUS_STATS_URL), pools, fn key, acc ->
+      case get_env.(key) do
+        "https://" <> _ = origin -> Map.put(acc, origin, protocols: [:http1])
+        _ -> acc
+      end
+    end)
+  end
+
   defp start_normal do
     port = Application.get_env(:ansible_relay, :port, 4000)
     Logger.info("Starting Ansible Relay on port #{port}")
@@ -41,16 +59,7 @@ defmodule AnsibleRelay.Application do
           AnsibleRelay.ForumHost.ReportRateLimiter,
           AnsibleRelay.CommunityNotes.RateLimiter,
           AnsibleRelay.OpStore,
-          # APNs requires HTTP/2. Use HTTP/1 pools for metadata and reCAPTCHA
-          # so the first assessment cannot fail during HTTP/2 pool startup.
-          # Both origins are fixed; TLS peer verification stays enabled.
-          {Finch,
-           name: AnsibleRelay.Finch,
-           pools: %{
-             "http://metadata.google.internal" => [protocols: [:http1]],
-             "https://recaptchaenterprise.googleapis.com" => [protocols: [:http1]],
-             :default => [protocols: [:http2]]
-           }},
+          {Finch, name: AnsibleRelay.Finch, pools: finch_pools()},
           # Supervises the wake-push send tasks so a slow push endpoint can't
           # back up the WakeScheduler mailbox.
           {Task.Supervisor, name: AnsibleRelay.Push.WakeTaskSupervisor},
