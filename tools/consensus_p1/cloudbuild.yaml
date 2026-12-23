@@ -1,0 +1,6 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -f, tools/consensus_p1/Dockerfile, -t, 'asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/elix-topic-stats:$BUILD_ID', .]
+images: ['asia-east1-docker.pkg.dev/$PROJECT_ID/ansible/elix-topic-stats:$BUILD_ID']
+options:
+  logging: CLOUD_LOGGING_ONLY

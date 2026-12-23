@@ -8,7 +8,9 @@ const work = $('#work'),
   notice = $('#notice');
 const url = new URL(location.href),
   parts = url.pathname.split('/');
-const path = '/api/v3' + url.pathname;
+const standalone = parts[1]==='deliberations';
+const publicTopic = standalone && /^[a-f0-9-]{36}$/.test(parts[2]);
+const path = standalone ? '/api/v3/public-deliberations'+(publicTopic?'/'+parts[2]:'') : '/api/v3' + url.pathname;
 const cohort =
   url.searchParams.get('cohort') === 'all_accounts' ? 'all_accounts' : 'verified_human';
 const source = url.searchParams.get('source') || '';
@@ -478,7 +480,7 @@ document.addEventListener('click', async (e) => {
     button.disabled = false;
   }
 });
-if (parts[4] && parts[3] === 'deliberations') {
+if (publicTopic || (parts[4] && parts[3] === 'deliberations')) {
   try {
     topic = await api('?cohort=' + cohort);
     const key = 'consensus_seen_' + topic.id;
@@ -503,11 +505,13 @@ if (parts[4] && parts[3] === 'deliberations') {
   } catch {
     msg('暫時無法載入議題。');
   }
-} else if (parts[3] === 'deliberations' && url.searchParams.get('review') === '1') {
+} else if ((standalone && parts[2]==='review') || (parts[3] === 'deliberations' && url.searchParams.get('review') === '1')) {
   reader.hidden = true;
   document.title = '主持人審核 · Elix';
   const { mountReview } = await import('./editorial_review.mjs');
-  await mountReview(work, { api, login, msg, reasons, board: parts[2] });
+  await mountReview(work, { api, login, msg, reasons, board: standalone ? "elix:public" : parts[2] });
+} else if (standalone && !parts[2] && url.searchParams.has('create')) {
+  try { await api('/editorial/list', {}); create(); } catch { msg('請先以指定主持人登入審核頁。'); }
 } else if (parts[3] === 'deliberations' && url.searchParams.has('create') && $('.board-rules'))
   create();
 else if (source)

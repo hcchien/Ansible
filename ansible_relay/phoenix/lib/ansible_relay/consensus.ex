@@ -13,7 +13,7 @@ defmodule AnsibleRelay.Consensus do
   alias AnsibleRelay.PublicBoardAccess
   import AnsibleRelay.PublicBoardAccess, only: [auth: 1, minimum: 1, allowed?: 2]
   alias AnsibleRelay.Db.HostedAccount
-  alias AnsibleRelay.ForumHost.{PostingGate, Moderation, BoardAccessPolicy}
+  alias AnsibleRelay.ForumHost.{PostingGate, Moderation}
   alias AnsibleRelay.Consensus.{Clock, Stats, Witness}
 
   @cohorts ~w(verified_human all_accounts)
@@ -50,41 +50,39 @@ defmodule AnsibleRelay.Consensus do
       else: []
   end
 
+  @public_id "elix:public"
+  def public_id, do: @public_id
+
+  # Shared policy shape for eligibility and statistics. No forum board or inherited moderators.
+  defp scopes do
+    if System.get_env("PUBLIC_DELIBERATIONS") == "1" and
+         byte_size(System.get_env("CONSENSUS_INDEX_KEY", "")) >= 32,
+       do: [@public_id | boards()],
+       else: boards()
+  end
+
+  defp board(@public_id) do
+    if @public_id in scopes() do
+      %AnsibleRelay.Db.ForumHostBoard{
+        hosted_board_id: @public_id,
+        title: "公共審議",
+        posting_policy: %{"min_post_tier" => 1, "deliberation_creation" => "moderators"}
+      }
+    end
+  end
+
   defp board(id), do: PublicBoardAccess.board(id, boards())
 
-  # A private editorial queue never enrolls a board in public participation.
-  defp review_only?, do: System.get_env("CONSENSUS_REVIEW_ONLY") == "1"
+  defp moderator?(%{hosted_board_id: @public_id}, a),
+    do:
+      is_binary(a.id) and
+        a.id in String.split(System.get_env("PUBLIC_DELIBERATION_HOSTS", ""), ",", trim: true)
 
-  defp review_board(id) do
-    with true <- is_binary(id) and id == System.get_env("CONSENSUS_EDITORIAL_BOARD"),
-         true <- byte_size(System.get_env("CONSENSUS_INDEX_KEY", "")) >= 32,
-         true <- Regex.match?(~r/^[a-zA-Z0-9_-]+$/, id),
-         %{hosted_board_id: ^id, content_visibility: "public"} = b <- PostingGate.get_board(id),
-         {:ok, "public"} <- BoardAccessPolicy.requirement_for(b.access_policy, :read),
-         {:ok, "board_moderator"} <- BoardAccessPolicy.requirement_for(b.access_policy, :moderate) do
-      b
-    else
-      _ -> nil
-    end
-  end
+  defp moderator?(b, a), do: Moderation.moderator?(a.did, b)
+  defp creator?(_, %{hosted_board_id: @public_id} = b, a), do: moderator?(b, a)
 
-  defp resolve_board(id, ["editorial", _]) do
-    if review_only?(), do: review_board(id), else: board(id)
-  end
-
-  defp resolve_board(id, _), do: board(id)
-
-  defp review_link do
-    if review_only?() do
-      case review_board(System.get_env("CONSENSUS_EDITORIAL_BOARD")) do
-        %{access_policy: %{"discovery" => "public"}} = b ->
-          %{id: b.hosted_board_id, title: b.title}
-
-        _ ->
-          nil
-      end
-    end
-  end
+  defp creator?(conn, b, a),
+    do: PostingGate.authorize_deliberation_creation(conn, b, a.did) == :ok
 
   defp rules(b),
     do: %{
@@ -106,10 +104,9 @@ defmodule AnsibleRelay.Consensus do
         fn ->
           if id == nil do
             %{
-              review: review_link(),
               boards:
                 for(
-                  i <- boards(),
+                  i <- scopes(),
                   b = board(i),
                   b != nil,
                   do: %{
@@ -118,12 +115,13 @@ defmodule AnsibleRelay.Consensus do
                     rules: rules(b),
                     min_post_tier: minimum(b),
                     editorial: System.get_env("CONSENSUS_EDITORIAL_BOARD") == i,
+                    standalone: i == @public_id,
                     topics: list(b)
                   }
                 )
             }
           else
-            b = resolve_board(id, path)
+            b = board(id)
             require!(b, 404, "not_found")
             dispatch(conn, b, path, conn.method, conn.body_params)
           end
@@ -224,30 +222,27 @@ defmodule AnsibleRelay.Consensus do
     require!(System.get_env("CONSENSUS_EDITORIAL_BOARD") == b.hosted_board_id, 404, "not_found")
     {a, _} = auth(conn)
 
-    sql("SELECT hosted_board_id FROM forum_host_boards WHERE hosted_board_id=$1 FOR SHARE", [
-      b.hosted_board_id
-    ])
+    if b.hosted_board_id != @public_id do
+      sql("SELECT hosted_board_id FROM forum_host_boards WHERE hosted_board_id=$1 FOR SHARE", [
+        b.hosted_board_id
+      ])
+    end
 
-    b = resolve_board(b.hosted_board_id, ["editorial", action])
+    b = board(b.hosted_board_id)
     require!(b, 404, "not_found")
-    require!(allowed?(a, b) && Moderation.moderator?(a.did, b), 403, "board_restricted")
+    require!(allowed?(a, b) && moderator?(b, a), 403, "board_restricted")
     require!(is_map(p))
 
-    require!(action != "publish" or not review_only?(), 503, "pilot_paused")
-
-    result =
-      AnsibleRelay.Consensus.Editorial.call(
-        action,
-        p,
-        b,
-        a,
-        key("editorial:" <> b.hosted_board_id, a.did),
-        fn attrs ->
-          publish_topic(conn, b, a, attrs, true)
-        end
-      )
-
-    if action == "open", do: Map.put(result, :review_only, review_only?()), else: result
+    AnsibleRelay.Consensus.Editorial.call(
+      action,
+      p,
+      b,
+      a,
+      key("editorial:" <> b.hosted_board_id, a.did),
+      fn attrs ->
+        publish_topic(conn, b, a, attrs, true)
+      end
+    )
   end
 
   defp dispatch(conn, b, [], "POST", p) do
@@ -303,7 +298,7 @@ defmodule AnsibleRelay.Consensus do
         require!(is_map(p))
         {a, s} = auth(conn)
         k = key(id, a.did)
-        context = %{a: a, s: s, b: b, k: k, time: now(), mod: Moderation.moderator?(a.did, b)}
+        context = %{a: a, s: s, b: b, k: k, time: now(), mod: moderator?(b, a)}
 
         cond do
           method == "POST" and path == ["exports"] ->
@@ -366,7 +361,7 @@ defmodule AnsibleRelay.Consensus do
     require!(is_map(p))
 
     require!(
-      allowed?(a, b) && PostingGate.authorize_deliberation_creation(conn, b, a.did) == :ok,
+      allowed?(a, b) && creator?(conn, b, a),
       403,
       "board_restricted"
     )
@@ -476,6 +471,9 @@ defmodule AnsibleRelay.Consensus do
 
     public(t, b, hd(@cohorts))
   end
+
+  defp url(%{"board" => @public_id, "id" => id}),
+    do: System.get_env("CONSENSUS_PUBLIC_ORIGIN", "https://elix.cool") <> "/deliberations/" <> id
 
   defp url(t),
     do:
@@ -1135,7 +1133,7 @@ defmodule AnsibleRelay.Consensus do
 
   def tick(time \\ now()) do
     # Retention remains binding after opt-out or a change in board visibility.
-    enabled = boards()
+    enabled = scopes()
 
     for [id, topic] <-
           sql(

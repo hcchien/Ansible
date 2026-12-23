@@ -92,13 +92,13 @@ if (discussionPilots && globalThis.customElements && !customElements.get('elix-c
     async connectedCallback() {
       this.replaceChildren();
       const key=this.getAttribute('board');
-      const board=(await pilotBoards()).find(b=>b.consensus === true && (!key || [b.id,b.board_id].includes(key)));
-      if (!this.isConnected || !board) return;
+      const board=key && (await pilotBoards()).find(b=>b.consensus === true && [b.id,b.board_id].includes(key));
+      if (!this.isConnected || (key && !board)) return;
       const id=key ? board.id : null;
       const link=document.createElement('a');
       link.href=id?'/boards/'+encodeURIComponent(id)+'/deliberations':'/deliberations';
       if(this.hasAttribute('thread'))link.href+='?source='+encodeURIComponent(this.getAttribute('thread'));
-      link.textContent=locale.startsWith('zh')?'共識與歧異 →':'Consensus and differences →';
+      link.textContent=locale.startsWith('zh')?'公共審議 →':'Public deliberation →';
       this.replaceChildren(link);
     }
   });

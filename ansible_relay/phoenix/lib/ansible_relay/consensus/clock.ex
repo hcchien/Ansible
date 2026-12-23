@@ -9,7 +9,7 @@ defmodule AnsibleRelay.Consensus.Clock do
   end
 
   def handle_info(:tick, s) do
-    if System.get_env("CONSENSUS_SOCKET") &&
+    if (System.get_env("CONSENSUS_SOCKET") || System.get_env("CONSENSUS_STATS_URL")) &&
          !Application.get_env(:ansible_relay, :manual_consensus_clock, false),
        do: Consensus.tick()
 

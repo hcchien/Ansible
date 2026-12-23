@@ -56,8 +56,8 @@ test('published topic labels AI assistance and reviewer', () => {
   assert.match(html, /AI 協作 · 由 主持人 審定發布/);
 });
 
-test('private review directory offers no public creation or draft content', () => {
-  const html = directory({boards:[],review:{id:'board',title:'討論板'}});
-  assert.match(html,/boards\/board\/deliberations\?review=1/);
-  assert.doesNotMatch(html,/create=1/);
+test('public deliberation uses a separate review page without board enrollment',()=>{
+ const html=directory({boards:[{id:'elix:public',standalone:true,editorial:true,topics:[]}]});
+ assert.match(html,/href="\/deliberations\/review"/);
+ assert.doesNotMatch(html,/\/boards\/|create=1/);
 });

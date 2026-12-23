@@ -211,41 +211,34 @@ defmodule AnsibleRelay.ConsensusTest do
       %{path: c.base <> "/editorial/", params: params}
     end
 
-    test "review only requires moderators and never opts a member board into public consensus",
-         c do
-      System.put_env("CONSENSUS_REVIEW_ONLY", "1")
-      on_exit(fn -> System.delete_env("CONSENSUS_REVIEW_ONLY") end)
+    test "independent public deliberations only accept designated hosts", c do
+      {_, visitor} = account()
+      System.put_env("PUBLIC_DELIBERATIONS", "1")
+      System.put_env("PUBLIC_DELIBERATION_HOSTS", c.a.id)
+      System.put_env("CONSENSUS_EDITORIAL_BOARD", "elix:public")
       System.put_env("CONSENSUS_BOARDS", "")
 
-      policy =
-        AnsibleRelay.ForumHost.BoardAccessPolicy.default()
-        |> Map.put("post", %{"requirement" => "member"})
-        |> Map.put("requirements", %{
-          "member" => %{
-            "credential_type" => "PoliticalPartyMembershipCredential",
-            "trusted_issuers" => ["did:web:issuer.example"],
-            "claims" => [%{"path" => "membership", "op" => "equals", "value" => true}],
-            "holder_binding" => "required",
-            "status" => %{"required" => true, "max_age_seconds" => 300}
-          }
-        })
+      {:ok, _} = HostedQualifications.grant(c.a.did, "passport_nfc", 2)
 
-      Repo.query!("UPDATE forum_host_boards SET access_policy=$1 WHERE hosted_board_id=$2", [
-        policy,
-        c.b.hosted_board_id
-      ])
+      on_exit(fn ->
+        System.delete_env("PUBLIC_DELIBERATIONS")
+        System.delete_env("PUBLIC_DELIBERATION_HOSTS")
+      end)
 
-      {_, visitor} = account()
-      request(:post, c.path <> "list", visitor, %{}, 403)
+      base = "/api/v3/public-deliberations"
+      assert request(:get, base, nil) == []
+      request(:post, base, visitor, draft(), 403)
+      request(:post, base <> "/editorial/list", visitor, %{}, 403)
+      request(:post, c.path <> "list", c.token, %{}, 404)
+      assert length(request(:post, base <> "/editorial/list", c.token)["drafts"]) == 1
 
-      assert %{"boards" => [], "review" => %{"id" => id}} =
-               request(:get, "/api/v3/deliberations", nil)
+      assert request(:post, base <> "/editorial/open", c.token, c.params)["fields"]["title"] ==
+               "試辦夜間公車"
 
-      assert id == c.b.hosted_board_id
-      assert request(:post, c.path <> "open", c.token, c.params)["review_only"]
-      request(:post, c.path <> "publish", c.token, c.params, 503)
-      request(:post, c.base, c.token, draft(), 404)
-      request(:post, c.path <> "save", c.token, c.params)
+      %{"topic" => topic} = request(:post, base <> "/editorial/publish", c.token, c.params)
+
+      assert request(:get, base <> "/" <> topic, nil)["canonical_url"] ==
+               "https://elix.cool/deliberations/" <> topic
     end
 
     test "board restriction and private queue", c do

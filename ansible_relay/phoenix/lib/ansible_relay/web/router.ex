@@ -877,7 +877,13 @@ defmodule AnsibleRelay.Web.Router do
   end
 
   match "/api/v3/boards/:board_id/deliberations/*parts" do
-    AnsibleRelay.Consensus.call(conn, board_id, parts)
+    if board_id == AnsibleRelay.Consensus.public_id(),
+      do: send_json(conn,404,%{code: "not_found"}),
+      else: AnsibleRelay.Consensus.call(conn, board_id, parts)
+  end
+
+  match "/api/v3/public-deliberations/*parts" do
+    AnsibleRelay.Consensus.call(conn, AnsibleRelay.Consensus.public_id(), parts)
   end
 
   post "/api/v3/boards" do

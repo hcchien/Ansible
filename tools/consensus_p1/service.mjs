@@ -1,6 +1,8 @@
 // Local statistics sidecar. Only the trusted Relay may connect to this socket.
 // Run with its own uid and a private, persistent key directory.
 import { createServer } from 'node:net';
+import { createServer as httpServer } from 'node:http';
+import { topicKey } from './cloud_keys.mjs';
 import { readFile, writeFile, unlink, mkdir, lstat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
@@ -8,12 +10,13 @@ import { open, seal } from '../../ansible_distribution_frontend/src/consensus_cr
 import { analyze } from '../consensus_p0/analysis.mjs';
 import { publish } from '../consensus_p0/disclosure.mjs';
 const { CONSENSUS_SOCKET: socket, CONSENSUS_KEYS: dir } = process.env;
-if (!socket || !dir) throw Error('configuration required');
+const cloud = !!(process.env.CONSENSUS_BUCKET && process.env.CONSENSUS_KMS);
+if (!cloud && (!socket || !dir)) throw Error('configuration required');
 if (['DATABASE_URL', 'POSTGRES_PASSWORD', 'CONSENSUS_INDEX_KEY'].some((k) => process.env[k])) {
   throw Error('statistics process must not receive Relay credentials');
 }
 process.umask(0o077);
-await mkdir(dir, { recursive: true, mode: 0o700 });
+if (!cloud) await mkdir(dir, { recursive: true, mode: 0o700 });
 async function checkPrivate(path, directory) {
   const info = await lstat(path);
   if (
@@ -24,7 +27,7 @@ async function checkPrivate(path, directory) {
     throw Error('expected private statistics storage');
   }
 }
-await checkPrivate(dir, true);
+if (!cloud) await checkPrivate(dir, true);
 const b64 = (x) => Buffer.from(x).toString('base64');
 const bytes = (x) => Buffer.from(x, 'base64');
 const id = (x) => typeof x === 'string' && /^[a-f0-9-]{36}$/.test(x);
@@ -112,9 +115,10 @@ function release(snapshot, m, key) {
 }
 async function handle(m) {
   if (!id(m.topic)) throw Error();
-  const path = join(dir, m.topic);
+  const path = cloud ? null : join(dir, m.topic);
   if (m.op === 'destroy') {
-    await unlink(path).catch((e) => {
+    if (cloud) await topicKey(m.topic,'destroy');
+    else await unlink(path).catch((e) => {
       if (e.code !== 'ENOENT') throw e;
     });
     return {};
@@ -126,11 +130,12 @@ async function handle(m) {
       secret: b64(await crypto.subtle.exportKey('pkcs8', k.privateKey)),
       history: b64(randomBytes(32)),
     };
-    await writeFile(path, JSON.stringify(data), { flag: 'wx', mode: 0o600, flush: true });
+    if (cloud) await topicKey(m.topic,'create',data);
+    else await writeFile(path, JSON.stringify(data), { flag: 'wx', mode: 0o600, flush: true });
     return { peer: data.peer };
   }
-  await checkPrivate(path, false);
-  const keys = JSON.parse(await readFile(path, 'utf8'));
+  if (!cloud) await checkPrivate(path, false);
+  const keys = cloud ? await topicKey(m.topic,"read") : JSON.parse(await readFile(path, 'utf8'));
   if (keys.peer !== m.peer) throw Error();
   const privateKey = await crypto.subtle.importKey('pkcs8', bytes(keys.secret), 'X25519', false, [
     'deriveBits',
@@ -177,7 +182,25 @@ async function handle(m) {
   if (m.op !== 'publish') throw Error();
   return release(snapshot, m, keys.history);
 }
-const server = createServer((c) => {
+// This endpoint is reachable only through Cloud Run IAM.
+const server = cloud ? httpServer(async (req,res)=>{
+  res.setHeader('Cache-Control','no-store');
+  if(req.method!=='POST'||req.url!=='/stats') return res.writeHead(404).end();
+  const chunks=[];
+  let size=0;
+  try {
+    for await(const chunk of req){
+      size+=chunk.length;
+      if(size>32*1024*1024)return res.writeHead(413).end();
+      chunks.push(chunk);
+    }
+    const m=JSON.parse(Buffer.concat(chunks));
+    const result=await handle(m);
+    res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(result));
+  } catch {
+    res.writeHead(503).end();
+  }
+}) : createServer((c) => {
   let chunks = [],
     size = 0,
     length = null;
@@ -206,7 +229,7 @@ const server = createServer((c) => {
       .then(send, () => send({ error: 'unavailable' }));
   });
 });
-server.listen(socket);
+server.listen(cloud ? Number(process.env.PORT || 8080) : socket);
 for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => server.close());
 if (process.argv.includes('--test-parent')) {
   process.stdin.resume();

@@ -10,7 +10,7 @@ export function displayTime(value) {
   const taipei = new Date(date.getTime() + 8 * 60 * 60 * 1000);
   return taipei.toISOString().slice(0, 16).replaceAll('-', '/').replace('T', ' ') + '（台北時間）';
 }
-export const base = (b) => '/boards/' + encodeURIComponent(b) + '/deliberations';
+export const base = (b) => b==='elix:public' ? '/deliberations' : '/boards/' + encodeURIComponent(b) + '/deliberations';
 export const labels = {
   cross_group_agree: '共同認同',
   cross_group_disagree: '共同反對',
@@ -157,15 +157,14 @@ export function results(t, mine = {}) {
 }
 export function directory(data, board) {
   return (
-    '<h1>共識與歧異</h1>' +
-    (data.review && (!board || board===data.review.id)
-      ? '<section><h2>'+esc(data.review.title)+'</h2><a class="button" href="'+base(data.review.id)+'?review=1">主持人審核</a><p>僅限主持人審閱，尚未開放發布。</p></section>' : '') +
+    '<h1>公共審議</h1>' +
     (data.boards
       .filter((b) => !board || b.id === board)
       .map(
-        (b) => `<section><h2>${esc(b.title)}</h2><small class="board-rules">${rules(b)}</small>
- <a class="button" href="${base(b.id)}?create=1">發起議題</a>
- ${b.editorial ? '<a class="review-entry" href="'+base(b.id)+'?review=1">主持人審核</a>' : ''}
+        (b) => `<section>${b.standalone ? '<p>瀏覽公共議題，逐句表達同意、不同意或跳過。</p>' : '<h2>'+esc(b.title)+'</h2>'}
+ <small class="board-rules">${b.standalone ? rules(b).replace('板主','指定主持人') : rules(b)}</small>
+ ${b.standalone ? '' : '<a class="button" href="'+base(b.id)+'?create=1">發起議題</a>'}
+ ${b.editorial ? '<a class="review-entry" href="'+base(b.id)+(b.standalone?'/review':'?review=1')+'">主持人審核</a>' : ''}
  ${b.topics.map((t) => `<article><a href="${base(b.id)}/${esc(t.id)}"><h3>${esc(t.title)}</h3>${t.ai_assisted ? '<small class="tag">AI 協作</small>' : ""}${esc(t.prompt)}</a><p>${stages[t.status]} · ${status[t.report.status]}</p></article>`).join('') || '<p>目前沒有議題</p>'}</section>`,
       )
       .join('') || '<p>目前沒有開放的試辦看板。</p>')
@@ -175,20 +174,24 @@ export async function renderConsensus(url, origin) {
   const match = /^\/boards\/([A-Za-z0-9_-]+)\/deliberations(?:\/([a-f0-9-]{36}))?$/.exec(
     url.pathname,
   );
-  if (!match && url.pathname !== '/deliberations' && url.pathname !== '/deliberations/login')
+  const publicTopic = /^\/deliberations\/([a-f0-9-]{36})$/.exec(url.pathname);
+  const review = url.pathname === '/deliberations/review';
+  if (!publicTopic && !review && !match && url.pathname !== '/deliberations' && url.pathname !== '/deliberations/login')
     return null;
   const login = url.pathname.endsWith('/login');
   let body = '',
-    title = '共識與歧異',
+    title = '公共審議',
     code = 200;
-  if (login)
+  if (review) {
+    title='主持人審核';
+    body='<p>正在確認主持人權限…</p>';
+  } else if (login)
     body =
       '<h1>登入 Elix</h1><p>使用 Passkey 登入託管帳號。Google reCAPTCHA 將處理安全訊號以保護登入。</p><button data-act="login">以 Passkey 登入</button>';
   else
     try {
-      const path = match?.[2]
-        ? '/api/v3' +
-          url.pathname +
+      const path = match?.[2] || publicTopic
+        ? (publicTopic ? '/api/v3/public-deliberations/'+publicTopic[1] : '/api/v3'+url.pathname) +
           (url.searchParams.get('cohort') === 'all_accounts' ? '?cohort=all_accounts' : '')
         : '/api/v3/deliberations';
       const res = await fetch(new URL(path, origin), {
@@ -200,7 +203,7 @@ export async function renderConsensus(url, origin) {
         throw Error();
       }
       const data = await res.json();
-      if (match?.[2]) {
+      if (match?.[2] || publicTopic) {
         title = data.title;
         body = summary(data) + '<div id="results">' + results(data) + '</div>';
       } else body = directory(data, match?.[1]);
@@ -210,6 +213,6 @@ export async function renderConsensus(url, origin) {
     }
   return {
     code,
-    html: `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)} · Elix</title><link rel="stylesheet" href="/src/consensus.css"><script src="/runtime-config.js"></script><script type="module" src="/src/consensus_client.mjs"></script></head><body><main><nav aria-label="主要導覽"><a href="/">Elix</a><a href="/deliberations">共識與歧異</a></nav><div id="notice" role="status"></div><div id="reader">${body}</div><div id="work"></div></main></body></html>`,
+    html: `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)} · Elix</title><link rel="stylesheet" href="/src/consensus.css"><script src="/runtime-config.js"></script><script type="module" src="/src/consensus_client.mjs"></script></head><body><main><nav aria-label="主要導覽"><a href="/">Elix</a><a href="/deliberations">公共審議</a></nav><div id="notice" role="status"></div><div id="reader">${body}</div><div id="work"></div></main></body></html>`,
   };
 }

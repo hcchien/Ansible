@@ -8,11 +8,11 @@ const fields = [
 const errors = {
   draft_unavailable: '稿件已處理、到期或來源有變動。請回到清單核對。',
   news_unavailable: '目前無法核對新聞來源，未發布。請稍後再試。',
-  duplicate_topic: '看板已有相同標題的議題，請先比對。',
+  duplicate_topic: '已有相同標題的議題，請先比對。',
   consent_required: '請確認登入身分並同意發布。',
-  not_found: '此看板未開放主持人審核。',
+  not_found: '尚未開放主持人審核。',
   stale_version: '其他主持人已更新此稿。請保留你的修改，再回清單開啟最新版。',
-  board_restricted: '只有此看板具資格的主持人可以審核。',
+  board_restricted: '只有指定主持人可以審核。',
 };
 const button = (name, label, cls = 'light') =>
   '<button type="button" class="' + cls + '" data-review="' + name + '">' + label + '</button>';
@@ -79,7 +79,7 @@ export async function mountReview(root, { api, login, msg, reasons, board }) {
   const parent = base(board);
   const call = (op, p = {}) => api('/editorial/' + op, p);
   const find = (s) => root.querySelector(s);
-  const header = '<a href="' + parent + '">← 看板議題</a>';
+  const header = '<a href="' + parent + '">← 議題列表</a>';
   let busy = false,
     active,
     dirty = false,
@@ -121,7 +121,7 @@ export async function mountReview(root, { api, login, msg, reasons, board }) {
       } else if (e.code === 'login_required') {
         root.innerHTML =
           header +
-          '<h1>主持人審核</h1><p>請以看板主持人帳號登入。</p>' +
+          '<h1>主持人審核</h1><p>請以主持人帳號登入。</p>' +
           button('login', '登入 Elix', '');
         dirty = false;
         active = null;
@@ -147,6 +147,7 @@ export async function mountReview(root, { api, login, msg, reasons, board }) {
       '<div class="nd-head"><div><small>' +
       esc(title) +
       '</small><h1 tabindex="-1">主持人審核</h1></div>' +
+      (board==='elix:public'?'<a class="button" href="/deliberations?create=1">發起議題</a>':'') +
       button('list', '重新整理') +
       '</div>' +
       '<h2>待審稿件 · ' +
@@ -246,13 +247,6 @@ export async function mountReview(root, { api, login, msg, reasons, board }) {
       button('confirm-reject', '確認拒絕', 'nd-danger light') +
       '</section>' +
       '<section hidden id="nd-preview"></section>';
-    if (d.review_only) {
-      find('[name=end]').closest('section').innerHTML =
-        '<h2>僅供審核</h2><p>目前可儲存修改或拒絕草稿，尚未開放發布。</p>';
-      find('#nd-edit').oninput = changed;
-      find('#nd-edit').onsubmit = e => e.preventDefault();
-      return;
-    }
     const end = new Date(Date.now() + 14 * 86400000);
     find('[name=end]').value = new Date(end.getTime() - end.getTimezoneOffset() * 60000)
       .toISOString()
