@@ -41,3 +41,30 @@ test('the participation action comes before results, with private counts withhel
   assert.doesNotMatch(html,/目前沒有符合條件的共識/);
   assert.doesNotMatch(summary({...t,status:'frozen'}),/data-act="start"/);
 });
+
+test('standalone pages reuse Elix navigation without capturing local anchors', async (t) => {
+  const {renderConsensus} = await import('../src/consensus_view.mjs');
+  const id = '00000000-0000-4000-8000-000000000000';
+  const topic = {
+    board: 'elix:public', id, status: 'collecting', title: '公民參與', prompt: '如何參與？',
+    source_urls: ['https://news.example/article'], statements: [],
+    report: {cohort: 'verified_human', status: 'insufficient', items: [], reason_codes: []},
+  };
+  t.mock.method(globalThis, 'fetch', async url => Response.json(
+    url.pathname.endsWith(id) ? topic : {boards: [{id:topic.board, standalone:true, topics:[topic]}]}
+  ));
+  for (const path of ['', '/review', '/' + id]) {
+    const {html, code} = await renderConsensus(new URL('https://example.org/deliberations' + path), 'https://relay.example');
+    assert.equal(code, 200);
+    assert.match(html, /class="forum-shell"/);
+    assert.match(html, /class="rail-nav"/);
+    assert.match(html, /class="mobile-tabbar/);
+    assert.match(html, /href="\/#\/boards"/);
+    assert.doesNotMatch(html, /href="#\//);
+    if (path.endsWith(id)) {
+      assert.match(html, /href="#discussion"/);
+      assert.match(html, /id="topic-info"[\s\S]+新聞來源[\s\S]+news.example/);
+      assert.doesNotMatch(html, /undefined 個帳號/);
+    }
+  }
+});

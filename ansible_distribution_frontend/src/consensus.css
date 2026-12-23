@@ -1,75 +1,57 @@
-:root {
-  color-scheme: light dark;
-  --surface: #fff;
-  --background: #f2f4f0;
-  --muted: #5d645e;
-  --on-accent: #fff;
+.delib {
+  --background: var(--canvas);
+  --ink: var(--text);
+  --line: var(--border);
   --tag: #e1ecd7;
   --notice: #fff2cc;
   --field: #70796c;
-  --ink: #1d211c;
-  --accent: #526b16;
-  --line: #d9ded9;
-  font:
-    1.0625rem/1.6 system-ui,
-    sans-serif;
+  min-width: 0;
+  font: 1.0625rem/1.6 var(--sans);
   color: var(--ink);
-  background: var(--background);
-}
-* {
-  box-sizing: border-box;
-}
-body {
-  margin: 0;
-}
-main {
-  max-width: 810px;
-  margin: auto;
-  padding: 16px clamp(14px, 4vw, 36px) 100px;
   overflow-wrap: anywhere;
 }
-h1,
-h2,
-h3 {
+.delib p { color: inherit; }
+.delib .guide h1 { color: inherit; }
+.delib .side-panel h2 { font-size: 1.125rem; margin: 0 0 12px; }
+.delib .side-panel { font-size: .95rem; }
+.delib .side-panel ol { padding-left: 1.4em; margin: 0; }
+.delib .side-panel li + li { margin-top: 12px; }
+.delib .source-link { display: flex; align-items: center; min-height: 44px; border-top: 1px solid var(--line); }
+#topic-info { max-height: calc(100dvh - 112px); overflow-y: auto; }
+#topic-info:empty, .deliberation-layout:has(#reader[hidden]) #topic-info { display: none; }
+.delib :is(#discussion, #reader, .ballot) { scroll-margin-top: 90px; }
+
+:where(.delib) h1,
+:where(.delib) h2,
+:where(.delib) h3 {
   letter-spacing: -0.015em;
   line-height: 1.35;
   margin: 0.6em 0;
 }
-h1 {
+:where(.delib) h1 {
   font-size: clamp(1.75rem, 5vw, 2.625rem);
 }
-h2 {
+:where(.delib) h2 {
   margin-top: 1.6em;
 }
-nav {
+:where(.delib) nav {
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
   padding: 14px 0;
 }
-main > nav {
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 24px;
-}
-main > nav a:first-child {
-  font-size: 1.75rem;
-  font-weight: 700;
-  color: var(--ink);
-  text-decoration: none;
-}
-a,
-summary,
-b {
+:where(.delib) a,
+:where(.delib) summary,
+:where(.delib) b {
   color: var(--accent);
 }
-button,
-a.button,
-nav a,
-input,
-select,
-textarea {
+:where(.delib) button,
+:where(.delib) a.button,
+:where(.delib) nav a,
+:where(.delib) input,
+:where(.delib) select,
+:where(.delib) textarea {
   font: inherit;
   min-height: 44px;
   min-width: 0;
@@ -78,40 +60,36 @@ textarea {
   border: 1px solid var(--line);
   border-radius: 12px;
 }
-a.button,
-nav a,
-button {
+:where(.delib) a.button,
+:where(.delib) nav a,
+:where(.delib) button {
   display: inline-block;
   text-decoration: none;
   cursor: pointer;
 }
-button,
-a.button,
-nav a[aria-current='true'] {
+:where(.delib) button,
+:where(.delib) a.button,
+:where(.delib) nav a[aria-current='true'] {
   background: var(--accent);
   color: var(--on-accent);
   border-color: transparent;
   margin: 3px;
 }
-button.light,
-nav a {
+:where(.delib) button.light,
+:where(.delib) nav a {
   background: var(--surface);
   color: var(--accent);
 }
-main > nav a {
-  border: none;
-  background: none;
-}
-button:disabled {
+:where(.delib) button:disabled {
   opacity: 0.6;
 }
-summary {
+:where(.delib) summary {
   cursor: pointer;
   padding: 11px 0;
 }
-section,
-article,
-fieldset {
+:where(.delib) section,
+:where(.delib) article,
+:where(.delib) fieldset {
   min-width: 0;
   border: 1px solid var(--line);
   border-radius: 18px;
@@ -119,20 +97,20 @@ fieldset {
   padding: clamp(12px, 3vw, 18px);
   margin: 12px 0;
 }
-article a {
+:where(.delib) article a {
   margin-right: 14px;
 }
-aside,
-small,
-.tag {
+:where(.delib) aside,
+:where(.delib) small,
+:where(.delib) .tag {
   font-size: 0.9rem;
   color: var(--muted);
 }
-aside {
+:where(.delib) aside {
   padding: 14px 0;
   border-block: 1px solid var(--line);
 }
-.tag {
+:where(.delib) .tag {
   background: var(--tag);
   padding: 5px 10px;
   border-radius: 8px;
@@ -147,31 +125,31 @@ aside {
   display: block;
   margin-bottom: 6px;
 }
-label {
+:where(.delib) label {
   display: block;
   margin: 12px 0;
 }
-input:not([type='checkbox']),
-textarea,
-select {
+:where(.delib) input:not([type='checkbox']),
+:where(.delib) textarea,
+:where(.delib) select {
   display: block;
   width: 100%;
   background: var(--surface);
   color: inherit;
 }
-input[type='checkbox'] {
+:where(.delib) input[type='checkbox'] {
   min-height: 0;
   width: 20px;
   height: 20px;
   vertical-align: middle;
 }
-:focus-visible {
+:where(.delib) :focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 #notice:not(:empty) {
   position: sticky;
-  top: 0;
+  top: 76px;
   background: var(--notice);
   padding: 12px;
   z-index: 1;
@@ -181,45 +159,38 @@ input[type='checkbox'] {
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --surface: #242823;
-    --background: #1d211c;
-    --ink: #f2f4f0;
-    --muted: #a5aca0;
-    --accent: #b2d477;
-    --on-accent: #1d211c;
+  .delib {
     --tag: #30362e;
-    --line: #51544b;
     --field: #939d8d;
     --notice: #493812;
   }
 }
-input,
-textarea,
-select {
+:where(.delib) input,
+:where(.delib) textarea,
+:where(.delib) select {
   border-color: var(--field);
 }
-textarea {
+:where(.delib) textarea {
   min-height: 6em;
   resize: vertical;
 }
-label:has(input[type='checkbox']) {
+:where(.delib) label:has(input[type='checkbox']) {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 44px;
   cursor: pointer;
 }
-input[type='checkbox'] {
+:where(.delib) input[type='checkbox'] {
   flex: none;
   accent-color: var(--accent);
 }
-button,
-a.button {
+:where(.delib) button,
+:where(.delib) a.button {
   max-width: calc(100% - 6px);
   white-space: normal;
 }
-button:active:not(:disabled) {
+:where(.delib) button:active:not(:disabled) {
   filter: brightness(0.88);
 }
 #preview,
@@ -240,8 +211,8 @@ button:active:not(:disabled) {
   display: inline-block;
   padding: 12px 18px;
 }
-.nd-main {
-  max-width: 1170px;
+.nd-main .deliberation-layout > div.delib {
+  grid-column: 2 / -1;
 }
 .nd-head,
 .nd-row,
@@ -419,7 +390,7 @@ button:active:not(:disabled) {
 .ballot progress { width:100%; accent-color:var(--accent); height:10px; margin-top:16px; }
 .choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr)); gap:10px; margin:20px 0; }
 .choices button { min-height:56px; margin:0; font-weight:650; border-color:var(--accent); }
-.choices button:is(:hover,:active), button:active { background:var(--tag); color:var(--ink); }
+.choices button:is(:hover,:active), .delib button:active { background:var(--tag); color:var(--ink); }
 @media (max-width: 480px) {
   .actions [data-act=start] { width:100%; }
   .actions { justify-content:space-between; }
@@ -428,5 +399,5 @@ button:active:not(:disabled) {
   .question { font-size:1rem; }
 }
 @media (prefers-contrast: more) {
-  :root { --line:var(--ink); --muted:var(--ink); }
+  .delib { --line:var(--ink); --muted:var(--ink); }
 }

@@ -16,15 +16,17 @@ export function renderAppShell({ viewModel, bodyHtml, uiPreferences = DEFAULT_UI
     ? preferences.forumTheme
     : preferences.personalTheme;
 
+  // Only rewrite shell navigation. Local discussion anchors belong to the document.
+  const links = html => pageId === 'deliberations' ? html.replaceAll('href="#/', 'href="/#/') : html;
   return `
     <div class="forum-shell" data-page-id="${escapeAttribute(pageId)}" data-active-scene="${escapeAttribute(preferences.activeScene)}" data-theme="${escapeAttribute(activeTheme)}" data-personal-theme="${escapeAttribute(preferences.personalTheme)}" data-forum-theme="${escapeAttribute(preferences.forumTheme)}" data-motion-mode="${escapeAttribute(preferences.motionMode)}">
-      ${renderCommandHeader(viewModel)}
+      ${links(renderCommandHeader(viewModel))}
       <main class="forum-main" id="main-content" tabindex="-1">
         ${bodyHtml}
       </main>
-      ${renderAppFooter(viewModel)}
+      ${links(renderAppFooter(viewModel))}
       ${renderMobileComposeFab(viewModel)}
-      ${renderMobileTabBar(viewModel)}
+      ${links(renderMobileTabBar(viewModel))}
     </div>
   `;
 }
@@ -74,7 +76,7 @@ export function renderCommandHeader(viewModel) {
         <nav class="command-nav" aria-label="${escapeAttribute(t('common.navAria'))}">${nav}</nav>
         <span class="route-title">${escapeHtml(hostLabel)}</span>
         ${guest ? '' : renderBellButton(viewModel)}
-        ${renderSessionChip(viewModel.session)}
+        ${viewModel.page.id === 'deliberations' ? '<a class="btn-signin" href="/deliberations">公共審議</a>' : renderSessionChip(viewModel.session)}
         ${guest ? '' : `<details class="account-menu">
           <summary aria-label="${escapeAttribute(t('account.menu'))}">⋯</summary>
           <div class="account-menu-panel">
@@ -83,7 +85,7 @@ export function renderCommandHeader(viewModel) {
             <button type="button" data-action="sign-out">${escapeHtml(t('account.signOut'))}</button>
           </div>
         </details>`}
-        ${guest ? `<a class="btn-signin" href="#/login">${escapeHtml(t('common.login'))}</a>` : ''}
+        ${guest && viewModel.page.id !== 'deliberations' ? `<a class="btn-signin" href="#/login">${escapeHtml(t('common.login'))}</a>` : ''}
         ${renderPrimaryAction(viewModel)}
       </div>
     </header>
@@ -194,7 +196,7 @@ function legalHref(path) {
 /// Destinations without a route yet render as disabled cells rather than
 /// dead links.
 function renderMobileTabBar(viewModel) {
-  const authenticated = Boolean(viewModel.session?.authenticated);
+  const authenticated = Boolean(viewModel.session?.authenticated) || viewModel.page.id === 'deliberations';
   const items = [
     { id: 'home', label: t('common.feed'), href: '#/', glyph: 'home' },
     { id: 'boards', label: t('common.boards'), href: '#/boards', glyph: 'board' },

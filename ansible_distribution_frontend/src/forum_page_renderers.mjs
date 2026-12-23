@@ -1697,7 +1697,8 @@ function sessionAvatarInitial(session) {
 /// boards. Destinations with no route yet render as disabled rows (the
 /// design's shape, without dead links). At tablet width CSS collapses this
 /// to the icons-only strip.
-function renderLeftRail(viewModel, active) {
+export function renderLeftRail(viewModel, active) {
+  const standalone = active === 'deliberations';
   const authenticated = Boolean(viewModel.session?.authenticated);
   const navItems = [
     { id: 'feed', label: t('common.feed'), href: '#/', glyph: 'home' },
@@ -1705,9 +1706,9 @@ function renderLeftRail(viewModel, active) {
     { id: 'notifications', label: t('home.notifications'), glyph: 'bell', href: '#/notifications' },
     { id: 'boards', label: t('common.boards'), href: '#/boards', glyph: 'board' },
     {
-      id: authenticated ? 'sessions' : 'login',
-      label: authenticated ? t('common.you') : t('common.login'),
-      href: authenticated ? '#/sessions' : '#/login',
+      id: authenticated || standalone ? 'sessions' : 'login',
+      label: authenticated || standalone ? t('common.you') : t('common.login'),
+      href: authenticated || standalone ? '#/sessions' : '#/login',
       glyph: 'eye',
     },
   ];
@@ -1729,16 +1730,18 @@ function renderLeftRail(viewModel, active) {
       <nav class="rail-nav" aria-label="${escapeAttribute(t('common.navAria'))}">
         <p class="rail-label">${escapeHtml(t('common.navigate'))}</p>
         ${navItems.map((item) => renderRailNavItem(item, active)).join('')}
-        <elix-deliberations nav></elix-deliberations>
+        ${standalone
+          ? renderRailNavItem({ id: active, label: '公共審議', href: '/deliberations', glyph: 'comment' }, active)
+          : '<elix-deliberations nav></elix-deliberations>'}
       </nav>
-      <div class="rail-block rail-boards">
+      ${standalone ? '' : `<div class="rail-block rail-boards">
         <p class="rail-label">${escapeHtml(t(ready ? 'home.subscribedBoards' : 'home.publicBoards'))} · ${escapeHtml(String(boards.length))}</p>
         ${
           boards.length
             ? boards.slice(0, 6).map((board) => renderRailBoardRow(board)).join('')
             : `<span class="rail-muted">${escapeHtml(t('common.noBoardsYet'))}</span>`
         }
-      </div>
+      </div>`}
     </aside>
   `;
 }

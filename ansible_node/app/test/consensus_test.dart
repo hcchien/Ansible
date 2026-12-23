@@ -43,6 +43,51 @@ void main() {
     'own': [],
     'cases': [],
   };
+  testWidgets(
+    'public navigation adapts without losing the topic or its sources',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1366, 900);
+      addTearDown(tester.view.reset);
+      h.override = (r) async => fixture.jsonResponse({
+        ...t,
+        'source_urls': ['https://news.example/story'],
+      });
+      int? destination;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConsensusScreen(
+            service: h.service,
+            board: 'elix:public',
+            topic: 'topic',
+            navigation: (
+              selected: 0,
+              select: (index) => destination = index,
+              compose: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(
+        tester.getCenter(find.text('news.example')).dx,
+        greaterThan(tester.getCenter(find.text('遠端協作')).dx),
+      );
+      expect(find.textContaining('個帳號'), findsNothing);
+      tester.view.physicalSize = const Size(375, 812);
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationRail), findsNothing);
+      expect(find.byType(NavigationBar), findsOneWidget);
+      await tester.tap(find.text('查看背景、新聞來源與計算方式'));
+      await tester.pumpAndSettle();
+      expect(find.text('https://news.example/story'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('v3_nav_1')));
+      await tester.pumpAndSettle();
+      expect(destination, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets('public topic uses standalone API without board credentials', (
     tester,
   ) async {

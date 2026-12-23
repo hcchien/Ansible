@@ -57,6 +57,27 @@ export function rules(t) {
     esc((r?.attributes ?? []).join('、'))
   );
 }
+function sources(t) {
+  return t.source_urls.map((url, index) => {
+    let host;
+    try {
+      const target = new URL(url);
+      if (target.protocol !== 'https:') return '';
+      host = target.hostname;
+    } catch { return ''; }
+    return `<a class="source-link" rel="noreferrer" href="${esc(url)}">${index + 1}. ${esc(host)}</a>`;
+  }).join('');
+}
+
+export function topicInfo(t) {
+  const report = t.report.status === 'under_review' && t.last_safe ? t.last_safe : t.report;
+  return `<div class="side-panel"><h2>議題資訊</h2>
+    <strong>${stages[t.status]}</strong><p>截止 ${displayTime(t.closes_at)}</p>
+    <p>${t.report.cohort === 'verified_human' ? '高信任性意見' : '全體意見'} · ${status[t.report.status]}</p>
+    ${report.participant_count == null ? '' : `<p>${report !== t.report ? '上次安全結果 · ' : ''}${esc(report.participant_count)} 個帳號</p>`}
+    ${t.source_urls.length ? '<h2>新聞來源</h2>' + sources(t) : ''}</div>`;
+}
+
 export function summary(t) {
   const r = t.report,
     v = r.cohort === 'verified_human',
@@ -195,6 +216,7 @@ export async function renderConsensus(url, origin) {
   if (!publicTopic && !review && !match && url.pathname !== '/deliberations' && url.pathname !== '/deliberations/login')
     return null;
   const login = url.pathname.endsWith('/login');
+  let info = '';
   let body = '',
     title = '公共審議',
     code = 200;
@@ -221,14 +243,39 @@ export async function renderConsensus(url, origin) {
       const data = await res.json();
       if (match?.[2] || publicTopic) {
         title = data.title;
+        info = topicInfo(data);
         body = summary(data) + '<div id="results">' + results(data) + '</div>';
-      } else body = directory(data, match?.[1]);
+      } else {
+        body = directory(data, match?.[1]);
+        info = '<div class="side-panel"><h2>如何參與</h2><ol><li>選擇進行中的議題，閱讀背景與新聞。</li><li>逐句選擇同意、不同意或跳過。</li><li>達到公開門檻後，比較共識與歧異。</li></ol></div>';
+      }
     } catch {
       if (code === 200) code = 503;
       body = '<h1>議題暫不可用</h1><a href="/deliberations">回到議題列表</a>';
     }
+  const { renderAppShell } = await import('./forum_shell_renderer.mjs');
+  const { renderLeftRail } = await import('./forum_page_renderers.mjs');
+  const viewModel = { page: { id: 'deliberations' }, navigation: [] };
+  const rail = renderLeftRail(viewModel, 'deliberations').replaceAll('href="#/', 'href="/#/');
+  const shell = renderAppShell({ viewModel, bodyHtml: `
+    <div class="cols deliberation-layout">
+      ${rail}
+      <div class="delib">
+        <div id="notice" role="status"></div>
+        <div id="reader">${body}</div>
+        <div id="work"></div>
+      </div>
+      <aside class="right-rail delib" id="topic-info">${info}</aside>
+    </div>` });
   return {
     code,
-    html: `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)} · Elix</title><link rel="stylesheet" href="/src/consensus.css"><script src="/runtime-config.js"></script><script type="module" src="/src/consensus_client.mjs"></script></head><body><main><nav aria-label="主要導覽"><a href="/">Elix</a><a href="/deliberations">公共審議</a></nav><div id="notice" role="status"></div><div id="reader">${body}</div><div id="work"></div></main></body></html>`,
+    html: `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>${esc(title)} · Elix</title>
+      <link rel="stylesheet" href="/src/styles.css">
+      <link rel="stylesheet" href="/src/consensus.css">
+      <script src="/runtime-config.js"></script>
+      <script type="module" src="/src/consensus_client.mjs"></script>
+      </head><body>${shell}</body></html>`,
   };
 }

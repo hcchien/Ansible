@@ -89,6 +89,7 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
   late final V3ThinClientService _service;
   late final bool _ownsService;
   StreamSubscription<Uri>? _links;
+  final _home = GlobalKey<_V3ThinClientShellState>();
   final _consensusNavigator = GlobalKey<NavigatorState>();
   final _messenger = GlobalKey<ScaffoldMessengerState>();
 
@@ -194,6 +195,7 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
             builder: (_) => ConsensusScreen(
               service: _service,
               board: publicScope,
+              navigation: _home.currentState?._consensusNavigation,
               topic: parts.length == 2 ? parts.last : null,
             ),
           ),
@@ -314,7 +316,7 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
       theme: v3EditorialTheme(Brightness.light),
       darkTheme: v3EditorialTheme(Brightness.dark),
       themeMode: ThemeMode.system,
-      home: V3ThinClientShell(service: _service),
+      home: V3ThinClientShell(key: _home, service: _service),
     );
   }
 }
@@ -565,8 +567,22 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
     );
   }
 
-  void _selectTab(int index) {
-    if (_tabIndex == index) return;
+  ConsensusNavigation get _consensusNavigation => (
+    selected: _tabIndex,
+    select: (index) {
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      _selectTab(index, resetBoard: true);
+    },
+    compose: () {
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      _openComposer();
+    },
+  );
+
+  void _selectTab(int index, {bool resetBoard = false}) {
+    if (_tabIndex == index && (!resetBoard || _activeBoard == null)) return;
     setState(() {
       _tabIndex = index;
       _activeBoard = null;
@@ -948,7 +964,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
           centerTitle: false,
           actions: [
             if (_activeBoard == null && _highlights['enabled'] == true)
-              ConsensusEntry(service: widget.service, board: publicScope)
+              ConsensusEntry(service: widget.service, board: publicScope, navigation: _consensusNavigation)
             else if ((_tabIndex == 0 || _activeBoard != null) &&
                 _pilots.any(
                   (b) =>
@@ -1219,6 +1235,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                           builder: (_) => ConsensusScreen(
                             service: widget.service,
                             board: publicScope,
+                            navigation: _consensusNavigation,
                             topic: id,
                           ),
                         ),

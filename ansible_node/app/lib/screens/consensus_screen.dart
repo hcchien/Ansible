@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
 import '../services/consensus_crypto.dart';
+import 'v3_editorial_widgets.dart';
 import 'deliberation_highlights.dart';
 import '../services/v3_thin_client_service.dart';
 import '../services/v3_relay_client.dart';
@@ -55,6 +56,12 @@ String _base(String board) => board == publicScope
     ? '/api/v3/public-deliberations'
     : '/api/v3/boards/${Uri.encodeComponent(board)}/deliberations';
 
+typedef ConsensusNavigation = ({
+  int selected,
+  ValueChanged<int> select,
+  VoidCallback compose,
+});
+
 class ConsensusEntry extends StatelessWidget {
   final bool showLabel;
   const ConsensusEntry({
@@ -63,7 +70,9 @@ class ConsensusEntry extends StatelessWidget {
     required this.service,
     this.board,
     this.source,
+    this.navigation,
   });
+  final ConsensusNavigation? navigation;
   final V3ThinClientService service;
   final String? board, source;
   @override
@@ -71,8 +80,12 @@ class ConsensusEntry extends StatelessWidget {
     void open() => Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            ConsensusScreen(service: service, board: board, source: source),
+        builder: (_) => ConsensusScreen(
+          service: service,
+          board: board,
+          source: source,
+          navigation: navigation,
+        ),
       ),
     );
     const icon = Icon(Icons.forum_outlined);
@@ -91,7 +104,9 @@ class ConsensusScreen extends StatefulWidget {
     this.board,
     this.topic,
     this.source,
+    this.navigation,
   });
+  final ConsensusNavigation? navigation;
   final V3ThinClientService service;
   final String? board, topic, source;
   @override
@@ -300,6 +315,7 @@ class _ConsensusState extends State<ConsensusScreen> {
         board: b,
         topic: id,
         source: widget.source,
+        navigation: widget.navigation,
       ),
     ),
   );
@@ -317,21 +333,23 @@ class _ConsensusState extends State<ConsensusScreen> {
     return 'Lv.${b["min_post_tier"]} 可參與 · $role 可發起 · 最低 ${r?["min_participants"] ?? 30} 人，兩方各 ${r?["min_group"] ?? 10} 人。${(r?["attributes"] ?? []).join("、")}';
   }
 
-  List<Widget> directory() => [
-    Card(
-      color: Theme.of(context).colorScheme.primaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(Icons.forum_outlined, size: 32),
-            title('如何參與審議？'),
-            const Text('先讀問題，再逐句表達想法。回應累積後，看看不同立場的人在哪些地方有共識。'),
-          ],
-        ),
+  Widget participationGuide() => Card(
+    color: Theme.of(context).colorScheme.primaryContainer,
+    child: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.forum_outlined, size: 32),
+          title('如何參與審議？'),
+          const Text('先讀問題，再逐句表達想法。回應累積後，看看不同立場的人在哪些地方有共識。'),
+        ],
       ),
     ),
+  );
+
+  List<Widget> directory({required bool split}) => [
+    if (!split) participationGuide(),
     if (boards.isEmpty && !busy) const Text('目前沒有開放的審議。'),
     for (final b in boards) ...[
       if (b['id'] != publicScope) ...[
@@ -725,7 +743,43 @@ class _ConsensusState extends State<ConsensusScreen> {
     };
   }
 
-  List<Widget> detail() {
+  Widget sourceLink(String url, {bool compact = false}) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+      return Text(url);
+    }
+    return action(compact ? uri.host : url, () async {
+      await launchUrl(uri);
+    });
+  }
+
+  Widget topicInfo(Json t) {
+    final report = t['last_safe'] ?? t['report'];
+    return V3Surface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          title('議題資訊'),
+          Text('${_stage[t["status"]]} · Lv.${t["min_post_tier"]} 可參與'),
+          Text('截止 ${deliberationTime(t["closes_at"])}'),
+          const Divider(height: 32),
+          Text(
+            '${all ? "全體意見" : "高信任性意見"} · ${_states[t["report"]["status"]]}',
+          ),
+          if (report['participant_count'] != null)
+            Text(
+              '${t["last_safe"] == null ? "" : "上次安全結果 · "}${report["participant_count"]} 個帳號',
+            ),
+          if ((t['source_urls'] as List).isNotEmpty) ...[
+            title('新聞來源'),
+            for (final url in t['source_urls']) sourceLink(url, compact: true),
+          ],
+        ],
+      ),
+    );
+  }
+
+  List<Widget> detail({required bool split}) {
     final t = topic!, r = t['report'], shown = t['last_safe'] ?? r;
     final open = t['status'] == 'collecting',
         mod = viewer?['moderator'] == true;
@@ -822,14 +876,12 @@ class _ConsensusState extends State<ConsensusScreen> {
         ],
       ),
       ExpansionTile(
-        title: const Text('查看背景、新聞來源與計算方式'),
+        title: Text(split ? '查看背景與計算方式' : '查看背景、新聞來源與計算方式'),
         children: [
           Text(ruleText(t)),
           Text(t['context']),
-          for (final u in t['source_urls'])
-            action(u, () async {
-              await launchUrl(Uri.parse(u));
-            }),
+          if (!split)
+            for (final u in t['source_urls']) sourceLink(u),
           Text(
             '立場題同意為甲、不同意為乙，跳過或未答不分組。每句每帳號一次，同意率不含跳過。$qualification不加權，不代表意見較正確或較具代表性。兩樣本重疊，不能相加。每 15 分鐘更新。',
           ),
@@ -1084,56 +1136,116 @@ class _ConsensusState extends State<ConsensusScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(widget.board == publicScope ? '公共審議' : '共識與歧異'),
-      actions: [
-        IconButton(
-          onPressed: busy
-              ? null
-              : () => run(() async {
-                  queue = [];
-                  await load();
-                }),
-          icon: const Icon(Icons.refresh),
-          tooltip: '重新整理',
-        ),
-      ],
-    ),
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: Column(
-            children: [
-              if (busy) const LinearProgressIndicator(),
-              if (error != null)
-                Semantics(liveRegion: true, child: Text(error!)),
-              if (duplicate != null)
-                action('前往原句', () async {
-                  final id = duplicate;
-                  duplicate = null;
-                  await start(id);
-                }),
-              Expanded(
-                child: ListView(
-                  controller: scroll,
-                  padding: const EdgeInsets.all(16),
-                  children: creating != null
-                      ? editor()
-                      : queue.isNotEmpty
-                      ? blind()
-                      : topic != null
-                      ? detail()
-                      : widget.topic == null
-                      ? directory()
-                      : [],
-                ),
-              ),
-            ],
+  Widget build(BuildContext context) {
+    final navigation = widget.navigation;
+    final wide = MediaQuery.sizeOf(context).width >= 840;
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+      bottomNavigationBar: navigation == null || wide
+          ? null
+          : V3BottomBar(
+              selected: navigation.selected,
+              onSelect: navigation.select,
+            ),
+      appBar: AppBar(
+        title: Text(widget.board == publicScope ? '公共審議' : '共識與歧異'),
+        actions: [
+          IconButton(
+            onPressed: busy
+                ? null
+                : () => run(() async {
+                    queue = [];
+                    await load();
+                  }),
+            icon: const Icon(Icons.refresh),
+            tooltip: '重新整理',
           ),
+        ],
+      ),
+      body: SafeArea(
+        child: Row(
+          children: [
+            if (navigation != null && wide)
+              V3SideBar(
+                selected: navigation.selected,
+                onSelect: navigation.select,
+                onCompose: navigation.compose,
+              ),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final split =
+                      constraints.maxWidth >= 920 &&
+                      MediaQuery.textScalerOf(context).scale(16) <= 22 &&
+                      creating == null &&
+                      queue.isEmpty &&
+                      (topic != null || widget.topic == null);
+                  return Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: split ? 1080 : 760),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              children: [
+                                if (busy) const LinearProgressIndicator(),
+                                if (error != null)
+                                  Semantics(
+                                    liveRegion: true,
+                                    child: Text(error!),
+                                  ),
+                                if (duplicate != null)
+                                  action('前往原句', () async {
+                                    final id = duplicate;
+                                    duplicate = null;
+                                    await start(id);
+                                  }),
+                                Expanded(
+                                  child: ListView(
+                                    controller: scroll,
+                                    padding: const EdgeInsets.all(16),
+                                    children: creating != null
+                                        ? editor()
+                                        : queue.isNotEmpty
+                                        ? blind()
+                                        : topic != null
+                                        ? detail(split: split)
+                                        : widget.topic == null
+                                        ? directory(split: split)
+                                        : [],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (split)
+                            SizedBox(
+                              width: 300,
+                              child: ListView(
+                                primary: false,
+                                padding: const EdgeInsets.fromLTRB(
+                                  4,
+                                  16,
+                                  16,
+                                  24,
+                                ),
+                                children: [
+                                  topic == null
+                                      ? participationGuide()
+                                      : topicInfo(topic!),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
-    ),
-  );
+    );
+  }
 }

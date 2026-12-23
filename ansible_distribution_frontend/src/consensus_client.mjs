@@ -1,4 +1,4 @@
-import { displayTime, esc, results, summary, base } from './consensus_view.mjs';
+import { displayTime, esc, results, summary, topicInfo, base } from './consensus_view.mjs';
 import { keypair, seal, open } from './consensus_crypto.mjs';
 import { loginV3Passkey } from './v3_hosted_auth_client.mjs';
 import { createRecaptchaIntegrityProvider } from './v3_client_integrity.mjs';
@@ -8,6 +8,11 @@ const work = $('#work'),
   notice = $('#notice');
 const url = new URL(location.href),
   parts = url.pathname.split('/');
+$('[data-public-search]')?.addEventListener('submit', event => {
+  event.preventDefault();
+  const query = event.currentTarget.elements.q.value.trim().slice(0, 200);
+  location.assign('/#/discover' + (query ? '?q=' + encodeURIComponent(query) : ''));
+});
 const standalone = parts[1]==='deliberations';
 const publicTopic = standalone && /^[a-f0-9-]{36}$/.test(parts[2]);
 const path = standalone ? '/api/v3/public-deliberations'+(publicTopic?'/'+parts[2]:'') : '/api/v3' + url.pathname;
@@ -101,6 +106,7 @@ async function identity() {
 function paint() {
   const expanded = reader.querySelector('.topic-intro details')?.open;
   reader.innerHTML = summary(topic) + '<div id="results">' + results(topic, mine) + '</div>';
+  $('#topic-info').innerHTML = topicInfo(topic);
   if (expanded) reader.querySelector('.topic-intro details').open = true;
 }
 const date = displayTime;
@@ -512,6 +518,7 @@ if (publicTopic || (parts[4] && parts[3] === 'deliberations')) {
         topic = updated;
         paint();
       } catch {
+        $('#topic-info').replaceChildren();
         reader.textContent = '暫時無法取得安全結果。';
       }
     }, 60000);
