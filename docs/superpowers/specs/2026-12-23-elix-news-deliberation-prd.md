@@ -1,6 +1,6 @@
 # Elix 議題廣場：從公共討論進入新聞（Discussion-first News & Deliberation）
 
-> 2026-12-23 · 提案 v0.3 · mesh-feed 已有實作，Elix 建題待開發、未核准上線
+> 2026-12-23 · 提案 v0.3 · mesh-feed 已有實作，Elix 已完成本機建題試跑、未核准上線
 > 現況盤點基準：`prod` `fd830ba79b70e5e7efe1290f077f27c1701db79c`（靜態程式與文件查核，不等於正式部署驗收）。
 > 開發工作及驗收：[工程待辦](../todos/2026-12-23-elix-news-deliberation.md)。本提案補充既有 [V3 路線圖](../../ARCHITECTURE_AND_ROADMAP_V3.md) 與 [公共審議 PRD](2026-12-15-elix-consensus-and-disagreement-prd.md)，不覆寫其權限、統計、隱私、生命週期規則。
 > 2026-12-23 架構決策：News Intelligence 獨立 repo／部署／資料庫；初期可與 Elix 公開討論資料庫共用 PostgreSQL instance，服務只經版本化 API 串接。
@@ -115,6 +115,8 @@ Elix adapter 以 (source_namespace, event_id, revision) 冪等匯入少量公開
 5. 已發布的立場題、種子文字及已接受陳述不就地改寫；新的資訊可新增事件與版本化背景、提示發起者新陳述（同樣審定），有實質改題時撤回／新建並維持連結。原票不移轉。沿用 finite closes_at 最長 90 天、撤回、凍結與結案。長期 issue 可包含多輪 deliberation，清楚顯示當期與歷史，禁止把不同輪次或不同題目的票直接合計；不因每天抓新聞而每日重建。
 
 ### 5.1 生成限制與人工交接
+
+2026-12-23 [本機試跑](../../../tools/news_deliberation/README.md) 已從版本化 API 取得四家以上媒體的候選。由編輯指定爭點，以本機模型生成待審草稿，背景只列引用標題。試跑未串接正式題庫與排程，語意重複和立場平衡仍需人工核對。
 
 第一期的交付終點是 Elix 私有的 `needs_review` 草稿。LLM 只接收後端篩選好的證據包和既有相近題目的必要公開文字。模型無資料庫、瀏覽器、工具或發布權限。預設以合成資料和假模型驗證流程，實際推論須使用已核准的本地或第一方模型。只有 link 權限時不能抓取正文或推論內文細節。缺乏處理授權、來源不足、授權已失效或無法確認時跳過生成，留下原因。
 

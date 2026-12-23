@@ -56,7 +56,10 @@ ND1 的 source registry 與 ND2 的 UI mock 可並行；ND3 可用固定合成�
 
 下列子項細分原本的 ND05–10。建置通過只驗證映像，來源上線與真人發布另依 ND03、ND11、ND28 審查。
 
-- [x] **離線草稿格式** [合成範例、Schema 與測試](../../../tools/news_deliberation/README.md) 已驗證合法草稿、未知引用、重複種子、越權欄位等 11 例。仍須完成 H 的生成與內容驗證。
+- [x] **離線草稿格式** [合成範例、Schema 與測試](../../../tools/news_deliberation/README.md) 已驗證合法草稿、未知引用、重複種子、越權欄位等 11 例。
+
+- [x] **E–I 本機端到端試跑** 2026-12-23 使用 [mesh-feed 46a28b8](https://github.com/hcchien/mesh-feed/commit/46a28b8) 暫時唯讀 API，同步 1,449 個事件，取得 5 個符合四家門檻的候選。指定一個爭點，Apple Foundation Models 生成 1 份 needs_review，重跑完全相同，累計推論 1 次。另以合成夜間公車案例驗證本機模型。真實草稿與來源不進版控。
+  - 正式版待完成常駐私有 API、排程與失效清理、既有議題與輪次比對、語意檢查及主持人評分。依部署決策保留現有資料庫 PUBLIC CONNECT，B 的跨庫拒絕條件尚未達成。
 
 - [x] **A．建置及發行**（Infra）在 Elix 的 asia-east1 驗證 [mesh-feed-fetch](https://console.cloud.google.com/cloud-build/triggers;region=asia-east1/edit/d8cbedf2-0a5f-4a6c-9696-019f08003ccc?project=elix-498805) 和 [mesh-feed-batch](https://console.cloud.google.com/cloud-build/triggers;region=asia-east1/edit/44f79f1d-c213-47dd-8d9e-caaf98e55e9f?project=elix-498805) 分別讀 `cloudbuild.yaml`、`cloudbuild.batch.yaml`。記錄同一 main SHA 的兩個 build ID 和映像 digest，建置帳號僅授予目標倉庫寫入和專案日誌寫入。首次建置沒有上一版，首次部署演練停用，後續保留上一組可回退版本。
 

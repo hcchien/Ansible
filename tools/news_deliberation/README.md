@@ -1,19 +1,55 @@
-# ND10 審議題草稿契約
+# 從 mesh-feed 產生審議題草稿
 
-[PRD §5](../../docs/superpowers/specs/2026-12-23-elix-news-deliberation-prd.md#5-llm-自動產生公共審議題) 的離線原型。[example.json](example.json) 全為合成資料，沒有發送 LLM 請求。使用 Node 22.12+ 及 Ajv 8，可沿用 consensus_p0 的測試環境。
+[ND10](../../docs/superpowers/todos/2026-12-23-elix-news-deliberation.md#nd10-pipeline) 的本機 CLI。編輯選事件、設定公共選擇與授權來源，Apple Foundation Models 產生繁中提案。成功只寫入本機 SQLite 的 `needs_review`，沒有發布、投票、通知或連線至 Elix 資料庫的程式。
+
+## 安裝與測試
+
+在本目錄執行。Node 22.13+，實機生成另需能使用 Apple Intelligence 的 macOS 26+、Swift 與 FoundationModels SDK。若模型不可用，生成會失敗，不會切換雲端服務。
 
 ```sh
-deps=$(mktemp -d)
-npm install --prefix "$deps" --ignore-scripts --no-audit --no-fund ajv@8
-NODE_PATH="$deps/node_modules" node --test tools/news_deliberation/draft.test.mjs
+umask 077
+mkdir -p .private
+npm ci --ignore-scripts
+npm test
+swiftc -parse-as-library LocalDraft.swift -o .private/local-draft
+export ND_MODEL="$PWD/.private/local-draft"
+export ND_STORE="$PWD/.private/staging.sqlite"
+ND_TEST_MODEL="$ND_MODEL" npm test
 ```
 
-1. Elix 先確認有效期限、AI 處理授權、來源獨立性和重複議題。為每筆允許使用的文章欄位分配任務內的代號。後端保留代號和事件、文章版本、欄位、有效期限及原網址的對照。範例只列出測試需要的欄位。
-2. `draftSchema(evidenceKeys, existingIssues)` 回傳封閉的 JSON Schema draft-07。模型只可從這次提供的代號及既有題目中選取。欄位長度依 [consensus_v1 Create](../consensus_p0/contract.mjs)，試行至多 10 句種子和 10 筆引用。模型無權指定作者、版本、網址、核准狀態或發布時間。
-3. 後端須另外驗證每句事實是否有證據支持、論點是否中立、引用是否仍有效。在儲存前重新查核來源修訂，並由執行端附加 model_version 和 prompt_version。只有通過檢查的輸出可進入主持人待審佇列。
+一般測試使用合成標題與假模型。指定 ND_TEST_MODEL 時另以真實模型跑夜間公車案例，輸出文字會隨系統模型版本變動。
 
-此測試僅涵蓋輸出格式和代號範圍。兩個代號可能來自同一出版集團，文字不同的陳述也可能實質重複。來源審查、語意驗證、排程、推論與寫入仍由 [ND10 工作清單](../../docs/superpowers/todos/2026-12-23-elix-news-deliberation.md#nd10-pipeline) 追蹤。
+## 一次建題
+
+從安全環境注入 `MESH_API_URL`（僅 HTTPS origin 或本機 http://127.0.0.1 加埠號，無尾斜線）、`MESH_TOKEN`（唯讀 bearer token）。只用可信任的本機執行檔。每個 origin 使用獨立的 ND_STORE，禁止把密鑰、真實政策檔、草稿或資料庫提交至 Git。
+
+```sh
+node cli.mjs sync
+node cli.mjs list
+# 將 list 選出的 event_id 放入 EVENT_ID
+node cli.mjs prepare "$EVENT_ID" > .private/new-policy.json
+```
+
+核對事件是否涉及可討論的公共選擇。排除個人八卦、單純真偽查證和敏感個資。編輯範本，保留原始 event、revision 與已獲准的來源 id、group，刪除未獲准來源。填寫以下欄位。
+
+- `board` 為本機看板代號，例如 pilot。英文字母小寫開頭，允許數字、底線和連字號。
+- `topic` 為具體爭點，例如「市府應如何試辦夜間公車」。假設措施應標明為提案。
+- `existing` 為同板既有題的公開 title 與 anchor_text 物件陣列。空陣列表示沒有提供既有題。只做正規化後的文字比對，未連接線上題庫。
+- `allow_local_titles` 僅在確認所列來源和爭點可用於本機推論後改為 true。API 中 link 或 excerpt 權限本身不代表 AI 處理許可。
+
+```sh
+node cli.mjs generate .private/new-policy.json
+```
+
+輸出 JSON 含原始標題和連結，只供私下審查。模型只收到爭點及代號化標題。context 由執行端按引用代號逐字組裝。證據包保留原網址、來源、文章 ID、版本和期限。model_version 記錄系統版本及執行檔摘要，無法識別 Apple 未公開的權重版本。
+
+## 重跑及限制
+
+- sync 按頁提交事件狀態與游標，410 時失效舊草稿並重建。generate 先同步再建題，寫回前重讀同版證據。停用模型時仍可單跑 sync。沒有常駐排程，撤稿、合併、修訂與過期要等同步才清空失效草稿。匯出的靜態檔不會自動撤除，須另行清理。審查前應重跑 generate 確認仍可取得有效結果。
+- 僅檢查 attention 排名前 100 的候選，至少四個媒體集團，排除 limited_sources。對授權清單再數一次集團，依 URL、轉載群組與集團去重，選 2 至 10 個標題。榜單消失會停止生成，不推論為撤稿。
+- 每次一題，每個 SQLite 檔每日 UTC 上限 12 次，每任務每版最多兩次嘗試。輸入上限 6,000 bytes，輸出 1,000 tokens，逾時 90 秒。重跑同板同爭點同證據沿用草稿。遇版本衝突請重新核對來源，不能直接沿用舊草稿。
+- [Schema](draft.mjs) 約束欄位與引用。程式檢查數字、引文、重複句與常見注入等模式。仍須由主持人核對事實、敏感內容、替代方案、偏見與語意重複。尚未接上正式的批次完成訊號、主持人介面或發文流程。
 
 ## Constitution Review
 
-只使用合成新聞，無帳戶、票、憑證、私人內容或個人識別碼。草稿不具發布權限。與既有審議共用格式上限，不更動既有簽署、授權、統計或排名。
+只接受授權的公開標題和編輯選定的公共爭點。禁止向模型傳入帳號、憑證、私人內容或票。沿用 consensus_v1 格式上限，無權變更簽署、授權、統計或排名。正式部署的隔離和人工審核仍依 PRD §9 與 ND11 驗收。

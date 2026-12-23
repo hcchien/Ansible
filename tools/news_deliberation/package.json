@@ -1,0 +1,14 @@
+{
+  "name": "elix-news-deliberation",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "test": "node --test *.test.mjs"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1"
+  }
+}

@@ -1,0 +1,4 @@
+.private/
+*.sqlite*
+.build/
+node_modules/
