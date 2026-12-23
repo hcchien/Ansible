@@ -43,6 +43,26 @@ void main() {
     'own': [],
     'cases': [],
   };
+  testWidgets('public topic uses standalone API without board credentials', (
+    tester,
+  ) async {
+    h.override = (r) async => fixture.jsonResponse(t);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ConsensusScreen(
+          service: h.service,
+          board: 'elix:public',
+          topic: 'topic',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(h.requests.last.url.path, '/api/v3/public-deliberations/topic');
+    expect(h.requests.last.headers['authorization'], isNull);
+    expect(find.text('公共審議'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('large text, dark and narrow discussion remains scrollable', (
     tester,
   ) async {

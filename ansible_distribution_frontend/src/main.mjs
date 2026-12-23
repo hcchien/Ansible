@@ -1,3 +1,4 @@
+import { registerHighlights } from './deliberation_highlights.mjs';
 import {registerLocalDraft} from './local_draft.mjs';
 import {registerCompanions} from './companions.mjs';
 import {registerTaste} from './taste_panel.mjs';
@@ -88,6 +89,7 @@ if (discussionPilots && globalThis.customElements && !customElements.get('elix-t
 }
 
 if (discussionPilots && globalThis.customElements && !customElements.get('elix-consensus')) {
+  registerHighlights(locale.startsWith('zh'));
   customElements.define('elix-consensus', class extends HTMLElement {
     async connectedCallback() {
       this.replaceChildren();

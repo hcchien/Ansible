@@ -29,6 +29,7 @@ import 'v3_editorial_widgets.dart';
 import 'v3_terms_gate.dart';
 import 'v3_safety_screen.dart';
 import 'consensus_screen.dart';
+import 'deliberation_highlights.dart';
 
 String _v3PasskeyErrorMessage(BuildContext context, Object error) {
   if (error is V3RelayException && error.error == 'invalid_handle') {
@@ -185,6 +186,21 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
       return;
     }
     final parts = uri.pathSegments;
+    if (isPublicDeliberationLink(uri)) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (mounted) {
+        _consensusNavigator.currentState?.push(
+          MaterialPageRoute(
+            builder: (_) => ConsensusScreen(
+              service: _service,
+              board: publicScope,
+              topic: parts.length == 2 ? parts.last : null,
+            ),
+          ),
+        );
+      }
+      return;
+    }
     if (AppEnvironment.showDiscussionPilots &&
         uri.scheme == 'https' &&
         ['elix.cool', 'www.elix.cool', 'forum.elix.cool'].contains(uri.host) &&
@@ -345,6 +361,26 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
     widget.service.addListener(_onServiceChanged);
     _refreshPilots();
     _refresh();
+  }
+
+  Map<String, dynamic> _highlights = const {};
+  bool get _showHighlights =>
+      _activeBoard == null &&
+      (_tabIndex == 0 || (_tabIndex == 2 && _query.isEmpty));
+
+  Future<void> _refreshHighlights(int request) async {
+    Map<String, dynamic> next;
+    try {
+      next = await widget.service.relayClient.consensus(
+        '/api/v3/deliberations/highlights',
+      );
+    } catch (_) {
+      // A missing or unavailable directory must not block the timeline.
+      next = const {};
+    }
+    if (mounted && request == _refreshSequence) {
+      setState(() => _highlights = next);
+    }
   }
 
   int _pilotRequest = 0;
@@ -544,6 +580,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
     unawaited(widget.service.safety.flush());
     unawaited(widget.service.reloadSubscriptions());
     final request = ++_refreshSequence;
+    if (_showHighlights) unawaited(_refreshHighlights(request));
     setState(() {
       _loading = true;
       _loadingMore = false;
@@ -910,7 +947,9 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
           title: const ElixWordmark(fontSize: 26),
           centerTitle: false,
           actions: [
-            if ((_tabIndex == 0 || _activeBoard != null) &&
+            if (_activeBoard == null && _highlights['enabled'] == true)
+              ConsensusEntry(service: widget.service, board: publicScope)
+            else if ((_tabIndex == 0 || _activeBoard != null) &&
                 _pilots.any(
                   (b) =>
                       b['consensus'] == true &&
@@ -1170,6 +1209,22 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
               children: [
+                if (_showHighlights)
+                  DeliberationHighlights(
+                    data: _highlights,
+                    open: (id) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ConsensusScreen(
+                            service: widget.service,
+                            board: publicScope,
+                            topic: id,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 if (_tabIndex == 3 && widget.service.account != null) ...[
                   V3ProfileHeader(
                     did: widget.service.account!.did,

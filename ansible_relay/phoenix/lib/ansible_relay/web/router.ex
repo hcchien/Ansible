@@ -872,6 +872,12 @@ defmodule AnsibleRelay.Web.Router do
     conn |> Plug.Conn.put_resp_header("cache-control", "no-store") |> send_json(200, %{boards: boards})
   end
 
+  get "/api/v3/deliberations/highlights" do
+    conn
+    |> Plug.Conn.put_resp_header("cache-control", "no-store")
+    |> send_json(200, AnsibleRelay.Consensus.highlights())
+  end
+
   get "/api/v3/deliberations" do
     AnsibleRelay.Consensus.call(conn, nil, [])
   end

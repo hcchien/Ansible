@@ -251,7 +251,7 @@ function renderHome(viewModel, uiState = {}) {
       <section class="feed focus-feed" aria-labelledby="feed-title">
         <!-- Keep a visible page heading above the stream and its controls. -->
         <h1 id="feed-title" class="page-title">${escapeHtml(t(viewModel.publicFeed?.items ? 'feed.title' : 'home.publicScopeTitle'))}</h1>
-        <elix-consensus></elix-consensus>
+        <elix-deliberations></elix-deliberations>
         ${renderMobileFocusStage(viewModel, boards, preferences, uiState)}
       </section>
       ${renderRightRail(viewModel, boards)}
@@ -1728,6 +1728,7 @@ function renderLeftRail(viewModel, active) {
       <nav class="rail-nav" aria-label="${escapeAttribute(t('common.navAria'))}">
         <p class="rail-label">${escapeHtml(t('common.navigate'))}</p>
         ${navItems.map((item) => renderRailNavItem(item, active)).join('')}
+        <elix-deliberations nav></elix-deliberations>
       </nav>
       <div class="rail-block rail-boards">
         <p class="rail-label">${escapeHtml(t(ready ? 'home.subscribedBoards' : 'home.publicBoards'))} · ${escapeHtml(String(boards.length))}</p>
@@ -2430,7 +2431,7 @@ function renderDiscovery(viewModel) {
   return `<section class="cols discovery-layout">${renderLeftRail(viewModel, 'discover')}<section class="feed discovery-page"><h1>${escapeHtml(t('home.discover'))}</h1>
     <form data-public-search role="search"><label>${escapeHtml(t('common.searchAria'))}<input name="q" type="search" maxlength="200" value="${escapeAttribute(query)}" /></label><button type="submit">${escapeHtml(t('discover.search'))}</button></form>
     <p>${escapeHtml(t('discover.publicOnly'))}</p>
-    ${!query ? renderFeedControls(viewModel) : ''}
+    ${!query ? '<elix-deliberations></elix-deliberations>' + renderFeedControls(viewModel) : ''}
     ${discovery.unavailable ? `<p role="status">${escapeHtml(t('discover.unavailable'))}</p>` : ''}
     ${(query ? [['discover.people',actors],['common.boards',boards],['discover.posts',posts]] : [['discover.posts',posts]]).map(([title,items]) => `<section><h2>${escapeHtml(t(title))}</h2>${items ? (title === 'discover.posts' ? items : `<ul>${items}</ul>`) : `<p>${escapeHtml(t('discover.empty'))}</p>`}</section>`).join('')}
     ${!query ? renderFeedPagination(viewModel, discovery) : ''}

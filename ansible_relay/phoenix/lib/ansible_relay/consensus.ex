@@ -168,6 +168,41 @@ defmodule AnsibleRelay.Consensus do
       )
   end
 
+  # Keep the landing page independent of vote data, account lookups and report generation.
+  def highlights do
+    if @public_id in scopes() do
+      rows =
+        sql(
+          """
+          WITH open_topics AS (
+            SELECT id, state->>'title' AS title, (state->>'created')::bigint AS created,
+              (SELECT count(DISTINCT r->>'author')
+               FROM jsonb_array_elements(state->'replies') r
+               WHERE (r->>'created')::bigint BETWEEN $2::bigint - 604800 AND $2
+                 AND EXISTS (
+                   SELECT 1 FROM jsonb_array_elements(state->'items') i
+                   WHERE i->>'id' = r->>'statement_id'
+                     AND NOT coalesce((i->>'removed')::boolean,false)
+                     AND NOT coalesce((i->>'deleted')::boolean,false)
+                 )) AS activity
+            FROM consensus_topics
+            WHERE board=$1 AND state->>'status'='collecting' AND (state->>'end')::bigint > $2
+          )
+          (SELECT 'latest',id,title,created,0 AS score FROM open_topics ORDER BY created DESC,id LIMIT 5)
+          UNION ALL
+          (SELECT 'hot',id,title,created,activity FROM open_topics ORDER BY activity DESC,created DESC,id LIMIT 5)
+          ORDER BY score DESC,created DESC,id
+          """,
+          [@public_id, now()]
+        )
+
+      for_list = fn key -> for [^key, id, title, _, _] <- rows, do: %{id: id, title: title} end
+      %{enabled: true, latest: for_list.("latest"), hot: for_list.("hot")}
+    else
+      %{enabled: false, latest: [], hot: []}
+    end
+  end
+
   defp list(b),
     do:
       for(

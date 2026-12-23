@@ -486,7 +486,7 @@ class V3RelayClient {
     Map<String, dynamic>? body,
     String method = 'POST',
   }) async {
-    if (!RegExp(r'^/api/v3/(boards/[a-zA-Z0-9_-]+/)?deliberations(/|$)')
+    if (!RegExp(r'^/api/v3/(boards/[a-zA-Z0-9_-]+/|public-)?deliberations(/|$)')
             .hasMatch(path) ||
         path.contains('..')) {
       throw ArgumentError('Invalid deliberation path');

@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
 import '../services/consensus_crypto.dart';
+import 'deliberation_highlights.dart';
 import '../services/v3_thin_client_service.dart';
 import '../services/v3_relay_client.dart';
 
@@ -58,8 +59,9 @@ String _displayTime(dynamic raw) {
 }
 
 String _uid() => const Uuid().v4();
-String _base(String board) =>
-    '/api/v3/boards/${Uri.encodeComponent(board)}/deliberations';
+String _base(String board) => board == publicScope
+    ? '/api/v3/public-deliberations'
+    : '/api/v3/boards/${Uri.encodeComponent(board)}/deliberations';
 
 class ConsensusEntry extends StatelessWidget {
   final bool showLabel;
@@ -82,14 +84,11 @@ class ConsensusEntry extends StatelessWidget {
       ),
     );
     const icon = Icon(Icons.forum_outlined);
+    final label = board == publicScope ? '公共審議' : '共識與歧異';
     if (showLabel) {
-      return TextButton.icon(
-        onPressed: open,
-        icon: icon,
-        label: const Text('共識與歧異'),
-      );
+      return TextButton.icon(onPressed: open, icon: icon, label: Text(label));
     }
-    return IconButton(tooltip: '共識與歧異', icon: icon, onPressed: open);
+    return IconButton(tooltip: label, icon: icon, onPressed: open);
   }
 }
 
@@ -319,14 +318,16 @@ class _ConsensusState extends State<ConsensusScreen> {
   }
 
   List<Widget> directory() => [
-    if (boards.isEmpty && !busy) const Text('目前沒有開放的試辦看板。'),
+    if (boards.isEmpty && !busy) const Text('目前沒有開放的審議。'),
     for (final b in boards)
       group([
         title('${b["title"]} · Lv.${b["min_post_tier"]}'),
-        action('發起議題', () async {
-          creating = b['id'];
-          top();
-        }),
+        if (b['id'] != publicScope)
+          action('發起議題', () async {
+            creating = b['id'];
+            top();
+          }),
+        if ((b['topics'] as List).isEmpty) const Text('目前沒有議題。'),
         for (final t in b['topics'])
           ListTile(
             title: Text(t['title']),
@@ -998,7 +999,7 @@ class _ConsensusState extends State<ConsensusScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('共識與歧異'),
+      title: Text(widget.board == publicScope ? '公共審議' : '共識與歧異'),
       actions: [
         IconButton(
           onPressed: busy

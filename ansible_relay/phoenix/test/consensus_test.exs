@@ -127,6 +127,50 @@ defmodule AnsibleRelay.ConsensusTest do
     %{a: a, b: b, other: other, base: base, token: token}
   end
 
+  test "home highlights only rank active public topics by recent distinct visible reply authors",
+       c do
+    path = "/api/v3/deliberations/highlights"
+    assert request(:get, path, nil)["enabled"] == false
+    System.put_env("PUBLIC_DELIBERATIONS", "1")
+    on_exit(fn -> System.delete_env("PUBLIC_DELIBERATIONS") end)
+    now = System.system_time(:second)
+    reply = fn who -> %{statement_id: "s", author: who, created: now} end
+
+    for n <- 1..8 do
+      replies =
+        case n do
+          1 -> [reply.("a"), reply.("b")]
+          2 -> List.duplicate(reply.("a"), 4)
+          3 -> [%{reply.("c") | created: now - 604_801}]
+          4 -> [%{reply.("d") | statement_id: "removed"}]
+          _ -> []
+        end
+
+      state = %{
+        title: "T#{n}",
+        created: now - 10 + n,
+        end: if(n == 7, do: now, else: now + 600),
+        status: "collecting",
+        replies: replies,
+        items: [%{id: "s"}, %{id: "removed", removed: true}]
+      }
+
+      scope = if n == 8, do: c.b.hosted_board_id, else: "elix:public"
+
+      Repo.query!("INSERT INTO consensus_topics(id,board,creation,state) VALUES ($1,$2,$3,$4)", [
+        uuid(),
+        scope,
+        uuid(),
+        state
+      ])
+    end
+
+    data = request(:get, path, nil)
+    assert Enum.map(data["latest"], & &1["title"]) == ~w(T6 T5 T4 T3 T2)
+    assert Enum.map(data["hot"], & &1["title"]) == ~w(T1 T2 T6 T5 T4)
+    assert Enum.all?(data["hot"], &(Enum.sort(Map.keys(&1)) == ~w(id title)))
+  end
+
   describe "private editorial queue" do
     setup c do
       previous = System.get_env("CONSENSUS_EDITORIAL_BOARD")

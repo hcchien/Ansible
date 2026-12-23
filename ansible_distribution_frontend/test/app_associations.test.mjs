@@ -87,8 +87,8 @@ function get(baseUrl, path) {
     const { applinks, webcredentials } = JSON.parse(response.body);
     assert.deepEqual(webcredentials.apps, ['T68YYD5V2Y.com.example.ansibleNode']);
     assert.deepEqual(applinks.details[0].appIDs, ['T68YYD5V2Y.com.example.ansibleNode']);
-    assert.deepEqual(applinks.details[0].components, [{ '/': '/boards/*' }]);
-    assert.deepEqual(applinks.details[0].paths, ['/boards/*']);
+    assert.deepEqual(applinks.details[0].components, [{ '/': '/boards/*' }, { '/': '/deliberations' }, { '/': '/deliberations/????????-????-????-????-????????????' }]);
+    assert.deepEqual(applinks.details[0].paths, ['/boards/*', '/deliberations', '/deliberations/????????-????-????-????-????????????']);
   }
 
   const assetlinks = await get(base, '/.well-known/assetlinks.json');
