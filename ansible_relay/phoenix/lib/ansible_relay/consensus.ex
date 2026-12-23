@@ -18,7 +18,7 @@ defmodule AnsibleRelay.Consensus do
 
   @cohorts ~w(verified_human all_accounts)
   @retention 90 * 86400
-  @public ~w(id board title prompt context source_urls closes_at export_mode version created status audit mode host)
+  @public ~w(id board title prompt context source_urls closes_at export_mode version created status audit mode host ai_assisted)
   defp now, do: System.system_time(:second)
   defp iso(sec), do: DateTime.from_unix!(sec) |> DateTime.to_iso8601()
   defp uuid, do: Ecto.UUID.generate()
@@ -82,6 +82,7 @@ defmodule AnsibleRelay.Consensus do
                     title: b.title,
                     rules: rules(b),
                     min_post_tier: minimum(b),
+                    editorial: System.get_env("CONSENSUS_EDITORIAL_BOARD") == i,
                     topics: list(b)
                   }
                 )
@@ -184,32 +185,34 @@ defmodule AnsibleRelay.Consensus do
 
   defp dispatch(_, b, [], "GET", _), do: list(b)
 
-  defp dispatch(conn, b, [], "POST", p) do
-    gate("CREATE")
-    require!(is_map(p))
+  defp dispatch(conn, b, ["editorial", action], "POST", p) do
+    require!(System.get_env("CONSENSUS_EDITORIAL_BOARD") == b.hosted_board_id, 404, "not_found")
     {a, _} = auth(conn)
 
-    require!(
-      allowed?(a, b) && PostingGate.authorize_deliberation_creation(conn, b, a.did) == :ok,
-      403,
-      "board_restricted"
+    sql("SELECT hosted_board_id FROM forum_host_boards WHERE hosted_board_id=$1 FOR SHARE", [
+      b.hosted_board_id
+    ])
+
+    b = board(b.hosted_board_id)
+    require!(b, 404, "not_found")
+    require!(allowed?(a, b) && Moderation.moderator?(a.did, b), 403, "board_restricted")
+    require!(is_map(p))
+
+    AnsibleRelay.Consensus.Editorial.call(
+      action,
+      p,
+      b,
+      a,
+      key("editorial:" <> b.hosted_board_id, a.did),
+      fn attrs ->
+        publish_topic(conn, b, a, attrs, true)
+      end
     )
+  end
 
-    intent = text(p["intent_id"], 128)
-    creation = hash({a.did, intent})
-    sql("SELECT pg_advisory_xact_lock(hashtext($1))", [creation])
-
-    case sql("SELECT state FROM consensus_topics WHERE board=$1 AND creation=$2", [
-           b.hosted_board_id,
-           creation
-         ]) do
-      [[t]] ->
-        require!(t["digest"] == hash(p), 409, "intent_reused")
-        public(t, b, hd(@cohorts))
-
-      [] ->
-        create(a, b, creation, p)
-    end
+  defp dispatch(conn, b, [], "POST", p) do
+    {a, _} = auth(conn)
+    publish_topic(conn, b, a, p, false)
   end
 
   defp dispatch(conn, b, [id, "report"], "GET", _) do
@@ -318,7 +321,34 @@ defmodule AnsibleRelay.Consensus do
     Map.merge(v, %{"author" => a.did, "proof" => sign(a, t, v)})
   end
 
-  defp create(a, b, creation, p) do
+  defp publish_topic(conn, b, a, p, editorial) do
+    gate("CREATE")
+    require!(is_map(p))
+
+    require!(
+      allowed?(a, b) && PostingGate.authorize_deliberation_creation(conn, b, a.did) == :ok,
+      403,
+      "board_restricted"
+    )
+
+    intent = text(p["intent_id"], 128)
+    creation = if editorial, do: hash({:editorial, a.did, intent}), else: hash({a.did, intent})
+    sql("SELECT pg_advisory_xact_lock(hashtext($1))", [creation])
+
+    case sql("SELECT state FROM consensus_topics WHERE board=$1 AND creation=$2", [
+           b.hosted_board_id,
+           creation
+         ]) do
+      [[t]] ->
+        require!(t["digest"] == hash(p), 409, "intent_reused")
+        public(t, b, hd(@cohorts))
+
+      [] ->
+        create(a, b, creation, p, editorial)
+    end
+  end
+
+  defp create(a, b, creation, p, editorial) do
     require!(
       p["mode"] == "consensus_v1" and p["export_mode"] in ~w(aggregates_only no_external_analysis)
     )
@@ -356,6 +386,8 @@ defmodule AnsibleRelay.Consensus do
         "board" => b.hosted_board_id,
         "closes_at" => iso(closing)
       })
+
+    meta = if editorial, do: Map.put(meta, "ai_assisted", true), else: meta
 
     items = [
       entry(meta, a, "anchor", p["anchor_text"])

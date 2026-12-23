@@ -127,6 +127,206 @@ defmodule AnsibleRelay.ConsensusTest do
     %{a: a, b: b, other: other, base: base, token: token}
   end
 
+  describe "private editorial queue" do
+    setup c do
+      previous = System.get_env("CONSENSUS_EDITORIAL_BOARD")
+      System.put_env("CONSENSUS_EDITORIAL_BOARD", c.b.hosted_board_id)
+
+      on_exit(fn ->
+        if previous,
+          do: System.put_env("CONSENSUS_EDITORIAL_BOARD", previous),
+          else: System.delete_env("CONSENSUS_EDITORIAL_BOARD")
+
+        Application.delete_env(:ansible_relay, :editorial_articles)
+      end)
+
+      Repo.query!("CREATE SCHEMA IF NOT EXISTS editorial")
+
+      Repo.query!(
+        "CREATE TABLE IF NOT EXISTS editorial.drafts (event_id uuid primary key,revision bigint,body jsonb,state text,expires_at timestamptz,created_at timestamptz default now())"
+      )
+
+      id = uuid()
+
+      articles =
+        for k <- ~w(A B C D),
+            do: %{
+              "id" => uuid(),
+              "source_id" => k,
+              "canonical_url" => "https://example.org/" <> k,
+              "title" => "新聞" <> k,
+              "revision" => 1,
+              "publisher_group" => k
+            }
+
+      evidence =
+        Map.new(articles, fn s ->
+          {s["source_id"],
+           %{
+             "id" => s["id"],
+             "source_id" => s["source_id"],
+             "revision" => 1,
+             "url" => s["canonical_url"],
+             "group" => s["publisher_group"],
+             "text" => s["title"]
+           }}
+        end)
+
+      Application.put_env(:ansible_relay, :editorial_articles, fn _ -> {:ok, articles} end)
+
+      fields = %{
+        "title" => "試辦夜間公車",
+        "prompt" => "如何規劃？",
+        "context" => "議會討論中",
+        "anchor_text" => "市府應試辦",
+        "seed_statements" => ["先試辦兩條路線", "保留日間票價", "應公布運量"]
+      }
+
+      body =
+        Map.merge(fields, %{
+          "event" => id,
+          "revision" => 1,
+          "ai_assisted" => true,
+          "publisher_count" => 4,
+          "evidence" => evidence,
+          "evidence_refs" => ["A", "B"],
+          "rationale" => "private test notes"
+        })
+
+      Repo.query!(
+        "INSERT INTO editorial.drafts(event_id,revision,body,state,expires_at) VALUES ($1,1,$2,'needs_review',now()+interval '1 day')",
+        [Ecto.UUID.dump!(id), body]
+      )
+
+      params = %{
+        event: id,
+        revision: 1,
+        version: 0,
+        fields: fields,
+        consent: true,
+        handle: c.a.handle,
+        closes_at: DateTime.add(DateTime.utc_now(), 3600)
+      }
+
+      %{path: c.base <> "/editorial/", params: params}
+    end
+
+    test "board restriction and private queue", c do
+      {_, visitor} = account()
+      request(:post, c.path <> "list", nil, %{}, 401)
+      request(:post, c.path <> "open", visitor, c.params, 403)
+      request(:post, c.path <> "publish", visitor, c.params, 403)
+
+      request(
+        :post,
+        "/api/v3/boards/#{c.other.hosted_board_id}/deliberations/editorial/list",
+        c.token,
+        %{},
+        404
+      )
+
+      assert [%{"title" => "試辦夜間公車"}] = request(:post, c.path <> "list", c.token)["drafts"]
+      assert request(:get, c.base, nil) == []
+      assert request(:post, c.path <> "open", c.token, c.params)["evidence"]["A"]["text"] == "新聞A"
+    end
+
+    test "save, preview, stale rejection, consent and atomic publish replay", c do
+      p = put_in(c.params, [:fields, "title"], "延長公車時間")
+      saved = request(:post, c.path <> "save", c.token, p)
+      assert saved["version"] == 1
+      assert request(:post, c.path <> "save", c.token, p) == saved
+      assert request(:post, c.path <> "open", c.token, p)["fields"]["title"] == "延長公車時間"
+      request(:post, c.path <> "publish", c.token, p, 409)
+      p = %{p | version: 1}
+      request(:post, c.path <> "publish", c.token, %{p | consent: false}, 403)
+
+      request(
+        :post,
+        c.path <> "publish",
+        c.token,
+        %{p | closes_at: DateTime.add(DateTime.utc_now(), 91, :day)},
+        422
+      )
+
+      assert request(:get, c.base, nil) == []
+      result = request(:post, c.path <> "publish", c.token, p)
+      assert result == request(:post, c.path <> "publish", c.token, p)
+      assert request(:post, c.path <> "list", c.token)["drafts"] == []
+      assert [t] = request(:get, c.base, nil)
+      assert t["id"] == result["topic"] and t["ai_assisted"] and t["host"] == c.a.handle
+      assert t["title"] == "延長公車時間"
+      assert t["source_urls"] == ["https://example.org/A", "https://example.org/B"]
+      assert length(t["statements"]) == 4
+      refute Jason.encode!(t) =~ "private test notes"
+      request(:post, c.path <> "reject", c.token, Map.put(p, :reason, "too late"), 409)
+    end
+
+    test "a second moderator cannot overwrite a newer revision or bypass owner-only creation",
+         c do
+      {second, token} = account()
+
+      Repo.query!(
+        "UPDATE forum_host_boards SET moderation_policy=$1, posting_policy=$2 WHERE hosted_board_id=$3",
+        [
+          %{"moderators" => [second.did]},
+          %{"min_post_tier" => 0, "deliberation_creation" => "owners"},
+          c.b.hosted_board_id
+        ]
+      )
+
+      assert request(:post, c.path <> "open", token, c.params)["version"] == 0
+      request(:post, c.path <> "save", c.token, c.params)
+      request(:post, c.path <> "save", token, c.params, 409)
+
+      request(
+        :post,
+        c.path <> "publish",
+        token,
+        %{c.params | version: 1, handle: second.handle},
+        403
+      )
+
+      assert request(:get, c.base, nil) == []
+    end
+
+    test "failure recording the decision rolls back publication", c do
+      Repo.query!(
+        "ALTER TABLE consensus_draft_reviews ADD CONSTRAINT no_publish CHECK (decision <> 'publish')"
+      )
+
+      request(:post, c.path <> "publish", c.token, c.params, 503)
+      assert request(:get, c.base, nil) == []
+      assert length(request(:post, c.path <> "list", c.token)["drafts"]) == 1
+    end
+
+    test "rejection is terminal for this revision and never public", c do
+      p = Map.put(c.params, :reason, "來源不足")
+      res = request(:post, c.path <> "reject", c.token, p)
+      assert res == request(:post, c.path <> "reject", c.token, p)
+      request(:post, c.path <> "publish", c.token, c.params, 409)
+      assert request(:post, c.path <> "list", c.token)["drafts"] == []
+      assert request(:get, c.base, nil) == []
+    end
+
+    test "tampered, stale, unverifiable and expired evidence cannot be published", c do
+      request(
+        :post,
+        c.path <> "publish",
+        c.token,
+        put_in(c.params, [:fields, "source_urls"], []),
+        422
+      )
+
+      Application.put_env(:ansible_relay, :editorial_articles, fn _ -> {:ok, []} end)
+      request(:post, c.path <> "publish", c.token, c.params, 409)
+      Application.put_env(:ansible_relay, :editorial_articles, fn _ -> {:error, :unavailable} end)
+      request(:post, c.path <> "publish", c.token, c.params, 503)
+      Repo.query!("UPDATE editorial.drafts SET expires_at=now()")
+      request(:post, c.path <> "publish", c.token, c.params, 409)
+      assert request(:get, c.base, nil) == []
+    end
+  end
+
   test "public pilot directory separates allowlists and suppresses unknown boards", c do
     System.put_env("TASTE_BOARDS", c.b.hosted_board_id <> ",missing")
     System.put_env("CONSENSUS_BOARDS", c.other.hosted_board_id)

@@ -235,3 +235,138 @@ button:active:not(:disabled) {
     outline-color: Highlight;
   }
 }
+
+.review-entry {
+  display: inline-block;
+  padding: 12px 18px;
+}
+.nd-main {
+  max-width: 1170px;
+}
+.nd-head,
+.nd-row,
+.nd-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.nd-head {
+  margin: 22px 0 6px;
+}
+.nd h1 {
+  margin: 4px 0;
+}
+.nd h2 {
+  font-size: 1.3rem;
+  margin: 0 0 8px;
+}
+.nd h3 {
+  font-size: 1.05rem;
+}
+.nd-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 20px;
+}
+.nd-grid > * {
+  min-width: 0;
+}
+.nd section {
+  padding: clamp(16px, 2.5vw, 28px);
+}
+.nd-row > div {
+  flex: 1;
+  min-width: min(100%, 240px);
+}
+.nd-row h3 {
+  font-size: 1.23rem;
+  margin: 8px 0;
+}
+.nd-row {
+  padding: 22px;
+}
+.nd-source {
+  display: block;
+  padding: 14px 0;
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+}
+.nd-source strong {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+  margin-top: 4px;
+}
+.nd-source:hover strong {
+  text-decoration: underline;
+}
+.nd details {
+  margin-top: 12px;
+}
+.nd-private {
+  background: transparent;
+  font-size: 0.96rem;
+}
+.nd-private p {
+  margin: 6px 0 20px;
+}
+.nd label {
+  font-weight: 600;
+  margin: 18px 0;
+}
+.nd textarea,
+.nd input {
+  font-weight: 400;
+  margin-top: 6px;
+  resize: vertical;
+  line-height: 1.6;
+}
+.nd textarea[name='title'] {
+  min-height: 3em;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.nd textarea[name='anchor_text'] {
+  border-inline-start: 4px solid var(--accent);
+}
+.nd-bar {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 16px;
+}
+.nd .nd-danger {
+  color: light-dark(#a03024, #ffb5a9);
+  border-color: currentColor;
+}
+.nd-preview {
+  max-width: 760px;
+}
+.nd-preview h2 {
+  font-size: 1.7rem;
+  margin: 0.5em 0;
+}
+.nd-preview blockquote {
+  border-inline-start: 4px solid var(--accent);
+  padding: 14px 20px;
+  background: var(--tag);
+  margin: 12px 0;
+}
+.nd-preview li {
+  margin-bottom: 12px;
+}
+.nd [tabindex='-1'] {
+  scroll-margin-top: 76px;
+}
+@media (max-width: 780px) {
+  .nd-grid {
+    display: block;
+  }
+  .nd-row {
+    padding: 16px;
+  }
+  .nd label {
+    margin: 14px 0;
+  }
+}

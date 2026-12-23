@@ -88,7 +88,7 @@ export function summary(t) {
       : empty;
   };
   return `<header><span class="tag">${stages[t.status]} · Lv.${esc(t.min_post_tier)} 可參與</span><h1>${esc(t.title)}</h1>
- <p>${esc(t.prompt)}</p><small>由 ${esc(t.host)} 發起<br>截止 ${displayTime(t.closes_at)}</small>
+ <p>${esc(t.prompt)}</p><small>${t.ai_assisted ? "AI 協作 · 由 "+esc(t.host)+" 審定發布" : "由 "+esc(t.host)+" 發起"}<br>截止 ${displayTime(t.closes_at)}</small>
  <nav aria-label="比較參與帳號"><a aria-current="${v}" href="${path}">高信任性意見</a><a aria-current="${!v}" href="${path}?cohort=all_accounts">全體意見</a></nav>
  <p role="status">${v && r.status === 'insufficient' ? '高信任性意見樣本不足 · ' : ''}${status[r.status]} · ${sample}${shown.participant_count ? ' ' + shown.participant_count + ' 個帳號' : ''}</p>
  <small>${shown !== r ? '上次安全結果' : '統計時間'} ${displayTime(shown.as_of)} · 方法 v${esc(shown.algorithm_version)}${shown.reason_codes.includes('pending_changes') ? ' · 未含最後一批變動' : ''}</small>
@@ -163,7 +163,8 @@ export function directory(data, board) {
       .map(
         (b) => `<section><h2>${esc(b.title)}</h2><small class="board-rules">${rules(b)}</small>
  <a class="button" href="${base(b.id)}?create=1">發起議題</a>
- ${b.topics.map((t) => `<article><a href="${base(b.id)}/${esc(t.id)}"><h3>${esc(t.title)}</h3>${esc(t.prompt)}</a><p>${stages[t.status]} · ${status[t.report.status]}</p></article>`).join('') || '<p>目前沒有議題</p>'}</section>`,
+ ${b.editorial ? '<a class="review-entry" href="'+base(b.id)+'?review=1">主持人審核</a>' : ''}
+ ${b.topics.map((t) => `<article><a href="${base(b.id)}/${esc(t.id)}"><h3>${esc(t.title)}</h3>${t.ai_assisted ? '<small class="tag">AI 協作</small>' : ""}${esc(t.prompt)}</a><p>${stages[t.status]} · ${status[t.report.status]}</p></article>`).join('') || '<p>目前沒有議題</p>'}</section>`,
       )
       .join('') || '<p>目前沒有開放的試辦看板。</p>')
   );

@@ -503,6 +503,11 @@ if (parts[4] && parts[3] === 'deliberations') {
   } catch {
     msg('暫時無法載入議題。');
   }
+} else if (parts[3] === 'deliberations' && url.searchParams.get('review') === '1') {
+  reader.hidden = true;
+  document.title = '主持人審核 · Elix';
+  const { mountReview } = await import('./editorial_review.mjs');
+  await mountReview(work, { api, login, msg, reasons, board: parts[2] });
 } else if (parts[3] === 'deliberations' && url.searchParams.has('create') && $('.board-rules'))
   create();
 else if (source)

@@ -73,3 +73,18 @@ node cli.mjs generate .private/new-policy.json
 ## Constitution Review
 
 只接受授權的公開標題和編輯選定的公共爭點。禁止向模型傳入帳號、憑證、私人內容或票。沿用 consensus_v1 格式上限，無權變更簽署、授權、統計或排名。正式部署的隔離和人工審核仍依 PRD §9 與 ND11 驗收。
+
+## ND11 主持人審核
+
+入口為看板「共識與歧異」中的「主持人審核」，路徑為 `/boards/<hosted_board_id>/deliberations?review=1`。公開目錄只顯示入口。登入後需為該板主持人且仍符合看板資格。只有具備現行建題權限的主持人能核准。
+
+- 來源連結由後端固定。左欄列出公開引用、其他報導、AI 原稿、疑點和與本板共用來源或標題相符的既有議題。右欄可編輯標題、問題、背景、立場題及 3 至 10 句陳述。內容可先儲存，截止時間在發布時設定，預設 14 天，最多 90 天。
+- 拒絕須填寫內部原因，該事件版本退出清單。已公開的事件不再進入清單。審定時需確認公開預覽與帳號，模型取捨、疑點、內部紀錄和未引用文章不會自動公開。
+- Relay 在同一交易內鎖定事件、核對版本與來源、以主持人身份簽署並建立 consensus_v1 議題、寫入決定。公開資料標記 AI 協作與主持人名稱，僅允許安全彙總。編輯及決定歷史在 consensus_draft_reviews，原始 editorial.drafts 由新聞工作流程管理。查詢待審清單請使用主持人 API，單看原始稿件狀態無法判斷是否已處理。
+
+### 上線設定
+
+1. 在與 editorial.drafts 相同的 Relay 資料庫執行 Ecto migration 20261223000000。Relay 需要 editorial schema 的 USAGE、drafts 的 SELECT 與供 FOR SHARE 使用的單欄 UPDATE 權限（例如 created_at）。建題 Job 不需要審核表寫入權。
+2. Relay 設定 CONSENSUS_EDITORIAL_BOARD 為一個已在 CONSENSUS_BOARDS 的公開板 ID。未設定即關閉。維持 V3 登入來源、consensus sidecar 和既有金鑰設定。前端啟用 ELIX_DISCUSSION_PILOTS。
+3. Relay 的 EDITORIAL_MESH_URL 設為 mesh-feed-api 的 HTTPS Cloud Run origin，EDITORIAL_MESH_TOKEN 由 mesh-feed-api-token 注入。Relay 執行身分須可呼叫該私有服務。核准時使用 metadata identity token，重新查驗文章、授權、四家媒體及事件版本。失敗即不發布。
+4. 部署 Relay 和 Web 後先驗證訪客無法讀稿。停用時移除 CONSENSUS_EDITORIAL_BOARD，保留歷史與已發布議題。

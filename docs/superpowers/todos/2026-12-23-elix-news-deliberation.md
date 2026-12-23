@@ -86,6 +86,7 @@ ND1 的 source registry 與 ND2 的 UI mock 可並行；ND3 可用固定合成�
 - [ ] **ND10 LLM structured draft**（ML/Editorial｜依 ND04、08、09）
   - Elix adapter 單向 pull versioned news API，event cursor 分頁提交、重跑 idempotent、來源修訂／撤除／合併、410 游標重建、上游逾時與失效 cache 測試。只存必要公開投影；news runtime 無權讀 Elix DB 或取得帳號／票／憑證。一次輸入限定公開、授權的事件證據；產生 title/prompt/context/anchor/seed≥3、evidence、uncertainty、duplicate candidates、model/prompt versions。只寫待審資料，永遠不代真人投票或公開發文。逾時／模型錯誤、虛構引用、誘導／多重命題、誹謗／不實個資、單方篩選、上游 prompt injection cases 必須 fail closed。
 - [ ] **ND11 編輯核准、版本及原子發布**（Backend/Editorial｜依 ND10、01）
+  - [x] [主持人審核與核准發布](../../../tools/news_deliberation/README.md#nd11-主持人審核) 已完成 Web 與 Relay 的隔離測試，包含改稿、拒絕、重送、來源撤回、並行版本、權限與發布回滾。待選定正式看板、部署與真人驗收。
   - UI 可核對來源、比對既有題、編輯候選、拒絕／審定後走原 consent/V3 author + board grants 建題。原子建立、併發去重與 idempotency、審定者、AI 標記、發布審計。修改背景與追加新陳述須留版本；改原句必撤回／另題，不沿用票；現有 90 天收件上限、結案、再次開輪次測試。
 - [ ] **ND12 Issues read API、版本投影及失效**（Backend｜依 ND04、08、11）
   - Card/detail/event/coverage/arguments 契約、cursor、空狀態、canonical issue/round linkage、同一快照 version 及 cache invalidation；不把個人回應或未發布草稿放入 public SSR。查未授權 board、草稿／撤下來源、非公開領域、已結案、不同輪次、重複 request。
