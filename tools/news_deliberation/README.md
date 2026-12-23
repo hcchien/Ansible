@@ -76,7 +76,7 @@ node cli.mjs generate .private/new-policy.json
 
 ## ND11 主持人審核
 
-入口為看板「共識與歧異」中的「主持人審核」，路徑為 `/boards/<hosted_board_id>/deliberations?review=1`。公開目錄只顯示入口。登入後需為該板主持人且仍符合看板資格。只有具備現行建題權限的主持人能核准。
+正式入口為 [公共審議](https://elix.cool/deliberations) 的 [主持人審核](https://elix.cool/deliberations/review)。公開目錄不含待審資料。公共審議以 elix:public 作為獨立儲存範圍，未建立論壇看板。公開閱讀免登入，參與至少 Lv.1。只有符合資格並列入 PUBLIC_DELIBERATION_HOSTS 的託管帳號可以審稿、發起議題及管理公共審議。一般看板權限不繼承。
 
 - 來源連結由後端固定。左欄列出公開引用、其他報導、AI 原稿、疑點和與本板共用來源或標題相符的既有議題。右欄可編輯標題、問題、背景、立場題及 3 至 10 句陳述。內容可先儲存，截止時間在發布時設定，預設 14 天，最多 90 天。
 - 拒絕須填寫內部原因，該事件版本退出清單。已公開的事件不再進入清單。審定時需確認公開預覽與帳號，模型取捨、疑點、內部紀錄和未引用文章不會自動公開。
@@ -85,6 +85,7 @@ node cli.mjs generate .private/new-policy.json
 ### 上線設定
 
 1. 在與 editorial.drafts 相同的 Relay 資料庫執行 Ecto migration 20261223000000。Relay 需要 editorial schema 的 USAGE、drafts 的 SELECT 與供 FOR SHARE 使用的單欄 UPDATE 權限（例如 created_at）。建題 Job 不需要審核表寫入權。
-2. Relay 設定 CONSENSUS_EDITORIAL_BOARD 為一個已在 CONSENSUS_BOARDS 的公開板 ID。未設定即關閉。維持 V3 登入來源、consensus sidecar 和既有金鑰設定。前端啟用 ELIX_DISCUSSION_PILOTS。
+2. 正式 Relay 設定 PUBLIC_DELIBERATIONS=1、CONSENSUS_EDITORIAL_BOARD=elix:public 和 PUBLIC_DELIBERATION_HOSTS（以逗號分隔的固定帳號 UUID，勿使用可更名的 handle）。保留原 CONSENSUS_BOARDS。使用專用穩定 CONSENSUS_INDEX_KEY，維持 V3 登入來源及公開網址設定。前端啟用 ELIX_DISCUSSION_PILOTS。既有看板的審議功能另行設定。
 3. Relay 的 EDITORIAL_MESH_URL 設為 mesh-feed-api 的 HTTPS Cloud Run origin，EDITORIAL_MESH_TOKEN 由 mesh-feed-api-token 注入。Relay 執行身分須可呼叫該私有服務。核准時使用 metadata identity token，重新查驗文章、授權、四家媒體及事件版本。失敗即不發布。
-4. 部署 Relay 和 Web 後先驗證訪客無法讀稿。停用時移除 CONSENSUS_EDITORIAL_BOARD，保留歷史與已發布議題。
+4. CONSENSUS_STATS_URL 為私有 elix-topic-stats 的 Cloud Run HTTPS origin。Relay 使用 IAM identity token 呼叫 /stats，常駐執行統計時鐘。統計身分只需專用桶的物件讀取、建立、刪除和專用 Cloud KMS 金鑰的加解密權限。每題密鑰以題號作為附加驗證資料，桶內只存密文，停用版本與軟刪除。既有題目到期清除前須保留統計程序、金鑰與時鐘。統計服務不注入 Relay DB 和索引金鑰。測試仍使用本機 Unix socket。
+5. 部署 Relay 和 Web 後先驗證訪客無法讀稿。停用時移除 CONSENSUS_EDITORIAL_BOARD，保留歷史與已發布議題。
