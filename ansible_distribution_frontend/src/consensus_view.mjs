@@ -158,6 +158,8 @@ export function results(t, mine = {}) {
 export function directory(data, board) {
   return (
     '<h1>共識與歧異</h1>' +
+    (data.review && (!board || board===data.review.id)
+      ? '<section><h2>'+esc(data.review.title)+'</h2><a class="button" href="'+base(data.review.id)+'?review=1">主持人審核</a><p>僅限主持人審閱，尚未開放發布。</p></section>' : '') +
     (data.boards
       .filter((b) => !board || b.id === board)
       .map(

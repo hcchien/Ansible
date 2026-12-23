@@ -211,6 +211,43 @@ defmodule AnsibleRelay.ConsensusTest do
       %{path: c.base <> "/editorial/", params: params}
     end
 
+    test "review only requires moderators and never opts a member board into public consensus",
+         c do
+      System.put_env("CONSENSUS_REVIEW_ONLY", "1")
+      on_exit(fn -> System.delete_env("CONSENSUS_REVIEW_ONLY") end)
+      System.put_env("CONSENSUS_BOARDS", "")
+
+      policy =
+        AnsibleRelay.ForumHost.BoardAccessPolicy.default()
+        |> Map.put("post", %{"requirement" => "member"})
+        |> Map.put("requirements", %{
+          "member" => %{
+            "credential_type" => "PoliticalPartyMembershipCredential",
+            "trusted_issuers" => ["did:web:issuer.example"],
+            "claims" => [%{"path" => "membership", "op" => "equals", "value" => true}],
+            "holder_binding" => "required",
+            "status" => %{"required" => true, "max_age_seconds" => 300}
+          }
+        })
+
+      Repo.query!("UPDATE forum_host_boards SET access_policy=$1 WHERE hosted_board_id=$2", [
+        policy,
+        c.b.hosted_board_id
+      ])
+
+      {_, visitor} = account()
+      request(:post, c.path <> "list", visitor, %{}, 403)
+
+      assert %{"boards" => [], "review" => %{"id" => id}} =
+               request(:get, "/api/v3/deliberations", nil)
+
+      assert id == c.b.hosted_board_id
+      assert request(:post, c.path <> "open", c.token, c.params)["review_only"]
+      request(:post, c.path <> "publish", c.token, c.params, 503)
+      request(:post, c.base, c.token, draft(), 404)
+      request(:post, c.path <> "save", c.token, c.params)
+    end
+
     test "board restriction and private queue", c do
       {_, visitor} = account()
       request(:post, c.path <> "list", nil, %{}, 401)

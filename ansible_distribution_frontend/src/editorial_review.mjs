@@ -246,6 +246,13 @@ export async function mountReview(root, { api, login, msg, reasons, board }) {
       button('confirm-reject', '確認拒絕', 'nd-danger light') +
       '</section>' +
       '<section hidden id="nd-preview"></section>';
+    if (d.review_only) {
+      find('[name=end]').closest('section').innerHTML =
+        '<h2>僅供審核</h2><p>目前可儲存修改或拒絕草稿，尚未開放發布。</p>';
+      find('#nd-edit').oninput = changed;
+      find('#nd-edit').onsubmit = e => e.preventDefault();
+      return;
+    }
     const end = new Date(Date.now() + 14 * 86400000);
     find('[name=end]').value = new Date(end.getTime() - end.getTimezoneOffset() * 60000)
       .toISOString()

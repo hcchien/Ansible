@@ -13,7 +13,7 @@ defmodule AnsibleRelay.Consensus do
   alias AnsibleRelay.PublicBoardAccess
   import AnsibleRelay.PublicBoardAccess, only: [auth: 1, minimum: 1, allowed?: 2]
   alias AnsibleRelay.Db.HostedAccount
-  alias AnsibleRelay.ForumHost.{PostingGate, Moderation}
+  alias AnsibleRelay.ForumHost.{PostingGate, Moderation, BoardAccessPolicy}
   alias AnsibleRelay.Consensus.{Clock, Stats, Witness}
 
   @cohorts ~w(verified_human all_accounts)
@@ -52,6 +52,40 @@ defmodule AnsibleRelay.Consensus do
 
   defp board(id), do: PublicBoardAccess.board(id, boards())
 
+  # A private editorial queue never enrolls a board in public participation.
+  defp review_only?, do: System.get_env("CONSENSUS_REVIEW_ONLY") == "1"
+
+  defp review_board(id) do
+    with true <- is_binary(id) and id == System.get_env("CONSENSUS_EDITORIAL_BOARD"),
+         true <- byte_size(System.get_env("CONSENSUS_INDEX_KEY", "")) >= 32,
+         true <- Regex.match?(~r/^[a-zA-Z0-9_-]+$/, id),
+         %{hosted_board_id: ^id, content_visibility: "public"} = b <- PostingGate.get_board(id),
+         {:ok, "public"} <- BoardAccessPolicy.requirement_for(b.access_policy, :read),
+         {:ok, "board_moderator"} <- BoardAccessPolicy.requirement_for(b.access_policy, :moderate) do
+      b
+    else
+      _ -> nil
+    end
+  end
+
+  defp resolve_board(id, ["editorial", _]) do
+    if review_only?(), do: review_board(id), else: board(id)
+  end
+
+  defp resolve_board(id, _), do: board(id)
+
+  defp review_link do
+    if review_only?() do
+      case review_board(System.get_env("CONSENSUS_EDITORIAL_BOARD")) do
+        %{access_policy: %{"discovery" => "public"}} = b ->
+          %{id: b.hosted_board_id, title: b.title}
+
+        _ ->
+          nil
+      end
+    end
+  end
+
   defp rules(b),
     do: %{
       "creation" => PostingGate.deliberation_creation_role(b),
@@ -72,6 +106,7 @@ defmodule AnsibleRelay.Consensus do
         fn ->
           if id == nil do
             %{
+              review: review_link(),
               boards:
                 for(
                   i <- boards(),
@@ -88,7 +123,7 @@ defmodule AnsibleRelay.Consensus do
                 )
             }
           else
-            b = board(id)
+            b = resolve_board(id, path)
             require!(b, 404, "not_found")
             dispatch(conn, b, path, conn.method, conn.body_params)
           end
@@ -193,21 +228,26 @@ defmodule AnsibleRelay.Consensus do
       b.hosted_board_id
     ])
 
-    b = board(b.hosted_board_id)
+    b = resolve_board(b.hosted_board_id, ["editorial", action])
     require!(b, 404, "not_found")
     require!(allowed?(a, b) && Moderation.moderator?(a.did, b), 403, "board_restricted")
     require!(is_map(p))
 
-    AnsibleRelay.Consensus.Editorial.call(
-      action,
-      p,
-      b,
-      a,
-      key("editorial:" <> b.hosted_board_id, a.did),
-      fn attrs ->
-        publish_topic(conn, b, a, attrs, true)
-      end
-    )
+    require!(action != "publish" or not review_only?(), 503, "pilot_paused")
+
+    result =
+      AnsibleRelay.Consensus.Editorial.call(
+        action,
+        p,
+        b,
+        a,
+        key("editorial:" <> b.hosted_board_id, a.did),
+        fn attrs ->
+          publish_topic(conn, b, a, attrs, true)
+        end
+      )
+
+    if action == "open", do: Map.put(result, :review_only, review_only?()), else: result
   end
 
   defp dispatch(conn, b, [], "POST", p) do
