@@ -1,6 +1,24 @@
 # 從 mesh-feed 產生審議題草稿
 
-[ND10](../../docs/superpowers/todos/2026-12-23-elix-news-deliberation.md#nd10-pipeline) 的建題 CLI。編輯選事件、設定公共選擇與授權來源，由 Cloud Run Job 透過 Vertex AI 全球端點呼叫 Gemini 3.5 Flash。CLI 只負責選題、同步、驗證和私有 SQLite 待審草稿，沒有本機模型或發布路徑。
+## 正式自動流程
+
+Elix 專案 elix-498805，區域 asia-east1。Cloud Scheduler 的 mesh-feed-batch 按台北時間每日 00、04、08、12、16、20 點以 OAuth POST 空物件到 elix-nd-after-batch 的 executions。工作流程使用 [workflow.yaml](workflow.yaml)，等待 mesh-feed-batch 唯一任務成功後才帶該次 execution 名稱啟動 elix-nd-pipeline。直接手動跑 batch 不會連帶建題。RSS fetch 維持獨立排程。
+
+1. [job.mjs](job.mjs) 用 Cloud Run 身分和獨立 API token 存取私有 mesh-feed-api。新聞服務用 mesh_api_job 經 mesh_reader 讀投影。建題程式沒有新聞資料庫登入資料。
+2. [automatic.mjs](automatic.mjs) 先失效過期、修訂、撤回與合併的舊稿，再提交游標。讀 attention 前 25 個候選，至少四家媒體，排除 limited_sources。以 [來源白名單](sources.json) 核對集團、時效和授權。去重後至少兩個標題須命中政策詞，跳過常見個案及傷亡詞。此為試行規則，可能漏題或誤選。授權期滿須重新核准，API 若回報 pending expiry 須先在新聞端處理到期來源。
+3. 直接呼叫 Vertex AI 全球端點 Gemini 3.5 Flash。只提供政策選題指示和授權標題，以兩個來源代號組裝背景。每次 batch 最多兩次，每個事件版本最多兩次，每台北日最多十二次。以 PostgreSQL advisory lock 排除並行，平台自動重試為零。
+4. 以封閉 Schema、來源代號、數字及文字規則驗證後，重讀事件與證據，僅寫入 ansible_relay_prod 的 editorial.drafts。以事件、證據指紋、同名標題與立場文字去重。公開議題庫語意去重仍未串接。來源不變的待審稿不重送。推論失敗記在 editorial.attempts，該批建題 Job 回報失敗。
+
+### 部署與維護
+
+- [migration.sql](migration.sql) 已由非登入角色 elix_nd_owner 一次性執行。專用登入 elix_nd_writer 僅獲 editorial 資料表必要權限，不具正式建題、投票或操作身份的授權。既有 PUBLIC CONNECT 例外保留。
+- 使用 bash build-pipeline.sh 從白名單建置。成功後將 elix-nd-pipeline 更新到新 digest。Job 使用 elix-nd-writer 服務帳號，連接 elix-dev Cloud SQL socket，PGPASSWORD 和 MESH_TOKEN 來自 elix-nd-writer-password 與 mesh-feed-api-token，MESH_API_URL 指向私有服務。無須本地電腦、SQLite 或暫存桶傳遞推論內容。
+- 工作流程身分 elix-nd-flow 可啟動 batch、帶覆寫啟動建題 Job，並讀取兩者執行結果。Scheduler 只需建立 workflow execution。排程送出成功後仍要檢查工作流程最終狀態。測試請從 Scheduler 手動執行同一項，避免另建排程。
+- 如需停用建題並保留 batch，將既有排程的 OAuth POST 目標復原至 https://run.googleapis.com/v2/projects/elix-498805/locations/asia-east1/jobs/mesh-feed-batch:run 。停用期間留意撤稿清理也會停止。審閱時只取 state 為 needs_review 且 expires_at 大於 now() 的資料，發布前仍須重新核實。禁止直接複製草稿至公開表。
+
+## 手動試驗工具
+
+[ND10](../../docs/superpowers/todos/2026-12-23-elix-news-deliberation.md#nd10-pipeline) 早期 CLI 另保留獨立 SQLite 和 elix-nd-gemini Job，與上述正式流程分開。下列操作只適用於手動試驗。
 
 ## 安裝與測試
 

@@ -1,0 +1,8 @@
+FROM node:24-bookworm-slim
+WORKDIR /app/news_deliberation
+COPY package*.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+COPY contract.mjs ../consensus_p0/contract.mjs
+COPY job.mjs automatic.mjs feed.mjs model.mjs gemini.mjs draft.mjs sources.json ./
+USER node
+ENTRYPOINT ["node","job.mjs"]

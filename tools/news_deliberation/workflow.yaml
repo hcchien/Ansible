@@ -1,0 +1,32 @@
+main:
+  steps:
+    - batch:
+        call: googleapis.run.v1.namespaces.jobs.run
+        args:
+          name: namespaces/elix-498805/jobs/mesh-feed-batch
+          location: asia-east1
+          connector_params:
+            timeout: 3600
+        result: ingestion
+    - requireSuccess:
+        switch:
+          - condition: ${default(map.get(ingestion.status, "succeededCount"), 0) == 1}
+            next: draft
+    - stop:
+        raise: batch_incomplete
+    - draft:
+        call: googleapis.run.v1.namespaces.jobs.run
+        args:
+          name: namespaces/elix-498805/jobs/elix-nd-pipeline
+          location: asia-east1
+          body:
+            overrides:
+              containerOverrides:
+                - env:
+                    - name: BATCH_EXECUTION
+                      value: ${ingestion.metadata.name}
+        result: editorial
+    - done:
+        return:
+          batch: ${ingestion.metadata.name}
+          draft: ${editorial.metadata.name}

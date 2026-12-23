@@ -1,0 +1,130 @@
+[
+  {
+    "id": "cna_politics",
+    "group": "cna"
+  },
+  {
+    "id": "cna_social",
+    "group": "cna"
+  },
+  {
+    "id": "cna_intworld",
+    "group": "cna"
+  },
+  {
+    "id": "cna_mainland",
+    "group": "cna"
+  },
+  {
+    "id": "cna_lifehealth",
+    "group": "cna"
+  },
+  {
+    "id": "cna_finance",
+    "group": "cna"
+  },
+  {
+    "id": "ltn_all",
+    "group": "ltn"
+  },
+  {
+    "id": "ltn_politics",
+    "group": "ltn"
+  },
+  {
+    "id": "ltn_society",
+    "group": "ltn"
+  },
+  {
+    "id": "ltn_world",
+    "group": "ltn"
+  },
+  {
+    "id": "ltn_life",
+    "group": "ltn"
+  },
+  {
+    "id": "ettoday_realtime",
+    "group": "ettoday"
+  },
+  {
+    "id": "ettoday_society",
+    "group": "ettoday"
+  },
+  {
+    "id": "ettoday_global",
+    "group": "ettoday"
+  },
+  {
+    "id": "udn_latest",
+    "group": "udn"
+  },
+  {
+    "id": "udn_world",
+    "group": "udn"
+  },
+  {
+    "id": "pts_latest",
+    "group": "pts"
+  },
+  {
+    "id": "technews_latest",
+    "group": "technews"
+  },
+  {
+    "id": "tnl_latest",
+    "group": "tnl"
+  },
+  {
+    "id": "mirrormedia_latest",
+    "group": "mirrormedia"
+  },
+  {
+    "id": "mirrordaily_latest",
+    "group": "mirrordaily"
+  },
+  {
+    "id": "healthnews_latest",
+    "group": "healthnews"
+  },
+  {
+    "id": "rightplus_latest",
+    "group": "rightplus"
+  },
+  {
+    "id": "einfo_latest",
+    "group": "einfo"
+  },
+  {
+    "id": "watchout_latest",
+    "group": "watchout"
+  },
+  {
+    "id": "dw_latest",
+    "group": "dw"
+  },
+  {
+    "id": "artouch_latest",
+    "group": "artouch"
+  },
+  {
+    "id": "openbook_latest",
+    "group": "openbook"
+  },
+  {
+    "id": "blocktrend_latest",
+    "group": "blocktrend"
+  },
+  {
+    "id": "factlink_latest",
+    "group": "factlink"
+  },
+  {
+    "id": "tianjian_latest",
+    "group": "tianjian"
+  },
+  {
+    "id": "twreporter_latest",
+    "group": "twreporter"
+  }
+]
