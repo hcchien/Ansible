@@ -1,6 +1,6 @@
 # Elix 議題廣場：從公共討論進入新聞（Discussion-first News & Deliberation）
 
-> 2026-12-23 · 提案 v0.2 · 尚未開發、未核准上線
+> 2026-12-23 · 提案 v0.3 · mesh-feed 已有實作，Elix 建題待開發、未核准上線
 > 現況盤點基準：`prod` `fd830ba79b70e5e7efe1290f077f27c1701db79c`（靜態程式與文件查核，不等於正式部署驗收）。
 > 開發工作及驗收：[工程待辦](../todos/2026-12-23-elix-news-deliberation.md)。本提案補充既有 [V3 路線圖](../../ARCHITECTURE_AND_ROADMAP_V3.md) 與 [公共審議 PRD](2026-12-15-elix-consensus-and-disagreement-prd.md)，不覆寫其權限、統計、隱私、生命週期規則。
 > 2026-12-23 架構決策：News Intelligence 獨立 repo／部署／資料庫；初期可與 Elix 公開討論資料庫共用 PostgreSQL instance，服務只經版本化 API 串接。
@@ -56,7 +56,7 @@
 
 ### 4.0 獨立 News Intelligence 架構（已確認的產品架構決策）
 
-新聞擷取不是 Ansible 的 worker 或子目錄，而是一個可獨立存在的產品服務。可供 Elix、新聞媒體、未來 News Reader 或其他授權 API/MCP client 使用，不依賴 Ansible 的帳號、DID、投票或資料表。專案暫稱 News Intelligence，實際 repo 名稱待建立。
+新聞擷取不是 Ansible 的 worker 或子目錄，而是一個可獨立存在的產品服務。可供 Elix、新聞媒體、未來 News Reader 或其他授權 API/MCP client 使用，不依賴 Ansible 的帳號、DID、投票或資料表。新聞服務由 [hcchien/mesh-feed](https://github.com/hcchien/mesh-feed) 維護。Elix 依 [OpenAPI](https://github.com/hcchien/mesh-feed/blob/e3ceaa8/openapi.yaml) 開發唯讀介面。
 
 | 邊界 | News Intelligence（新 repo） | Ansible / Elix（既有 repo） |
 |---|---|---|
@@ -84,15 +84,21 @@ Elix adapter 以 (source_namespace, event_id, revision) 冪等匯入少量公開
 
 試辦先建契約 mock、兩個 repo/CI 及 DB migration 測試，使用合成或授權來源；本文件不是建立 GCP 資源、新 repo 上線或啟動排程之操作指令。
 
-### 4.1 來源及排程（建議）
+### 4.1 來源及排程
 
 - Source Registry：管理公開 RSS/Atom、媒體授權 API、合法社群熱門榜／公開資料接口，以及人工加入的公開來源。探索 Mesh 介接之授權、可用欄位、更新頻率、成本，提供 adapter contract，不依賴特定廠商。社群只納入明確可公開且准許再利用的資料；不登入抓私訊或封閉群、不繞付費牆、robots 或速率限制。未獲准的全文只導連結，不保存、不摘要超出授權。
-- 後端可配置排程每日多次（試辦建議新聞每 30–60 分鐘，熱門訊號每 2–4 小時，日批對帳，不是使用者的定期閱讀提醒）；排程可關閉，最初在隔離站用授權或合成來源。使用 ETag / Last-Modified、游標、timeout、來源速率及預算，冪等 upsert、重試退避、dead-letter、單源斷線不阻塞其他來源。
+- 試辦依 Asia/Taipei 排程。每小時 05、15、25、35、45、55 分啟動 Go 的 `fetch`，只處理已核准且到期的來源。各 RSS 初始間隔 10–240 分鐘，依涵蓋時間、TTL 和每日額度調整。熱門訊號另依來源契約設定。排程可獨立停用，最初在隔離站用授權或合成來源。使用 ETag / Last-Modified、游標、timeout、來源速率及預算，冪等 upsert、重試退避、dead-letter、單源斷線不阻塞其他來源。
 - 安全：來源 allowlist、HTTPS、URL 正規化及 DNS/redirect SSRF 防護，封鎖內網、metadata、file scheme，限制大小、時間及 redirect；不執行文章／社群 HTML 中的指令、script 或 LLM prompt。對來源刪除、訂正、失效有撤除與重算策略。
 - News Intelligence 每篇保留可稽核 metadata：來源 ID、原始和 canonical URL、標題、摘要（只在允許範圍）、發佈／更新／抓取時間、語言、來源授權狀態及內容版本雜湊。精確去重、轉載／通稿群組與近似文本去重分開，顯示獨立報導與轉載差異，不讓同集團或通稿洗高指標。
 - event 是有時間與實體的事件（News Intelligence 管理）；issue 是可被反覆討論的問題（Elix 管理），以外部事件 ID／版本多對多映射。用時間窗、實體、關鍵詞及文字 embedding 找候選，聚類需可解釋的置信度與人工 merge/split；低信心留候選，不強行合併。事件合併的舊 URL 保留 redirect，議題合併不移轉個別票。
 - 重要性候選：新近性、獨立來源涵蓋、公共影響、社群公開熱門訊號、編輯補選及主題多樣性。信號、時間窗、規則版本與選入原因可見。社群熱門不是民意也不是事實證據；不單靠點閱、情緒、吵架數或使用者政治偏好。單一來源重大議題可人工核准，標示來源不足。
 - 階段目標是議題廣場的公開入口；不改全站 Feed。顯示純時間排序及透明的近期關注排序，具來源不足與更正提示，後續才評估其他排序。
+
+### 4.1.1 事件更新與建題時點
+
+- `mesh-feed-fetch` 和 `mesh-feed-batch` 是 main 推送時建置映像的 Cloud Build trigger。Cloud Run Jobs 和 Cloud Scheduler 另行部署。抓取和 API 使用同一個 Go 映像，以不同參數和執行身分啟動。抓取程序不載入模型。
+- 每日 00、04、08、12、16、20 點執行 `batch`。對待分組和近 72 小時缺少目前模型、版本向量的有效文章，以 BGE-small-zh 和 pgvector 處理。標題配對看 48 小時，語意配對看 72 小時的活躍事件。採增量分組，保留既有事件 ID。資料保留天數獨立設定，90 天僅作容量估算，清理需另驗收。
+- Elix 在批次成功後拉取事件變更，再用候選清單決定優先順序。只為有實質新證據且通過資格篩選的爭點建立生成任務。來源撤除、更正和過期另行處理，不依賴下一輪模型成功。詳見[工程待辦](../todos/2026-12-23-elix-news-deliberation.md#nd10-pipeline)。
 
 ### 4.2 新聞與媒體報導比較
 
@@ -107,6 +113,12 @@ Elix adapter 以 (source_namespace, event_id, revision) 冪等匯入少量公開
 3. Schema 驗證、來源存在及是否支持陳述、敏感資料／誹謗風險、小樣本或惡意來源、相似議題檢查、不同方向的事實與價值分離。模型逾時、引用不存在、自相矛盾或單方偏置等進待複核，不靜默生成或發布。
 4. 試辦採「LLM 自動建草稿 → 主持人審定、預覽、核准 → 既有 V3 consent/author/board-policy 路徑原子發布」。系統標註 AI 輔助與審定者，待審草稿不出現在公開 Feed，不偽造人類 DID、不得代投票。將來若評估自動發布須另行核准、明示服務作者、獨立審計、守板規及緊急停用，不假定現有 V3 author contract 支援服務身份。
 5. 已發布的立場題、種子文字及已接受陳述不就地改寫；新的資訊可新增事件與版本化背景、提示發起者新陳述（同樣審定），有實質改題時撤回／新建並維持連結。原票不移轉。沿用 finite closes_at 最長 90 天、撤回、凍結與結案。長期 issue 可包含多輪 deliberation，清楚顯示當期與歷史，禁止把不同輪次或不同題目的票直接合計；不因每天抓新聞而每日重建。
+
+### 5.1 生成限制與人工交接
+
+第一期的交付終點是 Elix 私有的 `needs_review` 草稿。LLM 只接收後端篩選好的證據包和既有相近題目的必要公開文字。模型無資料庫、瀏覽器、工具或發布權限。預設以合成資料和假模型驗證流程，實際推論須使用已核准的本地或第一方模型。只有 link 權限時不能抓取正文或推論內文細節。缺乏處理授權、來源不足、授權已失效或無法確認時跳過生成，留下原因。
+
+例如合成事件「市議會討論夜間公車試辦」可產生立場題「市府應先在兩條路線試辦夜間公車六個月。」三句可分別表態的種子為「試辦路線應優先服務輪班工作者。」「夜間班次應維持日間票價。」「市府應每月公布每人次補貼金額。」試辦期間和路線數為提案參數，須與來源已證實的事實分開。若來源只有公車事故新聞，禁止把該新聞當作市議會已討論試辦的證據。
 
 ## 6. 表態、討論及 TTTC 論述分析
 

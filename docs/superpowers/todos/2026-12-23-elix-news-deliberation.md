@@ -1,11 +1,11 @@
 # Elix 議題廣場｜新聞驅動公共審議工程待辦
 
-> 2026-12-23 · 草案，全部新項目待開發，無部署承諾
-> [產品規格 v0.2](../specs/2026-12-23-elix-news-deliberation-prd.md) · 基準 prod fd830ba7。以下使用 ND 編號，與既有 [公共審議、Taste Graph、Trusted Chain 待辦](2026-12-15-elix-consensus-and-disagreement.md) 分開；不可把既有合成驗收當成正式通過。
+> 2026-12-23 · 草案，新聞端已有部分實作，部署與跨服務驗收分列
+> [產品規格 v0.3](../specs/2026-12-23-elix-news-deliberation-prd.md) · 基準 prod fd830ba7。以下使用 ND 編號，與既有 [公共審議、Taste Graph、Trusted Chain 待辦](2026-12-15-elix-consensus-and-disagreement.md) 分開；不可把既有合成驗收當成正式通過。
 
 ## Repo／部署與資料庫分工
 
-- **News Intelligence**（新 repo，ND05–09、ND16）：新聞和社群來源擷取，文章索引、去重與版本、事件聚合及媒體報導分析；獨立 CI/CD、migration、worker、API。實際 repo 命名待建。
+- **News Intelligence**（新 repo，ND05–09、ND16）：新聞和社群來源擷取，文章索引、去重與版本、事件聚合及媒體報導分析；獨立 CI/CD、migration、worker、API。見 [mesh-feed](https://github.com/hcchien/mesh-feed) 的來源目錄、批次與 OpenAPI。
 - **Ansible / Elix**（既有 repo，ND10–15、ND17–20、ND21–24）：以版本化 API 單向 pull，生成／審定題目、共識、討論、TTTC 分析與媒體 Embed；ND01–04、ND25–28 跨 repo 驗收。
 - 初期同一 Cloud SQL PostgreSQL instance 的兩個獨立 logical databases，名稱示意 elix / news_intelligence（不改現有 Elix DB 名稱）；專用 DB runtime/migration role、Secret/服務 identity、pool、個別遷移，禁止對方 DB CONNECT／跨庫 JOIN 或 FDW/dblink。Issuer、驗證及統計隔離不變。若不能保證最小權限或現有部署資料隔離，直接獨立 instance。
 - 兩服務獨立 deploy/revert，不共用 DB migration 或同步交易；測量 CPU／RAM／I/O／pool／p95，資源爭用、RPO/RTO、維護週期、安全隔離需要即分 instance（演練一致 snapshot、追平增量、切 endpoint、回退）。不建立正式資源直至專案核准。
@@ -40,7 +40,7 @@ ND1 的 source registry 與 ND2 的 UI mock 可並行；ND3 可用固定合成�
 ## ND1｜來源擷取、事件聚類、議題發現
 
 - [ ] **ND05 Source Registry、Job 與營運控制**（News Intelligence Backend/Infra｜依 ND03、04）
-  - Source admin、來源狀態、合法 connector 配置、排程與人工試跑；配置日批、多次更新、timeout、來源 quota、cost budget、鎖／重試及 dead-letter，關閉立即不再取新來源。離線、429、cursor reset、同批重入測試。
+  - Source admin、來源狀態、合法 connector 配置、排程與人工試跑；配置分頻抓取、四小時批次、timeout、來源 quota、cost budget、鎖／重試及 dead-letter，關閉立即不再取新來源。離線、429、cursor reset、同批重入測試。
 - [ ] **ND06 RSS/API／社群適配器與安全擷取**（News Intelligence Data/Security｜依 ND05）
   - 至少一個授權或合成新聞 adapter 和一個熱門訊號 adapter；條件式讀取、URL canonical、SSRF（含 redirect/DNS/metadata）、大小／時限、HTML 安全解析、模型 prompt injection fixtures；非法來源拒絕且不洩露 secrets。Mesh adapter 只在許可確認才接真資料。
 - [ ] **ND07 新聞來源版本、去重及更正**（News Intelligence Data/DB｜依 ND06）
@@ -49,6 +49,32 @@ ND1 的 source registry 與 ND2 的 UI mock 可並行；ND3 可用固定合成�
   - 時間、實體、關鍵詞及 embedding 候選，少量標註事件 pair 測量 precision/recall，低信心留待審；同題異日與同日異題、轉載、同名實體、多爭點、多對多 mapping、誤合併拆分、舊網址保留。不合併或移轉票。News 提供 stable event_id 與 revision，Elix 管理 issue→event mapping；合併／拆分事件只更新引用。
 - [ ] **ND09 議題候選與透明熱度**（News Intelligence Backend/Editorial、Elix 發現排序｜依 ND08）
   - 來源近期性、獨立來源涵蓋、公共重要性、公開社群訊號、人工補選、主題多樣性；具 reason_code、方法版本、時間序切換、抗通稿灌水。測試高互動但單一來源、大量重複、重大低聲量事件、不代表民意；不改全站 Feed。
+
+<a id="nd10-pipeline"></a>
+
+### ND05–ND10 執行清單｜從建置到第一份可審查草稿
+
+下列子項細分原本的 ND05–10。建置通過只驗證映像，來源上線與真人發布另依 ND03、ND11、ND28 審查。
+
+- [x] **離線草稿格式** [合成範例、Schema 與測試](../../../tools/news_deliberation/README.md) 已驗證合法草稿、未知引用、重複種子、越權欄位等 11 例。仍須完成 H 的生成與內容驗證。
+
+- [x] **A．建置及發行**（Infra）在 Elix 的 asia-east1 驗證 [mesh-feed-fetch](https://console.cloud.google.com/cloud-build/triggers;region=asia-east1/edit/d8cbedf2-0a5f-4a6c-9696-019f08003ccc?project=elix-498805) 和 [mesh-feed-batch](https://console.cloud.google.com/cloud-build/triggers;region=asia-east1/edit/44f79f1d-c213-47dd-8d9e-caaf98e55e9f?project=elix-498805) 分別讀 `cloudbuild.yaml`、`cloudbuild.batch.yaml`。記錄同一 main SHA 的兩個 build ID 和映像 digest，建置帳號僅授予目標倉庫寫入和專案日誌寫入。首次建置沒有上一版，首次部署演練停用，後續保留上一組可回退版本。
+
+  2026-12-23，[mesh-feed main e3ceaa8](https://github.com/hcchien/mesh-feed/commit/e3ceaa8) 推送自動觸發，兩個映像皆已發布至 `asia-east1-docker.pkg.dev/elix-498805/mesh-feed/`。下表為建置結果，尚未部署 Cloud Run。
+
+  | 映像及建置紀錄 | 斷網檢查 | 映像 digest |
+  |---|---|---|
+  | [mesh-feed](https://console.cloud.google.com/cloud-build/builds;region=asia-east1/09f47a44-7111-45e5-9d66-fec93d6d7a16?project=elix-498805) | 載入報導者設定 | `sha256:8481022dd2cf28b009d11617661bd0f32dc0733fbe02bcacadd63f753398a953` |
+  | [mesh-feed-batch](https://console.cloud.google.com/cloud-build/builds;region=asia-east1/8c89c63d-2ef3-4a52-9194-3953e9369875?project=elix-498805) | 中文模型推論輸出 512 維 | `sha256:4f90281be7ace3c020926690e3b85bf54ea510ff678b60e71be2f6a8aff96f4a` |
+
+- [ ] **B．隔離資料庫及部署**（Infra，依 A、ND04）驗證跨庫 CONNECT 拒絕、備份復原及連線上限。新聞庫跑 `migrate`、基礎 grants、安裝 vector、`migrate-semantic`、語意 grants，驗證重跑。以不同身分部署私有 `serve`、`fetch`、`batch`，遷移密鑰單獨管理。驗證 reader 讀不到向量與來源管理資料，無效 token 被拒。先用隔離庫，演練停排程、回切映像和 schema 相容性。
+- [ ] **C．抓取與清理**（mesh-feed，依 B、ND03）以核准清單 register。Scheduler 每 10 分鐘叫用 `fetch`，只在抓取 Job 啟用 `MESH_FETCH=enabled`。重播同一 RSS、304、GUID／URL 重複、更正、429、過期及單源故障。檢查 short feeds、最後成功時間、每日請求量、退避及死信。獨立安排 expire，按授權期限預覽 purge，確認向量級聯清除及事件撤回後才啟用定期清理。
+- [ ] **D．批次及成本**（mesh-feed，依 C）依 PRD §4.1.1 每四小時執行 `batch`，不混跑舊 worker、tick、cluster。驗證無新文零推論、重疊執行互斥、舊版本寫回被拒、模型壞掉可重跑且不抓 RSS。以每日 1,000 篇及積壓超過 3,200 篇做壓測，記錄記憶體峰值、耗時、待辦最老時間與每輪成本。標註跨媒體事件對，分開報告標題與語意配對的誤合併及漏配對。批次成功訊號帶 run ID、完成時間和版本，失敗不推進建題。
+- [ ] **E．增量匯入**（Elix，依 B、D）用 [OpenAPI](https://github.com/hcchien/mesh-feed/blob/e3ceaa8/openapi.yaml) mock 先行。從 `GET /v1/events` 依 cursor 逐頁套用，唯一鍵為 namespace、event_id、revision。整頁與下一個 cursor 同交易提交。410 以空游標重建並移除已消失項目。遇到 merged、retracted、更正或 valid_until 到期優先停用引用、失效草稿和快取，停用模型時仍處理撤回。模擬重送、半頁失敗及 API 逾時。
+- [ ] **F．選題及證據包**（Elix 編輯服務，依 E、ND09）用 `/v1/candidates` 排序，按 `/v1/events/{event_id}/articles` 分頁收集同版證據。版本漂移重讀，不能把榜單消失當撤稿。按 canonical_url、reprint_group 和來源集團排重。v1 文章只有 source_id，需補受控的來源集團對照或上游證明，不能把不同頻道直接算成獨立來源。先採至少兩個獨立來源且非 limited_sources 的門檻，單源與疑似重複題送人工檢視。檢查 rights、AI 使用許可、valid_until，限制每題來源與 token 數。link 僅用獲准的標題和連結。純事實查核、個人八卦或無公共選擇者記錄跳過原因。
+- [ ] **G．生成佇列及費用**（Elix ML，依 F）先比對既有議題、輪次與在審草稿。以板、爭點、排序後的證據 ID／版本、prompt 與模型版本組成唯一任務鍵，無實質變化不重送。版本鍵用於重試去重，模型升版或來源排序變動本身不觸發重新生成。設定每輪題數、每日 token／費用上限、逾時、有限重試和停用開關。額度耗盡延後，禁止切換到未核准供應商。記錄任務狀態、耗時、用量和錯誤碼，不記錄原始 prompt、金鑰或個資。
+- [ ] **H．結構化生成與驗證**（Elix ML／編輯，依 G）依 PRD §5 建 JSON Schema、版本化 prompt、假模型及核准的第一方推論 adapter。要求繁中標題、問題、中立背景、一個立場題、至少三句單一主張、替代方案及不確定性。每項事實引用包內文章 ID、revision 和欄位，後端解析原網址。拒絕越權指令、未知引用、無依據數字、人身指控、誘導或複合題。模型版本由執行端記錄。失敗留原因，不能發布。
+- [ ] **I．驗收及交接**（QA／主持，依 H）跑 PRD §5.1 合成案例、同批重播、來源在推論中撤回、模型回傳壞 JSON、單方論證、預算耗盡和既有題重複。寫回前再驗證所有證據版本及權限。成功僅新增一份 `needs_review`，主持人能逐句查看證據、缺口和相近題。取消或失效時禁止核准，訪客讀不到草稿，公開貼文、票與通知皆零新增。另以核准模型產生一份合成事件實例並由編輯評分，附去識別測試紀錄再交 ND11。
 
 ## ND2｜LLM 建題、主持與公開議題入口
 
