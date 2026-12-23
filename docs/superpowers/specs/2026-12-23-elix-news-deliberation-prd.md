@@ -1,8 +1,9 @@
 # Elix 議題廣場：從公共討論進入新聞（Discussion-first News & Deliberation）
 
-> 2026-12-23 · 提案 v0.1 · 尚未開發、未核准上線
+> 2026-12-23 · 提案 v0.2 · 尚未開發、未核准上線
 > 現況盤點基準：`prod` `fd830ba79b70e5e7efe1290f077f27c1701db79c`（靜態程式與文件查核，不等於正式部署驗收）。
 > 開發工作及驗收：[工程待辦](../todos/2026-12-23-elix-news-deliberation.md)。本提案補充既有 [V3 路線圖](../../ARCHITECTURE_AND_ROADMAP_V3.md) 與 [公共審議 PRD](2026-12-15-elix-consensus-and-disagreement-prd.md)，不覆寫其權限、統計、隱私、生命週期規則。
+> 2026-12-23 架構決策：News Intelligence 獨立 repo／部署／資料庫；初期可與 Elix 公開討論資料庫共用 PostgreSQL instance，服務只經版本化 API 串接。
 
 ## 1. 產品問題與核心假設
 
@@ -53,13 +54,43 @@
 
 ## 4. 新聞擷取、事件聚類及長期議題
 
+### 4.0 獨立 News Intelligence 架構（已確認的產品架構決策）
+
+新聞擷取不是 Ansible 的 worker 或子目錄，而是一個可獨立存在的產品服務。可供 Elix、新聞媒體、未來 News Reader 或其他授權 API/MCP client 使用，不依賴 Ansible 的帳號、DID、投票或資料表。專案暫稱 News Intelligence，實際 repo 名稱待建立。
+
+| 邊界 | News Intelligence（新 repo） | Ansible / Elix（既有 repo） |
+|---|---|---|
+| 職責 | RSS／API／公開社群熱門訊號適配器、排程／queue、來源索引、新聞版本／去重、向量及事件聚合、媒體報導 framing、時間軸、證據與資料權利管理 | 取回事件／來源／報導觀點，生成及審定議題候選；長期議題與事件／輪次映射；公共討論、TTTC 語意分析、Polis 式投票、資格、共識與 Widget |
+| 權威資料 | source_config/run/document/revision、event、event_sources、coverage_snapshot；授權與撤除狀態 | issue/issue_events/issue_rounds、editorial_draft、argument_snapshot、publisher/embed_config；保留既有 consensus 與身分授權邊界 |
+| 開發與部署 | 獨立原始碼、測試、CI/CD、migration、排程 worker 及 API、版本／回退／kill switch | 維持獨立原始碼與發布週期；只新增 News Intelligence adapter、議題 UI/管理與審議流程 |
+| 身分隔離 | 僅持有自己的服務身份及允許來源憑證，不接收 Elix 會員、DID、個別票、驗證資料、證件或私密討論 | 不持有來源抓取 DB 帳號或向量索引權限，僅取得授權的公開新聞投影。TTTC 僅在 Elix 邊界處理明確同意的公開討論 |
+
+概念資料流：
+
+    RSS / News APIs / Social signals
+       → News Intelligence: Articles → Events → Media coverage
+       → versioned read API
+       → Elix: Issue drafts → Deliberations + Discussion → TTTC → Media Embed
+
+**部署與 PostgreSQL**：初期採一個 Cloud SQL PostgreSQL instance 下的兩個獨立 logical databases（名稱示意：elix、news_intelligence），沿用既有 Elix database 實際名稱，不為此改名／遷移。目的在降低試辦期固定資源成本與維運複雜度；不得將兩套資料放在同一 database 的不同 schema 來代替此隔離。Issuer／Verification／Nullifier 及既有統計金鑰邊界完全維持原狀，不把它們移入共用公開資料庫或提供給新服務。
+
+- 各 repo 有自己的 migration 搭配專用 migration role，runtime 使用最小權限角色、獨立 DB 連線字串／Secret、連線池及服務身份；拒絕對方 database 的 CONNECT／schema/table/function 權限（含預設 PUBLIC grants），無 superuser／跨庫授權或 FDW/dblink。獨立 service account、API 認證、維運審計與 migration 測試。不共享 raw PII、憑證、統計解密金鑰、應用程式 secrets。
+- 同 instance 只是資源共用，不構成獨立 instance 的故障、備份/PITR、instance 管理員或容量安全邊界。設定 pool 上限、查詢逾時、限量批次、匯入排程及 capacity budget，監控 instance CPU／RAM／I/O、conn、鎖、索引建置及兩服務 p95；Elix 即時讀寫出現可歸因的退化、批次耗盡資源、需要不同復原／維護／擴縮週期或更強資安隔離時，即獨立 instance。先以基準與 SLO 驗證，若現有 Elix instance 涵蓋不得共置的敏感資料或不能落實最小權限，直接分 instance，不為節省成本削弱隔離。
+- 後續分離不改產品資料模型或 API：各庫自己的 backup/export/restore 策略，先演練 News Intelligence consistent snapshot 與作業游標、追平增量／維護窗、切新 DB endpoint／secret、驗證事件 ID/revision 與讀取一致性，以及回退。不要把同 instance 的復原宣稱成單一 database 的零影響 PITR；分庫復原要實測並保留另一服務。應用不得寫死 DB server 或依賴跨庫交易／shared extensions。
+
+**接口與同步**：先採 Elix 單向 pull，不雙向同步、跨庫 JOIN、直接讀對方 SQL、或同步把 Elix 討論資料回傳新聞端。News API 獨立於 Elix API 掛載路徑，建議 `GET /v1/events?cursor=&limit=`（包含變更與 tombstone/merged_into）、`GET /v1/events/:event_id/articles?cursor=`、`GET /v1/events/:event_id/coverage`。版本化 OpenAPI／JSON Schema、兼容演進／契約測試；opaque change cursor、stable event_id、monotonic revision、updated_at、來源版本／canonical_url／rights、state。cursor 是 change feed 游標，不能僅用 published_at；同時間更新不漏資料，過期游標回 410 並以分頁 snapshot 重建快取。分析未就緒、來源失效與合併各有明確狀態。
+
+Elix adapter 以 (source_namespace, event_id, revision) 冪等匯入少量公開證據及 cursor，分頁完成才提交進度，採增量重試退避、超時／限額、來源逾時可顯示上次有效同步時間、不偷偷當作新資料。受撤除／更正的新聞內容與分析失效後停止呈現、重新審查候選；事件／議題 ID 不可混用，合併事件亦不改寫已發布陳述或移轉票。Elix 既有議題和表態在新聞服務暫停時仍可運作。失效更正時不得持續顯示已無權使用的來源證據；如無法核對來源有效狀態則隱藏相關摘要／暫停以該來源生成新候選，並保留允許公開的使用者自己陳述。
+
+試辦先建契約 mock、兩個 repo/CI 及 DB migration 測試，使用合成或授權來源；本文件不是建立 GCP 資源、新 repo 上線或啟動排程之操作指令。
+
 ### 4.1 來源及排程（建議）
 
 - Source Registry：管理公開 RSS/Atom、媒體授權 API、合法社群熱門榜／公開資料接口，以及人工加入的公開來源。探索 Mesh 介接之授權、可用欄位、更新頻率、成本，提供 adapter contract，不依賴特定廠商。社群只納入明確可公開且准許再利用的資料；不登入抓私訊或封閉群、不繞付費牆、robots 或速率限制。未獲准的全文只導連結，不保存、不摘要超出授權。
 - 後端可配置排程每日多次（試辦建議新聞每 30–60 分鐘，熱門訊號每 2–4 小時，日批對帳，不是使用者的定期閱讀提醒）；排程可關閉，最初在隔離站用授權或合成來源。使用 ETag / Last-Modified、游標、timeout、來源速率及預算，冪等 upsert、重試退避、dead-letter、單源斷線不阻塞其他來源。
 - 安全：來源 allowlist、HTTPS、URL 正規化及 DNS/redirect SSRF 防護，封鎖內網、metadata、file scheme，限制大小、時間及 redirect；不執行文章／社群 HTML 中的指令、script 或 LLM prompt。對來源刪除、訂正、失效有撤除與重算策略。
-- 每篇保留可稽核 metadata：來源 ID、原始和 canonical URL、標題、摘要（只在允許範圍）、發佈／更新／抓取時間、語言、來源授權狀態及內容版本雜湊。精確去重、轉載／通稿群組與近似文本去重分開，顯示獨立報導與轉載差異，不讓同集團或通稿洗高指標。
-- event 是有時間與實體的事件；issue 是可被反覆討論的問題，兩者多對多。用時間窗、實體、關鍵詞及文字 embedding 找候選，聚類需可解釋的置信度與人工 merge/split；低信心留候選，不強行合併。事件合併的舊 URL 保留 redirect，議題合併不移轉個別票。
+- News Intelligence 每篇保留可稽核 metadata：來源 ID、原始和 canonical URL、標題、摘要（只在允許範圍）、發佈／更新／抓取時間、語言、來源授權狀態及內容版本雜湊。精確去重、轉載／通稿群組與近似文本去重分開，顯示獨立報導與轉載差異，不讓同集團或通稿洗高指標。
+- event 是有時間與實體的事件（News Intelligence 管理）；issue 是可被反覆討論的問題（Elix 管理），以外部事件 ID／版本多對多映射。用時間窗、實體、關鍵詞及文字 embedding 找候選，聚類需可解釋的置信度與人工 merge/split；低信心留候選，不強行合併。事件合併的舊 URL 保留 redirect，議題合併不移轉個別票。
 - 重要性候選：新近性、獨立來源涵蓋、公共影響、社群公開熱門訊號、編輯補選及主題多樣性。信號、時間窗、規則版本與選入原因可見。社群熱門不是民意也不是事實證據；不單靠點閱、情緒、吵架數或使用者政治偏好。單一來源重大議題可人工核准，標示來源不足。
 - 階段目標是議題廣場的公開入口；不改全站 Feed。顯示純時間排序及透明的近期關注排序，具來源不足與更正提示，後續才評估其他排序。
 
@@ -105,25 +136,27 @@ MVP：版本化第一方 iframe/元件，選擇「問題與表態入口」「安
 
 ## 8. 建議資料與服務邊界（草擬契約，尚未實作）
 
-| 記錄 | 必要內容／約束 |
-|---|---|
-| source_config、source_run | adapter、授權、網域、schedule、etag/cursor、last_success、錯誤碼、預算、停用狀態；secret 只在隔離 fetcher |
-| source_document／source_revision | canonical URL、metadata、授權文字或引用定位、來源時間、hash、撤除狀態；不存原始社群個資、無授權全文 |
-| event、event_sources | 穩定 ID、時間、實體、標題、來源關聯、版本、合併／拆分稽核 |
-| issue、issue_events、issue_rounds | canonical ID、board ID、display_status、上下文版本、事件關聯、現行與歷史 deliberation_id；權威表態仍在既有 consensus |
-| editorial_draft | 候選來源與陳述、模型／prompt／schema 版本、品質警示、review state、審定與記錄；發布一次、冪等 |
-| media_analysis_snapshot | event/issue、來源與版本、篇級 framing、證據、覆蓋描述、review state |
-| argument_snapshot | issue/round、公開且同意語料清單摘要、claim/cluster/evidence、model/method/version、截止時間、狀態與失效；不含 DID、表態 |
-| publisher、embed_config | 網域 allowlist、狀態、issue／article 關聯、模式與 API 版、revocation；與身份／票庫隔離 |
+資料表按權威 repo 分別建 migration，不為同步建立跨資料庫 FK。News Intelligence API 是事件／來源／媒體分析的唯一介面；Elix 只存必要版本化公開投影、同步游標與引用。
 
-狀態：source fetch queued/running/ready/failed/disabled；event candidate/active/merged/retracted；editorial draft proposed/needs_review/approved/rejected/published；analysis pending/ready/insufficient/stale/invalid/unavailable。閱讀端只能取 ready 安全版或可解釋空狀態。可顯示 timestamped 仍有效舊版，但失效的安全資料不可呈現。權威 issue／source tables 以 additive migration 進 V3/Postgres；擷取與 AI worker 具最小 DB 權限、排程/queue、獨立限額、只讀允許的投影與明確寫入草稿/分析 API，不直接寫身份／投票資料。初期採模組化服務（Relay 權威、Web／Flutter thin client、獨立背景 worker），向量搜尋先依規模量測才決定 Postgres/pgvector 或其他 index，不新建多套 authoritative store。保留現有 consensus 私有 socket、加密金鑰與授權對帳。前台不等 LLM 回應。
+| 權威服務 | 記錄 | 必要內容／約束 |
+|---|---|---|
+| News Intelligence | source_config、source_run | adapter、授權、網域、schedule、etag/cursor、last_success、錯誤碼、預算、停用狀態；secret 只在隔離 fetcher |
+| News Intelligence | source_document／source_revision | canonical URL、metadata、授權文字或引用定位、來源時間、hash、撤除狀態；不存原始社群個資、無授權全文 |
+| News Intelligence | event、event_sources | 穩定 ID、時間、實體、標題、來源關聯、版本、合併／拆分稽核 |
+| Elix | issue、issue_events、issue_rounds | canonical ID、board ID、display_status、上下文版本、事件關聯、現行與歷史 deliberation_id；權威表態仍在既有 consensus |
+| Elix | editorial_draft | 候選來源與陳述、模型／prompt／schema 版本、品質警示、review state、審定與記錄；發布一次、冪等 |
+| News Intelligence | media_analysis_snapshot | event_id、來源與版本、篇級 framing、證據、覆蓋描述、review state |
+| Elix | argument_snapshot | issue/round、公開且同意語料清單摘要、claim/cluster/evidence、model/method/version、截止時間、狀態與失效；不含 DID、表態 |
+| Elix | publisher、embed_config | 網域 allowlist、狀態、issue／article 關聯、模式與 API 版、revocation；與身份／票庫隔離 |
 
-建議 HTTP 契約（名稱尚待 API review；不得在未實作前宣稱可用）：
+狀態：source fetch queued/running/ready/failed/disabled；event candidate/active/merged/retracted；editorial draft proposed/needs_review/approved/rejected/published；analysis pending/ready/insufficient/stale/invalid/unavailable。閱讀端只能取 ready 安全版或可解釋空狀態。可顯示 timestamped 仍有效舊版，但失效的安全資料不可呈現。權威 source/event/coverage tables 以 additive migration 進 News Intelligence DB，issue/draft/argument/embed 以 additive migration 進 Elix DB；擷取與新聞分析 worker 只讀寫 News Intelligence DB，Elix 分析 worker 具 Elix 最小 DB 權限、獨立 queue／限額、只讀允許的投影與明確寫入草稿/分析 API，不直接寫身份／投票資料。初期兩個 repo、獨立部署及 DB，視 §4.0 共用 instance；News API 契約與 Elix adapter mock 可獨立測試。向量搜尋先依規模量測才決定 Postgres/pgvector 或其他 index，不新建多套 authoritative store。保留現有 consensus 私有 socket、加密金鑰與授權對帳。前台不等 LLM 回應。
+
+建議 Elix 對外 HTTP 契約（獨立 News Intelligence 接口見 §4.0；名稱尚待 API review，不得在未實作前宣稱可用）：
 
 - `GET /api/v3/issues?sort=recent|attention&cursor=`、`GET /api/v3/issues/:id`：公開卡片、來源/事件、議題狀態與現行輪次、更新時間及安全摘要。
 - `GET /api/v3/issues/:id/events`、`/coverage`、`/arguments`：時間線、報導比較、定性報告，分頁及版本。
 - 表態／回覆／建議新陳述仍使用現有 `/api/v3/boards/:board_id/deliberations/:id/...` 與 V3 content 路徑、本人狀態 no-store；權限、加密及簽署不變。禁止將安全報表再依 publisher 或任意個人屬性交叉查詢。
-- 後台（權限隔離）：source CRUD、draft review/approve/reject、event merge/split、publish/invalidations、publisher allowlist／revoke。每個 mutating endpoint 應有當前授權、版本比較、intent/idempotency 與可稽核 reason。
+- 後台（權限隔離）：News Intelligence source CRUD、event merge/split、coverage review 只在新聞 repo；Elix draft review/approve/reject、issue publish/invalidations、publisher allowlist／revoke 只在 Elix。每個 mutating endpoint 應有當前授權、版本比較、intent/idempotency 與可稽核 reason。
 - `GET /embed/v1/issues/:id`：獨立公共安全投影／canonical 連結，禁止帶個人狀態；CSP 僅專屬 route；版次與停止開關。所有 caches 必須接相同失效訊號。
 
 ## 9. Constitution Review
@@ -137,7 +170,7 @@ MVP：版本化第一方 iframe/元件，選擇「問題與表態入口」「安
 5. Integrity, ranking, governance：現行 App Attest／Play Integrity／reCAPTCHA、發文及表態的資格、限流、撤回、申訴及原因碼不變。新增發現排序可切時間序且公開訊號，不以情緒、觀點或身份做黑箱降觸及。人工主持與版務稽核、來源申訴、AI 更正、媒體停用獨立。
 6. Nullifier：不新增去重身份識別碼；僅來源 canonical hash／內容 hash 非個人識別；原議題參與鍵與加密統計用途邊界不變。
 7. Exit：使用者可不登入閱讀、不投票、不看特定議題、退出、撤回、申訴與依原政策匯出；AI 引用/向量同步撤除；共享 canonical URL 與內容簽章保留可攜性，不宣稱未實作的 key takeover/federation 已完成。
-8. External hosts：獨立媒體來源只屬新聞連結／embed publisher，不授予 Federation Host 信任；若未來接聯邦主機仍需 compliance label／unknown、現有 V3 冷啟動限制。外部資料僅可見來源與授權描述，不宣稱來源經憲章認證。
+8. External hosts：獨立媒體來源只屬新聞連結／embed publisher，不授予 Federation Host 信任；若未來接聯邦主機仍需 compliance label／unknown、現有 V3 冷啟動限制。外部資料僅可見來源與授權描述，不宣稱來源經憲章認證。兩 repo API／DB 角色隔離不應新增跨站識別；同 instance 不等同安全隔離，若不能保障現有驗證與隱私邊界須直接分 instance。
 
 不得擴大現有共識資料的外部匯出權、解除首頁 frame 防護或跳過現有 PRD 的上線前實機／隱私／真人驗收。以各功能旗標分離來源擷取、草稿生成、議題廣場、TTTC 和 embed；任一項停用後原 Feed、公開閱讀與撤回仍可運作。
 

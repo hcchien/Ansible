@@ -1,7 +1,14 @@
 # Elix 議題廣場｜新聞驅動公共審議工程待辦
 
 > 2026-12-23 · 草案，全部新項目待開發，無部署承諾
-> [產品規格 v0.1](../specs/2026-12-23-elix-news-deliberation-prd.md) · 基準 prod fd830ba7。以下使用 ND 編號，與既有 [公共審議、Taste Graph、Trusted Chain 待辦](2026-12-15-elix-consensus-and-disagreement.md) 分開；不可把既有合成驗收當成正式通過。
+> [產品規格 v0.2](../specs/2026-12-23-elix-news-deliberation-prd.md) · 基準 prod fd830ba7。以下使用 ND 編號，與既有 [公共審議、Taste Graph、Trusted Chain 待辦](2026-12-15-elix-consensus-and-disagreement.md) 分開；不可把既有合成驗收當成正式通過。
+
+## Repo／部署與資料庫分工
+
+- **News Intelligence**（新 repo，ND05–09、ND16）：新聞和社群來源擷取，文章索引、去重與版本、事件聚合及媒體報導分析；獨立 CI/CD、migration、worker、API。實際 repo 命名待建。
+- **Ansible / Elix**（既有 repo，ND10–15、ND17–20、ND21–24）：以版本化 API 單向 pull，生成／審定題目、共識、討論、TTTC 分析與媒體 Embed；ND01–04、ND25–28 跨 repo 驗收。
+- 初期同一 Cloud SQL PostgreSQL instance 的兩個獨立 logical databases，名稱示意 elix / news_intelligence（不改現有 Elix DB 名稱）；專用 DB runtime/migration role、Secret/服務 identity、pool、個別遷移，禁止對方 DB CONNECT／跨庫 JOIN 或 FDW/dblink。Issuer、驗證及統計隔離不變。若不能保證最小權限或現有部署資料隔離，直接獨立 instance。
+- 兩服務獨立 deploy/revert，不共用 DB migration 或同步交易；測量 CPU／RAM／I/O／pool／p95，資源爭用、RPO/RTO、維護週期、安全隔離需要即分 instance（演練一致 snapshot、追平增量、切 endpoint、回退）。不建立正式資源直至專案核准。
 
 ## 工作順序與相依
 
@@ -28,25 +35,25 @@ ND1 的 source registry 與 ND2 的 UI mock 可並行；ND3 可用固定合成�
   - 核對 Mesh 的具體可用 API/欄位/授權（未確認前用 adapter mock）；RSS、其他新聞與社群接口逐一盤點許可、rate、全文／節錄、退出方式；不採私密社群、未授權全文或付費牆繞過。
   - 選取試辦板、同意文案、AI 本地／第一方處理及供應商資格、保存／撤除 SLA、資料最小化。既有內容不默認 AI 同意。
 - [ ] **ND04 Schema、API、threat model**（Backend、安全｜依 ND02、03）
-  - Issue/Event/Source、候選、分析報表、Publisher schema、遷移／回退、API error code、版本與 idempotency、資料流／權限及失效規格評審。禁止 worker 讀取 DID、票庫、Issuer；既有 consent、stats 及 private socket 不變。製作端到端合成 JSON，UI 與 API contract tests 共用。
+  - Issue/Event/Source、候選、分析報表、Publisher schema、遷移／回退、API error code、版本與 idempotency、資料流／權限及失效規格評審。鎖定兩 repo 權威資料、版本化 OpenAPI/JSON Schema 及 News change cursor／event_id/revision/tombstone/merged_into、認證及 rate contract；consumer mock 讓 Elix 不依賴新聞 repo runtime。先於隔離測試建立兩庫各自 migration、角色與無跨庫 CONNECT 的負向測試，檢查同 instance 的敏感資料隔離。禁止 worker 讀取 DID、票庫、Issuer；既有 consent、stats 及 private socket 不變。製作端到端合成 JSON，UI 與 API contract tests 共用。
 
 ## ND1｜來源擷取、事件聚類、議題發現
 
-- [ ] **ND05 Source Registry、Job 與營運控制**（Backend/Infra｜依 ND03、04）
+- [ ] **ND05 Source Registry、Job 與營運控制**（News Intelligence Backend/Infra｜依 ND03、04）
   - Source admin、來源狀態、合法 connector 配置、排程與人工試跑；配置日批、多次更新、timeout、來源 quota、cost budget、鎖／重試及 dead-letter，關閉立即不再取新來源。離線、429、cursor reset、同批重入測試。
-- [ ] **ND06 RSS/API／社群適配器與安全擷取**（Data/Security｜依 ND05）
+- [ ] **ND06 RSS/API／社群適配器與安全擷取**（News Intelligence Data/Security｜依 ND05）
   - 至少一個授權或合成新聞 adapter 和一個熱門訊號 adapter；條件式讀取、URL canonical、SSRF（含 redirect/DNS/metadata）、大小／時限、HTML 安全解析、模型 prompt injection fixtures；非法來源拒絕且不洩露 secrets。Mesh adapter 只在許可確認才接真資料。
-- [ ] **ND07 新聞來源版本、去重及更正**（Data/DB｜依 ND06）
+- [ ] **ND07 新聞來源版本、去重及更正**（News Intelligence Data/DB｜依 ND06）
   - Canonical URL/hash、作者/來源允許欄位、發布與更新時間、rights、通稿轉載群；duplicate 測試、異時版本、paywall、刪除、授權到期、canonical URL 變更及 cache purge。
-- [ ] **ND08 事件聚合與長期議題關聯**（Data/ML、Backend｜依 ND07）
-  - 時間、實體、關鍵詞及 embedding 候選，少量標註事件 pair 測量 precision/recall，低信心留待審；同題異日與同日異題、轉載、同名實體、多爭點、多對多 mapping、誤合併拆分、舊網址保留。不合併或移轉票。
-- [ ] **ND09 議題候選與透明熱度**（Backend/Editorial｜依 ND08）
+- [ ] **ND08 事件聚合與長期議題關聯**（News Intelligence Data/ML、Elix Backend｜依 ND07）
+  - 時間、實體、關鍵詞及 embedding 候選，少量標註事件 pair 測量 precision/recall，低信心留待審；同題異日與同日異題、轉載、同名實體、多爭點、多對多 mapping、誤合併拆分、舊網址保留。不合併或移轉票。News 提供 stable event_id 與 revision，Elix 管理 issue→event mapping；合併／拆分事件只更新引用。
+- [ ] **ND09 議題候選與透明熱度**（News Intelligence Backend/Editorial、Elix 發現排序｜依 ND08）
   - 來源近期性、獨立來源涵蓋、公共重要性、公開社群訊號、人工補選、主題多樣性；具 reason_code、方法版本、時間序切換、抗通稿灌水。測試高互動但單一來源、大量重複、重大低聲量事件、不代表民意；不改全站 Feed。
 
 ## ND2｜LLM 建題、主持與公開議題入口
 
 - [ ] **ND10 LLM structured draft**（ML/Editorial｜依 ND04、08、09）
-  - 一次輸入限定公開、授權的事件證據；產生 title/prompt/context/anchor/seed≥3、evidence、uncertainty、duplicate candidates、model/prompt versions。只寫待審資料，永遠不代真人投票或公開發文。逾時／模型錯誤、虛構引用、誘導／多重命題、誹謗／不實個資、單方篩選、上游 prompt injection cases 必須 fail closed。
+  - Elix adapter 單向 pull versioned news API，event cursor 分頁提交、重跑 idempotent、來源修訂／撤除／合併、410 游標重建、上游逾時與失效 cache 測試。只存必要公開投影；news runtime 無權讀 Elix DB 或取得帳號／票／憑證。一次輸入限定公開、授權的事件證據；產生 title/prompt/context/anchor/seed≥3、evidence、uncertainty、duplicate candidates、model/prompt versions。只寫待審資料，永遠不代真人投票或公開發文。逾時／模型錯誤、虛構引用、誘導／多重命題、誹謗／不實個資、單方篩選、上游 prompt injection cases 必須 fail closed。
 - [ ] **ND11 編輯核准、版本及原子發布**（Backend/Editorial｜依 ND10、01）
   - UI 可核對來源、比對既有題、編輯候選、拒絕／審定後走原 consent/V3 author + board grants 建題。原子建立、併發去重與 idempotency、審定者、AI 標記、發布審計。修改背景與追加新陳述須留版本；改原句必撤回／另題，不沿用票；現有 90 天收件上限、結案、再次開輪次測試。
 - [ ] **ND12 Issues read API、版本投影及失效**（Backend｜依 ND04、08、11）
@@ -60,8 +67,8 @@ ND1 的 source registry 與 ND2 的 UI mock 可並行；ND3 可用固定合成�
 
 ## ND3｜媒體涵蓋比較與 TTTC 定性分析
 
-- [ ] **ND16 媒體報導 framing 與證據快照**（ML/Data｜依 ND07、08、04）
-  - 篇級事實、引用者、主張、焦點、政策維度、置信度、時間窗與報導涵蓋；每分析項有來源與可核驗定位。分歧並列，不由模型替媒體下永久左右派判決；不推論缺報原因，轉載不偽裝多獨立採訪。人工審查／來源更正／失效測試。UI 報導比較與返原文連結、媒體立場和公民票明顯分區。
+- [ ] **ND16 媒體報導 framing 與證據快照**（News Intelligence ML/Data、Elix UI｜依 ND07、08、04）
+  - 篇級事實、引用者、主張、焦點、政策維度、置信度、時間窗與報導涵蓋；每分析項有來源與可核驗定位。分歧並列，不由模型替媒體下永久左右派判決；不推論缺報原因，轉載不偽裝多獨立採訪。人工審查／來源更正／失效測試。透過 coverage API 發布可驗證版本與撤回事件；Elix UI 報導比較與返原文連結、媒體立場和公民票明顯分區。
 - [ ] **ND17 定性語料明確授權與隔離**（Backend/Privacy｜依 ND03、04、12）
   - 新公開文字的用途提示／明確同意、透明 opt-out/撤回、版本化 corpus snapshot、篩選及最小化，未授權歷史／私人內容／票庫／DID 不進 worker。撤回內容同時移除向量、引用、快取，禁止在模型或 logs 保留未核准資料。僅用合成資料直至通過驗收。
 - [ ] **ND18 論點抽取與向量／語意分群**（ML/Data｜依 ND17）
@@ -89,7 +96,7 @@ ND1 的 source registry 與 ND2 的 UI mock 可並行；ND3 可用固定合成�
 - [ ] **ND26 評估資料品質與編輯驗收**（Editorial/QA｜依 ND10、16、19）
   - 建立盲審標註集（至少不同媒體、爭點、反例、不同主題及低樣本），記錄事件聚合 precision/recall、候選中立性／重複率、引用支持、少數觀點漏失及修正時間。公開報告不得有虛構引文；不足資料明示，對單方來源有理由。由主持人確認試辦可接受門檻，不以模型自評代替。
 - [ ] **ND27 效能、成本、監控及回退**（Infra/QA｜依 ND05–24）
-  - 基準 vs 新 UI：p50/p95 首屏、API response、文章／投票延遲、cache 安全、批次 backlog/model spend、成功／失敗率。前台不等擷取及 LLM；隔離 worker 及 least privilege、手動停用＋獨立 feature flags、遷移 dry-run、可回滾與保留既有表態／撤回。測試來源及模型停機、突發流量、快照超時與恢復、跨媒體載入；不要未授權啟動正式付費任務。
+  - 基準 vs 新 UI：p50/p95 首屏、API response、文章／投票延遲、cache 安全、批次 backlog/model spend、成功／失敗率。前台不等擷取及 LLM；隔離 worker 及 least privilege、手動停用＋獨立 feature flags、兩 repo CI/CD 與各 DB migration dry-run、可獨立回滾及保留既有表態／撤回。實測同 instance 並行 ETL、向量索引、Elix 讀寫 p95、quota、pool、CPU/I/O；若試辦 SLO 不符先節流或獨立 instance。演練單庫備份還原、事件游標／增量一致性、搬遷切 endpoint 與回退，不能宣稱 instance-wide restore 零影響。測試來源及模型停機、突發流量、快照超時與恢復、跨媒體載入；不要未授權啟動正式付費任務。
 - [ ] **ND28 自願媒體與讀者試辦**（產品、合作、QA｜依 ND25–27）
   - 先隔離測試資料與平台實機，再由人員確認抓取權利、媒體網域和版規以及所有安全門檻後才有限真人。匿名閱讀、旁觀、表態與原文點閱均可；量測理解程度、閱讀回流、首次參與／回訪、審稿成本、跨媒體參與不重複。設定基線、分母、期間和退出閾值，結果只代表自願樣本。積極移除有害或錯誤資料、停止／回退演練；沒有正式上線核准就保留關閉。
 
