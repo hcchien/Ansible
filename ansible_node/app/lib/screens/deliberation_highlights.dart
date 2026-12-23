@@ -2,6 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_l10n.dart';
 
+String deliberationTime(dynamic raw) {
+  final parsed = DateTime.tryParse(raw?.toString() ?? '');
+  if (parsed == null) return '尚未提供';
+  final t = parsed.toUtc().add(const Duration(hours: 8));
+  String pad(int n) => n.toString().padLeft(2, '0');
+  return '${t.year}/${pad(t.month)}/${pad(t.day)} ${pad(t.hour)}:${pad(t.minute)}（台北時間）';
+}
+
 const publicScope = 'elix:public';
 final _id = RegExp(r'^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$');
 
@@ -40,6 +48,10 @@ class DeliberationHighlights extends StatelessWidget {
           )
           .take(5)
           .toList();
+      final featured =
+          key == 'latest' &&
+          topics.isNotEmpty &&
+          topics.first['prompt'] is String;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -56,16 +68,54 @@ class DeliberationHighlights extends StatelessWidget {
             Text(context.uiCopy(zh: '目前沒有進行中的審議', en: 'No open topics')),
           for (final (index, topic) in topics.indexed)
             ListTile(
-              contentPadding: EdgeInsets.zero,
+              tileColor: featured && index == 0
+                  ? theme.colorScheme.surfaceContainerLow
+                  : null,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              subtitle: featured && index == 0
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 6),
+                        Text(topic['prompt'], style: theme.textTheme.bodyLarge),
+                        if (topic['closes_at'] != null)
+                          Text(
+                            "${context.uiCopy(zh: '截止', en: 'Closes')} ${deliberationTime(topic['closes_at'])}",
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        const SizedBox(height: 8),
+                        Text(
+                          context.uiCopy(zh: '閱讀議題 →', en: 'Read topic →'),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                      ],
+                    )
+                  : null,
+              contentPadding: featured && index == 0
+                  ? const EdgeInsets.all(12)
+                  : EdgeInsets.zero,
               minLeadingWidth: 16,
               horizontalTitleGap: 8,
-              leading: Text('${index + 1}', style: theme.textTheme.labelLarge),
+              leading: featured && index == 0
+                  ? null
+                  : Text('${index + 1}', style: theme.textTheme.labelLarge),
               title: Text(
                 topic['title'],
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                style: featured && index == 0
+                    ? theme.textTheme.titleLarge
+                    : null,
+                maxLines: featured && index == 0 ? null : 2,
+                overflow: featured && index == 0
+                    ? TextOverflow.visible
+                    : TextOverflow.ellipsis,
               ),
-              trailing: const Icon(Icons.chevron_right, size: 18),
+              trailing: featured && index == 0
+                  ? null
+                  : const Icon(Icons.chevron_right, size: 18),
               onTap: () => open(topic['id']),
             ),
         ],

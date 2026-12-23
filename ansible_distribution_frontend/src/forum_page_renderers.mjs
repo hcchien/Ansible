@@ -1,3 +1,4 @@
+import { highlightsHtml } from './deliberation_highlights.mjs';
 import { PAGE_IDS } from './state_model.mjs';
 import {
   boardPostingGate,
@@ -251,7 +252,7 @@ function renderHome(viewModel, uiState = {}) {
       <section class="feed focus-feed" aria-labelledby="feed-title">
         <!-- Keep a visible page heading above the stream and its controls. -->
         <h1 id="feed-title" class="page-title">${escapeHtml(t(viewModel.publicFeed?.items ? 'feed.title' : 'home.publicScopeTitle'))}</h1>
-        <elix-deliberations></elix-deliberations>
+        <elix-deliberations>${uiState.highlights ? highlightsHtml(uiState.highlights, getCurrentLocale().startsWith('zh')) : ''}</elix-deliberations>
         ${renderMobileFocusStage(viewModel, boards, preferences, uiState)}
       </section>
       ${renderRightRail(viewModel, boards)}

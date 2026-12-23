@@ -48,7 +48,7 @@ export function rules(t) {
     'Lv.' +
     esc(t.min_post_tier) +
     ' 可參與 · ' +
-    role +
+    (t.board === 'elix:public' || t.standalone ? '指定主持人' : role) +
     ' 可發起 · 最低 ' +
     esc(r?.min_participants ?? 30) +
     ' 人，兩方各 ' +
@@ -87,17 +87,24 @@ export function summary(t) {
           '</a>'
       : empty;
   };
-  return `<header><span class="tag">${stages[t.status]} · Lv.${esc(t.min_post_tier)} 可參與</span><h1>${esc(t.title)}</h1>
- <p>${esc(t.prompt)}</p><small>${t.ai_assisted ? "AI 協作 · 由 "+esc(t.host)+" 審定發布" : "由 "+esc(t.host)+" 發起"}<br>截止 ${displayTime(t.closes_at)}</small>
- <nav aria-label="比較參與帳號"><a aria-current="${v}" href="${path}">高信任性意見</a><a aria-current="${!v}" href="${path}?cohort=all_accounts">全體意見</a></nav>
- <p role="status">${v && r.status === 'insufficient' ? '高信任性意見樣本不足 · ' : ''}${status[r.status]} · ${sample}${shown.participant_count ? ' ' + shown.participant_count + ' 個帳號' : ''}</p>
- <small>${shown !== r ? '上次安全結果' : '統計時間'} ${displayTime(shown.as_of)} · 方法 v${esc(shown.algorithm_version)}${shown.reason_codes.includes('pending_changes') ? ' · 未含最後一批變動' : ''}</small>
- <div class="pair"><section><b>交集</b>${example((i) => i.classification.startsWith('cross_group'), '目前沒有符合條件的共識')}</section>
- <section><b>歧異</b>${example((i) => i.classification === 'polarized', '目前沒有符合條件的歧異')}</section></div>
- ${t.status === 'collecting' ? '<button data-act="start">回答幾題</button>' : ''} <button class="light" data-act="share">複製公開連結</button>
- <details><summary>背景、原始來源與計算方式</summary><p>${rules(t)}</p><p>${esc(t.context)}</p>
+  const open = t.status === 'collecting';
+  const help = open ? '逐句選擇同意、不同意或跳過。送出前會先說明隱私與撤回方式。' : '這題已停止收件，仍可閱讀觀點和討論。';
+  return `<header class="topic-intro"><div class="meta"><span class="tag">${stages[t.status]} · Lv.${esc(t.min_post_tier)} 可參與</span><small>截止 ${displayTime(t.closes_at)}</small></div>
+ <h1>${esc(t.title)}</h1><p class="question">${esc(t.prompt)}</p>
+ <small>${t.ai_assisted ? "AI 協作 · 由 "+esc(t.host)+" 審定發布" : "由 "+esc(t.host)+" 發起"}</small>
+ <div class="participate"><p>${help}</p><div class="actions">
+ ${open ? '<button data-act="start">回答幾題</button>' : ''}<a href="#discussion">看討論</a><button class="light" data-act="share">複製公開連結</button></div></div>
+ <details><summary>查看背景、新聞來源與計算方式</summary><p>${rules(t)}</p><p>${esc(t.context)}</p>
  ${t.source_urls.map((u) => '<a rel="noreferrer" href="' + esc(u) + '">' + esc(u) + '</a>').join('<br>')}
  <p>立場題「${esc(t.statements.find((s) => s.kind === 'anchor')?.text ?? '已撤回')}」同意者為甲，不同意者為乙。未答或跳過者只計整體。兩樣本重疊，不能相加。每個帳號每句只算一次，不加權。${qualification}這反映參與來源的驗證，不代表意見較正確或較具代表性。同意率排除跳過。統計每 15 分鐘更新，可能因隱私門檻隱藏。</p></details></header>
+ <section class="snapshot" aria-label="審議進度"><h2>目前的回應</h2>
+ <nav class="segments" aria-label="比較參與帳號"><a aria-current="${v}" href="${path}">高信任性意見</a><a aria-current="${!v}" href="${path}?cohort=all_accounts">全體意見</a></nav>
+ <p role="status">${v && r.status === 'insufficient' ? '高信任性意見樣本不足 · ' : ''}${status[r.status]} · ${sample}${shown.participant_count ? ' ' + shown.participant_count + ' 個帳號' : ''}</p>
+ <small>${shown !== r ? '上次安全結果' : '統計時間'} ${displayTime(shown.as_of)} · 方法 v${esc(shown.algorithm_version)}${shown.reason_codes.includes('pending_changes') ? ' · 未含最後一批變動' : ''}</small>
+ ${items.length ? ` <div class="pair"><section><b>交集</b>${example((i) => i.classification.startsWith('cross_group'), '目前沒有符合條件的共識')}</section>
+ <section><b>歧異</b>${example((i) => i.classification === 'polarized', '目前沒有符合條件的歧異')}</section></div>
+` : r.status === 'insufficient' ? '<p class="waiting">為了保護參與者，達到公開門檻後才會顯示比例。現在可以先閱讀下方觀點。</p>' : ''}
+ </section>
  <aside>結果來自主動參與這場討論的帳號。驗證可減少重複參與，無法排除集體動員。結果不代表全體民意。</aside>`;
 }
 export function results(t, mine = {}) {
@@ -156,19 +163,28 @@ export function results(t, mine = {}) {
     .join('');
 }
 export function directory(data, board) {
-  return (
-    '<h1>公共審議</h1>' +
-    (data.boards
-      .filter((b) => !board || b.id === board)
-      .map(
-        (b) => `<section>${b.standalone ? '<p>瀏覽公共議題，逐句表達同意、不同意或跳過。</p>' : '<h2>'+esc(b.title)+'</h2>'}
- <small class="board-rules">${b.standalone ? rules(b).replace('板主','指定主持人') : rules(b)}</small>
- ${b.standalone ? '' : '<a class="button" href="'+base(b.id)+'?create=1">發起議題</a>'}
- ${b.editorial ? '<a class="review-entry" href="'+base(b.id)+(b.standalone?'/review':'?review=1')+'">主持人審核</a>' : ''}
- ${b.topics.map((t) => `<article><a href="${base(b.id)}/${esc(t.id)}"><h3>${esc(t.title)}</h3>${t.ai_assisted ? '<small class="tag">AI 協作</small>' : ""}${esc(t.prompt)}</a><p>${stages[t.status]} · ${status[t.report.status]}</p></article>`).join('') || '<p>目前沒有議題</p>'}</section>`,
-      )
-      .join('') || '<p>目前沒有開放的試辦看板。</p>')
-  );
+  const scopes = data.boards.filter(b => !board || b.id === board);
+  const card = (b,t) => `<article class="topic-row"><a href="${base(b.id)}/${esc(t.id)}">
+    <div class="meta"><span class="tag">${stages[t.status]}</span>${t.closes_at ? '<small>截止 ' + displayTime(t.closes_at) + '</small>' : ''}</div>
+    <h3>${esc(t.title)}</h3><p>${esc(t.prompt)}</p>
+    <div class="meta"><small>${t.ai_assisted ? 'AI 協作 · ' : ''}${status[t.report.status]}</small>
+    <strong>${t.status === 'collecting' ? '閱讀與參與' : '查看結果'} →</strong></div>
+  </a></article>`;
+  return `<header class="guide">
+    <svg role="presentation" viewBox="0 0 96 76" fill="none"><path d="M6 28Q6 6 35 6T64 28Q64 50 35 50L14 61L18 46Q6 40 6 28Z" fill="#c6eb8a"/><path d="M33 44Q33 23 61 23T90 44Q90 55 80 61L84 72L62 65Q33 65 33 44Z" stroke="#fff" stroke-width="4"/><path d="M45 44H76" stroke="#fff" stroke-width="5" stroke-dasharray="5 8"/></svg>
+    <h1>公共審議</h1><p>先讀問題，再逐句表達想法。回應累積後，看看不同立場的人在哪些地方有共識。</p></header>` +
+    (scopes.map(b => {
+      const active = b.topics.filter(t => t.status === 'collecting');
+      const past = b.topics.filter(t => t.status !== 'collecting');
+      return `<div class="directory">
+      <h2>${b.standalone ? '進行中的議題' : esc(b.title)}</h2>
+      ${active.map(t => card(b,t)).join('') || '<p>目前沒有進行中的議題。</p>'}
+      ${past.length ? '<h2>已截止</h2>' + past.map(t => card(b,t)).join('') : ''}
+      <details><summary>參與資格與統計門檻</summary><small class="board-rules">${rules(b)}</small></details>
+      ${b.standalone ? '' : '<a class="button" href="'+base(b.id)+'?create=1">發起議題</a>'}
+      ${b.editorial ? '<a class="review-entry" href="'+base(b.id)+(b.standalone?'/review':'?review=1')+'">主持人審核</a>' : ''}
+      </div>`;
+    }).join('') || '<p>目前沒有開放的審議。</p>');
 }
 export async function renderConsensus(url, origin) {
   const match = /^\/boards\/([A-Za-z0-9_-]+)\/deliberations(?:\/([a-f0-9-]{36}))?$/.exec(

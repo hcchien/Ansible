@@ -176,6 +176,7 @@ defmodule AnsibleRelay.Consensus do
           """
           WITH open_topics AS (
             SELECT id, state->>'title' AS title, (state->>'created')::bigint AS created,
+              state->>'prompt' AS prompt, state->>'closes_at' AS closes_at,
               (SELECT count(DISTINCT r->>'author')
                FROM jsonb_array_elements(state->'replies') r
                WHERE (r->>'created')::bigint BETWEEN $2::bigint - 604800 AND $2
@@ -188,16 +189,20 @@ defmodule AnsibleRelay.Consensus do
             FROM consensus_topics
             WHERE board=$1 AND state->>'status'='collecting' AND (state->>'end')::bigint > $2
           )
-          (SELECT 'latest',id,title,created,0 AS score FROM open_topics ORDER BY created DESC,id LIMIT 5)
+          (SELECT 'latest',id,title,created,0 AS score,prompt,closes_at FROM open_topics ORDER BY created DESC,id LIMIT 5)
           UNION ALL
-          (SELECT 'hot',id,title,created,activity FROM open_topics ORDER BY activity DESC,created DESC,id LIMIT 5)
+          (SELECT 'hot',id,title,created,activity,NULL,NULL FROM open_topics ORDER BY activity DESC,created DESC,id LIMIT 5)
           ORDER BY score DESC,created DESC,id
           """,
           [@public_id, now()]
         )
 
-      for_list = fn key -> for [^key, id, title, _, _] <- rows, do: %{id: id, title: title} end
-      %{enabled: true, latest: for_list.("latest"), hot: for_list.("hot")}
+      latest =
+        for ["latest", id, title, _, _, prompt, closes_at] <- rows,
+            do: %{id: id, title: title, prompt: prompt, closes_at: closes_at}
+
+      hot = for ["hot", id, title, _, _, _, _] <- rows, do: %{id: id, title: title}
+      %{enabled: true, latest: latest, hot: hot}
     else
       %{enabled: false, latest: [], hot: []}
     end

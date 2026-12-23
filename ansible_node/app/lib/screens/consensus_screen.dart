@@ -50,14 +50,6 @@ const _errors = {
   'analysis_key_unavailable': '加密服務暫不可用',
   'reauth_required': '請重新驗證同一帳號',
 };
-String _displayTime(dynamic raw) {
-  final parsed = DateTime.tryParse(raw?.toString() ?? '');
-  if (parsed == null) return '尚未提供';
-  final t = parsed.toUtc().add(const Duration(hours: 8));
-  String pad(int n) => n.toString().padLeft(2, '0');
-  return '${t.year}/${pad(t.month)}/${pad(t.day)} ${pad(t.hour)}:${pad(t.minute)}（台北時間）';
-}
-
 String _uid() => const Uuid().v4();
 String _base(String board) => board == publicScope
     ? '/api/v3/public-deliberations'
@@ -115,6 +107,7 @@ class _ConsensusState extends State<ConsensusScreen> {
   final answers = <String, int>{};
   Json? topic, viewer, preview, pending;
   List boards = [], queue = [];
+  int roundSize = 0;
   String? creating, error, target, original, duplicate;
   String sort = '最新優先';
   bool all = false,
@@ -247,6 +240,11 @@ class _ConsensusState extends State<ConsensusScreen> {
 
   Widget action(String text, Future<void> Function() fn) =>
       TextButton(onPressed: busy ? null : () => run(fn), child: Text(text));
+  Widget primary(String text, Future<void> Function() fn) => FilledButton(
+    style: FilledButton.styleFrom(minimumSize: const Size(0, 50)),
+    onPressed: busy ? null : () => run(fn),
+    child: Text(text),
+  );
   Widget title(String text) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 12),
     child: Semantics(
@@ -308,9 +306,11 @@ class _ConsensusState extends State<ConsensusScreen> {
   String ruleText(dynamic b) {
     final r = b['rules'];
     final role =
-        const {
+        {
           'posters': '可發文者',
-          'moderators': '板主',
+          'moderators': b['id'] == publicScope || b['board'] == publicScope
+              ? '指定主持人'
+              : '板主',
           'owners': '看板擁有者',
         }[r?['creation']] ??
         '可發文者';
@@ -318,25 +318,75 @@ class _ConsensusState extends State<ConsensusScreen> {
   }
 
   List<Widget> directory() => [
+    Card(
+      color: Theme.of(context).colorScheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.forum_outlined, size: 32),
+            title('如何參與審議？'),
+            const Text('先讀問題，再逐句表達想法。回應累積後，看看不同立場的人在哪些地方有共識。'),
+          ],
+        ),
+      ),
+    ),
     if (boards.isEmpty && !busy) const Text('目前沒有開放的審議。'),
-    for (final b in boards)
-      group([
+    for (final b in boards) ...[
+      if (b['id'] != publicScope) ...[
         title('${b["title"]} · Lv.${b["min_post_tier"]}'),
-        if (b['id'] != publicScope)
-          action('發起議題', () async {
-            creating = b['id'];
-            top();
-          }),
-        if ((b['topics'] as List).isEmpty) const Text('目前沒有議題。'),
+        action('發起議題', () async {
+          creating = b['id'];
+          top();
+        }),
+      ],
+      for (final open in [true, false]) ...[
+        if (open ||
+            (b['topics'] as List).any((t) => t['status'] != 'collecting'))
+          title(open ? '進行中的議題' : '已截止'),
+        if (open &&
+            !(b['topics'] as List).any((t) => t['status'] == 'collecting'))
+          const Text('目前沒有進行中的議題。'),
         for (final t in b['topics'])
-          ListTile(
-            title: Text(t['title']),
-            subtitle: Text(
-              '${_stage[t["status"]]} · ${_states[t["report"]["status"]]}',
+          if ((t['status'] == 'collecting') == open)
+            Card.outlined(
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => openTopic(b['id'], t['id']),
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        '${_stage[t["status"]]} · 截止 ${deliberationTime(t["closes_at"])}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      title(t['title']),
+                      Text(
+                        t['prompt'] ?? '',
+                        style: Theme.of(context).textTheme.bodyLarge,
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        open ? '閱讀與參與 →' : '查看結果 →',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-            onTap: () => openTopic(b['id'], t['id']),
-          ),
-      ]),
+      ],
+      ExpansionTile(
+        title: const Text('參與資格與統計門檻'),
+        children: [Text(ruleText(b))],
+      ),
+    ],
   ];
   List<Widget> editor() => [
     title('發起議題'),
@@ -392,7 +442,7 @@ class _ConsensusState extends State<ConsensusScreen> {
         for (final (i, line) in (preview!['seed_statements'] as List).indexed)
           Text('種子陳述 ${i + 1} · $line'),
         for (final url in preview!['source_urls']) Text('來源 · $url'),
-        Text("截止時間 · ${_displayTime(preview!['closes_at'])}"),
+        Text("截止時間 · ${deliberationTime(preview!['closes_at'])}"),
         Text(allowExport ? '匯出 · 僅安全彙總' : '匯出 · 禁止外部匯出'),
         action('確認公開', () async {
           final b = creating!;
@@ -427,6 +477,7 @@ class _ConsensusState extends State<ConsensusScreen> {
             ...viewer!['queue'],
           ]
         : [id];
+    roundSize = queue.length;
     if (queue.isEmpty) error = '目前沒有未答項目';
     top();
   }
@@ -470,7 +521,17 @@ class _ConsensusState extends State<ConsensusScreen> {
     final item = items.firstWhere((s) => s['id'] == queue.first);
     return [
       group([
-        Text(item['kind'] == 'anchor' ? '立場題，可略過' : '本輪還有 ${queue.length} 題'),
+        Text(
+          consent
+              ? '第 ${roundSize - queue.length + 1} 題，共 $roundSize 題'
+              : '回答前請先確認',
+        ),
+        const SizedBox(height: 10),
+        LinearProgressIndicator(
+          value: (roundSize - queue.length) / roundSize,
+          semanticsLabel: '本輪已完成',
+        ),
+        if (item['kind'] == 'anchor') const Text('立場題，可略過'),
         Semantics(header: true, liveRegion: true, child: title(item['text'])),
         if (!consent) ...[
           const Text(
@@ -484,11 +545,20 @@ class _ConsensusState extends State<ConsensusScreen> {
                   ? null
                   : (value) => setState(() => witnessConsent = value == true),
             ),
-          action('了解並同意，開始回答', () async {
+          primary('了解並同意，開始回答', () async {
             consent = true;
           }),
         ] else ...[
-          for (int i = 0; i < 3; i++) action(_choices[i], () => vote(i)),
+          const Text('點選後立即送出。跳過會記錄為跳過，稍後仍可改答。'),
+          for (int i = 0; i < 3; i++)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 50)),
+                onPressed: busy ? null : () => run(() => vote(i)),
+                child: Text(_choices[i]),
+              ),
+            ),
           if (item['kind'] == 'anchor')
             action('略過立場題', () async {
               queue.removeAt(0);
@@ -721,12 +791,51 @@ class _ConsensusState extends State<ConsensusScreen> {
       );
     }
     return [
-      title(t['title']),
-      Text(ruleText(t)),
-      Text(t['prompt']),
       Text(
-        '${_stage[t["status"]]} · ${t["host"]} 發起 · Lv.${t["min_post_tier"]} 可參與\n截止 ${_displayTime(t["closes_at"])}',
+        '${_stage[t["status"]]} · Lv.${t["min_post_tier"]} 可參與',
+        style: Theme.of(context).textTheme.titleSmall
+            ?.copyWith(color: Theme.of(context).colorScheme.primary),
       ),
+      title(t['title']),
+      Text(t['prompt'], style: Theme.of(context).textTheme.bodyLarge),
+      const SizedBox(height: 10),
+      Text(
+        '${t['ai_assisted'] == true ? 'AI 協作 · 由 ${t["host"]} 審定發布' : '${t["host"]} 發起'}\n截止 ${deliberationTime(t["closes_at"])}',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      if (open)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 12),
+          child: Text('逐句選擇同意、不同意或跳過。回答前會先說明隱私與撤回方式。'),
+        ),
+      Wrap(
+        children: [
+          if (open) primary('回答幾題', () => start()),
+          action('分享公開連結', () async {
+            await SharePlus.instance.share(
+              ShareParams(
+                text: t['canonical_url'],
+                sharePositionOrigin: const Rect.fromLTWH(12, 12, 1, 1),
+              ),
+            );
+          }),
+        ],
+      ),
+      ExpansionTile(
+        title: const Text('查看背景、新聞來源與計算方式'),
+        children: [
+          Text(ruleText(t)),
+          Text(t['context']),
+          for (final u in t['source_urls'])
+            action(u, () async {
+              await launchUrl(Uri.parse(u));
+            }),
+          Text(
+            '立場題同意為甲、不同意為乙，跳過或未答不分組。每句每帳號一次，同意率不含跳過。$qualification不加權，不代表意見較正確或較具代表性。兩樣本重疊，不能相加。每 15 分鐘更新。',
+          ),
+        ],
+      ),
+      title('目前的回應'),
       Wrap(
         children: [
           for (final v in [false, true])
@@ -743,41 +852,19 @@ class _ConsensusState extends State<ConsensusScreen> {
         ],
       ),
       Text(
-        '${!all && r["status"] == "insufficient" ? "高信任性意見樣本不足 · " : ""}${_states[r["status"]]} · ${shown["participant_count"] ?? "—"} 個帳號',
+        '${!all && r["status"] == "insufficient" ? "高信任性意見樣本不足" : _states[r["status"]]}'
+        '${shown["participant_count"] == null ? "" : " · ${shown["participant_count"]} 個帳號"}',
       ),
       Text(
-        '${t["last_safe"] != null ? "上次安全結果" : "統計時間"} ${_displayTime(shown["as_of"])} · v${shown["algorithm_version"]}',
+        '${t["last_safe"] != null ? "上次安全結果" : "統計時間"} ${deliberationTime(shown["as_of"])} · v${shown["algorithm_version"]}',
       ),
       if (shown['reason_codes'].contains('pending_changes'))
         const Text('未含最後一批變動'),
-      group(examples),
-      Wrap(
-        children: [
-          if (open) action('回答幾題', () => start()),
-          action('分享公開連結', () async {
-            await SharePlus.instance.share(
-              ShareParams(
-                text: t['canonical_url'],
-                sharePositionOrigin: const Rect.fromLTWH(12, 12, 1, 1),
-              ),
-            );
-          }),
-        ],
-      ),
+      if (ranked.isNotEmpty)
+        group(examples)
+      else if (r['status'] == 'insufficient')
+        const Text('為了保護參與者，達到公開門檻後才會顯示比例。現在可以先閱讀下方觀點。'),
       const Text('結果來自主動參與這場討論的帳號。驗證可減少重複參與，無法排除集體動員。結果不代表全體民意。'),
-      ExpansionTile(
-        title: const Text('背景、來源與分母'),
-        children: [
-          Text(t['context']),
-          for (final u in t['source_urls'])
-            action(u, () async {
-              await launchUrl(Uri.parse(u));
-            }),
-          Text(
-            '立場題同意為甲、不同意為乙，跳過或未答不分組。每句每帳號一次，同意率不含跳過。$qualification不加權，不代表意見較正確或較具代表性。兩樣本重疊，不能相加。每 15 分鐘更新。',
-          ),
-        ],
-      ),
       title('我的回應'),
       Wrap(
         children: [

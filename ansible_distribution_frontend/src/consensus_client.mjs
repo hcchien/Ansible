@@ -38,6 +38,7 @@ let topic,
   busy = false,
   draft,
   queue = [],
+  roundSize = 0,
   accepted = false,
   witnessConsent = false,
   pending,
@@ -98,7 +99,9 @@ async function identity() {
   }
 }
 function paint() {
+  const expanded = reader.querySelector('.topic-intro details')?.open;
   reader.innerHTML = summary(topic) + '<div id="results">' + results(topic, mine) + '</div>';
+  if (expanded) reader.querySelector('.topic-intro details').open = true;
 }
 const date = displayTime;
 function discussion() {
@@ -129,7 +132,7 @@ function panel() {
  ${viewer?.own.includes(s.id) ? btn('delete', '撤回陳述', s.id) : ''}
  ${btn('report', '檢舉', s.id)}
  ${viewer?.moderator ? ['remove', 'reject_duplicate', 'mute'].map((a, i) => btn(a, ['移除', '標記重複', '禁言'][i], s.id)).join('') : ''}</div></article>`;
-  work.innerHTML = `<h2>我的回應</h2>${btn('viewer', '重新載入我的進度')} ${btn('mine', '重新驗證並比較')} ${btn('download', '下載本人 JSON')}
+  work.innerHTML = `<h2 id="responses">我的回應</h2>${btn('viewer', '重新載入我的進度')} ${btn('mine', '重新驗證並比較')} ${btn('download', '下載本人 JSON')}
  ${topic.export_mode === 'aggregates_only' ? btn('export', '下載安全彙總') : ''}
  <p>${viewer ? viewer.answered.length + ' 項已回答。' : ''}重新驗證會開啟 Passkey 登入視窗。</p>
  ${viewer?.queue_unavailable ? '<p>加密服務暫不可用，仍可撤回。</p>' : ''}
@@ -138,16 +141,16 @@ function panel() {
    .map((id) => btn('withdraw', '撤回已隱藏項目的回答 · ' + id, id))
    .join('')}
  ${(viewer?.hidden || []).map((s) => '<p>已隱藏 · ' + esc(s.text) + (viewer.own.includes(s.id) ? btn('delete', '撤回陳述', s.id) : '') + '</p>').join('')}
- <h2>所有觀點</h2>${items.map(actions).join('')}
+ <h2>逐句表態與改答</h2>${items.map(actions).join('')}
  ${
    openTopic
      ? `<section><h3>補充觀點</h3>公開假名陳述，主機可辨識作者。<label>一句可獨立判斷的觀點<textarea maxlength="500" id="proposal"></textarea></label>
- <div id="similar"></div><label>同板公開討論串 ID（選填）<input id="source" value="${esc(source)}"></label>${btn('propose', '公開陳述')}</section>`
+ <div id="similar"></div>${standalone ? '' : '<label>同板公開討論串 ID（選填）<input id="source" value="'+esc(source)+'"></label>'}${btn('propose', '公開陳述')}</section>`
      : ''
  }
  <h2 id="discussion">討論</h2><label>閱讀順序<select id="sort"><option value="time">最新優先</option><option value="first">強驗證作者優先</option><option value="only">只看強驗證作者</option></select></label><div id="comments"></div>
  ${topic.locked ? '討論已鎖定' : openTopic && ids ? `<label>回應哪一句<select id="target">${ids}</select></label><label>具名公開回覆<textarea id="reply" maxlength="2000"></textarea></label>${btn('reply', '送出回覆')}` : ''}
- <h2>板務與公開紀錄</h2>
+ <h2>${standalone ? '主持與公開紀錄' : '板務與公開紀錄'}</h2>
  ${
    viewer?.moderator
      ? `<label>重複項指向<select id="original">${ids}</select></label>${[
@@ -198,7 +201,8 @@ function stage() {
   if (!queue.length) {
     panel();
     paint();
-    msg('本輪已完成。');
+    msg('本輪已完成。可在「逐句表態與改答」調整回應。');
+    reader.scrollIntoView();
     return;
   }
   const s = topic.statements.find((x) => x.id === queue[0]);
@@ -209,8 +213,8 @@ function stage() {
     return;
   }
   reader.hidden = true;
-  work.innerHTML = `<section><small>${s.kind === 'anchor' ? '立場題，可略過' : '盲答 · 本輪剩 ' + queue.length + ' 題'}</small><h2>${esc(s.text)}</h2>
- ${accepted ? options.map((x, i) => btn('vote', x, i, 'primary')).join('') + (s.kind === 'anchor' ? btn('skip', '略過立場題') : '') : `<p>主機知道參與帳號，選項在裝置加密，僅供統計服務彙總。小樣本仍有推論風險。可在截止後 90 天內撤回，期滿銷毀個別回應。</p>${topic.witness_available === true ? '<label><input type="checkbox" id="witness-consent"> 若我有有效社群見證，同意將此輪回答納入高信任性意見的匿名彙總。</label>' : ''}${btn('consent', '了解並同意，開始回答')}`} ${btn('leave', '稍後繼續')}</section>`;
+  work.innerHTML = `<section class="ballot"><div class="meta"><strong>${accepted ? '第 ' + (roundSize - queue.length + 1) + ' 題，共 ' + roundSize + ' 題' : '回答前請先確認'}</strong><small>${s.kind === 'anchor' ? '立場題，可略過' : '本輪剩 ' + queue.length + ' 題'}</small></div><progress aria-label="本輪已完成" value="${roundSize - queue.length}" max="${roundSize}"></progress><h2 tabindex="-1">${esc(s.text)}</h2>
+ ${accepted ? '<p>點選後立即送出。跳過會記錄為跳過，稍後仍可改答。</p><div class="choices">' + options.map((x, i) => btn('vote', x, i, 'light')).join('') + '</div>' + (s.kind === 'anchor' ? btn('skip', '略過立場題') : '') : `<p>主機知道參與帳號，選項在裝置加密，僅供統計服務彙總。小樣本仍有推論風險。可在截止後 90 天內撤回，期滿銷毀個別回應。</p>${topic.witness_available === true ? '<label><input type="checkbox" id="witness-consent"> 若我有有效社群見證，同意將此輪回答納入高信任性意見的匿名彙總。</label>' : ''}${btn('consent', '了解並同意，開始回答', '', 'primary')}`} ${btn('leave', '稍後繼續')}</section>`;
   const title = work.querySelector('h2');
   title.id = 'blind-question';
   const prompt = work.querySelector('p');
@@ -220,7 +224,8 @@ function stage() {
       'aria-describedby',
       prompt ? 'blind-question blind-purpose' : 'blind-question',
     );
-  work.querySelector('button').focus();
+  title.focus();
+  work.scrollIntoView({block:'start'});
 }
 async function readMine(save) {
   await identity();
@@ -364,6 +369,12 @@ async function action(act, id) {
     queue = id
       ? [id]
       : [...(anchor && !viewer.answered.includes(anchor.id) ? [anchor.id] : []), ...viewer.queue];
+    roundSize = queue.length;
+    if (!roundSize) {
+      panel();
+      msg('目前沒有未答的觀點。你可以在下方改答，或補充新觀點。');
+      return;
+    }
     return stage();
   }
   if (act === 'leave') {
@@ -432,7 +443,7 @@ async function action(act, id) {
     await api('/statements', {
       intent_id: uid(),
       text: $('#proposal').value,
-      source_thread_id: $('#source').value || undefined,
+      source_thread_id: $('#source')?.value || undefined,
     });
   else if (act === 'reply')
     await api('/replies', {
@@ -496,7 +507,9 @@ if (publicTopic || (parts[4] && parts[3] === 'deliberations')) {
     setInterval(async () => {
       if (reader.hidden || busy) return;
       try {
-        topic = await api('?cohort=' + cohort);
+        const updated = await api('?cohort=' + cohort);
+        if (reader.hidden || busy) return;
+        topic = updated;
         paint();
       } catch {
         reader.textContent = '暫時無法取得安全結果。';

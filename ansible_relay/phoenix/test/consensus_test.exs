@@ -148,6 +148,8 @@ defmodule AnsibleRelay.ConsensusTest do
 
       state = %{
         title: "T#{n}",
+        prompt: "問題#{n}",
+        closes_at: "2030-01-01T00:00:00Z",
         created: now - 10 + n,
         end: if(n == 7, do: now, else: now + 600),
         status: "collecting",
@@ -166,6 +168,7 @@ defmodule AnsibleRelay.ConsensusTest do
     end
 
     data = request(:get, path, nil)
+    assert [%{"prompt" => "問題6", "closes_at" => "2030-01-01T00:00:00Z"} | _] = data["latest"]
     assert Enum.map(data["latest"], & &1["title"]) == ~w(T6 T5 T4 T3 T2)
     assert Enum.map(data["hot"], & &1["title"]) == ~w(T1 T2 T6 T5 T4)
     assert Enum.all?(data["hot"], &(Enum.sort(Map.keys(&1)) == ~w(id title)))

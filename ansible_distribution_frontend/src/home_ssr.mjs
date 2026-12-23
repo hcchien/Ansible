@@ -75,7 +75,18 @@ function pageData(page) {
   return '<script type="application/json" id="elix-home-data">' + json + '</script>';
 }
 
-function preview(page, locale) {
+async function publicHighlights(origin) {
+  try {
+    const res = await fetch(new URL('/api/v3/deliberations/highlights', origin), {
+      credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(350),
+    });
+    if (res.ok) return await res.json();
+    await res.body?.cancel();
+  } catch { /* The client can retry without blocking the feed. */ }
+  return null;
+}
+
+function preview(page, locale, highlights) {
   // The shared UI translator is synchronous. Restore it before yielding to any other request.
   const previous = getCurrentLocale();
   try {
@@ -84,7 +95,7 @@ function preview(page, locale) {
       route: { pageId: PAGE_IDS.home, params: {} },
       forum: { publicFeed: { items: page.items.slice(0, 3) } },
     });
-    const shell = renderAppShell({ viewModel, bodyHtml: renderPageBody(viewModel) });
+    const shell = renderAppShell({ viewModel, bodyHtml: renderPageBody(viewModel, { highlights }) });
     return '<div id="forum-root" class="app-shell"><div data-home-preview>' + shell +
       '</div></div>' + pageData(page);
   } finally {
@@ -126,7 +137,9 @@ export async function streamHome(response, context, headers, locale, gzip) {
     out.write(loading);
     if (gzip) out.flush(constants.Z_SYNC_FLUSH);
   }, 450);
-  const page = await result;
+  const [page, highlights] = await Promise.all([
+    result, context.discussionPilots ? publicHighlights(context.relayBaseUrl) : null,
+  ]);
   response.off('close', release);
   release();
   clearTimeout(timer);
@@ -137,7 +150,7 @@ export async function streamHome(response, context, headers, locale, gzip) {
   } else if (page) {
     if (flushed) body = pageData(page);
     else {
-      try { body = preview(page, locale); } catch { body += pageData(page); }
+      try { body = preview(page, locale, highlights); } catch { body += pageData(page); }
     }
   } else if (flushed) {
     // The normal feed error UI offers an explicit retry after the hard deadline.

@@ -30,6 +30,8 @@ void main() {
       (i) => {
         'id': '00000000-0000-4000-8000-00000000000$i',
         'title': 'Topic $i',
+        'prompt': '公開問題 $i',
+        'closes_at': '2030-12-31T08:00:00Z',
       },
     );
     final opened = <String?>[];
@@ -51,6 +53,8 @@ void main() {
     );
     expect(find.byType(ListTile), findsNWidgets(10));
     expect(find.text('Topic 0'), findsOneWidget);
+    expect(find.text('公開問題 0'), findsOneWidget);
+    expect(find.textContaining('16:00（台北時間）'), findsOneWidget);
     expect(find.text('Topic 6'), findsOneWidget);
     await tester.tap(find.text('Topic 0'));
     await tester.tap(find.text('查看全部'));

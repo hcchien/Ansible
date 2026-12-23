@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { createFrontendServer } from '../server.mjs';
+
+const id = '57450820-e21c-4047-89e8-822419b1cc5f';
+const backend = createServer((req,res) => {
+  if (req.url === '/api/v3/deliberations/highlights') {
+    assert.equal(req.headers.cookie,undefined);
+    assert.equal(req.headers.authorization,undefined);
+    res.end(JSON.stringify({enabled:true, latest:[{id,title:'校園交通',prompt:'如何改善上學路線？'}],hot:[]}));
+  } else res.end(JSON.stringify({items:[]}));
+}).listen(0,'127.0.0.1');
+await once(backend,'listening');
+const upstream = 'http://127.0.0.1:' + backend.address().port;
+const web = createFrontendServer({relayBaseUrl:upstream,appViewBaseUrl:upstream,logger:null}).listen(0,'127.0.0.1');
+await once(web,'listening');
+try {
+  const html = await (await fetch('http://127.0.0.1:' + web.address().port + '/?lang=zh-Hant', {
+    headers: {accept:'text/html',cookie:'pref=light'}
+  })).text();
+  assert.match(html, /最新審議[\s\S]*校園交通[\s\S]*如何改善上學路線？/);
+  assert.ok(html.includes('href="/deliberations/' + id + '"'));
+} finally {
+  web.close();
+  backend.close();
+}

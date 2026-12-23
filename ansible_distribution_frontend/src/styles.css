@@ -5363,3 +5363,18 @@ elix-deliberations small { display:block; color:var(--muted); margin-top:8px; li
 @container (max-width: 440px) {
   elix-deliberations > div { grid-template-columns:1fr; gap:8px; }
 }
+elix-deliberations > div:has(.lead-topic) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+elix-deliberations .lead-topic { list-style: none; margin-inline-start: -1.6em; border:0; }
+elix-deliberations .lead-topic a {
+  display:block; background:var(--background-soft); padding:16px; border-radius:14px;
+  border-inline-start:4px solid var(--accent); text-decoration:none;
+}
+elix-deliberations .lead-topic span { font-size:1.25rem; font-weight:700; line-height:1.35; }
+elix-deliberations .lead-topic p { font-size:1rem; margin:10px 0; line-height:1.6; }
+elix-deliberations .lead-topic strong { display:block; margin-top:12px; color:var(--accent); }
+elix-deliberations .lead-topic a:hover strong { text-decoration:underline; }
+elix-deliberations a:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+@container (max-width: 520px) {
+  elix-deliberations > div:has(.lead-topic) { grid-template-columns:1fr; }
+  elix-deliberations > small { padding-inline-end:60px; }
+}

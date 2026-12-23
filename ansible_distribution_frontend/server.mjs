@@ -233,6 +233,7 @@ export function createFrontendServer({
       publicRelayOrigin: resolvedPublicRelayOrigin,
       appViewBaseUrl: resolvedAppViewBaseUrl,
       readHomeFeed,
+      discussionPilots,
       recaptchaSiteKey,
       appAssociations,
       logger,
