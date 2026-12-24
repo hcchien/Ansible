@@ -62,9 +62,17 @@ void main() {
         if (r.url.path == '/api/v3/deliberations/highlights') {
           return fixture.jsonResponse({
             'enabled': true,
-            'latest': [],
-            'hot': [],
+            'latest': [{'id': '00000000-0000-4000-8000-000000000001', 'title': 'Latest topic', 'prompt': 'Question'}],
+            'hot': [{'id': '00000000-0000-4000-8000-000000000001', 'title': 'Latest topic'}, {'id': '00000000-0000-4000-8000-000000000002', 'title': 'Hot topic'}],
           });
+        }
+        if (r.url.path == '/api/v3/deliberations/featured') {
+          return fixture.jsonResponse({'boards': [
+            {'id': 'elix:public', 'standalone': true, 'scope': 'public', 'topics': [
+              {'id': '00000000-0000-4000-8000-000000000001', 'title': 'Latest topic', 'status': 'collecting', 'created': 2},
+              {'id': '00000000-0000-4000-8000-000000000002', 'title': 'Hot topic', 'status': 'collecting', 'created': 1},
+            ]},
+          ]});
         }
         return null;
       };
@@ -72,6 +80,9 @@ void main() {
         V3ThinClientApp(service: h.service, locale: const Locale('en')),
       );
       await tester.pumpAndSettle();
+      expect(find.text('Latest topic'), findsOneWidget);
+      expect(find.text('Hot topic'), findsOneWidget);
+      expect(find.byKey(const Key('v3_featured_consensus')), findsNothing);
       for (final label in ['Latest', 'Popular']) {
         final y = tester
             .getTopLeft(

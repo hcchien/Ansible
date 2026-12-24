@@ -69,4 +69,22 @@ void main() {
       expect(featuredConsensus(data, {}), isNull);
     },
   );
+  test(
+    'featured selects next eligible topic or nothing after visible IDs are excluded',
+    () {
+      final data = directory([
+        topic('latest', 3, 99),
+        topic('hot', 2, 88),
+        topic('next', 1, 77),
+      ]);
+      expect(
+        featuredConsensus(data, {'b'}, excludedIds: {'latest', 'hot'})?['id'],
+        'next',
+      );
+      expect(
+        featuredConsensus(data, {'b'}, excludedIds: {'latest', 'hot', 'next'}),
+        isNull,
+      );
+    },
+  );
 }

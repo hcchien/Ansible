@@ -355,7 +355,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
   List<AppViewTimelineItem> _items = const [];
   List<Map<String, dynamic>> _boards = const [];
   List<Map<String, dynamic>> _pilots = const [];
-  Map<String, dynamic>? _featuredTopic;
+  Map<String, dynamic> _featuredDirectory = const {};
+  bool _highlightsReady = false;
 
   @override
   void initState() {
@@ -383,7 +384,10 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
       next = const {};
     }
     if (mounted && request == _refreshSequence) {
-      setState(() => _highlights = next);
+      setState(() {
+        _highlights = next;
+        _highlightsReady = true;
+      });
     }
   }
 
@@ -396,12 +400,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
     if (!mounted || request != _pilotRequest) return;
     setState(() {
       _pilots = boards;
-      _featuredTopic = null;
+      _featuredDirectory = const {};
     });
-    final allowed = boards
-        .where((b) => b['consensus'] == true)
-        .map((b) => b['id'] as String)
-        .toSet();
     if (_activeBoard != null || _tabIndex != 0) return;
     try {
       // Public-only read; independent from home feed or session credentials.
@@ -410,7 +410,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
         method: 'GET',
       );
       if (mounted && request == _pilotRequest) {
-        setState(() => _featuredTopic = featuredConsensus(directory, allowed));
+        setState(() => _featuredDirectory = directory);
       }
     } catch (_) {
       // The feed remains usable; the directory entry still works.
@@ -621,13 +621,14 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
     unawaited(widget.service.safety.flush());
     unawaited(widget.service.reloadSubscriptions());
     final request = ++_refreshSequence;
-    if (_showHighlights) unawaited(_refreshHighlights(request));
     setState(() {
+      _highlightsReady = false;
       _loading = true;
       _loadingMore = false;
       _loadError = null;
       _hasMore = false;
     });
+    if (_showHighlights) unawaited(_refreshHighlights(request));
     try {
       unawaited(_refreshBoards(request));
       final page = await _loadPage();
@@ -1158,16 +1159,18 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
     return title != null && title.isNotEmpty ? title : id;
   }
 
-  Widget _featuredConsensusCard(BuildContext context) {
-    final topic = _featuredTopic;
+  Widget _featuredConsensusCard(
+    BuildContext context,
+    Map<String, dynamic> topic,
+  ) {
     void open({bool directory = false}) => Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => ConsensusScreen(
           service: widget.service,
           navigation: _consensusNavigation,
-          board: directory ? (AppEnvironment.showDiscussionPilots ? null : publicScope) : topic?['board'] as String?,
-          topic: directory ? null : topic?['id'] as String?,
+          board: directory ? (AppEnvironment.showDiscussionPilots ? null : publicScope) : topic['board'] as String?,
+          topic: directory ? null : topic['id'] as String?,
         ),
       ),
     );
@@ -1179,35 +1182,33 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              topic?['count'] != null
+              topic['count'] != null
                   ? context.uiCopy(
                       zh: '精選話題 · 依公開高信任性意見參與數',
                       en: 'Popular deliberation · published high-trust participation',
                     )
                   : context.uiCopy(zh: '近期話題', en: 'Recent deliberation'),
             ),
-            if (topic != null) ...[
-              const SizedBox(height: 8),
-              if (topic['scope'] == 'public')
-                Text(context.uiCopy(zh: '大家怎麼看', en: 'Public deliberation'))
-              else if ((topic['boardTitle'] as String).isNotEmpty)
-                Text(topic['boardTitle'] as String),
-              Text(
-                topic['title'] as String,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              if ((topic['prompt'] as String).isNotEmpty)
-                Text(topic['prompt'] as String),
-              TextButton(
-                onPressed: () => open(),
-                child: Text(
-                  context.uiCopy(
-                    zh: '逐題回答或看討論 →',
-                    en: 'Answer one at a time or read the discussion →',
-                  ),
+            const SizedBox(height: 8),
+            if (topic['scope'] == 'public')
+              Text(context.uiCopy(zh: '大家怎麼看', en: 'Public deliberation'))
+            else if ((topic['boardTitle'] as String).isNotEmpty)
+              Text(topic['boardTitle'] as String),
+            Text(
+              topic['title'] as String,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            if ((topic['prompt'] as String).isNotEmpty)
+              Text(topic['prompt'] as String),
+            TextButton(
+              onPressed: () => open(),
+              child: Text(
+                context.uiCopy(
+                  zh: '逐題回答或看討論 →',
+                  en: 'Answer one at a time or read the discussion →',
                 ),
               ),
-            ],
+            ),
             TextButton(
               onPressed: () => open(directory: true),
               child: Text(
@@ -1222,12 +1223,21 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
 
   Widget _buildFeedTab(BuildContext context) {
     final items = _visibleItems;
-    final showFeatured =
+    final topic =
         _tabIndex == 0 &&
-        _activeBoard == null &&
-        !_loading &&
-        _loadError == null &&
-        _featuredTopic != null;
+            _activeBoard == null &&
+            !_loading &&
+            _loadError == null &&
+            _highlightsReady
+        ? featuredConsensus(
+            _featuredDirectory,
+            _pilots
+                .where((b) => b['consensus'] == true)
+                .map((b) => b['id'] as String)
+                .toSet(),
+            excludedIds: selectHighlights(_highlights).ids,
+          )
+        : null;
     final topicsAfter = items.length < 5 ? items.length : 5;
     final topics = <Widget>[
       if (_showHighlights)
@@ -1247,8 +1257,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
             );
           },
         ),
-      if (showFeatured) ...[
-        _featuredConsensusCard(context),
+      if (topic != null) ...[
+        _featuredConsensusCard(context, topic),
         const SizedBox(height: 16),
       ],
     ];

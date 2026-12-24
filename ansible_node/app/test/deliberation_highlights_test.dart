@@ -51,7 +51,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(ListTile), findsNWidgets(10));
+    expect(find.byType(ListTile), findsNWidgets(7));
     expect(find.text('Topic 0'), findsOneWidget);
     expect(find.text('公開問題 0'), findsOneWidget);
     expect(find.textContaining('16:00（台北時間）'), findsOneWidget);
@@ -60,4 +60,50 @@ void main() {
     await tester.tap(find.text('查看全部'));
     expect(opened, [id, null]);
   });
+  testWidgets('a single topic is shown once with no empty popular section', (
+    tester,
+  ) async {
+    final t = {'id': id, 'title': 'Only topic', 'prompt': 'Question'};
+    final data = <String, dynamic>{
+      'enabled': true,
+      'latest': [t, t],
+      'hot': [t, t],
+    };
+    expect(selectHighlights(data).ids, {id});
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DeliberationHighlights(data: data, open: (_) {}),
+        ),
+      ),
+    );
+    expect(find.text('Only topic'), findsOneWidget);
+    expect(find.text('熱門話題'), findsNothing);
+    expect(find.text('Popular'), findsNothing);
+    expect(find.byType(ListTile), findsOneWidget);
+  });
+
+  test(
+    'newest lead is reserved, popular retains order, and remaining latest is unique',
+    () {
+      final rows = List.generate(
+        12,
+        (i) => {
+          'id':
+              '00000000-0000-4000-8000-0000000000${i.toString().padLeft(2, '0')}',
+          'title': 'Topic $i',
+        },
+      );
+      final selection = selectHighlights({
+        'enabled': true,
+        'latest': rows,
+        'hot': rows.reversed.toList(),
+      });
+      expect(selection.latest.length, 5);
+      expect(selection.hot.length, 5);
+      expect(selection.ids.length, 10);
+      expect(selection.latest.first, rows.first);
+      expect(selection.hot.first, rows.last);
+    },
+  );
 }

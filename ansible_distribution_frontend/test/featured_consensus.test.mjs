@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { featuredConsensus } from '../src/featured_consensus.mjs';
+import { featuredConsensus, featuredAfterHighlights } from '../src/featured_consensus.mjs';
+import { selectHighlights } from '../src/deliberation_highlights.mjs';
 import { renderPageBody } from '../src/forum_page_renderers.mjs';
 import { buildAppViewModel, PAGE_IDS } from '../src/state_model.mjs';
 import { summary, referenceLinks, directory as renderDirectory, relatedThreads } from '../src/consensus_view.mjs';
@@ -20,6 +21,14 @@ test('featured selection uses only published high-trust count, excludes closed a
   assert.equal(featuredConsensus(data,new Set(['b'])).id,'safe-large');
   assert.equal(featuredConsensus(directory([topic('a',2,null),topic('b',4,null)]),new Set(['b'])).id,'b');
   assert.equal(featuredConsensus(data,new Set()), null);
+});
+
+test('featured excludes IDs already rendered in either highlight list and selects next eligible candidate', () => {
+  const a='00000000-0000-4000-8000-000000000001', b='00000000-0000-4000-8000-000000000002', c='00000000-0000-4000-8000-000000000003';
+  const data=directory([topic(a,3,100),topic(b,2,80),topic(c,1,60)]);
+  const shown=selectHighlights({enabled:true, latest:[{id:a,title:'Latest'}], hot:[{id:a,title:'Latest'},{id:b,title:'Hot'}]}).ids;
+  assert.equal(featuredConsensus(data,new Set(['b']),shown).id,c);
+  assert.equal(featuredConsensus(data,new Set(['b']),new Set([...shown,c])),null);
 });
 
 test('standalone discovery works without an enrolled forum board', () => {
@@ -93,4 +102,21 @@ test('thread discovery groups existing relations and creates only in the source 
   assert.doesNotMatch(renderDirectory(data,'b'),/boards\/target\/deliberations\/first/);
   assert.match(relatedThreads(a),/boards\/b\/threads\/thread/);
   assert.doesNotMatch(relatedThreads({...a,related_threads:[]}),/關聯討論/);
+});
+
+test('an early featured response waits for the actual visible highlights, not raw candidates', async () => {
+  const data=directory([topic('first',2,70),topic('next',1,60)]);
+  let finish, selected=false, visible=[];
+  const highlights={ready:new Promise(resolve=>{finish=resolve}),querySelectorAll:()=>visible};
+  const promise=featuredAfterHighlights(Promise.resolve(data),new Set(['b']),highlights).then(value=>{
+    selected=true;
+    return value;
+  });
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(selected,false);
+  visible=[{dataset:{topicId:'first'}}];
+  finish();
+  assert.equal((await promise).id,'next');
+  const seeded={ready:Promise.resolve(),querySelectorAll:()=>visible};
+  assert.equal((await featuredAfterHighlights(Promise.resolve(data),new Set(['b']),seeded)).id,'next');
 });

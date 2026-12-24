@@ -1,6 +1,6 @@
 import { registerHighlights } from './deliberation_highlights.mjs';
 
-import { featuredConsensus } from './featured_consensus.mjs';
+import { featuredAfterHighlights } from './featured_consensus.mjs';
 import {registerLocalDraft} from './local_draft.mjs';
 import {registerCompanions} from './companions.mjs';
 import {registerTaste} from './taste_panel.mjs';
@@ -91,16 +91,14 @@ if (discussionPilots && globalThis.customElements && !customElements.get('elix-t
 }
 
 // Coalesce only the short-lived public read; never block the home feed on it.
-// Keep only the selected public card for the current page, not individual answers.
+// Cache the public directory for selection against the exact visible highlights.
 let featuredRequest;
-async function readFeaturedConsensus(boards) {
+async function readFeaturedDirectory() {
   if (!featuredRequest || featuredRequest.until < Date.now()) {
-    const allowed = new Set(boards.filter(b => b.consensus === true).map(b => b.id));
     featuredRequest = {
       until: Date.now() + 15000,
       request: fetch('/api/v3/deliberations/featured', {credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(5000)})
         .then(r => r.ok ? r.json() : null)
-        .then(data => featuredConsensus(data, allowed))
         .catch(() => null),
     };
   }
@@ -116,7 +114,10 @@ if (discussionPilots && globalThis.customElements && !customElements.get('elix-c
       const board=boards.find(b=>b.consensus === true && (!key || [b.id,b.board_id].includes(key)));
       if (!this.isConnected || (!board && !this.hasAttribute('featured'))) return;
       if (this.hasAttribute('featured')) {
-        const topic = await readFeaturedConsensus(boards);
+        const previous = this.previousElementSibling;
+        const highlights = previous?.matches('elix-deliberations:not([nav])') ? previous : null;
+        const allowed = new Set(boards.filter(b => b.consensus === true).map(b => b.id));
+        const topic = await featuredAfterHighlights(readFeaturedDirectory(), allowed, highlights);
         if (!this.isConnected || !topic) return;
         const zh = locale.startsWith('zh');
         const card = document.createElement('article');

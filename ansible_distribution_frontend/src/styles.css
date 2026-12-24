@@ -5364,6 +5364,7 @@ elix-deliberations small { display:block; color:var(--muted); margin-top:8px; li
   elix-deliberations > div { grid-template-columns:1fr; gap:8px; }
 }
 elix-deliberations > div:has(.lead-topic) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+elix-deliberations > div:has(> section:only-child) { grid-template-columns: minmax(0, 1fr); }
 elix-deliberations .lead-topic { list-style: none; margin-inline-start: -1.6em; border:0; }
 elix-deliberations .lead-topic a {
   display:block; background:var(--background-soft); padding:16px; border-radius:14px;

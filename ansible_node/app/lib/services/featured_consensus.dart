@@ -2,8 +2,9 @@
 /// Must match Web's featuredConsensus: safe high-trust counts, newest fallback.
 Map<String, dynamic>? featuredConsensus(
   Map<String, dynamic> directory,
-  Set<String> allowedBoardIds,
-) {
+  Set<String> allowedBoardIds, {
+  Set<String> excludedIds = const {},
+}) {
   final candidates = <Map<String, dynamic>>[];
   final boards = directory['boards'];
   if (boards is! List) return null;
@@ -19,6 +20,7 @@ Map<String, dynamic>? featuredConsensus(
       final id = t['id'], title = t['title'];
       if (t['status'] != 'collecting' ||
           id is! String ||
+          excludedIds.contains(id) ||
           title is! String ||
           title.trim().isEmpty) {
         continue;

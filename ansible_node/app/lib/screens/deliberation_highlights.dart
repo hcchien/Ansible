@@ -22,6 +22,39 @@ bool isPublicDeliberationLink(Uri uri) {
       (parts.length == 1 || (parts.length == 2 && _id.hasMatch(parts.last)));
 }
 
+/// Same display allocation as Web. The newest topic owns the lead slot;
+/// popular topics get the next unique slots, then backfill latest.
+({List<Map> latest, List<Map> hot, Set<String> ids}) selectHighlights(
+  Map<String, dynamic> data,
+) {
+  final seen = <String>{};
+  List<Map> take(dynamic raw, int limit) {
+    final topics = <Map>[];
+    for (final t in raw is List ? raw.whereType<Map>() : <Map>[]) {
+      if (topics.length >= limit) break;
+      final id = t['id'], title = t['title'];
+      if (id is! String ||
+          !_id.hasMatch(id) ||
+          title is! String ||
+          title.trim().isEmpty ||
+          !seen.add(id))
+        continue;
+      topics.add(t);
+    }
+    return topics;
+  }
+
+  if (data['enabled'] != true ||
+      data['latest'] is! List ||
+      data['hot'] is! List) {
+    return (latest: <Map>[], hot: <Map>[], ids: seen);
+  }
+  final lead = take(data['latest'], 1);
+  final hot = take(data['hot'], 5);
+  final latest = [...lead, ...take(data['latest'], 5 - lead.length)];
+  return (latest: latest, hot: hot, ids: seen);
+}
+
 class DeliberationHighlights extends StatelessWidget {
   const DeliberationHighlights({
     super.key,
@@ -35,19 +68,8 @@ class DeliberationHighlights extends StatelessWidget {
   Widget build(BuildContext context) {
     if (data['enabled'] != true) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    Widget list(String key, String label) {
-      final raw = data[key];
-      final topics = (raw is List ? raw : const [])
-          .whereType<Map>()
-          .where(
-            (t) =>
-                t['id'] is String &&
-                _id.hasMatch(t['id']) &&
-                t['title'] is String &&
-                (t['title'] as String).trim().isNotEmpty,
-          )
-          .take(5)
-          .toList();
+    final selection = selectHighlights(data);
+    Widget list(String key, String label, List<Map> topics) {
       final featured =
           key == 'latest' &&
           topics.isNotEmpty &&
@@ -64,8 +86,6 @@ class DeliberationHighlights extends StatelessWidget {
               ),
             ),
           ),
-          if (topics.isEmpty)
-            Text(context.uiCopy(zh: '目前沒有進行中的話題', en: 'No open topics')),
           for (final (index, topic) in topics.indexed)
             ListTile(
               tileColor: featured && index == 0
@@ -122,8 +142,16 @@ class DeliberationHighlights extends StatelessWidget {
       );
     }
 
-    final latest = list('latest', context.uiCopy(zh: '最新話題', en: 'Latest'));
-    final hot = list('hot', context.uiCopy(zh: '熱門話題', en: 'Popular'));
+    final latest = selection.latest.isEmpty
+        ? null
+        : list(
+            'latest',
+            context.uiCopy(zh: '最新話題', en: 'Latest'),
+            selection.latest,
+          );
+    final hot = selection.hot.isEmpty
+        ? null
+        : list('hot', context.uiCopy(zh: '熱門話題', en: 'Popular'), selection.hot);
     return Card.outlined(
       margin: const EdgeInsets.only(bottom: 16),
       child: Padding(
@@ -145,26 +173,35 @@ class DeliberationHighlights extends StatelessWidget {
                 ),
               ],
             ),
-            LayoutBuilder(
-              builder: (_, box) => box.maxWidth >= 520
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: latest),
-                        const SizedBox(width: 20),
-                        Expanded(child: hot),
-                      ],
-                    )
-                  : Column(children: [latest, const Divider(), hot]),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              context.uiCopy(
-                zh: '熱門按近 7 天公開回覆人數排序，同分時新題優先。',
-                en: 'Popular by distinct public repliers over 7 days, newest first on ties.',
+            if (latest == null && hot == null)
+              Text(context.uiCopy(zh: '目前沒有進行中的話題', en: 'No open topics'))
+            else if (latest == null)
+              hot!
+            else if (hot == null)
+              latest
+            else
+              LayoutBuilder(
+                builder: (_, box) => box.maxWidth >= 520
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: latest),
+                          const SizedBox(width: 20),
+                          Expanded(child: hot),
+                        ],
+                      )
+                    : Column(children: [latest, const Divider(), hot]),
               ),
-              style: theme.textTheme.bodySmall,
-            ),
+            if (hot != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                context.uiCopy(
+                  zh: '熱門按近 7 天公開回覆人數排序，同分時新題優先；同一話題只顯示一次。',
+                  en: 'Popular by distinct public repliers over 7 days, newest first on ties; each topic is shown once.',
+                ),
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
           ],
         ),
       ),
