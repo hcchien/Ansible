@@ -19,7 +19,7 @@ try {
   const html = await (await fetch('http://127.0.0.1:' + web.address().port + '/?lang=zh-Hant', {
     headers: {accept:'text/html',cookie:'pref=light'}
   })).text();
-  assert.match(html, /最新審議[\s\S]*校園交通[\s\S]*如何改善上學路線？/);
+  assert.match(html, /最新話題[\s\S]*校園交通[\s\S]*如何改善上學路線？/);
   assert.ok(html.includes('href="/deliberations/' + id + '"'));
 } finally {
   web.close();

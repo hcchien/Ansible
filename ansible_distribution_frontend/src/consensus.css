@@ -5,6 +5,13 @@
   --tag: #e1ecd7;
   --notice: #fff2cc;
   --field: #70796c;
+  --agree: #087662;
+  --disagree: #b6442c;
+  --pass: #48576b;
+  --pass-fill: #e9edf3;
+  --choice-text: #fff;
+  --agreement: #394fae;
+  --division: #783c99;
   min-width: 0;
   font: 1.0625rem/1.6 var(--sans);
   color: var(--ink);
@@ -162,6 +169,13 @@
   .delib {
     --tag: #30362e;
     --field: #939d8d;
+    --agree: #64debf;
+    --disagree: #ffab94;
+    --pass: #d6dfed;
+    --pass-fill: #343e4e;
+    --choice-text: #15201f;
+    --agreement: #aabaff;
+    --division: #e2b4ff;
     --notice: #493812;
   }
 }
@@ -388,13 +402,37 @@
 .ballot { scroll-margin-top:12px; }
 .ballot h2 { font-size:clamp(1.35rem,4vw,1.8rem); margin:1em 0; }
 .ballot progress { width:100%; accent-color:var(--accent); height:10px; margin-top:16px; }
-.choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr)); gap:10px; margin:20px 0; }
-.choices button { min-height:56px; margin:0; font-weight:650; border-color:var(--accent); }
-.choices button:is(:hover,:active), .delib button:active { background:var(--tag); color:var(--ink); }
+.choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:20px 0; }
+.choices button {
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  min-height:56px; margin:0; max-width:100%; font-weight:650;
+  padding-inline:8px; color:var(--choice-text);
+}
+.choices svg { flex:none; }
+.choices .agree { background:var(--agree); }
+.choices .disagree { background:var(--disagree); }
+.choices .pass { grid-column:1/-1; background:var(--pass-fill); color:var(--pass); }
+.choices button:hover { filter:brightness(.92); }
+.choices button:active { filter:brightness(.8); }
+@media (max-width:360px) { .choices { grid-template-columns:1fr; } }
+.agreement, .agreement b { color:var(--agreement); }
+.division, .division b { color:var(--division); }
+.snapshot .pair section { border-inline-start:4px solid currentColor; }
+.pair a { color:var(--ink); }
+.opinion-bar {
+  display:block; appearance:none; width:100%; height:10px;
+  border:0; border-radius:8px; overflow:hidden; background:var(--disagree);
+}
+.opinion-bar::-webkit-progress-bar { background:var(--disagree); }
+.opinion-bar::-webkit-progress-value { background:var(--agree); }
+.opinion-bar::-moz-progress-bar { background:var(--agree); }
+.opinion-key { display:flex; flex-wrap:wrap; gap:4px 16px; margin:8px 0; font-size:.94rem; }
+.opinion-key span:first-child { color:var(--agree); }
+.opinion-key span:nth-child(2) { color:var(--disagree); }
+.opinion-key span:last-child { color:var(--pass); }
 @media (max-width: 480px) {
   .actions [data-act=start] { width:100%; }
   .actions { justify-content:space-between; }
-  .choices { grid-template-columns:1fr; }
   .topic-intro, .ballot { padding:16px; }
   .question { font-size:1rem; }
 }

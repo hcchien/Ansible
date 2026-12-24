@@ -8,7 +8,7 @@ test('two ranked public lists, bounded, escaped and linked to standalone topics'
   }));
   const html = highlightsHtml({enabled:true, latest:[{id:'../review',title:'bad'},...rows],hot:rows.toReversed()},true);
   assert.equal(html.match(/<li\b/g).length,10);
-  assert.match(html,/最新審議.*議題0.*議題4.*熱門審議.*議題6.*議題2/s);
+  assert.match(html,/最新話題.*議題0.*議題4.*熱門話題.*議題6.*議題2/s);
   assert.match(html,/href="\/deliberations\/00000000-0000-4000-8000-000000000006"/);
   assert.doesNotMatch(html,/bad|<em>|\/boards/);
 });
@@ -25,5 +25,5 @@ test('the leading topic shows its public question, deadline and safe link', () =
   }]},true);
   assert.match(html,/如何改善 &lt;script&gt; 交通？/);
   assert.match(html,/截止 2030\/01\/01 12:00/);
-  assert.match(html,/閱讀議題/);
+  assert.match(html,/看看話題/);
 });

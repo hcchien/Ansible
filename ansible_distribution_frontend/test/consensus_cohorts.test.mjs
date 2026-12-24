@@ -36,7 +36,7 @@ test('the participation action comes before results, with private counts withhel
   const t = {board:'elix:public', id:'topic', status:'collecting', source_urls:[], statements:[],
     report:{cohort:'verified_human',status:'insufficient',items:[],reason_codes:[]}};
   const html = summary(t);
-  assert.match(html,/回答幾題[\s\S]*目前的回應/);
+  assert.match(html,/說說你的看法[\s\S]*目前的回應/);
   assert.match(html,/達到公開門檻/);
   assert.doesNotMatch(html,/目前沒有符合條件的共識/);
   assert.doesNotMatch(summary({...t,status:'frozen'}),/data-act="start"/);
@@ -67,4 +67,18 @@ test('standalone pages reuse Elix navigation without capturing local anchors', a
       assert.doesNotMatch(html, /undefined 個帳號/);
     }
   }
+});
+
+test('choice icons keep vote indexes, and the bar excludes skipped responses', async () => {
+  const {voteChoices, results} = await import('../src/consensus_view.mjs');
+  const buttons = voteChoices();
+  const mapping = [...buttons.matchAll(/data-id="(\d)"[^>]*>\s*<svg aria-hidden="true".*?<\/svg>([^<]+)<\/button>/g)]
+    .map(([, id, label]) => [id, label.trim()]);
+  assert.deepEqual(mapping, [['0','同意'], ['1','不同意'], ['2','跳過']]);
+  const topic = {statements:[{id:'s', kind:'ordinary', text:'想法'}], report:{items:[]}};
+  assert.doesNotMatch(results(topic), /opinion-bar|opinion-key/);
+  topic.report.items.push({statement_id:'s', classification:'other', agree:6, disagree:4, pass:3, reason_codes:[]});
+  const html = results(topic);
+  assert.match(html,/value="6" max="10"/);
+  assert.match(html,/同意 60%.*不同意 40%.*跳過 3（不計入比例）/);
 });

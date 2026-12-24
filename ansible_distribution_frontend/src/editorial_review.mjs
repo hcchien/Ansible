@@ -1,6 +1,6 @@
 import { base, displayTime, esc } from './consensus_view.mjs';
 const fields = [
-  ['title', '議題標題', 160, 1],
+  ['title', '話題標題', 160, 1],
   ['prompt', '開放問題', 2000, 3],
   ['context', '背景與來源說明', 8000, 4],
   ['anchor_text', '立場題', 500, 2],
@@ -8,7 +8,7 @@ const fields = [
 const errors = {
   draft_unavailable: '稿件已處理、到期或來源有變動。請回到清單核對。',
   news_unavailable: '目前無法核對新聞來源，未發布。請稍後再試。',
-  duplicate_topic: '已有相同標題的議題，請先比對。',
+  duplicate_topic: '已有相同標題的話題，請先比對。',
   consent_required: '請確認登入身分並同意發布。',
   not_found: '尚未開放主持人審核。',
   stale_version: '其他主持人已更新此稿。請保留你的修改，再回清單開啟最新版。',
@@ -79,7 +79,7 @@ export async function mountReview(root, { api, login, msg, reasons, board }) {
   const parent = base(board);
   const call = (op, p = {}) => api('/editorial/' + op, p);
   const find = (s) => root.querySelector(s);
-  const header = '<a href="' + parent + '">← 議題列表</a>';
+  const header = '<a href="' + parent + '">← 話題列表</a>';
   let busy = false,
     active,
     dirty = false,
@@ -147,7 +147,7 @@ export async function mountReview(root, { api, login, msg, reasons, board }) {
       '<div class="nd-head"><div><small>' +
       esc(title) +
       '</small><h1 tabindex="-1">主持人審核</h1></div>' +
-      (board==='elix:public'?'<a class="button" href="/deliberations?create=1">發起議題</a>':'') +
+      (board==='elix:public'?'<a class="button" href="/deliberations?create=1">發起話題</a>':'') +
       button('list', '重新整理') +
       '</div>' +
       '<h2>待審稿件 · ' +
@@ -184,7 +184,7 @@ export async function mountReview(root, { api, login, msg, reasons, board }) {
       esc(d.board) +
       ' · ' +
       esc(d.handle) +
-      '</small><h1 tabindex="-1">審閱議題</h1></div><span id="nd-version" class="tag">' +
+      '</small><h1 tabindex="-1">審閱話題</h1></div><span id="nd-version" class="tag">' +
       (d.version ? '已儲存 · 第 ' + d.version + ' 版' : 'AI 初稿') +
       '</span></div>' +
       '<div class="nd-grid"><div><section><h2>新聞來源</h2><small>' +
@@ -210,7 +210,7 @@ export async function mountReview(root, { api, login, msg, reasons, board }) {
       '</p><h3>AI 提出的取捨</h3><p>' +
       format(d.rationale) +
       '</p>' +
-      '<h3>同標題或共用來源的議題</h3>' +
+      '<h3>同標題或共用來源的話題</h3>' +
       (d.related
         .map(
           (t) =>
@@ -222,7 +222,7 @@ export async function mountReview(root, { api, login, msg, reasons, board }) {
             esc(t.title) +
             ' ↗</a></p>',
         )
-        .join('') || '<small>未找到相符議題</small>') +
+        .join('') || '<small>未找到相符話題</small>') +
       '<details><summary>對照 AI 原稿</summary>' +
       Object.values(d.original)
         .flat()

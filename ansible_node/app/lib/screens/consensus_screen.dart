@@ -20,7 +20,7 @@ const _choices = ['同意', '不同意', '跳過'];
 const _types = {
   'cross_group_agree': '共同認同',
   'cross_group_disagree': '共同反對',
-  'polarized': '跨立場歧異',
+  'polarized': '兩邊看法不同',
   'overall_split': '整體接近各半',
   'other': '其他觀點',
 };
@@ -32,7 +32,7 @@ const _states = {
   'unavailable': '統計暫不可用',
 };
 const _stage = {
-  'collecting': '收集中',
+  'collecting': '開放回應',
   'frozen': '已凍結',
   'published': '已結案',
   'archived': '已歸檔',
@@ -45,7 +45,7 @@ const _errors = {
   'pilot_paused': '試辦暫停此操作，仍可撤回',
   'rate_limited': '操作太頻繁，請稍後重試',
   'stale_vote_intent': '其他裝置已更新，請重新整理',
-  'stale_version': '議題已更新，請重新整理',
+  'stale_version': '話題已更新，請重新整理',
   'independent_review_required': '需由另一位板主處理',
   'invalid_statement': '請檢查看板來源、文字及期限',
   'analysis_key_unavailable': '加密服務暫不可用',
@@ -89,7 +89,7 @@ class ConsensusEntry extends StatelessWidget {
       ),
     );
     const icon = Icon(Icons.forum_outlined);
-    final label = board == publicScope ? '公共審議' : '共識與歧異';
+    final label = board == publicScope ? '大家怎麼看' : '共識與歧異';
     if (showLabel) {
       return TextButton.icon(onPressed: open, icon: icon, label: Text(label));
     }
@@ -260,11 +260,14 @@ class _ConsensusState extends State<ConsensusScreen> {
     onPressed: busy ? null : () => run(fn),
     child: Text(text),
   );
-  Widget title(String text) => Padding(
+  Widget title(String text, {Color? color}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 12),
     child: Semantics(
       header: true,
-      child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.titleLarge?.copyWith(color: color),
+      ),
     ),
   );
   Widget group(List<Widget> children) => Card(
@@ -341,8 +344,8 @@ class _ConsensusState extends State<ConsensusScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Icon(Icons.forum_outlined, size: 32),
-          title('如何參與審議？'),
-          const Text('先讀問題，再逐句表達想法。回應累積後，看看不同立場的人在哪些地方有共識。'),
+          title('怎麼參與？'),
+          const Text('選個你在意的話題，看看別人的想法。逐句選擇同意、不同意或跳過，再看看彼此有哪些共識。'),
         ],
       ),
     ),
@@ -350,11 +353,11 @@ class _ConsensusState extends State<ConsensusScreen> {
 
   List<Widget> directory({required bool split}) => [
     if (!split) participationGuide(),
-    if (boards.isEmpty && !busy) const Text('目前沒有開放的審議。'),
+    if (boards.isEmpty && !busy) const Text('目前沒有開放的話題。'),
     for (final b in boards) ...[
       if (b['id'] != publicScope) ...[
         title('${b["title"]} · Lv.${b["min_post_tier"]}'),
-        action('發起議題', () async {
+        action('發起話題', () async {
           creating = b['id'];
           top();
         }),
@@ -362,10 +365,10 @@ class _ConsensusState extends State<ConsensusScreen> {
       for (final open in [true, false]) ...[
         if (open ||
             (b['topics'] as List).any((t) => t['status'] != 'collecting'))
-          title(open ? '進行中的議題' : '已截止'),
+          title(open ? '進行中的話題' : '已截止'),
         if (open &&
             !(b['topics'] as List).any((t) => t['status'] == 'collecting'))
-          const Text('目前沒有進行中的議題。'),
+          const Text('目前沒有進行中的話題。'),
         for (final t in b['topics'])
           if ((t['status'] == 'collecting') == open)
             Card.outlined(
@@ -388,7 +391,7 @@ class _ConsensusState extends State<ConsensusScreen> {
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        open ? '閱讀與參與 →' : '查看結果 →',
+                        open ? '看看話題 →' : '查看結果 →',
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(
                               color: Theme.of(context).colorScheme.primary,
@@ -401,13 +404,13 @@ class _ConsensusState extends State<ConsensusScreen> {
             ),
       ],
       ExpansionTile(
-        title: const Text('參與資格與統計門檻'),
+        title: const Text('誰能參與？結果怎麼算？'),
         children: [Text(ruleText(b))],
       ),
     ],
   ];
   List<Widget> editor() => [
-    title('發起議題'),
+    title('發起話題'),
     Text(ruleText(boards.firstWhere((b) => b['id'] == creating))),
     const Text('公開假名陳述，主機可辨識作者。以立場題同意與不同意分甲乙，兩方回應達門檻才可形成共識。發布後不可改題。'),
     input('標題', length: 160),
@@ -535,6 +538,73 @@ class _ConsensusState extends State<ConsensusScreen> {
     if (queue.isEmpty) await load();
   }
 
+  bool get dark => Theme.of(context).brightness == Brightness.dark;
+  Color get agree => Color(dark ? 0xff64debf : 0xff087662);
+  Color get disagree => Color(dark ? 0xffffab94 : 0xffb6442c);
+  Color get pass => Color(dark ? 0xffd6dfed : 0xff48576b);
+  Color get agreement => Color(dark ? 0xffaabaff : 0xff394fae);
+  Color get division => Color(dark ? 0xffe2b4ff : 0xff783c99);
+
+  Widget voteChoice(int index) => FilledButton.icon(
+    style: FilledButton.styleFrom(
+      backgroundColor: [
+        agree,
+        disagree,
+        Color(dark ? 0xff343e4e : 0xffe9edf3),
+      ][index],
+      foregroundColor: index == 2
+          ? pass
+          : (dark ? const Color(0xff15201f) : Colors.white),
+      minimumSize: const Size(0, 56),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    onPressed: busy ? null : () => run(() => vote(index)),
+    icon: Icon(
+      const [
+        Icons.check_rounded,
+        Icons.close_rounded,
+        Icons.arrow_forward_rounded,
+      ][index],
+    ),
+    label: Text(
+      _choices[index],
+      style: const TextStyle(fontWeight: FontWeight.w600),
+    ),
+  );
+
+  Widget opinionBar(int yes, int no, int skipped) {
+    final total = yes + no;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (total > 0) ...[
+          ExcludeSemantics(
+            child: LinearProgressIndicator(
+              value: yes / total,
+              color: agree,
+              backgroundColor: disagree,
+              minHeight: 10,
+              borderRadius: BorderRadius.circular(8),
+              trackGap: 0,
+              stopIndicatorRadius: 0,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Wrap(
+          spacing: 16,
+          runSpacing: 4,
+          children: [
+            Text('同意 ${ratio(yes, total)}', style: TextStyle(color: agree)),
+            Text('不同意 ${ratio(no, total)}', style: TextStyle(color: disagree)),
+            Text('跳過 $skipped（不計入比例）', style: TextStyle(color: pass)),
+          ],
+        ),
+      ],
+    );
+  }
+
   List<Widget> blind() {
     final item = items.firstWhere((s) => s['id'] == queue.first);
     return [
@@ -567,16 +637,35 @@ class _ConsensusState extends State<ConsensusScreen> {
             consent = true;
           }),
         ] else ...[
-          const Text('點選後立即送出。跳過會記錄為跳過，稍後仍可改答。'),
-          for (int i = 0; i < 3; i++)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 50)),
-                onPressed: busy ? null : () => run(() => vote(i)),
-                child: Text(_choices[i]),
-              ),
-            ),
+          const Text('你認同這個說法嗎？點選後立即送出，跳過也會記錄，稍後可改答。'),
+          const SizedBox(height: 16),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth <
+                  MediaQuery.textScalerOf(context).scale(16) * 16) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    voteChoice(0),
+                    const SizedBox(height: 12),
+                    voteChoice(1),
+                  ],
+                );
+              }
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: voteChoice(0)),
+                    const SizedBox(width: 12),
+                    Expanded(child: voteChoice(1)),
+                  ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          voteChoice(2),
           if (item['kind'] == 'anchor')
             action('略過立場題', () async {
               queue.removeAt(0);
@@ -759,7 +848,7 @@ class _ConsensusState extends State<ConsensusScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          title('議題資訊'),
+          title('話題資訊'),
           Text('${_stage[t["status"]]} · Lv.${t["min_post_tier"]} 可參與'),
           Text('截止 ${deliberationTime(t["closes_at"])}'),
           const Divider(height: 32),
@@ -809,11 +898,11 @@ class _ConsensusState extends State<ConsensusScreen> {
             return bySize != 0 ? bySize : a['id'].compareTo(b['id']);
           });
     final sections = <String, List>{
-      '跨立場共識': [
+      '不同立場的共識': [
         for (final s in ranked)
           if (byId[s['id']]['classification'].startsWith('cross_group')) s,
       ],
-      '歧異': [
+      '看法分歧': [
         for (final type in ['polarized', 'overall_split'])
           for (final s in ranked)
             if (byId[s['id']]['classification'] == type) s,
@@ -836,10 +925,21 @@ class _ConsensusState extends State<ConsensusScreen> {
       final found = ranked.where(
         (s) => byId[s['id']]?['classification']?.startsWith(kind) == true,
       );
+      final isSplit = kind == 'polarized';
+      examples.add(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            isSplit ? '看法最不同' : '不同立場的共識',
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(color: isSplit ? division : agreement),
+          ),
+        ),
+      );
       examples.add(
         Text(
           found.isEmpty
-              ? (kind == 'polarized' ? '尚無可公開歧異' : '尚無可公開交集')
+              ? (kind == 'polarized' ? '還沒有可公開的分歧' : '還沒有可公開的共識')
               : '${_types[byId[found.first["id"]]["classification"]]} · ${found.first["text"]}',
         ),
       );
@@ -864,7 +964,7 @@ class _ConsensusState extends State<ConsensusScreen> {
         ),
       Wrap(
         children: [
-          if (open) primary('回答幾題', () => start()),
+          if (open) primary('說說你的看法', () => start()),
           action('分享公開連結', () async {
             await SharePlus.instance.share(
               ShareParams(
@@ -944,7 +1044,14 @@ class _ConsensusState extends State<ConsensusScreen> {
         for (final section in sections.entries)
           if (section.value.isNotEmpty)
             group([
-              title(section.key),
+              title(
+                section.key,
+                color: switch (section.key) {
+                  '不同立場的共識' => agreement,
+                  '看法分歧' => division,
+                  _ => null,
+                },
+              ),
               for (final s in section.value.take(
                 expanded.contains(section.key) ? section.value.length : 3,
               ))
@@ -973,9 +1080,7 @@ class _ConsensusState extends State<ConsensusScreen> {
               ),
               title(s['text']),
               if (i?['classification'] != null) ...[
-                Text(
-                  '整體同意率 ${ratio(i["agree"], i["agree"] + i["disagree"])} · 跳過 ${i["pass"]}',
-                ),
+                opinionBar(i['agree'], i['disagree'], i['pass']),
                 if (i['classification'].startsWith('cross_group') ||
                     i['classification'] == 'polarized')
                   for (final g in i['groups'])
@@ -1148,7 +1253,7 @@ class _ConsensusState extends State<ConsensusScreen> {
               onSelect: navigation.select,
             ),
       appBar: AppBar(
-        title: Text(widget.board == publicScope ? '公共審議' : '共識與歧異'),
+        title: Text(widget.board == publicScope ? '大家怎麼看' : '共識與歧異'),
         actions: [
           IconButton(
             onPressed: busy

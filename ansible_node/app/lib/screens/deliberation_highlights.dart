@@ -65,7 +65,7 @@ class DeliberationHighlights extends StatelessWidget {
             ),
           ),
           if (topics.isEmpty)
-            Text(context.uiCopy(zh: '目前沒有進行中的審議', en: 'No open topics')),
+            Text(context.uiCopy(zh: '目前沒有進行中的話題', en: 'No open topics')),
           for (final (index, topic) in topics.indexed)
             ListTile(
               tileColor: featured && index == 0
@@ -87,7 +87,7 @@ class DeliberationHighlights extends StatelessWidget {
                           ),
                         const SizedBox(height: 8),
                         Text(
-                          context.uiCopy(zh: '閱讀議題 →', en: 'Read topic →'),
+                          context.uiCopy(zh: '看看話題 →', en: 'Read topic →'),
                           style: theme.textTheme.titleSmall?.copyWith(
                             color: theme.colorScheme.primary,
                           ),
@@ -122,8 +122,8 @@ class DeliberationHighlights extends StatelessWidget {
       );
     }
 
-    final latest = list('latest', context.uiCopy(zh: '最新審議', en: 'Latest'));
-    final hot = list('hot', context.uiCopy(zh: '熱門審議', en: 'Popular'));
+    final latest = list('latest', context.uiCopy(zh: '最新話題', en: 'Latest'));
+    final hot = list('hot', context.uiCopy(zh: '熱門話題', en: 'Popular'));
     return Card.outlined(
       margin: const EdgeInsets.only(bottom: 16),
       child: Padding(
@@ -135,7 +135,7 @@ class DeliberationHighlights extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    context.uiCopy(zh: '公共審議', en: 'Public deliberation'),
+                    context.uiCopy(zh: '大家怎麼看', en: 'What do you think?'),
                     style: theme.textTheme.titleMedium,
                   ),
                 ),

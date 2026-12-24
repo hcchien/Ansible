@@ -1731,7 +1731,7 @@ export function renderLeftRail(viewModel, active) {
         <p class="rail-label">${escapeHtml(t('common.navigate'))}</p>
         ${navItems.map((item) => renderRailNavItem(item, active)).join('')}
         ${standalone
-          ? renderRailNavItem({ id: active, label: '公共審議', href: '/deliberations', glyph: 'comment' }, active)
+          ? renderRailNavItem({ id: active, label: '大家怎麼看', href: '/deliberations', glyph: 'comment' }, active)
           : '<elix-deliberations nav></elix-deliberations>'}
       </nav>
       ${standalone ? '' : `<div class="rail-block rail-boards">

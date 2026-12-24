@@ -1,4 +1,4 @@
-import { displayTime, esc, results, summary, topicInfo, base } from './consensus_view.mjs';
+import { displayTime, esc, results, summary, topicInfo, voteChoices, base } from './consensus_view.mjs';
 import { keypair, seal, open } from './consensus_crypto.mjs';
 import { loginV3Passkey } from './v3_hosted_auth_client.mjs';
 import { createRecaptchaIntegrityProvider } from './v3_client_integrity.mjs';
@@ -28,7 +28,7 @@ const reasons = {
   tier_required: '未達看板驗證門檻',
   duplicate_statement: '已有相同觀點，請對原句表態',
   stale_vote_intent: '其他裝置已更新，請重新載入我的回應',
-  stale_version: '議題已更新，請重新整理',
+  stale_version: '話題已更新，請重新整理',
   independent_review_required: '需由另一位板主複核',
   deliberation_closed: '已停止收件',
   pilot_paused: '試辦暫停此操作，仍可撤回',
@@ -220,7 +220,7 @@ function stage() {
   }
   reader.hidden = true;
   work.innerHTML = `<section class="ballot"><div class="meta"><strong>${accepted ? '第 ' + (roundSize - queue.length + 1) + ' 題，共 ' + roundSize + ' 題' : '回答前請先確認'}</strong><small>${s.kind === 'anchor' ? '立場題，可略過' : '本輪剩 ' + queue.length + ' 題'}</small></div><progress aria-label="本輪已完成" value="${roundSize - queue.length}" max="${roundSize}"></progress><h2 tabindex="-1">${esc(s.text)}</h2>
- ${accepted ? '<p>點選後立即送出。跳過會記錄為跳過，稍後仍可改答。</p><div class="choices">' + options.map((x, i) => btn('vote', x, i, 'light')).join('') + '</div>' + (s.kind === 'anchor' ? btn('skip', '略過立場題') : '') : `<p>主機知道參與帳號，選項在裝置加密，僅供統計服務彙總。小樣本仍有推論風險。可在截止後 90 天內撤回，期滿銷毀個別回應。</p>${topic.witness_available === true ? '<label><input type="checkbox" id="witness-consent"> 若我有有效社群見證，同意將此輪回答納入高信任性意見的匿名彙總。</label>' : ''}${btn('consent', '了解並同意，開始回答', '', 'primary')}`} ${btn('leave', '稍後繼續')}</section>`;
+ ${accepted ? '<p>你認同這個說法嗎？點選後立即送出，跳過也會記錄，稍後可改答。</p>' + voteChoices() + (s.kind === 'anchor' ? btn('skip', '略過立場題') : '') : `<p>主機知道參與帳號，選項在裝置加密，僅供統計服務彙總。小樣本仍有推論風險。可在截止後 90 天內撤回，期滿銷毀個別回應。</p>${topic.witness_available === true ? '<label><input type="checkbox" id="witness-consent"> 若我有有效社群見證，同意將此輪回答納入高信任性意見的匿名彙總。</label>' : ''}${btn('consent', '了解並同意，開始回答', '', 'primary')}`} ${btn('leave', '稍後繼續')}</section>`;
   const title = work.querySelector('h2');
   title.id = 'blind-question';
   const prompt = work.querySelector('p');
@@ -266,7 +266,7 @@ async function readMine(save) {
 }
 function create() {
   reader.hidden = true;
-  work.innerHTML = `<h1>發起議題</h1><p>${esc($('.board-rules')?.textContent)}</p><form><p>公開假名陳述，主機可識別作者。立場題定義甲乙，兩方均達門檻才顯示共識。發布後不可改題。</p>
+  work.innerHTML = `<h1>發起話題</h1><p>${esc($('.board-rules')?.textContent)}</p><form><p>公開假名陳述，主機可識別作者。立場題定義甲乙，兩方均達門檻才顯示共識。發布後不可改題。</p>
  ${[
    ['title', '標題', 160],
    ['prompt', '問題', 2000],
@@ -523,7 +523,7 @@ if (publicTopic || (parts[4] && parts[3] === 'deliberations')) {
       }
     }, 60000);
   } catch {
-    msg('暫時無法載入議題。');
+    msg('暫時無法載入話題。');
   }
 } else if ((standalone && parts[2]==='review') || (parts[3] === 'deliberations' && url.searchParams.get('review') === '1')) {
   reader.hidden = true;

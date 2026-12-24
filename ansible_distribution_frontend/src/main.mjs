@@ -100,7 +100,7 @@ if (discussionPilots && globalThis.customElements && !customElements.get('elix-c
       const link=document.createElement('a');
       link.href=id?'/boards/'+encodeURIComponent(id)+'/deliberations':'/deliberations';
       if(this.hasAttribute('thread'))link.href+='?source='+encodeURIComponent(this.getAttribute('thread'));
-      link.textContent=locale.startsWith('zh')?'公共審議 →':'Public deliberation →';
+      link.textContent=locale.startsWith('zh')?'大家怎麼看 →':'What do you think? →';
       this.replaceChildren(link);
     }
   });

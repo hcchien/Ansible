@@ -104,7 +104,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(h.requests.last.url.path, '/api/v3/public-deliberations/topic');
     expect(h.requests.last.headers['authorization'], isNull);
-    expect(find.text('公共審議'), findsOneWidget);
+    expect(find.text('大家怎麼看'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -166,7 +166,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap('回答幾題');
+    await tap('說說你的看法');
     final toggle = find.byType(CheckboxListTile);
     expect(tester.widget<CheckboxListTile>(toggle).value, isFalse);
     await tester.tap(toggle);
@@ -174,7 +174,7 @@ void main() {
     expect(tester.widget<CheckboxListTile>(toggle).value, isTrue);
     await tap('了解並同意，開始回答');
     await tap('稍後繼續');
-    await tap('回答幾題');
+    await tap('說說你的看法');
     expect(tester.widget<CheckboxListTile>(toggle).value, isFalse);
   });
   testWidgets(
@@ -206,7 +206,7 @@ void main() {
       };
       await tester.pumpWidget(screen());
       await tester.pumpAndSettle();
-      for (final label in ['回答幾題', '了解並同意，開始回答', '略過立場題', '不同意']) {
+      for (final label in ['說說你的看法', '了解並同意，開始回答', '略過立場題', '不同意']) {
         if (label == '不同意') {
           expect(find.bySemanticsLabel(RegExp('公布時段')), findsOneWidget);
           expect(find.bySemanticsLabel('不同意'), findsOneWidget);
@@ -256,7 +256,7 @@ void main() {
       MaterialApp(home: ConsensusScreen(service: h.service)),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('發起議題'));
+    await tester.tap(find.text('發起話題'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '保留標題');
     await tester.scrollUntilVisible(

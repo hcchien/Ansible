@@ -76,7 +76,7 @@ export function renderCommandHeader(viewModel) {
         <nav class="command-nav" aria-label="${escapeAttribute(t('common.navAria'))}">${nav}</nav>
         <span class="route-title">${escapeHtml(hostLabel)}</span>
         ${guest ? '' : renderBellButton(viewModel)}
-        ${viewModel.page.id === 'deliberations' ? '<a class="btn-signin" href="/deliberations">公共審議</a>' : renderSessionChip(viewModel.session)}
+        ${viewModel.page.id === 'deliberations' ? '<a class="btn-signin" href="/deliberations">大家怎麼看</a>' : renderSessionChip(viewModel.session)}
         ${guest ? '' : `<details class="account-menu">
           <summary aria-label="${escapeAttribute(t('account.menu'))}">⋯</summary>
           <div class="account-menu-panel">
