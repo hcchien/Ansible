@@ -189,6 +189,7 @@ export const schemas = {
     moderator: flag,
     can_post: flag,
     queue: { ...list(id), maxItems: 3 },
+    anchor_slot: { ...count, maximum: 2 },
     queue_unavailable: flag,
     versions: { type: 'object', additionalProperties: count },
     answered: list(id),
@@ -198,7 +199,7 @@ export const schemas = {
     cases: list(
       obj({ id, action: id, reason_code: id, target_id: id, status: one('open', 'resolved') }),
     ),
-  }),
+  }, ['anchor_slot']),
   Mine: obj({ receiver: key, nonce: id, reauth_proof: one('new_session') }),
   Private: obj({
     responses: list(obj({ statement_id: id, box, version, reconfirm: flag, withdraw_until: date })),

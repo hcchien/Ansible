@@ -60,7 +60,7 @@
 
 | 邊界 | News Intelligence（新 repo） | Ansible / Elix（既有 repo） |
 |---|---|---|
-| 職責 | RSS／API／公開社群熱門訊號適配器、排程／queue、來源索引、新聞版本／去重、向量及事件聚合、媒體報導 framing、時間軸、證據與資料權利管理 | 取回事件／來源／報導觀點，生成及審定議題候選；長期議題與事件／輪次映射；公共討論、TTTC 語意分析、Polis 式投票、資格、共識與 Widget |
+| 職責 | RSS／API／公開社群熱門訊號適配器、排程／queue、來源索引、新聞版本／去重、向量及事件聚合、媒體報導 framing、時間軸、證據與資料權利管理 | 取回事件、來源並整理報導焦點，生成及審定議題候選；長期議題與事件／輪次映射；公共討論、TTTC 語意分析、Polis 式投票、資格、共識與 Widget |
 | 權威資料 | source_config/run/document/revision、event、event_sources、coverage_snapshot；授權與撤除狀態 | issue/issue_events/issue_rounds、editorial_draft、argument_snapshot、publisher/embed_config；保留既有 consensus 與身分授權邊界 |
 | 開發與部署 | 獨立原始碼、測試、CI/CD、migration、排程 worker 及 API、版本／回退／kill switch | 維持獨立原始碼與發布週期；只新增 News Intelligence adapter、議題 UI/管理與審議流程 |
 | 身分隔離 | 僅持有自己的服務身份及允許來源憑證，不接收 Elix 會員、DID、個別票、驗證資料、證件或私密討論 | 不持有來源抓取 DB 帳號或向量索引權限，僅取得授權的公開新聞投影。TTTC 僅在 Elix 邊界處理明確同意的公開討論 |
@@ -109,7 +109,7 @@ Elix adapter 以 (source_namespace, event_id, revision) 冪等匯入少量公開
 ## 5. LLM 自動產生公共審議題
 
 1. 首版只從至少四家不同媒體報導的事件挑選議題。以有效報導的 publisher_group 去重，同媒體多篇、多頻道都只計一次。未達門檻仍保留事件，供後續報導加入。入選後仍須核對時效、轉載、可公開的證據與既有議題。先分類為背景、可驗證事實問題或可獨立表態的政策／價值／方案命題，避免把傳聞、個人八卦或事實真偽當多數決題。
-2. LLM 只產生結構化候選：`title, prompt, context, anchor_text, seed_statements[], evidence_refs[], uncertainty, duplicate_candidates, language, rationale, model_version, prompt_version`。一個立場題 + 至少三句獨立、單一主張、互不矛盾的可答陳述；各方理由均衡、有替代方案、不誘導、不假引文。候選與來源皆不具票數。
+2. LLM 只產生結構化候選：`title, prompt, context, anchor_text, seed_statements[], evidence_refs[], source_focus[], uncertainty, duplicate_candidates, language, rationale, model_version, prompt_version`。一個立場題 + 至少三句獨立、單一主張、互不矛盾的可答陳述；各方理由均衡、有替代方案、不誘導、不假引文。候選與來源皆不具票數。Gemini 在同一次生成中為每篇引用依標題整理報導焦點，以 ref 對應引用代號。主持人可逐篇編輯、預覽、核准，不推論媒體立場。
 3. Schema 驗證、來源存在及是否支持陳述、敏感資料／誹謗風險、小樣本或惡意來源、相似議題檢查、不同方向的事實與價值分離。模型逾時、引用不存在、自相矛盾或單方偏置等進待複核，不靜默生成或發布。
 4. 試辦採「LLM 自動建草稿 → 主持人審定、預覽、核准 → 既有 V3 consent/author/board-policy 路徑原子發布」。系統標註 AI 輔助與審定者，待審草稿不出現在公開 Feed，不偽造人類 DID、不得代投票。將來若評估自動發布須另行核准、明示服務作者、獨立審計、守板規及緊急停用，不假定現有 V3 author contract 支援服務身份。
 5. 已發布的立場題、種子文字及已接受陳述不就地改寫；新的資訊可新增事件與版本化背景、提示發起者新陳述（同樣審定），有實質改題時撤回／新建並維持連結。原票不移轉。沿用 finite closes_at 最長 90 天、撤回、凍結與結案。長期 issue 可包含多輪 deliberation，清楚顯示當期與歷史，禁止把不同輪次或不同題目的票直接合計；不因每天抓新聞而每日重建。
@@ -174,6 +174,8 @@ MVP：版本化第一方 iframe/元件，選擇「問題與表態入口」「安
 - `GET /embed/v1/issues/:id`：獨立公共安全投影／canonical 連結，禁止帶個人狀態；CSP 僅專屬 route；版次與停止開關。所有 caches 必須接相同失效訊號。
 
 ## 9. Constitution Review
+
+報導焦點沿用既有主持人權限及發布同意流程。僅將已授權標題及選題指示送往模型，草稿和審核紀錄維持私有。公開資料僅新增核准的引用標題和焦點，無新增身分、資格、排名、投票、跨站或驗證資料流。
 
 依 [工程憲章 V2.0](2026-05-24-tris-aura-engineering-constitution-design.md)、[Compliance Review](2026-05-24-engineering-constitution-compliance-review.md) 及 V3 主規格設計，本文件提出約束與未完成的驗收門檻，不主張功能已合規或可上線：
 

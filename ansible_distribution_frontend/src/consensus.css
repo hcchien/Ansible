@@ -26,7 +26,7 @@
 .delib .source-link { display: flex; align-items: center; min-height: 44px; border-top: 1px solid var(--line); }
 #topic-info { max-height: calc(100dvh - 112px); overflow-y: auto; }
 #topic-info:empty, .deliberation-layout:has(#reader[hidden]) #topic-info { display: none; }
-.delib :is(#discussion, #reader, .ballot) { scroll-margin-top: 90px; }
+.delib :is(#discussion, #reader, #work, .ballot, #proposal) { scroll-margin-top: 90px; }
 
 :where(.delib) h1,
 :where(.delib) h2,
@@ -399,9 +399,37 @@
 #results article a, .review-entry { display:inline-flex; align-items:center; min-height:44px; }
 #work:not(.nd) > button.light { margin-block:5px; }
 #work article .light[data-act=answer] { background:var(--tag); font-weight:600; }
-.ballot { scroll-margin-top:12px; }
 .ballot h2 { font-size:clamp(1.35rem,4vw,1.8rem); margin:1em 0; }
-.ballot progress { width:100%; accent-color:var(--accent); height:10px; margin-top:16px; }
+/* Keep group feedback out of the participation surface, including SSR. */
+.delib[data-mode]:not([data-mode="results"]) :is(#outcome, .result-note, #results, .response-tools),
+.delib[data-mode]:not([data-mode="discussion"]) .discussion-tools,
+.delib[data-mode]:not([data-mode="participate"]) #participate,
+.delib[data-mode]:not([data-mode="results"]) + #topic-info .sample-status { display:none; }
+.topic-modes {
+  display:flex; flex-wrap:wrap; gap:4px; padding:4px; border-radius:16px;
+  background:var(--background); margin-block:16px;
+}
+.topic-modes a {
+  flex:1 1 4em; min-height:44px; display:grid; place-items:center;
+  color:var(--ink); font-weight:600; text-decoration:none; border-radius:12px;
+}
+[data-mode="participate"] .topic-modes [href="#participate"],
+[data-mode="discussion"] .topic-modes [href="#discussion"],
+[data-mode="results"] .topic-modes [href="#results"] {
+  background:var(--accent); color:var(--on-accent); border-color:transparent;
+  margin:0; font-weight:750;
+  text-decoration:underline; text-underline-offset:5px;
+}
+.delib[data-mode] #notice:not(:empty) { position:static; border-radius:14px; margin-bottom:12px; }
+.delib .topic-modes a { margin:0; }
+.ballot summary, .ballot button { min-height:44px; }
+.ballot summary { padding-block:10px; cursor:pointer; }
+.ballot h2 { line-height:1.45; text-wrap:pretty; }
+.ballot .actions { justify-content:space-between; border-top:1px solid var(--line); padding-top:12px; }
+.ballot .meta strong { font-variant-numeric:tabular-nums; }
+.delib .topic-modes a:focus-visible, .delib .ballot button:focus-visible {
+  outline:3px solid var(--accent); outline-offset:2px;
+}
 .choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:20px 0; }
 .choices button {
   display:flex; align-items:center; justify-content:center; gap:8px;

@@ -23,6 +23,7 @@ export function draftSchema(evidenceKeys, existingIssues = []) {
     anchor_text: nonblank(anchor_text),
     seed_statements: list(nonblank(seed_statements.items), seed_statements.minItems, 10),
     evidence_refs: list({ enum: keys }, 2, 10),
+    source_focus: list(closed({ ref: { enum: keys }, focus: text(80) }), 2, 10),
     uncertainty: text(1000),
     duplicate_candidates: existingIssues.length
       ? list({ enum: [...new Set(existingIssues)] }, 0, 10)

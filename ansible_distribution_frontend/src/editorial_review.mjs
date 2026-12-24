@@ -6,6 +6,7 @@ const fields = [
   ['anchor_text', '立場題', 500, 2],
 ];
 const errors = {
+  invalid_focus: '請重新開啟草稿，逐篇核對報導焦點。',
   draft_unavailable: '稿件已處理、到期或來源有變動。請回到清單核對。',
   news_unavailable: '目前無法核對新聞來源，未發布。請稍後再試。',
   duplicate_topic: '已有相同標題的話題，請先比對。',
@@ -50,6 +51,14 @@ export function sourceLink(id, item) {
   }
 }
 
+const focusFor = (v, ref) => v.source_focus?.find((row) => row.ref === ref)?.focus ?? '';
+
+export function focusEditor(d, v) {
+  return '<h3>報導焦點</h3><small>AI 僅依標題整理。請逐篇核對，避免推測媒體立場。每篇限 160 字。</small>' +
+    d.refs.map((ref, i) => sourceLink(ref, d.evidence[ref]) +
+      field('focus_' + i, '報導焦點 ' + esc(ref), 160, 2, focusFor(v, ref))).join('');
+}
+
 export function preview(d, v, end) {
   return (
     '<div class="nd-preview"><span class="tag">公開預覽</span><h2 tabindex="-1">' +
@@ -68,7 +77,8 @@ export function preview(d, v, end) {
     '</blockquote><h3>起始陳述</h3><ol>' +
     v.seed_statements.map((s) => '<li>' + format(s) + '</li>').join('') +
     '</ol><h3>公開引用</h3>' +
-    d.refs.map((k) => sourceLink(k, d.evidence[k])).join('') +
+    d.refs.map((k) => sourceLink(k, d.evidence[k]) +
+      '<p>報導焦點：' + format(focusFor(v, k)) + '</p>').join('') +
     '<p>截止於 ' +
     displayTime(end) +
     ' · 僅匯出安全彙總</p></div>'
@@ -224,13 +234,17 @@ export async function mountReview(root, { api, login, msg, reasons, board }) {
         )
         .join('') || '<small>未找到相符話題</small>') +
       '<details><summary>對照 AI 原稿</summary>' +
-      Object.values(d.original)
+      Object.entries(d.original)
+        .flatMap(([key, value]) => key === 'source_focus'
+          ? value.map(({ref, focus}) => '報導焦點 ' + ref + ' · ' + focus)
+          : [value])
         .flat()
         .map((x) => '<p>' + format(x) + '</p>')
         .join('') +
       '</details></section></div>' +
       '<form id="nd-edit"><section><h2>公開內容</h2><small>請核對事實與提案。每句只保留一項可同意或不同意的主張。</small>' +
       fields.map(([k, label, max, rows]) => field(k, label, max, rows, v[k])).join('') +
+      focusEditor(d, v) +
       '<h3>起始陳述</h3><div id="nd-seeds">' +
       v.seed_statements.map((s, i) => field('seed', '陳述 ' + (i + 1), 500, 2, s)).join('') +
       '</div>' +
@@ -298,6 +312,7 @@ export async function mountReview(root, { api, login, msg, reasons, board }) {
     const data = new FormData(form);
     return {
       ...Object.fromEntries(fields.map(([k]) => [k, data.get(k).trim()])),
+      source_focus: active.refs.map((ref, i) => ({ ref, focus: data.get('focus_' + i).trim() })),
       seed_statements: data.getAll('seed').map((x) => x.trim()),
     };
   }

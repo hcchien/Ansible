@@ -881,6 +881,8 @@ defmodule AnsibleRelay.Consensus do
       moderator: c.mod,
       can_post: allowed?(c.a, c.b) && !t["muted"][c.k],
       queue: assignment["queue"],
+      # Stable for this participant and topic without exposing the participant key.
+      anchor_slot: :erlang.phash2({:anchor, c.k}, min(3, length(assignment["queue"]) + 1)),
       queue_unavailable: !!assignment["unavailable"],
       hidden:
         for(

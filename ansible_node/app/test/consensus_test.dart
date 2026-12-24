@@ -37,12 +37,50 @@ void main() {
   final viewer = {
     'moderator': false,
     'queue': ['s'],
+    'anchor_slot': 0,
     'answered': [],
     'versions': {},
     'reconfirm': [],
     'own': [],
     'cases': [],
   };
+  testWidgets(
+    'reviewed focus stays with the article on wide and narrow screens',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1366, 900);
+      addTearDown(tester.view.reset);
+      h.override = (r) async => fixture.jsonResponse({
+        ...t,
+        'source_urls': ['https://news.example/story'],
+        'source_references': [
+          {
+            'url': 'https://news.example/story',
+            'title': '夜間公車試辦',
+            'viewpoint': '輪班通勤需求',
+          },
+        ],
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConsensusScreen(
+            service: h.service,
+            board: 'elix:public',
+            topic: 'topic',
+          ),
+        ),
+      );
+      for (final size in [const Size(1366, 900), const Size(375, 812)]) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        expect(find.text('news.example'), findsOneWidget);
+        expect(find.text('夜間公車試辦'), findsOneWidget);
+        expect(find.text('報導焦點：輪班通勤需求'), findsOneWidget);
+        expect(find.text('尚未提供報導焦點'), findsNothing);
+      }
+    },
+  );
+
   testWidgets(
     'public navigation adapts without losing the topic or its sources',
     (tester) async {
@@ -81,7 +119,7 @@ void main() {
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.text('參考報導'), findsOneWidget);
       expect(find.text('news.example'), findsOneWidget);
-      expect(find.text('尚未提供報導觀點'), findsOneWidget);
+      expect(find.text('尚未提供報導焦點'), findsOneWidget);
       await tester.tap(find.byKey(const Key('v3_nav_1')));
       await tester.pumpAndSettle();
       expect(destination, 1);
@@ -215,6 +253,10 @@ void main() {
     h.override = (r) async => fixture.jsonResponse(t);
     await tester.pumpWidget(screen());
     await tester.pumpAndSettle();
+    expect(find.textContaining('高信任性意見樣本不足'), findsNothing);
+    expect(find.text('所有觀點'), findsNothing);
+    await tester.tap(find.text('結果'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('高信任性意見樣本不足'), findsOneWidget);
     await tester.tap(find.text('全體意見'));
     await tester.pumpAndSettle();
@@ -222,6 +264,116 @@ void main() {
     expect(h.requests.last.headers['authorization'], isNull);
     expect(tester.takeException(), isNull);
   });
+  testWidgets(
+    'one consent spans overlapping pages, anchor third, exhaustion and a new statement',
+    (tester) async {
+      await tester.runAsync(h.login);
+      final pair = (await tester.runAsync(ConsensusCrypto.x.newKeyPair))!;
+      final peer = await ConsensusCrypto.publicKey(pair);
+      final votes = <String>[];
+      final ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+      h.override = (r) async {
+        if (r.url.path.endsWith('/viewer')) {
+          return fixture.jsonResponse({
+            ...viewer,
+            'anchor_slot': 2,
+            'answered': votes,
+            'queue': ids.where((id) => !votes.contains(id)).take(3).toList(),
+          });
+        }
+        if (r.url.path.endsWith('/response-key')) {
+          return fixture.jsonResponse({
+            'peer': peer,
+            'participant_key': 'user',
+            'key_id': 1,
+          });
+        }
+        if (r.method == 'PUT') {
+          votes.add(r.url.pathSegments.reversed.elementAt(1));
+          if (votes.length == 7) ids.add('new');
+          return fixture.jsonResponse({'version': 1});
+        }
+        return fixture.jsonResponse({
+          ...t,
+          'statements': [
+            (t['statements'] as List).first,
+            for (final id in ids)
+              {'id': id, 'kind': 'ordinary', 'text': '觀點 $id', 'created': 1},
+          ],
+        });
+      };
+      await tester.pumpWidget(screen());
+      await tester.pumpAndSettle();
+      Future<void> tap(String label) async {
+        await tester.ensureVisible(find.text(label));
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+
+      await tap('說說你的看法');
+      await tap('了解並同意，開始回答');
+      const order = ['a', 'b', 'anchor', 'c', 'd', 'e', 'f', 'new'];
+      for (final id in order) {
+        expect(find.text(id == 'anchor' ? '立場' : '觀點 $id'), findsOneWidget);
+        expect(find.text('已回答 ${votes.length} 個觀點'), findsOneWidget);
+        expect(find.text('目前的回應'), findsNothing);
+        await tap('同意');
+      }
+      expect(votes, order);
+      expect(find.textContaining('目前的觀點都看完了'), findsOneWidget);
+      await tap('討論');
+      expect(find.text('補充觀點'), findsOneWidget);
+      expect(find.text('目前的回應'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'large type still exposes all three choices on a narrow dark ballot',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.runAsync(h.login);
+      h.override = (r) async =>
+          fixture.jsonResponse(r.url.path.endsWith('/viewer') ? viewer : t);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: ConsensusScreen(
+            service: h.service,
+            board: 'general',
+            topic: 'topic',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final label in ['說說你的看法', '了解並同意，開始回答']) {
+        await tester.scrollUntilVisible(
+          find.text(label).hitTestable(),
+          140,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+      for (final label in ['同意', '不同意', '跳過']) {
+        await tester.scrollUntilVisible(
+          find.text(label).hitTestable(),
+          120,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(label).hitTestable(), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('witness consent starts unchecked in every round', (
     tester,
   ) async {
@@ -279,7 +431,7 @@ void main() {
       };
       await tester.pumpWidget(screen());
       await tester.pumpAndSettle();
-      for (final label in ['說說你的看法', '了解並同意，開始回答', '略過立場題', '不同意']) {
+      for (final label in ['說說你的看法', '了解並同意，開始回答', '略過立場題（不記錄）', '不同意']) {
         if (label == '不同意') {
           expect(find.bySemanticsLabel(RegExp('公布時段')), findsOneWidget);
           expect(find.bySemanticsLabel('不同意'), findsOneWidget);

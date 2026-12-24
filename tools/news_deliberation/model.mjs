@@ -21,8 +21,21 @@ export function validate(response, evidence) {
   check(validate(response), 'invalid_draft');
   const { title, prompt, context, anchor_text, seed_statements, uncertainty, rationale, evidence_refs } =
     response;
+  const remaining = new Set(evidence_refs);
+  for (const { ref, focus } of response.source_focus) {
+    check(remaining.delete(ref), 'invalid_focus_reference');
+    const headline = evidence[ref].text.normalize('NFKC');
+    const normalized = focus.normalize('NFKC');
+    check(
+      safe(focus) &&
+        !/[0-9「」『』“”"]/.test(normalized) &&
+        [...normalized.matchAll(/(?=(\p{Script=Han}{2}))/gu)].some(([, word]) => headline.includes(word)),
+      'unsupported_focus',
+    );
+  }
+  check(remaining.size === 0, 'missing_focus');
   const statements = [anchor_text, ...seed_statements];
-  const texts = [title, prompt, ...statements, uncertainty, rationale];
+  const texts = [title, prompt, ...statements, uncertainty, rationale, ...response.source_focus.map((r) => r.focus)];
   check(
     texts.every(
       (t) =>

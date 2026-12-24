@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { selectTopic, assemble, reconcile, automatic } from './automatic.mjs';
+import { requestBody } from './gemini.mjs';
 import { readFileSync } from 'node:fs';
 const fixture = JSON.parse(readFileSync(new URL('./example.json', import.meta.url)));
 test('policy needs two signals and excludes sensitive incidents', () => {
@@ -51,4 +52,25 @@ test('invalid page never advances durable cursor', async () => {
     reconcile(db, async () => ({ items: [{}], cursor: 'fresh', has_more: false })),
     /bad_event/,
   );
+});
+
+test('one Gemini request binds one focus to each cited title regardless of order', () => {
+  const body = requestBody({ topic: '公車', titles: Object.values(fixture.evidence).map((d) => d.text) });
+  const schema = body.generationConfig.responseSchema;
+  assert.ok(schema.required.includes('source_focus'));
+  assert.deepEqual(schema.properties.source_focus.items.properties.ref.enum, ['A', 'B']);
+  const { language, duplicate_candidates, context, source_focus, ...base } = fixture.response;
+  const run = (rows) => assemble({
+    candidates: [{ finishReason: 'STOP', content: { parts: [
+      { text: JSON.stringify({ ...base, source_focus: rows }) },
+    ] } }],
+  }, { evidence: { ...fixture.evidence, C: { text: '額外報導' } } });
+  const [a, b] = source_focus;
+  assert.deepEqual(run([b, a]).source_focus, [b, a]);
+  for (const invalid of [
+    undefined, [a], [a, { ...b, ref: 'A' }], [a, { ...b, ref: 'C' }],
+    [a, { ...b, focus: '輪班通勤需求' }], [a, { ...b, focus: '成本增加１００元' }],
+    [a, { ...b, focus: '成本 https://example.org' }], [a, { ...b, focus: '成本'.repeat(41) }],
+    [a, { ...b, url: 'https://example.org' }],
+  ]) assert.throws(() => run(invalid), /invalid_draft|invalid_focus_reference|unsupported_focus/);
 });

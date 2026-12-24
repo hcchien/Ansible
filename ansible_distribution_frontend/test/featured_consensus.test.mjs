@@ -66,8 +66,8 @@ test('reference links follow the topic URL list, escape metadata, and label miss
   const html = referenceLinks(t);
   assert.match(html,/href="https:\/\/example.org\/story"/);
   assert.match(html,/&lt;Article&gt;/);
-  assert.match(html,/報導觀點（發起者整理）.*Focus on &lt;costs&gt;/);
-  assert.match(html,/尚未提供報導觀點/);
+  assert.match(html,/報導焦點.*Focus on &lt;costs&gt;/);
+  assert.match(html,/尚未提供報導焦點/);
   assert.doesNotMatch(html,/javascript:|not-listed|not allowed/);
   assert.equal(referenceLinks({source_urls:[]}), '');
   const full = summary({...t,board:'b',id:'id',title:'Topic',prompt:'Question',status:'collecting',

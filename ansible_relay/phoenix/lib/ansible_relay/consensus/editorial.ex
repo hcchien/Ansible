@@ -2,7 +2,7 @@ defmodule AnsibleRelay.Consensus.Editorial do
   @moduledoc "Private moderator decisions inside the Consensus transaction."
   alias AnsibleRelay.Repo
   alias AnsibleRelay.Consensus.NewsEvidence
-  @fields ~w(title prompt context anchor_text seed_statements)
+  @fields ~w(title prompt context anchor_text seed_statements source_focus)
   @select """
   SELECT d.event_id::text,d.revision,d.body,d.expires_at,
          coalesce(r.version,0),r.edits,r.decision,r.board,r.actor,r.request_digest,r.topic
@@ -97,7 +97,7 @@ defmodule AnsibleRelay.Consensus.Editorial do
 
       true ->
         ensure(p["version"] == n, 409, "stale_version")
-        fields = if action != "reject", do: validate(p["fields"])
+        fields = if action != "reject", do: validate(p["fields"], d, edits)
         reason = if action == "reject", do: text(p["reason"], 500)
 
         published =
@@ -124,11 +124,12 @@ defmodule AnsibleRelay.Consensus.Editorial do
 
             result =
               publish.(
-                Map.merge(fields, %{
+                Map.merge(Map.delete(fields, "source_focus"), %{
                   "mode" => "consensus_v1",
                   "export_mode" => "aggregates_only",
                   "closes_at" => p["closes_at"],
                   "source_urls" => links,
+                  "source_references" => references(d, fields),
                   "intent_id" => "editorial:" <> id
                 })
               )
@@ -191,7 +192,41 @@ defmodule AnsibleRelay.Consensus.Editorial do
     String.trim(v)
   end
 
-  defp validate(p) do
+  # Only server-verified articles may supply public URLs and titles.
+  # Keep the existing viewpoint wire key for deployed clients.
+  defp references(d, fields) do
+    focus = Map.new(fields["source_focus"], &{&1["ref"], &1["focus"]})
+
+    for ref <- d["evidence_refs"] do
+      article = d["evidence"][ref]
+      base = %{"url" => article["url"], "title" => article["text"]}
+      if focus[ref], do: Map.put(base, "viewpoint", focus[ref]), else: base
+    end
+  end
+
+  defp validate_focus(p, d, edits) do
+    rows = p["source_focus"]
+    refs = d["evidence_refs"]
+
+    # Legacy clients may omit the field only on drafts without any focus yet.
+    if not Map.has_key?(p, "source_focus") and is_nil(d["source_focus"]) and
+         (edits || %{})["source_focus"] in [nil, []] do
+      []
+    else
+      ensure(is_list(rows) and length(rows) == length(refs), 422, "invalid_focus")
+
+      entries =
+        Enum.map(rows, fn row ->
+          ensure(is_map(row) and map_size(row) == 2 and row["ref"] in refs, 422, "invalid_focus")
+          %{"ref" => row["ref"], "focus" => text(row["focus"], 160)}
+        end)
+
+      ensure(Enum.sort(Enum.map(entries, & &1["ref"])) == Enum.sort(refs), 422, "invalid_focus")
+      entries
+    end
+  end
+
+  defp validate(p, d, edits) do
     ensure(
       is_map(p) and Map.keys(p) -- @fields == [] and is_list(p["seed_statements"]) and
         length(p["seed_statements"]) in 3..10
@@ -207,7 +242,8 @@ defmodule AnsibleRelay.Consensus.Editorial do
       "prompt" => text(p["prompt"], 2000),
       "context" => text(p["context"], 8000),
       "anchor_text" => anchor,
-      "seed_statements" => seeds
+      "seed_statements" => seeds,
+      "source_focus" => validate_focus(p, d, edits)
     }
   end
 end

@@ -6,8 +6,16 @@ Elix 專案 elix-498805，區域 asia-east1。Cloud Scheduler 的 mesh-feed-batc
 
 1. [job.mjs](job.mjs) 用 Cloud Run 身分和獨立 API token 存取私有 mesh-feed-api。新聞服務用 mesh_api_job 經 mesh_reader 讀投影。建題程式沒有新聞資料庫登入資料。
 2. [automatic.mjs](automatic.mjs) 先失效過期、修訂、撤回與合併的舊稿，再提交游標。讀 attention 前 25 個候選，至少四家媒體，排除 limited_sources。以 [來源白名單](sources.json) 核對集團、時效和授權。去重後至少兩個標題須命中政策詞，跳過常見個案及傷亡詞。此為試行規則，可能漏題或誤選。授權期滿須重新核准，API 若回報 pending expiry 須先在新聞端處理到期來源。
-3. 直接呼叫 Vertex AI 全球端點 Gemini 3.5 Flash。只提供政策選題指示和授權標題，以兩個來源代號組裝背景。每次 batch 最多兩次，每個事件版本最多兩次，每台北日最多十二次。以 PostgreSQL advisory lock 排除並行，平台自動重試為零。
+3. 直接呼叫 Vertex AI 全球端點 Gemini 3.5 Flash。只提供政策選題指示和授權標題，以兩個來源代號組裝背景。同一次請求會為兩篇引用各生成一則報導焦點，僅依該篇標題整理。每次 batch 最多兩次，每個事件版本最多兩次，每台北日最多十二次。以 PostgreSQL advisory lock 排除並行，平台自動重試為零。
 4. 以封閉 Schema、來源代號、數字及文字規則驗證後，重讀事件與證據，僅寫入 ansible_relay_prod 的 editorial.drafts。以事件、證據指紋、同名標題與立場文字去重。公開議題庫語意去重仍未串接。來源不變的待審稿不重送。推論失敗記在 editorial.attempts，該批建題 Job 回報失敗。
+
+### 報導焦點
+
+`tw-gemini-2` 的 `source_focus` 每筆包含 `ref` 和 `focus`。代號須與引用一一對應，順序可不同。模型每篇最多 80 字，須與該篇標題有連續兩個漢字相同。字詞重合只能篩掉部分無關輸出，主持人仍須核對是否曲解標題、增添事實或臆測媒體立場。
+
+主持人可在 Web 修改每篇焦點（最多 160 字）、儲存、預覽並核准。舊草稿可手動補填。Relay 重新驗證文章後按代號取回標題及網址，只有核准的焦點會進入公開的 `source_references[].viewpoint`。不回填已發布的舊題。
+
+先更新 Relay，再更新 Web 和建題 Job。App 需重新打包才會顯示新文案。私有草稿與審核紀錄沿用 JSONB，不需資料庫 migration。
 
 ### 部署與維護
 

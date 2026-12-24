@@ -14,6 +14,10 @@
       "市府應每月公布每人次補貼金額。"
     ],
     "evidence_refs": ["A", "B"],
+    "source_focus": [
+      {"ref":"A","focus":"夜間公車試辦能否照顧輪班通勤需求。"},
+      {"ref":"B","focus":"夜間公車試辦的補貼成本。"}
+    ],
     "uncertainty": "現有標題未提供實際運量或成本估算。",
     "duplicate_candidates": [],
     "language": "zh-TW",

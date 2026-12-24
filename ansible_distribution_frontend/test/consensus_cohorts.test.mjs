@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summary } from '../src/consensus_view.mjs';
+import { summary, nextCards } from '../src/consensus_view.mjs';
 
 test('consensus shows only all and high-trust opinions with unchanged route identifiers', () => {
   const make = (cohort) => summary({
@@ -62,7 +62,8 @@ test('standalone pages reuse Elix navigation without capturing local anchors', a
     assert.match(html, /href="\/#\/boards"/);
     assert.doesNotMatch(html, /href="#\//);
     if (path.endsWith(id)) {
-      assert.match(html, /href="#discussion"/);
+      assert.match(html, /data-mode="participate"/);
+      assert.match(html, /href="#participate".*href="#results".*href="#discussion"/);
       assert.match(html, /id="topic-info"[\s\S]+新聞來源[\s\S]+news.example/);
       assert.doesNotMatch(html, /undefined 個帳號/);
     }
@@ -81,4 +82,19 @@ test('choice icons keep vote indexes, and the bar excludes skipped responses', a
   const html = results(topic);
   assert.match(html,/value="6" max="10"/);
   assert.match(html,/同意 60%.*不同意 40%.*跳過 3（不計入比例）/);
+});
+
+test('anchor can occupy any of the first three positions without reordering ordinary cards', () => {
+  const statements = ['a','b','c','d','e'].map(id => ({ id, kind:'ordinary' }));
+  statements.push({id:'anchor',kind:'anchor'});
+  const viewer = {queue:['c','b','a'], answered:[]};
+  for (const slot of [0,1,2]) {
+    const ids = nextCards(statements,{...viewer, anchor_slot:slot}, [],true);
+    assert.equal(ids.indexOf('anchor'),slot);
+    assert.deepEqual(ids.filter(id => id !== 'anchor'), viewer.queue);
+  }
+  assert.deepEqual(nextCards(statements,{...viewer,answered:['anchor']},[],true), viewer.queue);
+  assert.deepEqual(nextCards(statements,{...viewer,queue:[]},[],true), ['anchor']);
+  assert.deepEqual(nextCards(statements,{queue:['c','d','e'],answered:['a','b']},['c'],false),['d','e']);
+  assert.deepEqual(nextCards(statements,{queue:['d','e'],answered:['d']},['e'],false),[]);
 });

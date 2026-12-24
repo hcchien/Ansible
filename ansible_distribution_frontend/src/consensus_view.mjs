@@ -73,9 +73,10 @@ export function topicInfo(t) {
   const report = t.report.status === 'under_review' && t.last_safe ? t.last_safe : t.report;
   return `<div class="side-panel"><h2>話題資訊</h2>
     <strong>${stages[t.status]}</strong><p>截止 ${displayTime(t.closes_at)}</p>
-    <p>${t.report.cohort === 'verified_human' ? '高信任性意見' : '全體意見'} · ${status[t.report.status]}</p>
+    <div class="sample-status"><p>${t.report.cohort === 'verified_human' ? '高信任性意見' : '全體意見'} · ${status[t.report.status]}</p>
     ${report.participant_count == null ? '' : `<p>${report !== t.report ? '上次安全結果 · ' : ''}${esc(report.participant_count)} 個帳號</p>`}
-    ${t.source_urls.length ? '<h2>新聞來源</h2>' + sources(t) : ''}</div>`;
+    </div>
+    ${t.source_urls.length && !t.source_references?.length ? '<h2>新聞來源</h2>' + sources(t) : ''}</div>`;
 }
 
 
@@ -92,12 +93,26 @@ export function referenceLinks(t) {
     const heading = r.title || u.hostname;
     return [`<li><a href="${esc(u.href)}" target="_blank" rel="noopener noreferrer">${esc(heading)}</a>
       <small>${esc(r.publisher && r.publisher !== u.hostname ? r.publisher + ' · ' + u.hostname : u.hostname)}</small>
-      ${r.viewpoint ? '<p><strong>報導觀點（發起者整理）</strong>：' + esc(r.viewpoint) + '</p>' : '<p>尚未提供報導觀點</p>'}</li>`];
+      ${r.viewpoint ? '<p><strong>報導焦點</strong>：' + esc(r.viewpoint) + '</p>' : '<p>尚未提供報導焦點</p>'}</li>`];
   });
   return entries.length ? '<section class="reference-links" aria-label="參考報導"><h2>參考報導</h2><ul>' +
     entries.join('') + '</ul></section>' : '';
 }
-export function summary(t) {
+// Each page retains the server's coverage and author ordering.
+export function nextCards(statements, viewer, seen, first) {
+  const used = new Set([...viewer.answered, ...seen]);
+  const active = new Set(statements.filter(s => s.kind === 'ordinary').map(s => s.id));
+  const ids = [...new Set(viewer.queue)].filter(id => active.has(id) && !used.has(id));
+  const anchor = statements.find(s => s.kind === 'anchor' && !used.has(s.id));
+  if (first && anchor) {
+    const slots = Math.min(ids.length + 1, 3);
+    const slot = viewer.anchor_slot ?? Math.floor(Math.random() * slots);
+    ids.splice(Math.min(slot, slots - 1), 0, anchor.id);
+  }
+  return ids;
+}
+
+export function summary(t, complete = false) {
   const r = t.report,
     v = r.cohort === 'verified_human',
     path = base(t.board) + '/' + encodeURIComponent(t.id);
@@ -128,24 +143,27 @@ export function summary(t) {
       : empty;
   };
   const open = t.status === 'collecting';
-  const help = open ? '逐句選擇同意、不同意或跳過。回答前會先說明隱私與撤回方式。' : '這題已停止收件，仍可閱讀觀點和討論。';
+  const help = complete && open ? '目前的觀點都看完了。可以提出新觀點，或查看結果與討論。' : open ? '逐句選擇同意、不同意或跳過。回答前會先說明隱私與撤回方式。' : '這題已停止收件，仍可閱讀觀點和討論。';
   return `<header class="topic-intro"><div class="meta"><span class="tag">${stages[t.status]} · Lv.${esc(t.min_post_tier)} 可參與</span><small>截止 ${displayTime(t.closes_at)}</small></div>
  <h1>${esc(t.title)}</h1><p class="question">${esc(t.prompt)}</p>
+ <nav class="topic-modes" aria-label="話題內容">
+ ${open ? '<a href="#participate">參與</a>' : ''}<a href="#results">結果</a><a href="#discussion">討論</a></nav>
+ <div class="topic-context">
  ${referenceLinks(t)}${relatedThreads(t)}
  <small>${t.board === 'elix:public' ? '' : '所屬看板 · ' + esc(t.board_title ?? t.board) + '<br>'}${t.ai_assisted ? "AI 協作 · 由 "+esc(t.host)+" 審定發布" : "由 "+esc(t.host)+" 發起"}</small>
- <div class="participate"><p>${help}</p><div class="actions">
- ${open ? '<button data-act="start">說說你的看法</button>' : ''}<a href="#discussion">看討論</a><button class="light" data-act="share">複製公開連結</button></div></div>
+ <div id="participate" class="participate"><p role="status">${help}</p><div class="actions">
+ ${open ? '<button data-act="start">' + (complete ? '查看新觀點' : '說說你的看法') + '</button>' : ''}${open ? '<button class="light" data-act="compose">＋ 提出觀點</button>' : ''}<button class="light" data-act="share">複製公開連結</button></div></div>
  <details><summary>查看背景與計算方式</summary><p>${rules(t)}</p><p>${esc(t.context)}</p>
- <p>立場題「${esc(t.statements.find((s) => s.kind === 'anchor')?.text ?? '已撤回')}」同意者為甲，不同意者為乙。未答或跳過者只計整體。兩樣本重疊，不能相加。每個帳號每句只算一次，不加權。${qualification}這反映參與來源的驗證，不代表意見較正確或較具代表性。同意率排除跳過。統計每 15 分鐘更新，可能因隱私門檻隱藏。</p></details></header>
- <section class="snapshot" aria-label="回應進度"><h2>目前的回應</h2>
- <nav class="segments" aria-label="比較參與帳號"><a aria-current="${v}" href="${path}">高信任性意見</a><a aria-current="${!v}" href="${path}?cohort=all_accounts">全體意見</a></nav>
+ <p>立場題同意者為甲，不同意者為乙。未答或跳過者只計整體。兩樣本重疊，不能相加。每個帳號每句只算一次，不加權。${qualification}這反映參與來源的驗證，不代表意見較正確或較具代表性。同意率排除跳過。統計每 15 分鐘更新，可能因隱私門檻隱藏。</p></details></div></header>
+ <section class="snapshot" id="outcome" aria-label="回應進度"><h2>目前的回應</h2>
+ <nav class="segments" aria-label="比較參與帳號"><a aria-current="${v}" href="${path}#results">高信任性意見</a><a aria-current="${!v}" href="${path}?cohort=all_accounts">全體意見</a></nav>
  <p role="status">${v && r.status === 'insufficient' ? '高信任性意見樣本不足 · ' : ''}${status[r.status]} · ${sample}${shown.participant_count ? ' ' + shown.participant_count + ' 個帳號' : ''}</p>
  <small>${shown !== r ? '上次安全結果' : '統計時間'} ${displayTime(shown.as_of)} · 方法 v${esc(shown.algorithm_version)}${shown.reason_codes.includes('pending_changes') ? ' · 未含最後一批變動' : ''}</small>
  ${items.length ? ` <div class="pair"><section class="agreement"><b>不同立場的共識</b>${example((i) => i.classification.startsWith('cross_group'), '目前沒有符合條件的共識')}</section>
  <section class="division"><b>看法最不同</b>${example((i) => i.classification === 'polarized', '還沒有可公開的分歧')}</section></div>
 ` : r.status === 'insufficient' ? '<p class="waiting">為了保護參與者，達到公開門檻後才會顯示比例。現在可以先閱讀下方觀點。</p>' : ''}
  </section>
- <aside>結果來自主動參與這場討論的帳號。驗證可減少重複參與，無法排除集體動員。結果不代表全體民意。</aside>`;
+ <aside class="result-note">結果來自主動參與這場討論的帳號。驗證可減少重複參與，無法排除集體動員。結果不代表全體民意。</aside>`;
 }
 export function voteChoices() {
   const choices = [
@@ -284,6 +302,7 @@ export function directory(data, board, source) {
     }).join('') || '<p>目前沒有開放的話題。</p>');
 }
 export async function renderConsensus(url, origin) {
+  let mode = 'results';
   const match = /^\/boards\/([A-Za-z0-9_-]+)\/deliberations(?:\/([a-f0-9-]{36}))?$/.exec(
     url.pathname,
   );
@@ -318,6 +337,7 @@ export async function renderConsensus(url, origin) {
       }
       const data = await res.json();
       if (match?.[2] || publicTopic) {
+        mode = data.status === 'collecting' && !url.searchParams.has('cohort') ? 'participate' : 'results';
         title = data.title;
         info = topicInfo(data);
         body = summary(data) + '<div id="results">' + results(data) + '</div>';
@@ -336,7 +356,7 @@ export async function renderConsensus(url, origin) {
   const shell = renderAppShell({ viewModel, bodyHtml: `
     <div class="cols deliberation-layout">
       ${rail}
-      <div class="delib">
+      <div class="delib" data-mode="${mode}">
         <div id="notice" role="status"></div>
         <div id="reader">${body}</div>
         <div id="work"></div>

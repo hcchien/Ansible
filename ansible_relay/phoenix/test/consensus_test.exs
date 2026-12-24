@@ -314,6 +314,54 @@ defmodule AnsibleRelay.ConsensusTest do
       assert request(:post, c.path <> "open", c.token, c.params)["evidence"]["A"]["text"] == "新聞A"
     end
 
+    test "focus follows cited articles through edits and publication", c do
+      rows = [%{"ref" => "B", "focus" => "新聞乙"}, %{"ref" => "A", "focus" => "新聞甲"}]
+
+      Repo.query!("UPDATE editorial.drafts SET body = body || $1::jsonb", [
+        %{"source_focus" => rows}
+      ])
+
+      assert request(:post, c.path <> "open", c.token, c.params)["original"]["source_focus"] ==
+               rows
+
+      request(:post, c.path <> "publish", c.token, c.params, 422)
+      [b, a] = rows
+
+      for invalid <- [
+            [a],
+            [a, a],
+            [a, %{b | "ref" => "C"}],
+            [a, Map.put(b, "url", "https://other.org")],
+            [a, %{b | "focus" => " "}],
+            [a, %{b | "focus" => String.duplicate("字", 161)}]
+          ] do
+        request(
+          :post,
+          c.path <> "save",
+          c.token,
+          put_in(c.params, [:fields, "source_focus"], invalid),
+          422
+        )
+      end
+
+      updated = [b, %{a | "focus" => "主持人核定"}]
+      params = put_in(c.params, [:fields, "source_focus"], updated)
+      assert request(:post, c.path <> "save", c.token, params)["version"] == 1
+
+      assert request(:post, c.path <> "open", c.token, params)["fields"]["source_focus"] ==
+               updated
+
+      request(:post, c.path <> "publish", c.token, %{params | version: 1})
+      assert [topic] = request(:get, c.base, nil)
+
+      assert topic["source_references"] == [
+               %{"url" => "https://example.org/A", "title" => "新聞A", "viewpoint" => "主持人核定"},
+               %{"url" => "https://example.org/B", "title" => "新聞B", "viewpoint" => "新聞乙"}
+             ]
+
+      refute Map.has_key?(topic, "source_focus")
+    end
+
     test "save, preview, stale rejection, consent and atomic publish replay", c do
       p = put_in(c.params, [:fields, "title"], "延長公車時間")
       saved = request(:post, c.path <> "save", c.token, p)
@@ -1161,7 +1209,10 @@ defmodule AnsibleRelay.ConsensusTest do
     [[state]] =
       Repo.query!("SELECT state FROM consensus_topics WHERE id=$1", [t["id"]], log: false).rows
 
-    queue = request(:post, path <> "/viewer", c.token)["queue"]
+    viewer = request(:post, path <> "/viewer", c.token)
+    queue = viewer["queue"]
+    assert viewer["anchor_slot"] in 0..2
+    assert request(:post, path <> "/viewer", c.token)["anchor_slot"] == viewer["anchor_slot"]
     assert length(Enum.uniq(for i <- state["items"], i["id"] in queue, do: i["author"])) == 3
     sid = hd(queue)
     k = request(:post, path <> "/response-key", c.token)
