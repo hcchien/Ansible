@@ -89,8 +89,9 @@ void main() {
                 .dy,
           ),
         );
-        if (count > 5)
+        if (count > 5) {
           expect(y, lessThan(tester.getTopLeft(find.text('Entry 6')).dy));
+        }
       }
       await tester.pumpWidget(const SizedBox());
       h.dispose();
