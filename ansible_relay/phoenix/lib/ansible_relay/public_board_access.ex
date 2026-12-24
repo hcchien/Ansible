@@ -36,7 +36,16 @@ defmodule AnsibleRelay.PublicBoardAccess do
       HostedContentPolicy.check_required_attributes(b, a) == :ok
   end
 
-  def auth(conn, origin \\ System.get_env("CONSENSUS_WEB_ORIGIN", "https://elix.cool")) do
+  def auth(conn) do
+    case System.get_env("CONSENSUS_WEB_ORIGIN", "https://elix.cool") do
+      "https://elix.cool" -> authenticate(conn, ["https://elix.cool", "https://www.elix.cool"])
+      origin -> auth(conn, origin)
+    end
+  end
+
+  def auth(conn, origin), do: authenticate(conn, [origin])
+
+  defp authenticate(conn, origins) do
     with {:ok, token} <- VerifyHostedSession.extract_token(conn),
          {:ok, %{account: a, session: s}} <- HostedCustody.get_session(token),
          true <- a.custody_class == "hosted_custody" do
@@ -47,13 +56,10 @@ defmodule AnsibleRelay.PublicBoardAccess do
       require!("forum:post" in s.scopes, 403, "board_restricted")
 
       if get_req_header(conn, "authorization") == [] do
-        require!(
-          get_req_header(conn, "origin") == [
-            origin
-          ],
-          403,
-          "board_restricted"
-        )
+        case get_req_header(conn, "origin") do
+          [origin] -> require!(origin in origins, 403, "board_restricted")
+          _ -> Repo.rollback({403, "board_restricted", %{}})
+        end
       end
 
       {a, s}

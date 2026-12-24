@@ -684,6 +684,47 @@ defmodule AnsibleRelay.ConsensusTest do
     {t, c.base <> "/" <> t["id"]}
   end
 
+  test "viewer accepts both production cookie origins and rejects ambiguous origins", c do
+    {_, path} = topic(c)
+    {:ok, web} = HostedCustody.create_session(c.a, "web", "test")
+    key = "CONSENSUS_WEB_ORIGIN"
+    previous = System.get_env(key)
+
+    on_exit(fn ->
+      if previous, do: System.put_env(key, previous), else: System.delete_env(key)
+    end)
+
+    System.put_env(key, "https://elix.cool")
+
+    viewer = fn origins ->
+      req =
+        conn(:post, path <> "/viewer", "{}")
+        |> put_req_header("content-type", "application/json")
+        |> put_req_cookie("elix_session", web.token)
+
+      headers = Enum.map(origins, &{"origin", &1}) ++ req.req_headers
+      Router.call(%{req | req_headers: headers}, Router.init([])).status
+    end
+
+    assert viewer.(["https://elix.cool"]) == 200
+    assert viewer.(["https://www.elix.cool"]) == 200
+    assert viewer.([]) == 403
+    assert viewer.(["https://elix.cool", "https://www.elix.cool"]) == 403
+
+    for origin <- [
+          "null",
+          "http://www.elix.cool",
+          "https://www.elix.cool.example",
+          "https://x.elix.cool"
+        ] do
+      assert viewer.([origin]) == 403
+    end
+
+    System.put_env(key, "https://dev.example")
+    assert viewer.(["https://dev.example"]) == 200
+    assert viewer.(["https://www.elix.cool"]) == 403
+  end
+
   defp cipher(peer, scope, value) do
     {pk, sk} = :crypto.generate_key(:ecdh, :x25519)
     shared = :crypto.compute_key(:ecdh, Base.decode64!(peer), sk, :x25519)
