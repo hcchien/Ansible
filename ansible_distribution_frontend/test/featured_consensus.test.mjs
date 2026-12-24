@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { featuredConsensus } from '../src/featured_consensus.mjs';
+import { renderPageBody } from '../src/forum_page_renderers.mjs';
+import { buildAppViewModel, PAGE_IDS } from '../src/state_model.mjs';
+import { summary, referenceLinks } from '../src/consensus_view.mjs';
+
+const topic = (id, created, count, status='collecting', reportStatus='ready') => ({
+  id, created, status, title: id, prompt: 'A question',
+  report: { status: reportStatus, cohort: 'verified_human', participant_count: count },
+});
+const directory = topics => ({boards: [{id:'b',topics}, {id:'not-allowed',topics:[topic('hidden', 99, 900)]}]});
+test('featured selection uses only published high-trust count, excludes closed and hidden boards', () => {
+  const data = directory([
+    topic('closed', 100, 999, 'published'),
+    topic('review', 99, 1000, 'collecting', 'under_review'),
+    topic('safe-small', 5, 40), topic('safe-large', 4, 80),
+    topic('later', 9, null, 'collecting', 'insufficient'),
+  ]);
+  assert.equal(featuredConsensus(data,new Set(['b'])).id,'safe-large');
+  assert.equal(featuredConsensus(directory([topic('a',2,null),topic('b',4,null)]),new Set(['b'])).id,'b');
+  assert.equal(featuredConsensus(data,new Set()), null);
+});
+
+test('home puts one discovery card after five feed entries, not on older pages', () => {
+  const item = n => ({entity_type:'murmur',entity_id:'post-'+n,author_did:'did:elix:demo',
+    sig_verified:true,visibility:'public',payload:{body:'post '+n}});
+  const render = (count, cursor) => renderPageBody(buildAppViewModel({
+    route:{pageId:PAGE_IDS.home,params:cursor ? {cursor} : {}},
+    forum:{publicFeed:{items:Array.from({length:count},(_,i)=>item(i+1))}},
+  }));
+  const html = render(7);
+  const marker = '<elix-consensus featured>';
+  assert.equal(html.split(marker).length,2);
+  assert.ok(html.indexOf('data-feed-id="murmur:post-5"') < html.indexOf(marker));
+  assert.ok(html.indexOf(marker) < html.indexOf('data-feed-id="murmur:post-6"'));
+  assert.ok(render(3).indexOf('data-feed-id="murmur:post-3"') < render(3).indexOf(marker));
+  assert.doesNotMatch(render(7,123), /<elix-consensus featured>/);
+});
+test('active topic presents participation before reports, with no participation entry when closed', () => {
+  const make = status => summary({board:'b',id:'id',status,title:'Question',prompt:'Prompt',
+    statements:[],source_urls:[],report:{cohort:'verified_human',status:'insufficient',items:[],reason_codes:[]}});
+  const html = make('collecting');
+  assert.ok(html.indexOf('data-act="start"') < html.indexOf('aria-label="比較參與帳號"'));
+  assert.equal(html.match(/data-act="start"/g).length,1);
+  assert.doesNotMatch(make('published'), /data-act="start"/);
+});
+
+test('reference links follow the topic URL list, escape metadata, and label missing viewpoints', () => {
+  const t = {
+    source_urls:['https://example.org/story','https://example.com/other','javascript:alert(1)'],
+    source_references:[
+      {url:'https://example.org/story',title:'<Article>',publisher:'News',viewpoint:'Focus on <costs>'},
+      {url:'https://not-listed.example/story',viewpoint:'not allowed'},
+    ],
+  };
+  const html = referenceLinks(t);
+  assert.match(html,/href="https:\/\/example.org\/story"/);
+  assert.match(html,/&lt;Article&gt;/);
+  assert.match(html,/報導觀點（發起者整理）.*Focus on &lt;costs&gt;/);
+  assert.match(html,/尚未提供報導觀點/);
+  assert.doesNotMatch(html,/javascript:|not-listed|not allowed/);
+  assert.equal(referenceLinks({source_urls:[]}), '');
+  const full = summary({...t,board:'b',id:'id',title:'Topic',prompt:'Question',status:'collecting',
+    statements:[],report:{cohort:'verified_human',status:'insufficient',items:[],reason_codes:[]}});
+  assert.ok(full.indexOf('Question') < full.indexOf('aria-label="參考報導"'));
+  assert.ok(full.indexOf('aria-label="參考報導"') < full.indexOf('data-act="start"'));
+});

@@ -76,6 +76,23 @@ test(
         })));
         return {key, tier, eligible:true, witnessed, rows};
       }));
+      // The first ordinary question prioritizes coverage, then the per-participant
+      // stable pseudo-random order and different authors. No client shuffling,
+      // prior answer replay, anchor in the ordinary queue, or stance-based routing.
+      const [a,b,c,d] = Array.from({length:4}, () => randomUUID());
+      const extra = [a,b,c,d].map(id => ({id, kind:'ordinary', accepted:true}));
+      const assignment = await request('queue', created.peer, {
+        statements:[...statements,...extra], people, answered:[d],
+        order:{[ordinary]:'0',[a]:'1',[b]:'2',[c]:'3',[d]:'4',[anchor]:'0'},
+        authors:{[a]:'one',[b]:'one',[c]:'three',[ordinary]:'two',[d]:'four'},
+      });
+      assert.deepEqual(assignment.queue, [a,ordinary,c]);
+      const another = await request('queue', created.peer, {
+        statements:[...statements,...extra], people, answered:[d],
+        order:{[ordinary]:'0',[a]:'2',[b]:'3',[c]:'1',[d]:'4',[anchor]:'0'},
+        authors:{[a]:'one',[b]:'one',[c]:'three',[ordinary]:'two',[d]:'four'},
+      });
+      assert.deepEqual(another.queue,[c,ordinary,a]);
       const as_of = '2026-12-17T00:00:00Z';
       const initial = await request('publish', created.peer, {statements, people, as_of});
       assert.equal(initial.reports.all_accounts.participant_count, 120);

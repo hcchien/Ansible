@@ -1,4 +1,4 @@
-import { displayTime, esc, results, summary, base } from './consensus_view.mjs';
+import { displayTime, esc, results, summary, base, referenceLinks } from './consensus_view.mjs';
 import { keypair, seal, open } from './consensus_crypto.mjs';
 import { loginV3Passkey } from './v3_hosted_auth_client.mjs';
 import { createRecaptchaIntegrityProvider } from './v3_client_integrity.mjs';
@@ -196,7 +196,10 @@ function stage() {
   if (!queue.length) {
     panel();
     paint();
-    msg('本輪已完成。');
+    msg('本輪已完成。可以繼續回答未答觀點，或閱讀討論。');
+    // Bring the participant back to the next-round action rather than leaving
+    // them at the bottom of the management list.
+    reader.querySelector('[data-act="start"]')?.focus();
     return;
   }
   const s = topic.statements.find((x) => x.id === queue[0]);
@@ -207,11 +210,13 @@ function stage() {
     return;
   }
   reader.hidden = true;
+  const references = referenceLinks(topic);
   work.innerHTML = `<section><small>${s.kind === 'anchor' ? '立場題，可略過' : '盲答 · 本輪剩 ' + queue.length + ' 題'}</small><h2>${esc(s.text)}</h2>
- ${accepted ? options.map((x, i) => btn('vote', x, i, 'primary')).join('') + (s.kind === 'anchor' ? btn('skip', '略過立場題') : '') : `<p>主機知道參與帳號，選項在裝置加密，僅供統計服務彙總。小樣本仍有推論風險。可在截止後 90 天內撤回，期滿銷毀個別回應。</p>${topic.witness_available === true ? '<label><input type="checkbox" id="witness-consent"> 若我有有效社群見證，同意將此輪回答納入高信任性意見的匿名彙總。</label>' : ''}${btn('consent', '了解並同意，開始回答')}`} ${btn('leave', '稍後繼續')}</section>`;
+ ${references ? '<details><summary>參考報導與觀點</summary>' + references + '</details>' : ''}
+ ${accepted ? options.map((x, i) => btn('vote', x, i, 'primary')).join('') + (s.kind === 'anchor' ? btn('skip', '略過立場題') : '') : `<p class="blind-purpose">主機知道參與帳號，選項在裝置加密，僅供統計服務彙總。小樣本仍有推論風險。可在截止後 90 天內撤回，期滿銷毀個別回應。</p>${topic.witness_available === true ? '<label><input type="checkbox" id="witness-consent"> 若我有有效社群見證，同意將此輪回答納入高信任性意見的匿名彙總。</label>' : ''}${btn('consent', '了解並同意，開始回答')}`} ${btn('leave', '稍後繼續')}</section>`;
   const title = work.querySelector('h2');
   title.id = 'blind-question';
-  const prompt = work.querySelector('p');
+  const prompt = work.querySelector('.blind-purpose');
   if (prompt) prompt.id = 'blind-purpose';
   for (const button of work.querySelectorAll('button'))
     button.setAttribute(
@@ -268,23 +273,52 @@ function create() {
        `<label>${name}<textarea required name="${id}" maxlength="${n}"></textarea></label>`,
    )
    .join('')}
- <label>公開 HTTPS 來源（選填）<input type="url" name="source"></label>
+ <fieldset id="references"><legend>參考報導（選填，最多 10 篇）</legend></fieldset>
+ <button type="button" id="add-reference">新增報導來源</button>
  <label>截止時間（90 天內）<input required type="datetime-local" name="end"></label><label>匯出<select name="export_mode"><option value="aggregates_only">僅安全彙總</option><option value="no_external_analysis">禁止外部匯出</option></select></label><button>預覽</button></form><section id="preview" hidden></section>`;
   const form = work.querySelector('form');
+  let sourceCount = 0;
+  function addReference() {
+    if (sourceCount >= 10) return;
+    const i = ++sourceCount;
+    $('#references').insertAdjacentHTML('beforeend', `<section>
+      <label>公開 HTTPS 來源 ${i}<input type="url" name="ref_${i}_url" maxlength="2048"></label>
+      <label>報導標題（選填）<input name="ref_${i}_title" maxlength="300"></label>
+      <label>媒體名稱（選填）<input name="ref_${i}_publisher" maxlength="120"></label>
+      <label>報導觀點（選填，由發起者依原文整理）<textarea name="ref_${i}_viewpoint" maxlength="1000"></textarea></label></section>`);
+    $('#add-reference').disabled = sourceCount >= 10;
+  }
+  addReference();
+  $('#add-reference').onclick = addReference;
   form.oninput = () => {
     $('#preview').hidden = true;
     draft = null;
   };
   form.onsubmit = (e) => {
     e.preventDefault();
-    const { source, end, one, two, three, ...v } = Object.fromEntries(new FormData(form));
+    const fields = Object.fromEntries(new FormData(form));
+    const refs = [];
+    for (let i = 1; i <= sourceCount; i++) {
+      const row = Object.fromEntries(['url','title','publisher','viewpoint'].map(k => [k, String(fields['ref_'+i+'_'+k] ?? '').trim()]));
+      if (!row.url && Object.values(row).some(Boolean)) {
+        msg('每篇報導觀點必須附來源連結。');
+        return;
+      }
+      if (row.url) refs.push(Object.fromEntries(Object.entries(row).filter(([,v])=>v)));
+    }
+    if (refs.some(r => !r.url.startsWith('https://')) || new Set(refs.map(r => r.url)).size !== refs.length) {
+      msg('請使用不重複的公開 HTTPS 來源。');
+      return;
+    }
+    const { end, one, two, three, ...v } = Object.fromEntries(Object.entries(fields).filter(([k])=>!k.startsWith('ref_')));
     draft = {
       ...v,
       mode: 'consensus_v1',
       intent_id: uid(),
       seed_statements: [one, two, three],
       closes_at: new Date(end).toISOString(),
-      source_urls: source ? [source] : [],
+      source_urls: refs.map(r => r.url),
+      ...(refs.some(r => r.title || r.publisher || r.viewpoint) ? {source_references: refs} : {}),
     };
     const preview = $('#preview');
     const sections = [
@@ -294,7 +328,7 @@ function create() {
       ['種子陳述一', one],
       ['種子陳述二', two],
       ['種子陳述三', three],
-      ['來源', source],
+      ...refs.map(r => ['參考報導', [r.title, r.publisher, r.url, r.viewpoint ? '報導觀點：'+r.viewpoint : ''].filter(Boolean).join(' · ')]),
       ['截止時間', displayTime(draft.closes_at)],
       ['匯出', v.export_mode === 'aggregates_only' ? '僅安全彙總' : '禁止外部匯出'],
     ];
@@ -359,6 +393,7 @@ async function action(act, id) {
     witnessConsent = false;
     if (viewer.queue_unavailable) throw { code: 'analysis_key_unavailable' };
     const anchor = topic.statements.find((i) => i.kind === 'anchor');
+    // Preserve the server's semi-random coverage-aware order, not client-side shuffle.
     queue = id
       ? [id]
       : [...(anchor && !viewer.answered.includes(anchor.id) ? [anchor.id] : []), ...viewer.queue];

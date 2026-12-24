@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
 import '../services/consensus_crypto.dart';
+import '../services/consensus_source_references.dart';
 import '../services/v3_thin_client_service.dart';
 import '../services/v3_relay_client.dart';
 
@@ -124,6 +125,7 @@ class _ConsensusState extends State<ConsensusScreen> {
       witnessConsent = false,
       allowExport = true;
   int seen = 0;
+  int referenceCount = 1;
   bool chronological = false;
   String? answerOwner;
   final expanded = <String>{};
@@ -337,6 +339,47 @@ class _ConsensusState extends State<ConsensusScreen> {
           ),
       ]),
   ];
+  String sourceField(int index, String name) =>
+      index == 1 ? name : '$name $index';
+
+  Widget referenceLinks({bool collapsed = false}) {
+    final refs = consensusSourceReferences(topic ?? {});
+    if (refs.isEmpty) return const SizedBox.shrink();
+    final children = [
+      for (final ref in refs)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextButton(
+                onPressed: () async {
+                  await launchUrl(
+                    Uri.parse(ref['url']!),
+                    mode: LaunchMode.externalApplication,
+                  );
+                },
+                child: Text(ref['title']!),
+              ),
+              Text(
+                ref['publisher'] == ref['host']
+                    ? ref['host']!
+                    : "${ref['publisher']} · ${ref['host']}",
+              ),
+              Text(
+                ref['viewpoint'] == null
+                    ? '尚未提供報導觀點'
+                    : '報導觀點（發起者整理）：${ref['viewpoint']}',
+              ),
+            ],
+          ),
+        ),
+    ];
+    return collapsed
+        ? ExpansionTile(title: const Text('參考報導與觀點'), children: children)
+        : group([title('參考報導'), ...children]);
+  }
+
   List<Widget> editor() => [
     title('發起議題'),
     Text(ruleText(boards.firstWhere((b) => b['id'] == creating))),
@@ -344,7 +387,17 @@ class _ConsensusState extends State<ConsensusScreen> {
     input('標題', length: 160),
     input('問題', length: 2000),
     input('背景與正反理由', length: 8000),
-    input('公開 HTTPS 來源'),
+    for (int i = 1; i <= referenceCount; i++) ...[
+      input(sourceField(i, '公開 HTTPS 來源'), length: 2048),
+      input(sourceField(i, '報導標題'), length: 300),
+      input(sourceField(i, '媒體名稱'), length: 120),
+      input(sourceField(i, '報導觀點（發起者整理）'), length: 1000),
+    ],
+    if (referenceCount < 10)
+      action('新增報導來源', () async {
+        referenceCount++;
+        preview = null;
+      }),
     input('立場題'),
     for (int i = 1; i <= 3; i++) input('種子陳述 $i'),
     input('收件天數（1–90）', length: 2),
@@ -362,14 +415,41 @@ class _ConsensusState extends State<ConsensusScreen> {
         error = '請輸入 1 至 90 天';
         return;
       }
-      final url = field('公開 HTTPS 來源').text;
+      final refs = <Map<String, String>>[];
+      final urls = <String>{};
+      for (int i = 1; i <= referenceCount; i++) {
+        final url = field(sourceField(i, '公開 HTTPS 來源')).text.trim();
+        final values = {
+          'title': field(sourceField(i, '報導標題')).text.trim(),
+          'publisher': field(sourceField(i, '媒體名稱')).text.trim(),
+          'viewpoint': field(sourceField(i, '報導觀點（發起者整理）')).text.trim(),
+        }..removeWhere((_, v) => v.isEmpty);
+        if (url.isEmpty) {
+          if (values.isNotEmpty) {
+            error = '每篇報導觀點必須附來源連結。';
+            return;
+          }
+          continue;
+        }
+        final parsed = Uri.tryParse(url);
+        if (parsed == null ||
+            parsed.scheme != 'https' ||
+            parsed.host.isEmpty ||
+            parsed.userInfo.isNotEmpty ||
+            !urls.add(url)) {
+          error = '請使用不重複的公開 HTTPS 來源。';
+          return;
+        }
+        refs.add({'url': url, ...values});
+      }
       preview = {
         'intent_id': _uid(),
         'mode': 'consensus_v1',
         'title': field('標題').text,
         'prompt': field('問題').text,
         'context': field('背景與正反理由').text,
-        'source_urls': [if (url.isNotEmpty) url],
+        'source_urls': urls.toList(),
+        if (refs.any((r) => r.length > 1)) 'source_references': refs,
         'anchor_text': field('立場題').text,
         'seed_statements': [for (int i = 1; i <= 3; i++) field('種子陳述 $i').text],
         'closes_at': DateTime.now()
@@ -390,7 +470,10 @@ class _ConsensusState extends State<ConsensusScreen> {
           Text('${field.value} · ${preview![field.key]}'),
         for (final (i, line) in (preview!['seed_statements'] as List).indexed)
           Text('種子陳述 ${i + 1} · $line'),
-        for (final url in preview!['source_urls']) Text('來源 · $url'),
+        for (final ref in consensusSourceReferences(preview!)) ...[
+          Text('來源 · ${ref['title']} · ${ref['publisher']} · ${ref['url']}'),
+          if (ref['viewpoint'] != null) Text('報導觀點 · ${ref['viewpoint']}'),
+        ],
         Text("截止時間 · ${_displayTime(preview!['closes_at'])}"),
         Text(allowExport ? '匯出 · 僅安全彙總' : '匯出 · 禁止外部匯出'),
         action('確認公開', () async {
@@ -417,6 +500,7 @@ class _ConsensusState extends State<ConsensusScreen> {
       error = '加密服務暫不可用';
       return;
     }
+    // Preserve the server's semi-random coverage-aware order.
     queue = id == null
         ? [
             for (final s in items)
@@ -471,6 +555,7 @@ class _ConsensusState extends State<ConsensusScreen> {
       group([
         Text(item['kind'] == 'anchor' ? '立場題，可略過' : '本輪還有 ${queue.length} 題'),
         Semantics(header: true, liveRegion: true, child: title(item['text'])),
+        referenceLinks(collapsed: true),
         if (!consent) ...[
           const Text(
             '主機知道參與帳號，選項在裝置上加密，僅供統計彙總。小樣本仍有推論風險。截止後 90 天內可撤回，期滿銷毀個別回應。',
@@ -487,7 +572,17 @@ class _ConsensusState extends State<ConsensusScreen> {
             consent = true;
           }),
         ] else ...[
-          for (int i = 0; i < 3; i++) action(_choices[i], () => vote(i)),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (int i = 0; i < 3; i++)
+                OutlinedButton(
+                  onPressed: busy ? null : () => run(() => vote(i)),
+                  child: Text(_choices[i]),
+                ),
+            ],
+          ),
           if (item['kind'] == 'anchor')
             action('略過立場題', () async {
               queue.removeAt(0);
@@ -723,9 +818,18 @@ class _ConsensusState extends State<ConsensusScreen> {
       title(t['title']),
       Text(ruleText(t)),
       Text(t['prompt']),
+      referenceLinks(),
       Text(
         '${_stage[t["status"]]} · ${t["host"]} 發起 · Lv.${t["min_post_tier"]} 可參與\n截止 ${_displayTime(t["closes_at"])}',
       ),
+      if (open)
+        group([
+          FilledButton(
+            onPressed: busy ? null : () => run(() => start()),
+            child: const Text('回答幾題'),
+          ),
+          const Text('一次回答一個觀點，題目由系統公平派發。可以同意、不同意或跳過，也可以只看討論。'),
+        ]),
       Wrap(
         children: [
           for (final v in [false, true])
@@ -752,7 +856,6 @@ class _ConsensusState extends State<ConsensusScreen> {
       group(examples),
       Wrap(
         children: [
-          if (open) action('回答幾題', () => start()),
           action('分享公開連結', () async {
             await SharePlus.instance.share(
               ShareParams(
@@ -765,13 +868,9 @@ class _ConsensusState extends State<ConsensusScreen> {
       ),
       const Text('結果來自主動參與這場討論的帳號。驗證可減少重複參與，無法排除集體動員。結果不代表全體民意。'),
       ExpansionTile(
-        title: const Text('背景、來源與分母'),
+        title: const Text('背景與分母'),
         children: [
           Text(t['context']),
-          for (final u in t['source_urls'])
-            action(u, () async {
-              await launchUrl(Uri.parse(u));
-            }),
           Text(
             '立場題同意為甲、不同意為乙，跳過或未答不分組。每句每帳號一次，同意率不含跳過。$qualification不加權，不代表意見較正確或較具代表性。兩樣本重疊，不能相加。每 15 分鐘更新。',
           ),

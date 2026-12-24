@@ -21,6 +21,8 @@ const version = count,
 const cohort = one('verified_human', 'all_accounts');
 const export_mode = one('aggregates_only', 'no_external_analysis');
 const url = { type: 'string', format: 'uri', pattern: '^https://' };
+const sourceReference = obj({url, title:str(300), publisher:str(120), viewpoint:str(1000)}, ['title','publisher','viewpoint']);
+const sourceReferences = {...list(sourceReference), maxItems:10};
 const key = { type: 'string', pattern: '^[A-Za-z0-9+/]{43}=$' };
 const box = obj({
   epk: key,
@@ -112,7 +114,8 @@ const topic = obj(
     title: str(160),
     prompt: str(2000),
     context: { type: 'string', maxLength: 8000 },
-    source_urls: list(url),
+    source_urls: {...list(url), maxItems:10},
+    source_references: sourceReferences,
     closes_at: date,
     export_mode,
     canonical_url: url,
@@ -142,7 +145,7 @@ const topic = obj(
       ),
     ),
   },
-  ['board', 'created', 'host', 'locked', 'last_safe', 'rules', 'replies', 'audit', 'witness_available'],
+  ['board', 'created', 'host', 'locked', 'last_safe', 'rules', 'replies', 'audit', 'witness_available', 'source_references'],
 );
 export const schemas = {
   Create: obj({
@@ -150,13 +153,14 @@ export const schemas = {
     title: str(160),
     prompt: str(2000),
     context: { type: 'string', maxLength: 8000 },
-    source_urls: list(url),
+    source_urls: {...list(url), maxItems:10},
+    source_references: sourceReferences,
     anchor_text: str(500),
     seed_statements: list(str(500), 3),
     closes_at: date,
     export_mode,
     intent_id,
-  }),
+  }, ['source_references']),
   Topic: topic,
   Topics: list(topic),
   Statement: statement,

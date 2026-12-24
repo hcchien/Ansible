@@ -1,3 +1,4 @@
+import { featuredConsensus } from './featured_consensus.mjs';
 import {registerLocalDraft} from './local_draft.mjs';
 import {registerCompanions} from './companions.mjs';
 import {registerTaste} from './taste_panel.mjs';
@@ -87,13 +88,61 @@ if (discussionPilots && globalThis.customElements && !customElements.get('elix-t
     board => board.taste === true && [board.id,board.board_id].includes(id)));
 }
 
+// Coalesce only the short-lived public read; never block the home feed on it.
+// Keep only the selected public card for the current page, not individual answers.
+let featuredRequest;
+async function readFeaturedConsensus(boards) {
+  if (!featuredRequest || featuredRequest.until < Date.now()) {
+    const allowed = new Set(boards.filter(b => b.consensus === true).map(b => b.id));
+    featuredRequest = {
+      until: Date.now() + 15000,
+      request: fetch('/api/v3/deliberations', {credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(5000)})
+        .then(r => r.ok ? r.json() : null)
+        .then(data => featuredConsensus(data, allowed))
+        .catch(() => null),
+    };
+  }
+  return featuredRequest.request;
+}
 if (discussionPilots && globalThis.customElements && !customElements.get('elix-consensus')) {
   customElements.define('elix-consensus', class extends HTMLElement {
     async connectedCallback() {
       this.replaceChildren();
       const key=this.getAttribute('board');
-      const board=(await pilotBoards()).find(b=>b.consensus === true && (!key || [b.id,b.board_id].includes(key)));
+      const boards = await pilotBoards();
+      const board=boards.find(b=>b.consensus === true && (!key || [b.id,b.board_id].includes(key)));
       if (!this.isConnected || !board) return;
+      if (this.hasAttribute('featured')) {
+        const topic = await readFeaturedConsensus(boards);
+        if (!this.isConnected) return;
+        const zh = locale.startsWith('zh');
+        const card = document.createElement('article');
+        card.className = 'card featured-consensus-card';
+        const label = document.createElement('small');
+        label.textContent = topic?.count != null
+          ? (zh ? '熱門審議 · 依公開高信任性意見參與數' : 'Popular deliberation · published high-trust participation')
+          : (zh ? '近期審議' : 'Recent deliberation');
+        card.append(label);
+        if (topic) {
+          const link = document.createElement('a');
+          link.href = '/boards/' + encodeURIComponent(topic.board) + '/deliberations/' + encodeURIComponent(topic.id);
+          link.textContent = topic.title;
+          link.className = 'featured-consensus-title';
+          const prompt = document.createElement('p');
+          prompt.textContent = topic.prompt;
+          const cta = document.createElement('a');
+          cta.href = link.href;
+          cta.textContent = zh ? '逐題回答或看討論 →' : 'Answer one at a time or read the discussion →';
+          card.append(link, prompt, cta);
+        }
+        const more = document.createElement('a');
+        more.href = '/deliberations';
+        more.textContent = zh ? '所有審議 →' : 'All deliberations →';
+        more.className = 'featured-consensus-more';
+        card.append(more);
+        this.replaceChildren(card);
+        return;
+      }
       const id=key ? board.id : null;
       const link=document.createElement('a');
       link.href=id?'/boards/'+encodeURIComponent(id)+'/deliberations':'/deliberations';

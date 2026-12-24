@@ -5337,3 +5337,11 @@ dialog.local-draft::backdrop {background:#0008}
 [data-community-account] dt { color: var(--muted); font-size: .875rem; }
 [data-community-account] dd { margin: 3px 0 12px; }
 [data-community-account] button { padding: 8px 14px; color: var(--text); background: var(--surface-raised); border: 1px solid var(--border-soft); border-radius: 12px; }
+
+elix-consensus[featured]:empty { display: none; }
+elix-consensus[featured] { display: block; margin-block: 12px; }
+.featured-consensus-card { padding: 16px; display: grid; gap: 8px; overflow-wrap: anywhere; }
+.featured-consensus-card a { color: var(--accent); min-height: 44px; display: flex; align-items: center; }
+.featured-consensus-title { font-weight: 700; font-size: 1.08rem; }
+.featured-consensus-card p { margin: 0; }
+.featured-consensus-more { font-size: .9em; }

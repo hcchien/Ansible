@@ -18,7 +18,7 @@ defmodule AnsibleRelay.Consensus do
 
   @cohorts ~w(verified_human all_accounts)
   @retention 90 * 86400
-  @public ~w(id board title prompt context source_urls closes_at export_mode version created status audit mode host)
+  @public ~w(id board title prompt context source_urls source_references closes_at export_mode version created status audit mode host)
   defp now, do: System.system_time(:second)
   defp iso(sec), do: DateTime.from_unix!(sec) |> DateTime.to_iso8601()
   defp uuid, do: Ecto.UUID.generate()
@@ -337,6 +337,32 @@ defmodule AnsibleRelay.Consensus do
       )
     end
 
+    # Optional reviewed article metadata. Keep source_urls as the compatibility
+    # and allowlist contract; never fetch a URL or infer a viewpoint here.
+    references =
+      if Map.has_key?(p, "source_references") do
+        refs = p["source_references"]
+        require!(is_list(refs) and length(refs) <= 10)
+
+        refs =
+          Enum.map(refs, fn ref ->
+            require!(is_map(ref) and Enum.all?(Map.keys(ref), &(&1 in ~w(url title publisher viewpoint))))
+            url = text(ref["url"], 2048)
+            require!(url in p["source_urls"])
+
+            Enum.reduce([{"title", 300}, {"publisher", 120}, {"viewpoint", 1000}], %{"url" => url},
+              fn {key, max}, acc ->
+                if Map.has_key?(ref, key), do: Map.put(acc, key, text(ref[key], max)), else: acc
+              end
+            )
+          end)
+
+        require!(length(Enum.uniq_by(refs, & &1["url"])) == length(refs))
+        %{"source_references" => refs}
+      else
+        %{}
+      end
+
     closing =
       case DateTime.from_iso8601(text(p["closes_at"], 40)) do
         {:ok, d, 0} -> DateTime.to_unix(d)
@@ -348,6 +374,7 @@ defmodule AnsibleRelay.Consensus do
 
     meta =
       Map.take(p, ~w(mode context source_urls export_mode))
+      |> Map.merge(references)
       |> Map.merge(%{
         "id" => uuid(),
         "title" => text(p["title"], 160),

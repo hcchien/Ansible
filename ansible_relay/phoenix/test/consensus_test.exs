@@ -376,6 +376,30 @@ defmodule AnsibleRelay.ConsensusTest do
     }
   end
 
+  test "public source metadata is optional, bounded and tied to the published source URLs", c do
+    url = "https://example.com/article"
+    other = "https://example.org/second"
+    ref = %{url: url, title: "Article", publisher: "News", viewpoint: "Focus on costs"}
+    d = Map.merge(draft(), %{source_urls: [url, other], source_references: [ref]})
+    t = request(:post, c.base, c.token, d, 201)
+    assert t["source_references"] == [Map.new(ref, fn {k, v} -> {to_string(k), v} end)]
+    path = c.base <> "/" <> t["id"]
+    assert request(:get, path, nil)["source_urls"] == [url, other]
+    assert request(:get, path, nil)["source_references"] == t["source_references"]
+    assert request(:post, c.base, c.token, d, 201) == t
+
+    for refs <- [
+          [%{ref | url: "https://example.net/not-listed"}],
+          [ref, ref],
+          [%{ref | viewpoint: String.duplicate("x", 1001)}],
+          [Map.put(ref, :did, "not-public")],
+          nil
+        ] do
+      invalid = Map.merge(draft(), %{source_urls: [url], source_references: refs})
+      request(:post, c.base, c.token, invalid, 422)
+    end
+  end
+
   test "atomic creation, board isolation, idempotency, sources and signed tombstone", c do
     d = draft()
     request(:post, c.base, c.token, %{d | seed_statements: ["a", "a", "b"]}, 409)
