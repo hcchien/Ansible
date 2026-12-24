@@ -9,7 +9,10 @@ const backend = createServer((req,res) => {
     assert.equal(req.headers.cookie,undefined);
     assert.equal(req.headers.authorization,undefined);
     res.end(JSON.stringify({enabled:true, latest:[{id,title:'校園交通',prompt:'如何改善上學路線？'}],hot:[]}));
-  } else res.end(JSON.stringify({items:[]}));
+  } else res.end(JSON.stringify({items:Array.from({length:7}, (_,i) => ({
+    entity_type:'murmur',entity_id:'post-'+(i+1),author_did:'did:elix:demo',
+    sig_verified:true,visibility:'public',payload:{body:'post '+(i+1)},
+  }))}));
 }).listen(0,'127.0.0.1');
 await once(backend,'listening');
 const upstream = 'http://127.0.0.1:' + backend.address().port;
@@ -19,6 +22,7 @@ try {
   const html = await (await fetch('http://127.0.0.1:' + web.address().port + '/?lang=zh-Hant', {
     headers: {accept:'text/html',cookie:'pref=light'}
   })).text();
+  assert.match(html, /murmur:post-5[\s\S]*最新話題[\s\S]*熱門話題[\s\S]*murmur:post-6/);
   assert.match(html, /最新話題[\s\S]*校園交通[\s\S]*如何改善上學路線？/);
   assert.ok(html.includes('href="/deliberations/' + id + '"'));
 } finally {

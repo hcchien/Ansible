@@ -252,7 +252,6 @@ function renderHome(viewModel, uiState = {}) {
       <section class="feed focus-feed" aria-labelledby="feed-title">
         <!-- Keep a visible page heading above the stream and its controls. -->
         <h1 id="feed-title" class="page-title">${escapeHtml(t(viewModel.publicFeed?.items ? 'feed.title' : 'home.publicScopeTitle'))}</h1>
-        <elix-deliberations>${uiState.highlights ? highlightsHtml(uiState.highlights, getCurrentLocale().startsWith('zh')) : ''}</elix-deliberations>
         ${renderMobileFocusStage(viewModel, boards, preferences, uiState)}
       </section>
       ${renderRightRail(viewModel, boards)}
@@ -1814,18 +1813,28 @@ function renderRightRail(viewModel, boards) {
   `;
 }
 
+function feedTopics(viewModel, uiState = {}) {
+  if (viewModel.route?.params?.cursor != null) return '';
+  const highlights = uiState.highlights ? highlightsHtml(uiState.highlights, getCurrentLocale().startsWith('zh')) : '';
+  const featured = uiState.hideFeaturedConsensus ? '' : '<elix-consensus featured></elix-consensus>';
+  return `<elix-deliberations>${highlights}</elix-deliberations>${featured}`;
+}
+
+// Insert only in rendered cards. Topic widgets never count towards pagination.
+function renderFeedCards(items, viewModel, topics) {
+  const cards = items.map(item => renderTimelineItem(item, viewModel));
+  if (topics && cards.length) cards.splice(Math.min(5, cards.length), 0, topics);
+  return cards.join('');
+}
+
 function renderRelayFeed(boards, viewModel, uiState = {}) {
   if (viewModel.publicFeed?.items) {
     const feed = viewModel.publicFeed;
-    // Keep the canonical feed (including its authenticated following order) intact.
-    // The discovery card is presentation only, not a feed item or cursor input.
-    const featured = !uiState.hideFeaturedConsensus && viewModel.route?.params?.cursor == null && !feed.unavailable
-      ? '<elix-consensus featured></elix-consensus>' : '';
-    const cards = feed.items.map(item => renderTimelineItem(item, viewModel));
-    if (featured && cards.length) cards.splice(Math.min(5, cards.length), 0, featured);
+    const topics = feedTopics(viewModel, uiState);
+    const cards = renderFeedCards(feed.items, viewModel, topics);
     return `${renderFeedControls(viewModel)}<section class="home-timeline" aria-label="${escapeAttribute(t('common.feed'))}">
       ${feed.unavailable ? `<p role="status">${escapeHtml(t('home.publicFeedUnavailable'))}<button data-action="retry-current-page">${escapeHtml(t('content.retry'))}</button></p>`
-        : cards.length ? cards.join('') : `<p class="empty-state">${escapeHtml(t('feed.empty'))}</p>${featured}`}
+        : cards || `<p class="empty-state">${escapeHtml(t('feed.empty'))}</p>${topics}`}
       ${renderFeedPagination(viewModel, feed)}
     </section>`;
   }
@@ -2437,13 +2446,15 @@ function renderDiscovery(viewModel) {
   const query = viewModel.route?.params?.query ?? '';
   const actors = (discovery.actors ?? []).map(actor => `<li><a href="#/profiles/${encodeURIComponent(actor.did)}">${escapeHtml(actor.display_name || actor.displayName || actor.handle || shortIdentity(actor.did))}</a></li>`).join('');
   const boards = (discovery.boards ?? []).map(board => `<li><a href="#/boards/${encodeURIComponent(board.slug || board.id)}">${escapeHtml(board.title || board.name || board.id)}</a></li>`).join('');
-  const posts = (discovery.posts ?? []).map(item => renderTimelineItem(item, viewModel)).join('');
+  const topics = query ? '' : feedTopics(viewModel, { hideFeaturedConsensus: true });
+  const posts = renderFeedCards(discovery.posts ?? [], viewModel, topics);
   return `<section class="cols discovery-layout">${renderLeftRail(viewModel, 'discover')}<section class="feed discovery-page"><h1>${escapeHtml(t('home.discover'))}</h1>
     <form data-public-search role="search"><label>${escapeHtml(t('common.searchAria'))}<input name="q" type="search" maxlength="200" value="${escapeAttribute(query)}" /></label><button type="submit">${escapeHtml(t('discover.search'))}</button></form>
     <p>${escapeHtml(t('discover.publicOnly'))}</p>
-    ${!query ? '<elix-deliberations></elix-deliberations>' + renderFeedControls(viewModel) : ''}
+    ${!query ? renderFeedControls(viewModel) : ''}
     ${discovery.unavailable ? `<p role="status">${escapeHtml(t('discover.unavailable'))}</p>` : ''}
     ${(query ? [['discover.people',actors],['common.boards',boards],['discover.posts',posts]] : [['discover.posts',posts]]).map(([title,items]) => `<section><h2>${escapeHtml(t(title))}</h2>${items ? (title === 'discover.posts' ? items : `<ul>${items}</ul>`) : `<p>${escapeHtml(t('discover.empty'))}</p>`}</section>`).join('')}
+    ${!posts && !discovery.unavailable ? topics : ''}
     ${!query ? renderFeedPagination(viewModel, discovery) : ''}
     </section>${renderRightRail(viewModel, viewModel.boards ?? [])}</section>`;
 }

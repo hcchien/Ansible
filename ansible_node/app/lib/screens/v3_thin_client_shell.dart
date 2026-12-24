@@ -1228,7 +1228,30 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
         !_loading &&
         _loadError == null &&
         _featuredTopic != null;
-    final featuredAfter = items.length < 5 ? items.length : 5;
+    final topicsAfter = items.length < 5 ? items.length : 5;
+    final topics = <Widget>[
+      if (_showHighlights)
+        DeliberationHighlights(
+          data: _highlights,
+          open: (id) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ConsensusScreen(
+                  service: widget.service,
+                  board: publicScope,
+                  navigation: _consensusNavigation,
+                  topic: id,
+                ),
+              ),
+            );
+          },
+        ),
+      if (showFeatured) ...[
+        _featuredConsensusCard(context),
+        const SizedBox(height: 16),
+      ],
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1319,23 +1342,6 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
               children: [
-                if (_showHighlights)
-                  DeliberationHighlights(
-                    data: _highlights,
-                    open: (id) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ConsensusScreen(
-                            service: widget.service,
-                            board: publicScope,
-                            navigation: _consensusNavigation,
-                            topic: id,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
                 if (_tabIndex == 3 && widget.service.account != null) ...[
                   V3ProfileHeader(
                     did: widget.service.account!.did,
@@ -1429,13 +1435,9 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                           }),
                     ),
                     const SizedBox(height: 16),
-                    if (showFeatured && index + 1 == featuredAfter) ...[
-                      _featuredConsensusCard(context),
-                      const SizedBox(height: 16),
-                    ],
+                    if (index + 1 == topicsAfter) ...topics,
                   ],
-                if (showFeatured && items.isEmpty)
-                  _featuredConsensusCard(context),
+                if (!_loading && _loadError == null && items.isEmpty) ...topics,
                 if (_hasMore && !_loading && _loadError == null)
                   Padding(
                     padding: const EdgeInsets.all(16),

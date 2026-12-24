@@ -38,6 +38,9 @@ test('home puts one discovery card after five feed entries, not on older pages',
   const html = render(7);
   const marker = '<elix-consensus featured>';
   assert.equal(html.split(marker).length,2);
+  assert.match(html, /murmur:post-5[\s\S]*<elix-deliberations>[\s\S]*<elix-consensus featured>[\s\S]*murmur:post-6/);
+  assert.match(render(3), /murmur:post-3[\s\S]*<elix-deliberations>/);
+  assert.doesNotMatch(render(7,123), /<elix-deliberations>/);
   assert.ok(html.indexOf('data-feed-id="murmur:post-5"') < html.indexOf(marker));
   assert.ok(html.indexOf(marker) < html.indexOf('data-feed-id="murmur:post-6"'));
   assert.ok(render(3).indexOf('data-feed-id="murmur:post-3"') < render(3).indexOf(marker));

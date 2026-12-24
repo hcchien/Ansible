@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:ansible_domain/ansible_domain.dart';
+import 'package:ansible_node/screens/deliberation_highlights.dart';
 import 'package:ansible_node/screens/v3_thin_client_shell.dart';
 import 'package:ansible_node/screens/v3_verification_widgets.dart';
 import 'package:flutter/material.dart';
@@ -38,6 +39,64 @@ final stats = <String, dynamic>{
 };
 
 void main() {
+  for (final count in [3, 7]) {
+    testWidgets('topic lists follow up to five posts in a feed of $count', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(800, 3500));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final h = fixture.Harness();
+      h.override = (r) async {
+        if (r.url.path == '/api/v1/explore') {
+          return fixture.jsonResponse({
+            'items': [
+              for (var i = 1; i <= count; i++)
+                {
+                  ...raw,
+                  'entity_id': 'item-$i',
+                  'payload': {'content': 'Entry $i'},
+                },
+            ],
+          });
+        }
+        if (r.url.path == '/api/v3/deliberations/highlights') {
+          return fixture.jsonResponse({
+            'enabled': true,
+            'latest': [],
+            'hot': [],
+          });
+        }
+        return null;
+      };
+      await tester.pumpWidget(
+        V3ThinClientApp(service: h.service, locale: const Locale('en')),
+      );
+      await tester.pumpAndSettle();
+      for (final label in ['Latest', 'Popular']) {
+        final y = tester
+            .getTopLeft(
+              find.descendant(
+                of: find.byType(DeliberationHighlights),
+                matching: find.text(label),
+              ),
+            )
+            .dy;
+        expect(
+          y,
+          greaterThan(
+            tester
+                .getBottomLeft(find.text('Entry ${count < 5 ? count : 5}'))
+                .dy,
+          ),
+        );
+        if (count > 5)
+          expect(y, lessThan(tester.getTopLeft(find.text('Entry 6')).dy));
+      }
+      await tester.pumpWidget(const SizedBox());
+      h.dispose();
+    });
+  }
+
   testWidgets(
     'feed paints before stalled boards and stats, then hydrates one batch',
     (tester) async {
