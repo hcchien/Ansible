@@ -141,7 +141,6 @@ class _ConsensusState extends State<ConsensusScreen> {
   String sort = '最新優先';
   bool all = false,
       busy = false,
-      sentInRound = false,
       consent = false,
       witnessConsent = false,
       allowExport = true;
@@ -152,7 +151,6 @@ class _ConsensusState extends State<ConsensusScreen> {
   final expanded = <String>{};
   Timer? timer;
   final scroll = ScrollController();
-  final questionKey = GlobalKey();
   @override
   void initState() {
     super.initState();
@@ -231,14 +229,25 @@ class _ConsensusState extends State<ConsensusScreen> {
     }
   }
 
+  // Scope consent to this topic screen and account. Never save it as a device preference.
+  void bindTopicConsent() {
+    final owner = service.isAuthenticated ? service.account?.did : null;
+    if (owner != ballotOwner) {
+      consent = witnessConsent = false;
+      pending = null;
+      completion = null;
+      ballotOwner = owner;
+    }
+    if (topic?['witness_available'] != true) witnessConsent = false;
+  }
+
   void prepareCards() {
     if (topic?['status'] != 'collecting') return;
     continuous = true;
     ahead = null;
     completed.clear();
-    sentInRound = consent = witnessConsent = false;
     completion = null;
-    ballotOwner = service.account?.did;
+    bindTopicConsent();
     if (!service.isAuthenticated) {
       final preview =
           items.where((s) => s['kind'] == 'ordinary').firstOrNull ??
@@ -255,7 +264,6 @@ class _ConsensusState extends State<ConsensusScreen> {
 
   void selectPane(int index) {
     if (pane == index) return;
-    sentInRound = consent = witnessConsent = false;
     ahead = null;
     pane = index;
     if (index == 0 && queue.isEmpty && completion == null) prepareCards();
@@ -310,12 +318,7 @@ class _ConsensusState extends State<ConsensusScreen> {
     if (service.account?.did != answerOwner) {
       answers.clear();
     }
-    if (ballotOwner != service.account?.did) {
-      completion = null;
-      consent = false;
-      witnessConsent = false;
-      pending = null;
-    }
+    bindTopicConsent();
     if (pane != 0 || topic?['status'] != 'collecting') queue = [];
     viewer = null;
     if (service.isAuthenticated) {
@@ -592,11 +595,13 @@ class _ConsensusState extends State<ConsensusScreen> {
     ];
     return collapsed
         ? ExpansionTile(
-            key: ValueKey(queue.firstOrNull),
+            initiallyExpanded: true,
             title: const Text('話題背景與參考報導'),
             children: [Text(topic!['prompt']), ...children],
           )
         : ExpansionTile(
+            key: PageStorageKey('references-${widget.topic}'),
+            initiallyExpanded: true,
             title: Text('參考報導（${refs.length} 篇）'),
             children: children,
           );
@@ -741,8 +746,6 @@ class _ConsensusState extends State<ConsensusScreen> {
 
   Future<void> start(String id) async {
     queue = [];
-    sentInRound = consent = false;
-    witnessConsent = false;
     continuous = false;
     completed.clear();
     completion = null;
@@ -753,7 +756,7 @@ class _ConsensusState extends State<ConsensusScreen> {
       error = '加密服務暫不可用';
       return;
     }
-    ballotOwner = service.account?.did;
+    bindTopicConsent();
     if (topic?['status'] != 'collecting' || !items.any((s) => s['id'] == id)) {
       error = '這個觀點已停止收件。';
       return;
@@ -787,16 +790,7 @@ class _ConsensusState extends State<ConsensusScreen> {
 
   Future<void> advance() async {
     completed.add(queue.removeAt(0));
-    if (!continuous) {
-      top();
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final question = questionKey.currentContext;
-        if (mounted && question != null && queue.isNotEmpty) {
-          Scrollable.ensureVisible(question, alignment: 0.1);
-        }
-      });
-    }
+    if (!continuous) top();
     if (queue.isNotEmpty) {
       if (consent) prefetch();
       return;
@@ -853,17 +847,19 @@ class _ConsensusState extends State<ConsensusScreen> {
       if (!service.isAuthenticated) await service.loginWithPasskey();
       queue.clear();
       pending = null;
-      sentInRound = consent = witnessConsent = false;
+      consent = witnessConsent = false;
       await loadEntry();
       return;
     }
     if (!consent) return;
+    final includeWitness =
+        witnessConsent && topic?['witness_available'] == true;
     final sid = queue.first;
     final v = viewer!['versions'][sid] ?? 0;
     if (pending?['sid'] != sid ||
         pending?['choice'] != choice ||
         pending?['v'] != v ||
-        (pending?['body']['witness_consent'] == true) != witnessConsent) {
+        (pending?['body']['witness_consent'] == true) != includeWitness) {
       final k = await send('/response-key', {});
       final box = await ConsensusCrypto.seal(
         k['peer'],
@@ -877,7 +873,7 @@ class _ConsensusState extends State<ConsensusScreen> {
         'body': {
           'mode': 'consensus_v1',
           'consent': true,
-          if (witnessConsent) 'witness_consent': true,
+          if (includeWitness) 'witness_consent': true,
           'box': box,
           'key_id': k['key_id'],
           'supersedes': v,
@@ -887,7 +883,6 @@ class _ConsensusState extends State<ConsensusScreen> {
     }
     await send('/statements/$sid/vote', pending!['body'], method: 'PUT');
     answers.remove(sid);
-    sentInRound = true;
     pending = null;
     viewer!['answered'] = {...viewer!['answered'] as List, sid}.toList();
     await advance();
@@ -962,9 +957,40 @@ class _ConsensusState extends State<ConsensusScreen> {
     );
   }
 
+  Widget topicConsent() => ExpansionTile(
+    key: PageStorageKey('consent-${widget.topic}-$ballotOwner'),
+    initiallyExpanded: true,
+    title: const Text('這個話題的作答設定'),
+    childrenPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    children: [
+      const Text('主機知道參與帳號，選項在裝置上加密，僅供統計彙總。小樣本仍有推論風險。截止後 90 天內可撤回，期滿銷毀個別回應。'),
+      CheckboxListTile(
+        value: consent,
+        controlAffinity: ListTileControlAffinity.leading,
+        contentPadding: EdgeInsets.zero,
+        title: const Text('我了解並同意上述作答方式'),
+        onChanged: busy
+            ? null
+            : (value) => setState(() => consent = value == true),
+      ),
+      if (topic?['witness_available'] == true)
+        CheckboxListTile(
+          value: witnessConsent,
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+          title: const Text('（選填）若我有有效社群見證，同意將本話題的回答納入高信任性意見的匿名彙總。'),
+          onChanged: busy
+              ? null
+              : (value) => setState(() => witnessConsent = value == true),
+        ),
+      const Text('設定適用於這次在本話題送出的回答與改答，不影響先前的回答。'),
+    ],
+  );
+
   List<Widget> blind() {
     final item = items.firstWhere((s) => s['id'] == queue.first);
     return [
+      if (viewer != null) topicConsent(),
       group([
         Text(
           viewer == null
@@ -972,37 +998,38 @@ class _ConsensusState extends State<ConsensusScreen> {
               : '已回答 ${viewer!['answered'].length} 個觀點',
           style: Theme.of(context).textTheme.titleMedium,
         ),
-        if (item['kind'] == 'anchor') const Text('立場題 · 用於比較不同立場'),
-        Semantics(
-          key: questionKey,
-          header: true,
-          liveRegion: true,
-          child: title(item['text']),
-        ),
-        if (viewer == null)
-          const Text('點選選項後登入，再確認要回答的觀點。預覽不會送出回答。')
-        else if (!sentInRound) ...[
-          const Text(
-            '主機知道參與帳號，選項在裝置上加密，僅供統計彙總。小樣本仍有推論風險。截止後 90 天內可撤回，期滿銷毀個別回應。',
-          ),
-          if (topic?['witness_available'] == true)
-            CheckboxListTile(
-              value: witnessConsent,
-              title: const Text('若我有有效社群見證，同意將這次作答納入高信任性意見的匿名彙總。'),
-              onChanged: busy
-                  ? null
-                  : (value) => setState(() => witnessConsent = value == true),
+        SizedBox(
+          height: (MediaQuery.sizeOf(context).height * .26).clamp(144.0, 224.0),
+          child: ClipRect(
+            child: Semantics(
+              liveRegion: true,
+              child: TweenAnimationBuilder<double>(
+                key: ValueKey(item['id']),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
+                curve: Curves.easeOut,
+                tween: Tween(begin: completed.isEmpty ? 1.0 : 0.0, end: 1.0),
+                builder: (_, t, child) => FractionalTranslation(
+                  translation: Offset(.28 * (1 - t), 0),
+                  child: Opacity(opacity: t, child: child),
+                ),
+                child: SingleChildScrollView(
+                  primary: false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (item['kind'] == 'anchor')
+                        const Text('立場題 · 用於比較不同立場'),
+                      title(item['text']),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          CheckboxListTile(
-            value: consent,
-            controlAffinity: ListTileControlAffinity.leading,
-            contentPadding: EdgeInsets.zero,
-            title: const Text('我了解並同意上述作答方式'),
-            onChanged: busy
-                ? null
-                : (value) => setState(() => consent = value == true),
           ),
-        ],
+        ),
+        if (viewer == null) const Text('點選選項後登入，再確認要回答的觀點。預覽不會送出回答。'),
         if (viewer != null) const Text('點選後立即送出，跳過也會記錄，稍後可改答。'),
         const SizedBox(height: 16),
         LayoutBuilder(
@@ -1268,6 +1295,45 @@ class _ConsensusState extends State<ConsensusScreen> {
             );
             return bySize != 0 ? bySize : a['id'].compareTo(b['id']);
           });
+    Widget resultCard(dynamic s) => Builder(
+      builder: (context) {
+        final String id = s['id'];
+        final i = byId[id];
+        return group([
+          Text(
+            '${s["kind"] == "anchor" ? "立場題" : _types[i?["classification"]] ?? "仍需更多回應"}${seen > 0 && s["created"] > seen ? " · 新增" : ""}',
+          ),
+          title(s['text']),
+          if (i?['classification'] != null) ...[
+            opinionBar(i['agree'], i['disagree'], i['pass']),
+            if (i['classification'].startsWith('cross_group') ||
+                i['classification'] == 'polarized')
+              for (final g in i['groups'])
+                Text(
+                  '${g["side"] == "agree" ? "甲" : "乙"} ${ratio(g["agree"], g["decisive"])}',
+                ),
+            if (i['different'] == true)
+              Text(
+                '兩組樣本結果不同，相差至少 15 個百分點。高信任性及全體有效回答數 ${(i["denominators"] ?? []).join(" / ")}',
+              ),
+            if (i['reason_codes'].isNotEmpty) const Text('跨立場比較未涵蓋所有人。'),
+          ],
+          if (answers.containsKey(id)) Text('我的回應 · ${_choices[answers[id]!]}'),
+          Wrap(
+            children: [
+              if (s['source_thread_id'] != null)
+                action('原討論串', () async {
+                  await launchUrl(
+                    Uri.parse(t['canonical_url']).resolve(
+                      '/#/boards/${Uri.encodeComponent(t["board"])}/threads/${Uri.encodeComponent(s["source_thread_id"])}',
+                    ),
+                  );
+                }),
+            ],
+          ),
+        ]);
+      },
+    );
     final sections = <String, List>{
       '不同立場的共識': [
         for (final s in ranked)
@@ -1426,24 +1492,7 @@ class _ConsensusState extends State<ConsensusScreen> {
         else if (r['status'] == 'insufficient')
           const Text('為了保護參與者，達到公開門檻後才會顯示比例。現在可以先閱讀下方觀點。'),
         const Text('結果來自主動參與這場討論的帳號。驗證可減少重複參與，無法排除集體動員。結果不代表全體民意。'),
-        title('我的回應'),
-        Wrap(
-          children: [
-            action('重新驗證並比較', () => readMine(false)),
-            action('下載本人 JSON', () => readMine(true)),
-          ],
-        ),
-        if (viewer?['queue_unavailable'] == true) const Text('加密服務暫不可用，仍可撤回。'),
-        for (final id in viewer?['answered'] ?? [])
-          if (!items.any((s) => s['id'] == id))
-            action('撤回已隱藏項目的回答 · $id', () => withdraw(id, false)),
-        for (final s in viewer?['hidden'] ?? [])
-          group([
-            Text('已隱藏 · ${s["text"]}'),
-            if (viewer!['own'].contains(s['id']))
-              action('撤回陳述', () => withdraw(s['id'], true)),
-          ]),
-        title('所有觀點'),
+        title('觀點分析'),
         SwitchListTile(
           value: chronological,
           onChanged: (v) => setState(() => chronological = v),
@@ -1464,9 +1513,7 @@ class _ConsensusState extends State<ConsensusScreen> {
                 for (final s in section.value.take(
                   expanded.contains(section.key) ? section.value.length : 3,
                 ))
-                  Text(
-                    '${_types[byId[s["id"]]?["classification"]] ?? "尚無結果"} · ${s["text"]}',
-                  ),
+                  resultCard(s),
                 if (section.value.length > 3)
                   action(
                     expanded.contains(section.key) ? '收合' : '查看全部',
@@ -1477,69 +1524,49 @@ class _ConsensusState extends State<ConsensusScreen> {
                     },
                   ),
               ]),
-        if (mod) ...[const Text('重複項指向'), choose(true)],
-        for (final s in items)
-          Builder(
-            builder: (context) {
-              final String id = s['id'];
-              final i = byId[id];
-              return group([
-                Text(
-                  '${s["kind"] == "anchor" ? "立場題" : _types[i?["classification"]] ?? "仍需更多回應"}${seen > 0 && s["created"] > seen ? " · 新增" : ""}',
-                ),
-                title(s['text']),
-                if (i?['classification'] != null) ...[
-                  opinionBar(i['agree'], i['disagree'], i['pass']),
-                  if (i['classification'].startsWith('cross_group') ||
-                      i['classification'] == 'polarized')
-                    for (final g in i['groups'])
-                      Text(
-                        '${g["side"] == "agree" ? "甲" : "乙"} ${ratio(g["agree"], g["decisive"])}',
-                      ),
-                  if (i['different'] == true)
-                    Text(
-                      '兩組樣本結果不同，相差至少 15 個百分點。高信任性及全體有效回答數 ${(i["denominators"] ?? []).join(" / ")}',
-                    ),
-                  if (i['reason_codes'].isNotEmpty) const Text('跨立場比較未涵蓋所有人。'),
-                ],
-                if (answers.containsKey(id))
-                  Text('我的回應 · ${_choices[answers[id]!]}'),
-                Wrap(
-                  children: [
-                    if (s['source_thread_id'] != null)
-                      action('原討論串', () async {
-                        await launchUrl(
-                          Uri.parse(t['canonical_url']).resolve(
-                            '/#/boards/${Uri.encodeComponent(t["board"])}/threads/${Uri.encodeComponent(s["source_thread_id"])}',
-                          ),
-                        );
-                      }),
-                    if (open)
-                      action(
-                        viewer?['reconfirm'].contains(id) == true
-                            ? '重新確認'
-                            : viewer?['answered'].contains(id) == true
-                            ? '改答'
-                            : '表態',
-                        () => start(id),
-                      ),
-                    if (viewer?['answered'].contains(id) == true)
-                      action('撤回回答', () => withdraw(id, false)),
-                    if (viewer?['own'].contains(id) == true)
-                      action('撤回陳述', () => withdraw(id, true)),
-                    action('檢舉', () => moderation('report', id)),
-                    if (mod)
-                      for (final e in {
-                        'reject_duplicate': '標記重複',
-                        'remove': '移除',
-                        'mute': '禁言',
-                      }.entries)
-                        action(e.value, () => moderation(e.key, id)),
-                  ],
-                ),
-              ]);
-            },
-          ),
+        if (chronological)
+          for (final s in items)
+            if (s['kind'] != 'anchor') resultCard(s),
+        ExpansionTile(
+          key: PageStorageKey('responses-${widget.topic}'),
+          title: const Text('我的回應'),
+          children: [
+            for (final s in items)
+              if (viewer?['answered'].contains(s['id']) == true)
+                group([
+                  Text(s['text']),
+                  Wrap(
+                    children: [
+                      if (open)
+                        action(
+                          viewer!['reconfirm'].contains(s['id'])
+                              ? '重新確認'
+                              : '改答',
+                          () => start(s['id']),
+                        ),
+                      action('撤回回答', () => withdraw(s['id'], false)),
+                    ],
+                  ),
+                ]),
+            Wrap(
+              children: [
+                action('重新驗證並比較', () => readMine(false)),
+                action('下載本人 JSON', () => readMine(true)),
+              ],
+            ),
+            if (viewer?['queue_unavailable'] == true)
+              const Text('加密服務暫不可用，仍可撤回。'),
+            for (final id in viewer?['answered'] ?? [])
+              if (!items.any((s) => s['id'] == id))
+                action('撤回已隱藏項目的回答 · $id', () => withdraw(id, false)),
+            for (final s in viewer?['hidden'] ?? [])
+              group([
+                Text('已隱藏 · ${s["text"]}'),
+                if (viewer!['own'].contains(s['id']))
+                  action('撤回陳述', () => withdraw(s['id'], true)),
+              ]),
+          ],
+        ),
       ],
       if (pane == 2) ...[
         if (open)
@@ -1594,6 +1621,35 @@ class _ConsensusState extends State<ConsensusScreen> {
               await load();
             }),
           ]),
+        ExpansionTile(
+          title: Text(mod ? '管理與檢舉觀點' : '檢舉或撤回觀點'),
+          children: [
+            if (mod) ...[const Text('重複項指向'), choose(true)],
+            for (final s in items)
+              Builder(
+                builder: (context) {
+                  final String id = s['id'];
+                  return group([
+                    Text(s['text']),
+                    Wrap(
+                      children: [
+                        if (viewer?['own'].contains(id) == true)
+                          action('撤回陳述', () => withdraw(id, true)),
+                        action('檢舉', () => moderation('report', id)),
+                        if (mod)
+                          for (final e in {
+                            'reject_duplicate': '標記重複',
+                            'remove': '移除',
+                            'mute': '禁言',
+                          }.entries)
+                            action(e.value, () => moderation(e.key, id)),
+                      ],
+                    ),
+                  ]);
+                },
+              ),
+          ],
+        ),
         title('板務與公開紀錄'),
         if (mod)
           Wrap(
@@ -1710,7 +1766,12 @@ class _ConsensusState extends State<ConsensusScreen> {
                           Expanded(
                             child: Column(
                               children: [
-                                if (busy) const LinearProgressIndicator(),
+                                SizedBox(
+                                  height: 4,
+                                  child: busy
+                                      ? const LinearProgressIndicator()
+                                      : null,
+                                ),
                                 if (error != null)
                                   Semantics(
                                     liveRegion: true,

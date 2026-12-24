@@ -95,7 +95,7 @@ export function referenceLinks(t) {
       <small>${esc(r.publisher && r.publisher !== u.hostname ? r.publisher + ' · ' + u.hostname : u.hostname)}</small>
       ${r.viewpoint ? '<p><strong>報導焦點</strong>：' + esc(r.viewpoint) + '</p>' : '<p>尚未提供報導焦點</p>'}</li>`];
   });
-  return entries.length ? '<details class="reference-links" aria-label="參考報導"><summary>參考報導（' + entries.length + ' 篇）</summary><ul>' +
+  return entries.length ? '<details open class="reference-links" aria-label="參考報導"><summary>參考報導（' + entries.length + ' 篇）</summary><ul>' +
     entries.join('') + '</ul></details>' : '';
 }
 // Each page retains the server's coverage and author ordering.
@@ -119,6 +119,17 @@ export function entryCards(topic, viewer, guest, completed = []) {
   const preview = topic.statements.find(s => s.kind === 'ordinary') ??
     topic.statements.find(s => s.kind === 'anchor');
   return preview ? [preview.id] : [];
+}
+
+// This setting belongs to the current topic visit. Never serialize it in SSR.
+export function topicConsent(t, accepted, witnessConsent) {
+  return `<details id="topic-consent" ${accepted ? '' : 'open'}>
+    <summary>這個話題的作答設定</summary>
+    <p>主機知道參與帳號，選項在裝置加密，僅供統計彙總。小樣本仍有推論風險。截止後 90 天內可撤回，期滿銷毀個別回應。</p>
+    <label><input type="checkbox" id="answer-consent" ${accepted ? 'checked' : ''}> 我了解並同意上述作答方式</label>
+    ${t.witness_available === true ? '<label><input type="checkbox" id="witness-consent" ' + (witnessConsent ? 'checked' : '') + '> （選填）若我有有效社群見證，同意將本話題的回答納入高信任性意見的匿名彙總。</label>' : ''}
+    <small>設定適用於這次在本話題送出的回答與改答，不影響先前的回答。</small>
+  </details>`;
 }
 
 export function summary(t, complete = false) {

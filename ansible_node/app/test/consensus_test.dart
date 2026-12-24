@@ -73,12 +73,6 @@ void main() {
       for (final size in [const Size(1366, 900), const Size(375, 812)]) {
         tester.view.physicalSize = size;
         await tester.pumpAndSettle();
-        if (size.width > 1000) {
-          expect(find.text('news.example'), findsNothing);
-          await tester.ensureVisible(find.text('參考報導（1 篇）'));
-          await tester.tap(find.text('參考報導（1 篇）'));
-          await tester.pumpAndSettle();
-        }
         expect(find.text('news.example'), findsOneWidget);
         expect(find.text('夜間公車試辦'), findsOneWidget);
         expect(find.text('報導焦點：輪班通勤需求'), findsOneWidget);
@@ -122,9 +116,13 @@ void main() {
       tester.view.physicalSize = const Size(375, 812);
       await tester.pumpAndSettle();
       expect(find.byType(NavigationRail), findsNothing);
-      await tester.ensureVisible(find.text('參考報導（1 篇）'));
-      await tester.tap(find.text('參考報導（1 篇）'));
+      await tester.scrollUntilVisible(
+        find.text('參考報導（1 篇）'),
+        160,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
+
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.text('參考報導（1 篇）'), findsOneWidget);
       expect(find.text('news.example'), findsOneWidget);
@@ -178,7 +176,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.textContaining('16:00（台北時間）'), 180);
+    await tester.scrollUntilVisible(
+      find.textContaining('16:00（台北時間）'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.textContaining('16:00（台北時間）'), findsOneWidget);
     await tester.drag(find.byType(ListView).first, const Offset(0, -480));
     await tester.pumpAndSettle();
@@ -299,6 +301,7 @@ void main() {
     expect(find.text('公布時段'), findsOneWidget);
     expect(find.text('說說你的看法'), findsNothing);
     await tester.ensureVisible(find.text('先看看目前結果'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('先看看目前結果'));
     await tester.pumpAndSettle();
     expect(find.textContaining('高信任性意見樣本不足'), findsOneWidget);
@@ -350,19 +353,28 @@ void main() {
       await tester.pumpAndSettle();
       Future<void> tap(String label) async {
         await tester.ensureVisible(find.text(label));
+        await tester.pumpAndSettle();
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
       }
 
       await tap('我了解並同意上述作答方式');
       const order = ['a', 'b', 'anchor', 'c', 'd', 'e', 'f', 'new'];
+      final agree = find.widgetWithText(FilledButton, '同意');
+      await tester.ensureVisible(agree);
+      await tester.pumpAndSettle();
+      final position = tester.getCenter(agree);
       for (final id in order) {
         expect(find.text(id == 'anchor' ? '立場' : '觀點 $id'), findsOneWidget);
         expect(find.text('已回答 ${votes.length} 個觀點'), findsOneWidget);
         expect(find.text('目前的回應'), findsNothing);
-        await tap('同意');
+        expect(tester.getCenter(agree), position);
+        await tester.tap(agree);
+        await tester.pumpAndSettle();
       }
       expect(votes, order);
+      expect(find.text('改答'), findsNothing);
+      expect(find.text('表態'), findsNothing);
       expect(find.textContaining('目前的觀點都看完了'), findsOneWidget);
       expect(find.text('目前的回應'), findsOneWidget);
       await tap('討論');
@@ -403,15 +415,12 @@ void main() {
         );
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.text(label));
+        await tester.pumpAndSettle();
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
       }
       for (final label in ['同意', '不同意', '跳過']) {
-        await tester.scrollUntilVisible(
-          find.text(label).hitTestable(),
-          120,
-          scrollable: find.byType(Scrollable).first,
-        );
+        await tester.ensureVisible(find.text(label));
         await tester.pumpAndSettle();
         expect(find.text(label).hitTestable(), findsOneWidget);
       }
@@ -419,37 +428,58 @@ void main() {
     },
   );
 
-  testWidgets('witness consent starts unchecked in every round', (
-    tester,
-  ) async {
-    await tester.runAsync(h.login);
-    h.override = (r) async => fixture.jsonResponse(
-      r.url.path.endsWith('/viewer')
-          ? viewer
-          : {...t, 'witness_available': true},
-    );
-    await tester.pumpWidget(screen());
-    await tester.pumpAndSettle();
-    Future<void> tap(String label) async {
-      await tester.ensureVisible(find.text(label));
-      await tester.tap(find.text(label));
+  testWidgets(
+    'topic consent is opt-in and survives viewing results and returning',
+    (tester) async {
+      await tester.runAsync(h.login);
+      h.override = (r) async => fixture.jsonResponse(
+        r.url.path.endsWith('/viewer')
+            ? viewer
+            : {...t, 'witness_available': true},
+      );
+      await tester.pumpWidget(screen());
       await tester.pumpAndSettle();
-    }
+      Future<void> tap(String label) async {
+        await tester.ensureVisible(find.text(label));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
 
-    final toggle = find.widgetWithText(
-      CheckboxListTile,
-      '若我有有效社群見證，同意將這次作答納入高信任性意見的匿名彙總。',
-    );
-    await tester.ensureVisible(toggle);
-    expect(tester.widget<CheckboxListTile>(toggle).value, isFalse);
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-    expect(tester.widget<CheckboxListTile>(toggle).value, isTrue);
-    await tap('我了解並同意上述作答方式');
-    await tap('先看看目前結果');
-    await tap('參與');
-    expect(tester.widget<CheckboxListTile>(toggle).value, isFalse);
-  });
+      final toggle = find.widgetWithText(
+        CheckboxListTile,
+        '（選填）若我有有效社群見證，同意將本話題的回答納入高信任性意見的匿名彙總。',
+      );
+      await tester.ensureVisible(toggle);
+      expect(tester.widget<CheckboxListTile>(toggle).value, isFalse);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(toggle).value, isTrue);
+      await tap('我了解並同意上述作答方式');
+      await tap('先看看目前結果');
+      await tap('參與');
+      expect(tester.widget<CheckboxListTile>(toggle).value, isTrue);
+      expect(
+        tester
+            .widget<CheckboxListTile>(
+              find.widgetWithText(CheckboxListTile, '我了解並同意上述作答方式'),
+            )
+            .value,
+        isTrue,
+      );
+      expect(
+        find.ancestor(of: toggle, matching: find.byType(Card)),
+        findsNothing,
+      );
+      await tap('我了解並同意上述作答方式');
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, '同意'))
+            .onPressed,
+        isNull,
+      );
+    },
+  );
   testWidgets(
     'blind answer encrypts, failed retry reuses envelope, no premature progress',
     (tester) async {
@@ -485,6 +515,7 @@ void main() {
           expect(find.bySemanticsLabel('不同意'), findsOneWidget);
         }
         await tester.ensureVisible(find.text(label));
+        await tester.pumpAndSettle();
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
       }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summary, nextCards, entryCards } from '../src/consensus_view.mjs';
+import { summary, nextCards, entryCards, topicConsent } from '../src/consensus_view.mjs';
 
 test('consensus shows only all and high-trust opinions with unchanged route identifiers', () => {
   const make = (cohort) => summary({
@@ -111,4 +111,13 @@ test('entry selects one guest preview, resumes unseen cards and respects closure
   assert.deepEqual(entryCards(t, {...viewer,answered:['stance','a','b']}, false), []);
   assert.deepEqual(entryCards({...t,status:'published'}, null, true), []);
   assert.deepEqual(entryCards({...t,status:'frozen'}, viewer, false), []);
+});
+
+test('topic consent is scoped separately from a vote and witness opt-in is independent', () => {
+  const t = {witness_available: true};
+  assert.doesNotMatch(topicConsent(t, false, false), /checked|data-act="vote"/);
+  assert.match(topicConsent(t, true, false), /id="answer-consent" checked/);
+  assert.doesNotMatch(topicConsent(t, true, false), /id="witness-consent" checked/);
+  assert.match(topicConsent(t, true, true), /id="witness-consent" checked/);
+  assert.doesNotMatch(topicConsent({}, true, true), /witness-consent/);
 });

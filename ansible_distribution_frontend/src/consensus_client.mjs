@@ -1,4 +1,4 @@
-import { displayTime, esc, results, summary, topicInfo, voteChoices, nextCards, entryCards, base } from './consensus_view.mjs';
+import { displayTime, esc, results, summary, topicInfo, voteChoices, nextCards, entryCards, topicConsent, base } from './consensus_view.mjs';
 import { keypair, seal, open } from './consensus_crypto.mjs';
 import { loginV3Passkey } from './v3_hosted_auth_client.mjs';
 import { createRecaptchaIntegrityProvider } from './v3_client_integrity.mjs';
@@ -105,6 +105,8 @@ async function identity() {
     viewer = await api('/viewer', {});
   } catch (e) {
     if (e.code !== 'login_required') throw e;
+    accepted = witnessConsent = false;
+    $('#topic-consent')?.remove();
     await login();
     viewer = await api('/viewer', {});
   }
@@ -117,9 +119,9 @@ function selectMode() {
     : hash === '#results' || hash.startsWith('#s-') || hash === '#responses' ||
       url.searchParams.has('cohort') || topic.status !== 'collecting' ? 'results' : 'participate';
   if (reader.parentElement.dataset.mode === 'participate' && mode !== 'participate') {
-    accepted = witnessConsent = false;
     ahead = null;
-    if (queue.length && !guest) stage(false);
+    const responses = work.querySelector('.response-tools');
+    if (responses) responses.innerHTML = responseTools();
   }
   reader.parentElement.dataset.mode = mode;
   for (const link of reader.querySelectorAll('.topic-modes a'))
@@ -127,10 +129,10 @@ function selectMode() {
 }
 
 function paint() {
-  const expanded = [...reader.querySelectorAll('.topic-intro details')].map(d => d.open);
+  const expanded = [...reader.querySelectorAll('.topic-intro details:not(#topic-consent)')].map(d => d.open);
   reader.innerHTML = summary(topic, finished) + '<div id="results">' + results(topic, mine) + '</div>';
   $('#topic-info').innerHTML = topicInfo(topic);
-  reader.querySelectorAll('.topic-intro details').forEach((d, i) => { d.open = !!expanded[i]; });
+  reader.querySelectorAll('.topic-intro details').forEach((d, i) => { if (i < expanded.length) d.open = expanded[i]; });
   if (topic.status !== 'collecting') queue = [];
   if (queue.length) stage(false);
   else if (!finished && topic.status === 'collecting')
@@ -151,23 +153,18 @@ function discussion() {
       )
       .join('') || '目前沒有回覆';
 }
-function panel() {
-  reader.hidden = false;
+function responseTools() {
   const items = topic.statements;
   const openTopic = topic.status === 'collecting';
-  const ids = items
-    .filter((s) => s.kind === 'ordinary')
-    .map((s) => `<option value="${esc(s.id)}">${esc(s.text)}</option>`)
-    .join('');
-  const actions = (s) => `<article id="manage-${s.id}"><strong>${esc(s.text)}</strong>
- ${mine[s.id] != null ? ' · 我的回應 ' + options[mine[s.id]] : ''}
- ${s.created > previous && previous ? ' · 新增' : ''} ${viewer?.answered.includes(s.id) ? ' · 已回答' : ''}
- <div>${openTopic ? btn('answer', viewer?.reconfirm.includes(s.id) ? '重新確認' : viewer?.answered.includes(s.id) ? '改答' : '表態', s.id) : ''}
- ${viewer?.answered.includes(s.id) ? btn('withdraw', '撤回回答', s.id) : ''}
- ${viewer?.own.includes(s.id) ? btn('delete', '撤回陳述', s.id) : ''}
- ${btn('report', '檢舉', s.id)}
- ${viewer?.moderator ? ['remove', 'reject_duplicate', 'mute'].map((a, i) => btn(a, ['移除', '標記重複', '禁言'][i], s.id)).join('') : ''}</div></article>`;
-  work.innerHTML = `<div class="response-tools"><h2 id="responses">我的回應</h2>${btn('viewer', '重新載入我的進度')} ${btn('mine', '重新驗證並比較')} ${btn('download', '下載本人 JSON')}
+  const answered = new Set(viewer?.answered);
+  const expanded = $('#responses')?.open || location.hash === '#responses';
+  const response = s => `<article><strong>${esc(s.text)}</strong>
+    ${mine[s.id] != null ? ' · 我的回應 ' + options[mine[s.id]] : ''}
+    <div>${openTopic ? btn('answer', viewer.reconfirm.includes(s.id) ? '重新確認' : '改答', s.id) : ''}
+    ${btn('withdraw', '撤回回答', s.id)}</div></article>`;
+  return `<details id="responses" ${expanded ? 'open' : ''}><summary>我的回應${viewer ? '（' + answered.size + '）' : ''}</summary>
+  ${items.filter(s => answered.has(s.id)).map(response).join('')}
+  ${btn('viewer', '重新載入我的進度')} ${btn('mine', '重新驗證並比較')} ${btn('download', '下載本人 JSON')}
  ${topic.export_mode === 'aggregates_only' ? btn('export', '下載安全彙總') : ''}
  <p>${viewer ? viewer.answered.length + ' 項已回答。' : ''}重新驗證會開啟 Passkey 登入視窗。</p>
  ${viewer?.queue_unavailable ? '<p>加密服務暫不可用，仍可撤回。</p>' : ''}
@@ -176,7 +173,22 @@ function panel() {
    .map((id) => btn('withdraw', '撤回已隱藏項目的回答 · ' + id, id))
    .join('')}
  ${(viewer?.hidden || []).map((s) => '<p>已隱藏 · ' + esc(s.text) + (viewer.own.includes(s.id) ? btn('delete', '撤回陳述', s.id) : '') + '</p>').join('')}
- <h2>逐句表態與改答</h2>${items.map(actions).join('')}</div><div class="discussion-tools">
+ </details>`;
+}
+function panel() {
+  reader.hidden = false;
+  const items = topic.statements;
+  const openTopic = topic.status === 'collecting';
+  const ids = items
+    .filter((s) => s.kind === 'ordinary')
+    .map((s) => `<option value="${esc(s.id)}">${esc(s.text)}</option>`)
+    .join('');
+  const controls = s => `<article id="manage-${esc(s.id)}"><strong>${esc(s.text)}</strong>
+    ${s.created > previous && previous ? ' · 新增' : ''}
+    <div>${viewer?.own.includes(s.id) ? btn('delete', '撤回陳述', s.id) : ''}
+    ${btn('report', '檢舉', s.id)}
+    ${viewer?.moderator ? ['remove', 'reject_duplicate', 'mute'].map((a, i) => btn(a, ['移除', '標記重複', '禁言'][i], s.id)).join('') : ''}</div></article>`;
+  work.innerHTML = `<div class="response-tools">${responseTools()}</div><div class="discussion-tools">
  ${
    openTopic
      ? `<section><h3>補充觀點</h3>公開假名陳述，主機可辨識作者。<label>一句可獨立判斷的觀點<textarea maxlength="500" id="proposal"></textarea></label>
@@ -185,6 +197,7 @@ function panel() {
  }
  <h2 id="discussion">討論</h2><label>閱讀順序<select id="sort"><option value="time">最新優先</option><option value="first">強驗證作者優先</option><option value="only">只看強驗證作者</option></select></label><div id="comments"></div>
  ${topic.locked ? '討論已鎖定' : openTopic && ids ? `<label>回應哪一句<select id="target">${ids}</select></label><label>具名公開回覆<textarea id="reply" maxlength="2000"></textarea></label>${btn('reply', '送出回覆')}` : ''}
+ <details class="statement-tools"><summary>${viewer?.moderator ? '管理與檢舉觀點' : '檢舉或撤回觀點'}</summary>${items.map(controls).join('')}</details>
  <h2>${standalone ? '主持與公開紀錄' : '板務與公開紀錄'}</h2>
  ${
    viewer?.moderator
@@ -244,7 +257,7 @@ function prefetch() {
 async function advance() {
   const sid = queue.shift();
   completed.add(sid);
-  if (queue.length) return stage();
+  if (queue.length) return stage(false, true);
   if (!continuous) {
     history.replaceState(null, '', '#results');
     prepareCards();
@@ -270,7 +283,7 @@ async function advance() {
     }
     if (more.length && topic.status === 'collecting') {
       queue = more;
-      return stage();
+      return stage(false, true);
     }
     finished = true;
     history.replaceState(null, '', '#results');
@@ -296,7 +309,7 @@ function prepareCards() {
   finished = !!viewer && !queue.length;
 }
 
-function stage(focus = true) {
+function stage(focus = true, slide = false) {
   const card = $('#current-card');
   const s = topic.statements.find(x => x.id === queue[0]);
   if (!s) {
@@ -304,31 +317,44 @@ function stage(focus = true) {
     return paint();
   }
   if (accepted && !guest) prefetch();
-  const privacy = guest ? '<p id="blind-purpose">點選選項後登入，再確認要回答的觀點。預覽不會送出回答。</p>' :
-    accepted ? '' : `<p>主機知道參與帳號，選項在裝置加密，僅供統計彙總。小樣本仍有推論風險。截止後 90 天內可撤回，期滿銷毀個別回應。</p>
-    <label><input type="checkbox" id="answer-consent"> 我了解並同意上述作答方式</label>
-    ${topic.witness_available === true ? '<label><input type="checkbox" id="witness-consent"> 若我有有效社群見證，同意將這次作答納入高信任性意見的匿名彙總。</label>' : ''}`;
-  card.innerHTML = `<section class="ballot">
-    <div class="meta"><strong>你怎麼看這個觀點？</strong>${viewer ? '<small>已回答 ' + viewer.answered.length + ' 個觀點</small>' : ''}</div>
+  if (!guest && !$('#topic-consent')) {
+    $('#participate').insertAdjacentHTML('beforebegin', topicConsent(topic, accepted, witnessConsent));
+    $('#answer-consent').onchange = e => {
+      accepted = e.target.checked;
+      updateChoices();
+    };
+    const witness = $('#witness-consent');
+    if (witness) witness.onchange = e => { witnessConsent = e.target.checked; };
+  }
+  // Keep the controls and focus in place while only the prompt changes.
+  if (!slide || !card.querySelector('.ballot')) {
+    card.innerHTML = `<section class="ballot">
+      <div class="meta"><strong>你怎麼看這個觀點？</strong><small class="progress-count"></small></div>
+      <div class="prompt-window" aria-live="polite" aria-atomic="true" tabindex="0"></div>
+      <p id="blind-purpose">${guest ? '點選選項後登入，再確認要回答的觀點。預覽不會送出回答。' : '點選後立即送出，跳過也會記錄，稍後可改答。'}</p>
+      ${voteChoices()}
+      ${!guest && continuous ? btn('skip', '略過立場題（不記錄）') : ''}
+      <a href="#results">先看看目前結果 →</a></section>`;
+  }
+  card.querySelector('.progress-count').textContent = viewer ? `已回答 ${viewer.answered.length} 個觀點` : '';
+  const prompt = card.querySelector('.prompt-window');
+  prompt.innerHTML = `<div class="${slide ? 'slide-in' : ''}">
     ${s.kind === 'anchor' ? '<small>立場題 · 用於比較不同立場</small>' : ''}
-    <h2 id="blind-question" tabindex="-1" aria-live="polite">${esc(s.text)}</h2>
-    ${privacy}
-    ${guest ? '' : '<p id="blind-purpose">點選後立即送出，跳過也會記錄，稍後可改答。</p>'}
-    ${voteChoices()}
-    ${!guest && continuous && s.kind === 'anchor' ? btn('skip', '略過立場題（不記錄）') : ''}
-    <a href="#results">先看看目前結果 →</a></section>`;
-  const consent = $('#answer-consent');
+    <h2 id="blind-question" tabindex="-1">${esc(s.text)}</h2></div>`;
+  prompt.scrollTop = 0;
+  const skip = card.querySelector('[data-act="skip"]');
+  if (skip) skip.hidden = s.kind !== 'anchor';
   function updateChoices() {
     for (const button of card.querySelectorAll('[data-act="vote"]')) {
-      button.disabled = !!consent && !consent.checked;
+      button.disabled = !guest && !accepted;
       button.setAttribute('aria-describedby', 'blind-question blind-purpose');
     }
   }
-  consent?.addEventListener('change', updateChoices);
   updateChoices();
   if (focus && reader.parentElement.dataset.mode === 'participate') {
-    $('#blind-question').focus({preventScroll:true});
-    card.scrollIntoView({block:'nearest'});
+    const target = !guest && !accepted ? $('#answer-consent') : $('#blind-question');
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'nearest'});
   }
 }
 async function readMine(save) {
@@ -529,8 +555,6 @@ async function action(act, id, method) {
     // Preview choices only initiate login. Never reuse the choice as a statement ID.
     const statementId = act === 'answer' ? id : '';
     await identity();
-    accepted = false;
-    witnessConsent = false;
     if (viewer.queue_unavailable) {
       queue = [];
       paint();
@@ -559,13 +583,11 @@ async function action(act, id, method) {
     return advance();
   }
   if (act === 'vote') {
-    if (!accepted) {
-      if (!$('#answer-consent')?.checked) return;
-      witnessConsent = $('#witness-consent')?.checked === true;
-    }
+    if (!accepted || !$('#answer-consent')?.checked) return;
+    const includeWitness = topic.witness_available === true && witnessConsent;
     const sid = queue[0],
       v = viewer.versions[sid] || 0;
-    if (!pending || pending.sid !== sid || pending.choice !== id || pending.v !== v || Boolean(pending.body.witness_consent) !== witnessConsent) {
+    if (!pending || pending.sid !== sid || pending.choice !== id || pending.v !== v || Boolean(pending.body.witness_consent) !== includeWitness) {
       const k = await api('/response-key', {});
       const box = await seal(
         k.peer,
@@ -582,14 +604,13 @@ async function action(act, id, method) {
           mode: 'consensus_v1',
           supersedes: v,
           consent: true,
-          ...(witnessConsent ? { witness_consent: true } : {}),
+          ...(includeWitness ? { witness_consent: true } : {}),
           intent_id: uid(),
         },
       };
     }
     await api('/statements/' + sid + '/vote', pending.body, 'PUT');
     pending = null;
-    accepted = true;
     delete mine[sid];
     viewer.versions[sid] = v + 1;
     if (!viewer.answered.includes(sid)) viewer.answered.push(sid);
@@ -660,7 +681,7 @@ document.addEventListener('click', async (e) => {
       notice.insertAdjacentHTML('beforeend', btn('answer', '前往原句', err.statement_id));
   } finally {
     busy = false;
-    button.disabled = false;
+    button.disabled = button.dataset.act === 'vote' && !guest && !accepted;
   }
 });
 if (publicTopic || (parts[4] && parts[3] === 'deliberations')) {

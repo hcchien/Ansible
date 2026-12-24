@@ -74,6 +74,7 @@ test('reference links follow the topic URL list, escape metadata, and label miss
     ],
   };
   const html = referenceLinks(t);
+  assert.match(html, /<details open class="reference-links"/);
   assert.match(html,/href="https:\/\/example.org\/story"/);
   assert.match(html,/&lt;Article&gt;/);
   assert.match(html,/報導焦點.*Focus on &lt;costs&gt;/);
