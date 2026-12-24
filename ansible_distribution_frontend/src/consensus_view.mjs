@@ -78,6 +78,25 @@ export function topicInfo(t) {
     ${t.source_urls.length ? '<h2>新聞來源</h2>' + sources(t) : ''}</div>`;
 }
 
+
+// Render the existing URLs, enriched only by matching reviewed metadata.
+export function referenceLinks(t) {
+  const urls = Array.isArray(t.source_urls) ? t.source_urls : [];
+  const refs = Array.isArray(t.source_references) ? t.source_references : [];
+  const entries = [...new Set(urls)].flatMap(raw => {
+    if (typeof raw !== 'string') return [];
+    let u;
+    try { u = new URL(raw); } catch { return []; }
+    if (u.protocol !== 'https:' || u.username || u.password || !u.hostname) return [];
+    const r = refs.find(v => v?.url === raw) ?? {};
+    const heading = r.title || u.hostname;
+    return [`<li><a href="${esc(u.href)}" target="_blank" rel="noopener noreferrer">${esc(heading)}</a>
+      <small>${esc(r.publisher && r.publisher !== u.hostname ? r.publisher + ' · ' + u.hostname : u.hostname)}</small>
+      ${r.viewpoint ? '<p><strong>報導觀點（發起者整理）</strong>：' + esc(r.viewpoint) + '</p>' : '<p>尚未提供報導觀點</p>'}</li>`];
+  });
+  return entries.length ? '<section class="reference-links" aria-label="參考報導"><h2>參考報導</h2><ul>' +
+    entries.join('') + '</ul></section>' : '';
+}
 export function summary(t) {
   const r = t.report,
     v = r.cohort === 'verified_human',
@@ -112,11 +131,11 @@ export function summary(t) {
   const help = open ? '逐句選擇同意、不同意或跳過。回答前會先說明隱私與撤回方式。' : '這題已停止收件，仍可閱讀觀點和討論。';
   return `<header class="topic-intro"><div class="meta"><span class="tag">${stages[t.status]} · Lv.${esc(t.min_post_tier)} 可參與</span><small>截止 ${displayTime(t.closes_at)}</small></div>
  <h1>${esc(t.title)}</h1><p class="question">${esc(t.prompt)}</p>
- <small>${t.ai_assisted ? "AI 協作 · 由 "+esc(t.host)+" 審定發布" : "由 "+esc(t.host)+" 發起"}</small>
+ ${referenceLinks(t)}${relatedThreads(t)}
+ <small>${t.board === 'elix:public' ? '' : '所屬看板 · ' + esc(t.board_title ?? t.board) + '<br>'}${t.ai_assisted ? "AI 協作 · 由 "+esc(t.host)+" 審定發布" : "由 "+esc(t.host)+" 發起"}</small>
  <div class="participate"><p>${help}</p><div class="actions">
  ${open ? '<button data-act="start">說說你的看法</button>' : ''}<a href="#discussion">看討論</a><button class="light" data-act="share">複製公開連結</button></div></div>
- <details><summary>查看背景、新聞來源與計算方式</summary><p>${rules(t)}</p><p>${esc(t.context)}</p>
- ${t.source_urls.map((u) => '<a rel="noreferrer" href="' + esc(u) + '">' + esc(u) + '</a>').join('<br>')}
+ <details><summary>查看背景與計算方式</summary><p>${rules(t)}</p><p>${esc(t.context)}</p>
  <p>立場題「${esc(t.statements.find((s) => s.kind === 'anchor')?.text ?? '已撤回')}」同意者為甲，不同意者為乙。未答或跳過者只計整體。兩樣本重疊，不能相加。每個帳號每句只算一次，不加權。${qualification}這反映參與來源的驗證，不代表意見較正確或較具代表性。同意率排除跳過。統計每 15 分鐘更新，可能因隱私門檻隱藏。</p></details></header>
  <section class="snapshot" aria-label="回應進度"><h2>目前的回應</h2>
  <nav class="segments" aria-label="比較參與帳號"><a aria-current="${v}" href="${path}">高信任性意見</a><a aria-current="${!v}" href="${path}?cohort=all_accounts">全體意見</a></nav>
@@ -196,7 +215,51 @@ export function results(t, mine = {}) {
     })
     .join('');
 }
-export function directory(data, board) {
+// Directory is a discovery view, not a second authority. Source context is
+// explicit; every action keeps the destination's canonical board and topic.
+export function isRelated(topic, board, thread) {
+  return (topic.related_threads ?? []).some(r => r.board_id === board && r.thread_id === thread);
+}
+export function relatedThreads(t) {
+  const refs = t.related_threads ?? [];
+  if (!refs.length) return '';
+  return '<section aria-label="關聯討論"><h2>關聯討論</h2><ul>' +
+    refs.map(r => '<li><a href="/#/boards/' + encodeURIComponent(r.board_id) +
+      '/threads/' + encodeURIComponent(r.thread_id) + '">查看討論串</a></li>').join('') +
+    '</ul></section>';
+}
+function threadDirectory(data, board, source) {
+  const sourceBoard = source && data.boards.find(b => b.id === board) ? board : null;
+  const boards = data.boards.filter(b => !b.standalone && b.id !== 'elix:public' && (sourceBoard || !board || b.id === board));
+  const row = (b, t) => {
+    const linked = sourceBoard && isRelated(t, sourceBoard, source);
+    const path = base(b.id) + '/' + encodeURIComponent(t.id);
+    const action = sourceBoard ? '<button class="light" data-act="relation" data-id="' +
+      esc(path) + '" data-method="' + (linked ? 'DELETE' : 'POST') + '">' +
+      (linked ? '取消關聯' : '關聯此話題') + '</button>' : '';
+    return '<article><a href="' + esc(path) + '"><h3>' + esc(t.title) + '</h3>' +
+      esc(t.prompt) + '</a><p>' + esc(b.title) + ' · ' + stages[t.status] + ' · ' +
+      status[t.report.status] + (linked ? ' · 已關聯' : '') + '</p>' + action + '</article>';
+  };
+  const related = sourceBoard ? boards.flatMap(b => b.topics
+    .filter(t => isRelated(t, sourceBoard, source)).map(t => row(b, t))) : [];
+  return '<h1>' + (sourceBoard ? '此討論的話題' : board ? '看板話題' : '探索話題') + '</h1>' +
+    (sourceBoard ? '<p>討論作者或板務可關聯既有話題，也可以在原看板發起新話題。關聯不會變更話題的權限。</p>' +
+      '<section><h2>已關聯的話題</h2>' + (related.join('') || '<p>尚無關聯</p>') + '</section>' : '') +
+    (boards.map(b => {
+      const label = b.scope === 'public' ? '大家怎麼看' : b.title;
+      const create = !sourceBoard || sourceBoard === b.id
+        ? '<a class="button" href="' + base(b.id) + '?create=1' +
+          (sourceBoard ? '&amp;source=' + encodeURIComponent(source) : '') + '">' +
+          (sourceBoard ? '由此討論發起話題' : '發起話題') + '</a>' : '';
+      const topics = b.topics.filter(t => !sourceBoard || !isRelated(t, sourceBoard, source));
+      return '<section><h2>' + esc(label) + '</h2><small class="board-rules" data-board="' +
+        esc(b.id) + '">' + rules(b) + '</small>' + create +
+        (topics.map(t => row(b,t)).join('') || '<p>目前沒有其他話題</p>') + '</section>';
+    }).join('') || '<p>目前沒有開放的試辦看板。</p>');
+}
+export function directory(data, board, source) {
+  if (source && board && board !== 'elix:public') return threadDirectory(data, board, source);
   const scopes = data.boards.filter(b => !board || b.id === board);
   const card = (b,t) => `<article class="topic-row"><a href="${base(b.id)}/${esc(t.id)}">
     <div class="meta"><span class="tag">${stages[t.status]}</span>${t.closes_at ? '<small>截止 ' + displayTime(t.closes_at) + '</small>' : ''}</div>
@@ -259,7 +322,7 @@ export async function renderConsensus(url, origin) {
         info = topicInfo(data);
         body = summary(data) + '<div id="results">' + results(data) + '</div>';
       } else {
-        body = directory(data, match?.[1]);
+        body = directory(data, match?.[1], url.searchParams.has('create') ? null : url.searchParams.get('source'));
         info = '<div class="side-panel"><h2>如何參與</h2><ol><li>選擇進行中的話題，閱讀背景與新聞。</li><li>逐句選擇同意、不同意或跳過。</li><li>達到公開門檻後，比較共識與歧異。</li></ol></div>';
       }
     } catch {

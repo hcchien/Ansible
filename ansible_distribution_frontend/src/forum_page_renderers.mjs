@@ -1474,7 +1474,7 @@ function renderPersonalScene(viewModel, boards, preferences, uiState) {
     <section class="scene-panel personal-scene" data-scene="personal" data-scene-theme="${escapeAttribute(preferences.personalTheme)}" aria-label="${escapeAttribute(t('focus.personal.title'))}">
       <div class="forum-list">
         ${renderComposeCard(viewModel, uiState)}
-        ${renderRelayFeed(boards, viewModel)}
+        ${renderRelayFeed(boards, viewModel, uiState)}
       </div>
     </section>
   `;
@@ -1814,12 +1814,18 @@ function renderRightRail(viewModel, boards) {
   `;
 }
 
-function renderRelayFeed(boards, viewModel) {
+function renderRelayFeed(boards, viewModel, uiState = {}) {
   if (viewModel.publicFeed?.items) {
     const feed = viewModel.publicFeed;
+    // Keep the canonical feed (including its authenticated following order) intact.
+    // The discovery card is presentation only, not a feed item or cursor input.
+    const featured = !uiState.hideFeaturedConsensus && viewModel.route?.params?.cursor == null && !feed.unavailable
+      ? '<elix-consensus featured></elix-consensus>' : '';
+    const cards = feed.items.map(item => renderTimelineItem(item, viewModel));
+    if (featured && cards.length) cards.splice(Math.min(5, cards.length), 0, featured);
     return `${renderFeedControls(viewModel)}<section class="home-timeline" aria-label="${escapeAttribute(t('common.feed'))}">
       ${feed.unavailable ? `<p role="status">${escapeHtml(t('home.publicFeedUnavailable'))}<button data-action="retry-current-page">${escapeHtml(t('content.retry'))}</button></p>`
-        : feed.items.length ? feed.items.map(item => renderTimelineItem(item, viewModel)).join('') : `<p class="empty-state">${escapeHtml(t('feed.empty'))}</p>`}
+        : cards.length ? cards.join('') : `<p class="empty-state">${escapeHtml(t('feed.empty'))}</p>${featured}`}
       ${renderFeedPagination(viewModel, feed)}
     </section>`;
   }

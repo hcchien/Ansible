@@ -37,7 +37,25 @@
 | 回訪者 | 看「我的回應」與最近公開結果並列、距上次造訪新增的觀點，複製公開連結 | 個人比較只在本人畫面組合。分享預覽不帶個人狀態、查詢憑證或過時比例。無結果也能分享問題 |
 | 板主 | 檢視重複提案、檢舉和異常時段，附理由處置、復原、回應申訴 | 不提供個別投票明細或政治輪廓。公開處置時間、範圍、原因與解除狀態 |
 
+### 2.1 首頁整合與逐題體驗（2026-12-24）
+
+- Web／原生 App 首頁先顯示原有 Feed。登入後保留追蹤作者與訂閱看板的 server-canonical 內容及排序，未登入或無關注內容沿用原探索；不得插入額外貼文或改游標。
+- 熱門審議為獨立 discovery card，於第五則實際貼文後插入一次，短列表放在最後一則後、零貼文放在空狀態之後；不放在首頁首屏之前、不在其他頁或 Web 較舊分頁重複。只顯示公開、試辦開放、仍收件的議題，依已公開且 ready 的高信任性意見參與數降序；尚無可公開數字則取最新收件議題（標示近期審議），不以受抑制數字推論熱門度。提供全部審議入口；無法取得卡片不擋 Feed。
+- 發起議題詳情頁先呈現逐題參與入口，再顯示公開結果；可只看結果或討論。開始後每次只展示一個主張，使用明確同意／不同意／跳過，成功收件才切下一題，失敗保留原題與重試，不暴露其他選項分布。明示立場題仍可略過；保留每輪同意、改答、撤回及管理頁。
+- 派題沿用 §5 既有 pseudo-random routing：第一題優先低有效回應，其他未答陳述依議題參與鍵與陳述 ID 的穩定雜湊順序、作者多樣性，最多三句一輪。此方式類似 [Polis comment routing](https://compdemocracy.org/faq/)，不是固定陳述建立順序，也不是每次重繪無條件洗牌；不更改統計模型或身份治理規則。
+
+- **參考報導**：在題目／背景問題下直接顯示每篇參考報導的連結，可選標題、媒體、發起者依原文整理的報導觀點；缺觀點標示尚未提供，不猜測。逐題作答時可展開來源。現有 source_urls 兼容，新增選填 source_references（最多十筆，url 必須屬 source_urls，title≤300、publisher≤120、viewpoint≤1000），由發起者預覽確認、隨題目簽署和發布，未提供的舊題照常讀取。報導觀點是該篇的 framing 或引述主張，不代表媒體永久政治立場或參與者投票。未來 News Intelligence API 的實際 event articles/coverage 可前填建立議題草稿，人工核對證據後發布；此階段無新聞擷取、無自動生成觀點，不改題後票數。
+
 結果頁分「跨立場共識」「歧異」「其他觀點」「仍需更多回應」。每項均可展開原句、來源、討論、計算依據及樣本限制。不得只展示熱門前幾項。少數意見可按時間查閱。每次發送成功才更新個人進度，失敗保留本機輸入並提示重試。Web 與 App 共用文案與狀態，鍵盤、讀屏均可操作，正反立場不能只靠顏色辨識。
+
+### 2.2 審議歸屬、探索與討論關聯（2026-12-24）
+
+- 每題只有一個不可變的歸屬。看板話題沿用 hosted Board ID 與該板權限。獨立「大家怎麼看」沿用 `elix:public`、`/api/v3/public-deliberations` 與指定主持人，不繼承看板權限，也不接受看板討論關聯。僅在未啟用獨立話題時，`CONSENSUS_PUBLIC_BOARD` 可標記已開放的試辦看板，不授予額外權限。
+- 首頁保留最新與熱門話題清單。動態精選使用 `GET /api/v3/deliberations/featured`，只讀取開放中的話題摘要；僅已公開的高信任性參與數可供排序。未開放試辦看板時，仍可顯示獨立話題。
+- 審議探索聚合可公開閱讀的試辦議題，Board 入口只顯示所屬議題；原討論入口顯示已關聯議題、可關聯其他公開試辦 Board 的既有議題，或於原 Board 發起新審議。Board 設定與審議權限說明須在題目與建立流程可見。試辦 Board 不再提供舊版審議的競爭性建立入口，舊版既有資料與網址仍可瀏覽，不重建票數或合併不同模型。
+- 發起可帶選填 `source_thread_id`，只允許原 Board 仍有效、未移除、公開、未鎖定的討論串。關聯既有議題由來源討論作者／來源板務執行，來源 Board 當前發文權限與鎖定規則重新檢查；解除由來源作者／板務或目標板務執行。跨板只存簽署的來源 Board、thread ID 及刪除標記，不搬移內容或授權。每題最多 50 筆關聯（含撤回標記），重試冪等，不影響題目版本、作答鍵或統計。來源/目標 Board 或討論變得不可公開、退出試辦、刪除或被移除時即停止展示。
+- 契約：`POST/DELETE /api/v3/boards/:board_id/deliberations/:id/related-threads` body `{board_id,thread_id}`（body 是來源，路徑是唯一目標權限歸屬）；公開 Topic 回傳 `board_title`、`scope`（public/board）、`related_threads` 僅含目前可見的來源 ID。不公開作者 DID、簽章或被隱藏的來源。題目沿原 API 取得與作答，關聯不另開審議。此階段無需新增 DB migration，沿用既有 topic state。封閉／私密 Board 仍 fail-closed，不在 hosted pilot 實作未加密私密審議。
+- Constitution Review：沿用 hosted custody、當前有效資格及最小 Board claims（不增加身份揭露、nullifier、驗證或排名）；只發布已公開來源 ID，保留來源板務、目標板務、鎖定及已刪除內容的治理邊界；不同 Board 的引用不得授予參與、讀取、治理、匯出或分析權限。簽章與撤回標記保持可追溯，舊資料不搬移，無外部 host。匿名仍可閱讀公開議題，私密內容不受此變更。
 
 ## 3. 參與權限與樣本
 
@@ -118,7 +136,7 @@
 
 | 方法與路徑 | 新模式需求 |
 |---|---|
-| POST B | mode、title、prompt、context、source_urls、anchor_text、seed_statements、closes_at、export_mode、intent_id。原子建立，沿用標題 160、問題 2000、背景 8000 字上限 |
+| POST B | mode、title、prompt、context、source_urls、選填 source_references、anchor_text、seed_statements、closes_at、export_mode、intent_id。原子建立，沿用標題 160、問題 2000、背景 8000 字上限 |
 | GET B、GET I | 回傳模式、狀態、題目、陳述、看板門檻、公開安全摘要、方法版本及 canonical_url。個人狀態另取 |
 | POST I/statements | text、source_thread_id（選填）、intent_id。成功 201，站外來源僅允許安全的公開 HTTPS 連結，不由伺服器抓取 |
 | POST I/response-key、POST I/exports | 前者限當次授權取加密公鑰，後者依政策僅限安全彙總 |

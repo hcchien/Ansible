@@ -12,6 +12,8 @@ import 'package:uuid/uuid.dart';
 import '../services/consensus_crypto.dart';
 import 'v3_editorial_widgets.dart';
 import 'deliberation_highlights.dart';
+
+import '../services/consensus_source_references.dart';
 import '../services/v3_thin_client_service.dart';
 import '../services/v3_relay_client.dart';
 
@@ -39,6 +41,8 @@ const _stage = {
 };
 const _errors = {
   'board_restricted': '權限不足或已禁言',
+  'relation_limit': '此話題的關聯數已達上限',
+  'not_found': '議題或來源討論已不存在或不可公開瀏覽',
   'tier_required': '未達看板驗證門檻',
   'duplicate_statement': '已有相同陳述',
   'deliberation_closed': '已停止收件',
@@ -89,7 +93,11 @@ class ConsensusEntry extends StatelessWidget {
       ),
     );
     const icon = Icon(Icons.forum_outlined);
-    final label = board == publicScope ? '大家怎麼看' : '共識與歧異';
+    final label = source != null
+        ? '關聯或發起話題'
+        : board == null || board == publicScope
+        ? '大家怎麼看'
+        : '看板話題';
     if (showLabel) {
       return TextButton.icon(onPressed: open, icon: icon, label: Text(label));
     }
@@ -131,6 +139,7 @@ class _ConsensusState extends State<ConsensusScreen> {
       witnessConsent = false,
       allowExport = true;
   int seen = 0;
+  int referenceCount = 1;
   bool chronological = false;
   String? answerOwner;
   final expanded = <String>{};
@@ -206,7 +215,11 @@ class _ConsensusState extends State<ConsensusScreen> {
     if (widget.topic == null) {
       final data = await service.relayClient.consensus('/api/v3/deliberations');
       boards = (data['boards'] as List)
-          .where((b) => widget.board == null || b['id'] == widget.board)
+          .where(
+            (b) => widget.source != null
+                ? b['id'] != publicScope
+                : widget.board == null || b['id'] == widget.board,
+          )
           .toList();
       return;
     }
@@ -317,7 +330,7 @@ class _ConsensusState extends State<ConsensusScreen> {
         service: service,
         board: b,
         topic: id,
-        source: widget.source,
+        source: b == widget.board ? widget.source : null,
         navigation: widget.navigation,
       ),
     ),
@@ -336,6 +349,68 @@ class _ConsensusState extends State<ConsensusScreen> {
     return 'Lv.${b["min_post_tier"]} 可參與 · $role 可發起 · 最低 ${r?["min_participants"] ?? 30} 人，兩方各 ${r?["min_group"] ?? 10} 人。${(r?["attributes"] ?? []).join("、")}';
   }
 
+  bool related(dynamic t) =>
+      widget.source != null &&
+      (t['related_threads'] as List? ?? []).any(
+        (r) => r['board_id'] == widget.board && r['thread_id'] == widget.source,
+      );
+
+  Widget directoryTopic(dynamic b, dynamic t) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      ListTile(
+        title: Text(t['title']),
+        subtitle: Text(
+          '${b["title"]} · ${_stage[t["status"]]} · ${_states[t["report"]["status"]]}${related(t) ? " · 已關聯" : ""}',
+        ),
+        onTap: () => openTopic(b['id'], t['id']),
+      ),
+      if (widget.source != null && widget.board != null)
+        TextButton(
+          onPressed: busy
+              ? null
+              : () => run(() async {
+                  await send(
+                    '',
+                    {'board_id': widget.board, 'thread_id': widget.source},
+                    method: related(t) ? 'DELETE' : 'POST',
+                    endpoint:
+                        '${_base(b["id"])}/${Uri.encodeComponent(t["id"])}/related-threads',
+                  );
+                  await load();
+                }),
+          child: Text(related(t) ? '取消關聯' : '關聯此話題'),
+        ),
+    ],
+  );
+
+  List<Widget> threadDirectory() => [
+    if (boards.isEmpty && !busy) const Text('目前沒有開放的試辦看板。'),
+    if (widget.source != null)
+      group([
+        title('已關聯的話題'),
+        const Text('討論作者或板務可關聯既有話題，也可以在原看板發起新話題；關聯不會改變參與權限。'),
+        if (!boards.any((b) => (b['topics'] as List).any(related)))
+          const Text('尚無關聯'),
+        for (final b in boards)
+          for (final t in b['topics'])
+            if (related(t)) directoryTopic(b, t),
+      ]),
+    for (final b in boards)
+      group([
+        title(
+          '${b["scope"] == "public" ? "大家怎麼看" : b["title"]} · Lv.${b["min_post_tier"]}',
+        ),
+        if (widget.source == null || widget.board == b['id'])
+          action(widget.source == null ? '發起話題' : '由此討論發起話題', () async {
+            creating = b['id'];
+            top();
+          }),
+        for (final t in b['topics'])
+          if (!related(t)) directoryTopic(b, t),
+      ]),
+  ];
+
   Widget participationGuide() => Card(
     color: Theme.of(context).colorScheme.primaryContainer,
     child: Padding(
@@ -351,72 +426,132 @@ class _ConsensusState extends State<ConsensusScreen> {
     ),
   );
 
-  List<Widget> directory({required bool split}) => [
-    if (!split) participationGuide(),
-    if (boards.isEmpty && !busy) const Text('目前沒有開放的話題。'),
-    for (final b in boards) ...[
-      if (b['id'] != publicScope) ...[
-        title('${b["title"]} · Lv.${b["min_post_tier"]}'),
-        action('發起話題', () async {
-          creating = b['id'];
-          top();
-        }),
-      ],
-      for (final open in [true, false]) ...[
-        if (open ||
-            (b['topics'] as List).any((t) => t['status'] != 'collecting'))
-          title(open ? '進行中的話題' : '已截止'),
-        if (open &&
-            !(b['topics'] as List).any((t) => t['status'] == 'collecting'))
-          const Text('目前沒有進行中的話題。'),
-        for (final t in b['topics'])
-          if ((t['status'] == 'collecting') == open)
-            Card.outlined(
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => openTopic(b['id'], t['id']),
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        '${_stage[t["status"]]} · 截止 ${deliberationTime(t["closes_at"])}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      title(t['title']),
-                      Text(
-                        t['prompt'] ?? '',
-                        style: Theme.of(context).textTheme.bodyLarge,
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        open ? '看看話題 →' : '查看結果 →',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(
-                              color: Theme.of(context).colorScheme.primary,
+  List<Widget> directory({required bool split}) => widget.source != null
+      ? threadDirectory()
+      : [
+          if (!split) participationGuide(),
+          if (boards.isEmpty && !busy) const Text('目前沒有開放的話題。'),
+          for (final b in boards) ...[
+            if (b['id'] != publicScope) ...[
+              title('${b["title"]} · Lv.${b["min_post_tier"]}'),
+              action('發起話題', () async {
+                creating = b['id'];
+                top();
+              }),
+            ],
+            for (final open in [true, false]) ...[
+              if (open ||
+                  (b['topics'] as List).any((t) => t['status'] != 'collecting'))
+                title(open ? '進行中的話題' : '已截止'),
+              if (open &&
+                  !(b['topics'] as List).any(
+                    (t) => t['status'] == 'collecting',
+                  ))
+                const Text('目前沒有進行中的話題。'),
+              for (final t in b['topics'])
+                if ((t['status'] == 'collecting') == open)
+                  Card.outlined(
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => openTopic(b['id'], t['id']),
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              '${_stage[t["status"]]} · 截止 ${deliberationTime(t["closes_at"])}',
+                              style: Theme.of(context).textTheme.bodySmall,
                             ),
+                            title(t['title']),
+                            Text(
+                              t['prompt'] ?? '',
+                              style: Theme.of(context).textTheme.bodyLarge,
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              open ? '看看話題 →' : '查看結果 →',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
+                                  ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
+            ],
+            ExpansionTile(
+              title: const Text('誰能參與？結果怎麼算？'),
+              children: [Text(ruleText(b))],
             ),
-      ],
-      ExpansionTile(
-        title: const Text('誰能參與？結果怎麼算？'),
-        children: [Text(ruleText(b))],
-      ),
-    ],
-  ];
+          ],
+        ];
+  String sourceField(int index, String name) =>
+      index == 1 ? name : '$name $index';
+
+  Widget referenceLinks({bool collapsed = false}) {
+    final refs = consensusSourceReferences(topic ?? {});
+    if (refs.isEmpty) return const SizedBox.shrink();
+    final children = [
+      for (final ref in refs)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextButton(
+                onPressed: () async {
+                  await launchUrl(
+                    Uri.parse(ref['url']!),
+                    mode: LaunchMode.externalApplication,
+                  );
+                },
+                child: Text(ref['title']!),
+              ),
+              if (ref['title'] != ref['host'] ||
+                  ref['publisher'] != ref['host'])
+                Text(
+                  ref['publisher'] == ref['host']
+                      ? ref['host']!
+                      : "${ref['publisher']} · ${ref['host']}",
+                ),
+              Text(
+                ref['viewpoint'] == null
+                    ? '尚未提供報導觀點'
+                    : '報導觀點（發起者整理）：${ref['viewpoint']}',
+              ),
+            ],
+          ),
+        ),
+    ];
+    return collapsed
+        ? ExpansionTile(title: const Text('參考報導與觀點'), children: children)
+        : group([title('參考報導'), ...children]);
+  }
+
   List<Widget> editor() => [
     title('發起話題'),
     Text(ruleText(boards.firstWhere((b) => b['id'] == creating))),
     const Text('公開假名陳述，主機可辨識作者。以立場題同意與不同意分甲乙，兩方回應達門檻才可形成共識。發布後不可改題。'),
+    if (widget.source != null) const Text('將關聯目前的公開討論串，並沿用原看板權限。'),
     input('標題', length: 160),
     input('問題', length: 2000),
     input('背景與正反理由', length: 8000),
-    input('公開 HTTPS 來源'),
+    for (int i = 1; i <= referenceCount; i++) ...[
+      input(sourceField(i, '公開 HTTPS 來源'), length: 2048),
+      input(sourceField(i, '報導標題'), length: 300),
+      input(sourceField(i, '媒體名稱'), length: 120),
+      input(sourceField(i, '報導觀點（發起者整理）'), length: 1000),
+    ],
+    if (referenceCount < 10)
+      action('新增報導來源', () async {
+        referenceCount++;
+        preview = null;
+      }),
     input('立場題'),
     for (int i = 1; i <= 3; i++) input('種子陳述 $i'),
     input('收件天數（1–90）', length: 2),
@@ -434,14 +569,42 @@ class _ConsensusState extends State<ConsensusScreen> {
         error = '請輸入 1 至 90 天';
         return;
       }
-      final url = field('公開 HTTPS 來源').text;
+      final refs = <Map<String, String>>[];
+      final urls = <String>{};
+      for (int i = 1; i <= referenceCount; i++) {
+        final url = field(sourceField(i, '公開 HTTPS 來源')).text.trim();
+        final values = {
+          'title': field(sourceField(i, '報導標題')).text.trim(),
+          'publisher': field(sourceField(i, '媒體名稱')).text.trim(),
+          'viewpoint': field(sourceField(i, '報導觀點（發起者整理）')).text.trim(),
+        }..removeWhere((_, v) => v.isEmpty);
+        if (url.isEmpty) {
+          if (values.isNotEmpty) {
+            error = '每篇報導觀點必須附來源連結。';
+            return;
+          }
+          continue;
+        }
+        final parsed = Uri.tryParse(url);
+        if (parsed == null ||
+            parsed.scheme != 'https' ||
+            parsed.host.isEmpty ||
+            parsed.userInfo.isNotEmpty ||
+            !urls.add(url)) {
+          error = '請使用不重複的公開 HTTPS 來源。';
+          return;
+        }
+        refs.add({'url': url, ...values});
+      }
       preview = {
         'intent_id': _uid(),
         'mode': 'consensus_v1',
         'title': field('標題').text,
         'prompt': field('問題').text,
         'context': field('背景與正反理由').text,
-        'source_urls': [if (url.isNotEmpty) url],
+        'source_urls': urls.toList(),
+        if (widget.source != null) 'source_thread_id': widget.source,
+        if (refs.any((r) => r.length > 1)) 'source_references': refs,
         'anchor_text': field('立場題').text,
         'seed_statements': [for (int i = 1; i <= 3; i++) field('種子陳述 $i').text],
         'closes_at': DateTime.now()
@@ -454,6 +617,7 @@ class _ConsensusState extends State<ConsensusScreen> {
     if (preview != null)
       group([
         title(preview!['title']),
+        if (widget.source != null) Text('關聯討論 · ${widget.source}'),
         for (final field in {
           'prompt': '問題',
           'context': '背景與正反理由',
@@ -462,7 +626,10 @@ class _ConsensusState extends State<ConsensusScreen> {
           Text('${field.value} · ${preview![field.key]}'),
         for (final (i, line) in (preview!['seed_statements'] as List).indexed)
           Text('種子陳述 ${i + 1} · $line'),
-        for (final url in preview!['source_urls']) Text('來源 · $url'),
+        for (final ref in consensusSourceReferences(preview!)) ...[
+          Text('來源 · ${ref['title']} · ${ref['publisher']} · ${ref['url']}'),
+          if (ref['viewpoint'] != null) Text('報導觀點 · ${ref['viewpoint']}'),
+        ],
         Text("截止時間 · ${deliberationTime(preview!['closes_at'])}"),
         Text(allowExport ? '匯出 · 僅安全彙總' : '匯出 · 禁止外部匯出'),
         action('確認公開', () async {
@@ -489,6 +656,7 @@ class _ConsensusState extends State<ConsensusScreen> {
       error = '加密服務暫不可用';
       return;
     }
+    // Preserve the server's semi-random coverage-aware order.
     queue = id == null
         ? [
             for (final s in items)
@@ -621,6 +789,7 @@ class _ConsensusState extends State<ConsensusScreen> {
         ),
         if (item['kind'] == 'anchor') const Text('立場題，可略過'),
         Semantics(header: true, liveRegion: true, child: title(item['text'])),
+        referenceLinks(collapsed: true),
         if (!consent) ...[
           const Text(
             '主機知道參與帳號，選項在裝置上加密，僅供統計彙總。小樣本仍有推論風險。截止後 90 天內可撤回，期滿銷毀個別回應。',
@@ -952,6 +1121,23 @@ class _ConsensusState extends State<ConsensusScreen> {
       ),
       title(t['title']),
       Text(t['prompt'], style: Theme.of(context).textTheme.bodyLarge),
+      if (widget.board != publicScope)
+        Text('所屬看板 · ${t['board_title'] ?? t['board'] ?? widget.board}'),
+      if (!split || (t['source_references'] as List? ?? []).isNotEmpty)
+        referenceLinks(),
+      if ((t['related_threads'] as List? ?? []).isNotEmpty)
+        group([
+          title('關聯討論'),
+          for (final ref in t['related_threads'])
+            action('查看討論串', () async {
+              await launchUrl(
+                Uri.parse(t['canonical_url']).resolve(
+                  '/#/boards/${Uri.encodeComponent(ref["board_id"])}/threads/${Uri.encodeComponent(ref["thread_id"])}',
+                ),
+              );
+            }),
+        ]),
+
       const SizedBox(height: 10),
       Text(
         '${t['ai_assisted'] == true ? 'AI 協作 · 由 ${t["host"]} 審定發布' : '${t["host"]} 發起'}\n截止 ${deliberationTime(t["closes_at"])}',
@@ -976,12 +1162,11 @@ class _ConsensusState extends State<ConsensusScreen> {
         ],
       ),
       ExpansionTile(
-        title: Text(split ? '查看背景與計算方式' : '查看背景、新聞來源與計算方式'),
+        title: const Text('查看背景與計算方式'),
         children: [
           Text(ruleText(t)),
           Text(t['context']),
-          if (!split)
-            for (final u in t['source_urls']) sourceLink(u),
+
           Text(
             '立場題同意為甲、不同意為乙，跳過或未答不分組。每句每帳號一次，同意率不含跳過。$qualification不加權，不代表意見較正確或較具代表性。兩樣本重疊，不能相加。每 15 分鐘更新。',
           ),
@@ -1253,7 +1438,11 @@ class _ConsensusState extends State<ConsensusScreen> {
               onSelect: navigation.select,
             ),
       appBar: AppBar(
-        title: Text(widget.board == publicScope ? '大家怎麼看' : '共識與歧異'),
+        title: Text(
+          widget.board == publicScope || widget.board == null
+              ? '大家怎麼看'
+              : '看板話題',
+        ),
         actions: [
           IconButton(
             onPressed: busy

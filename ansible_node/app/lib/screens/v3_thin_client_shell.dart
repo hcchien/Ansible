@@ -31,6 +31,8 @@ import 'v3_safety_screen.dart';
 import 'consensus_screen.dart';
 import 'deliberation_highlights.dart';
 
+import '../services/featured_consensus.dart';
+
 String _v3PasskeyErrorMessage(BuildContext context, Object error) {
   if (error is V3RelayException && error.error == 'invalid_handle') {
     return context.uiCopy(
@@ -353,6 +355,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
   List<AppViewTimelineItem> _items = const [];
   List<Map<String, dynamic>> _boards = const [];
   List<Map<String, dynamic>> _pilots = const [];
+  Map<String, dynamic>? _featuredTopic;
 
   @override
   void initState() {
@@ -361,7 +364,6 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
       ..addListener(_notificationChanged);
     WidgetsBinding.instance.addObserver(this);
     widget.service.addListener(_onServiceChanged);
-    _refreshPilots();
     _refresh();
   }
 
@@ -387,10 +389,32 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
 
   int _pilotRequest = 0;
   Future<void> _refreshPilots() async {
-    if (!AppEnvironment.showDiscussionPilots) return;
     final request = ++_pilotRequest;
-    final boards = await widget.service.relayClient.discussionPilots();
-    if (mounted && request == _pilotRequest) setState(() => _pilots = boards);
+    final boards = AppEnvironment.showDiscussionPilots
+        ? await widget.service.relayClient.discussionPilots()
+        : const <Map<String, dynamic>>[];
+    if (!mounted || request != _pilotRequest) return;
+    setState(() {
+      _pilots = boards;
+      _featuredTopic = null;
+    });
+    final allowed = boards
+        .where((b) => b['consensus'] == true)
+        .map((b) => b['id'] as String)
+        .toSet();
+    if (_activeBoard != null || _tabIndex != 0) return;
+    try {
+      // Public-only read; independent from home feed or session credentials.
+      final directory = await widget.service.relayClient.consensus(
+        '/api/v3/deliberations/featured',
+        method: 'GET',
+      );
+      if (mounted && request == _pilotRequest) {
+        setState(() => _featuredTopic = featuredConsensus(directory, allowed));
+      }
+    } catch (_) {
+      // The feed remains usable; the directory entry still works.
+    }
   }
 
   @override
@@ -593,6 +617,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
   }
 
   Future<void> _refresh() async {
+    if (_tabIndex == 0) unawaited(_refreshPilots());
     unawaited(widget.service.safety.flush());
     unawaited(widget.service.reloadSubscriptions());
     final request = ++_refreshSequence;
@@ -1133,8 +1158,77 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
     return title != null && title.isNotEmpty ? title : id;
   }
 
+  Widget _featuredConsensusCard(BuildContext context) {
+    final topic = _featuredTopic;
+    void open({bool directory = false}) => Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ConsensusScreen(
+          service: widget.service,
+          navigation: _consensusNavigation,
+          board: directory ? (AppEnvironment.showDiscussionPilots ? null : publicScope) : topic?['board'] as String?,
+          topic: directory ? null : topic?['id'] as String?,
+        ),
+      ),
+    );
+    return Card(
+      key: const Key('v3_featured_consensus'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              topic?['count'] != null
+                  ? context.uiCopy(
+                      zh: '精選話題 · 依公開高信任性意見參與數',
+                      en: 'Popular deliberation · published high-trust participation',
+                    )
+                  : context.uiCopy(zh: '近期話題', en: 'Recent deliberation'),
+            ),
+            if (topic != null) ...[
+              const SizedBox(height: 8),
+              if (topic['scope'] == 'public')
+                Text(context.uiCopy(zh: '大家怎麼看', en: 'Public deliberation'))
+              else if ((topic['boardTitle'] as String).isNotEmpty)
+                Text(topic['boardTitle'] as String),
+              Text(
+                topic['title'] as String,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              if ((topic['prompt'] as String).isNotEmpty)
+                Text(topic['prompt'] as String),
+              TextButton(
+                onPressed: () => open(),
+                child: Text(
+                  context.uiCopy(
+                    zh: '逐題回答或看討論 →',
+                    en: 'Answer one at a time or read the discussion →',
+                  ),
+                ),
+              ),
+            ],
+            TextButton(
+              onPressed: () => open(directory: true),
+              child: Text(
+                context.uiCopy(zh: '全部話題 →', en: 'All deliberations →'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildFeedTab(BuildContext context) {
     final items = _visibleItems;
+    final showFeatured =
+        _tabIndex == 0 &&
+        _activeBoard == null &&
+        !_loading &&
+        _loadError == null &&
+        _featuredTopic != null;
+    final featuredAfter = items.length < 5 ? items.length : 5;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1309,7 +1403,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                     ),
                   ),
                 if (!_loading && _loadError == null)
-                  for (final item in items) ...[
+                  for (final (index, item) in items.indexed) ...[
                     V3PostCard(
                       service: widget.service,
                       item: item,
@@ -1335,7 +1429,13 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                           }),
                     ),
                     const SizedBox(height: 16),
+                    if (showFeatured && index + 1 == featuredAfter) ...[
+                      _featuredConsensusCard(context),
+                      const SizedBox(height: 16),
+                    ],
                   ],
+                if (showFeatured && items.isEmpty)
+                  _featuredConsensusCard(context),
                 if (_hasMore && !_loading && _loadError == null)
                   Padding(
                     padding: const EdgeInsets.all(16),

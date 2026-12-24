@@ -21,6 +21,8 @@ const version = count,
 const cohort = one('verified_human', 'all_accounts');
 const export_mode = one('aggregates_only', 'no_external_analysis');
 const url = { type: 'string', format: 'uri', pattern: '^https://' };
+const sourceReference = obj({url, title:str(300), publisher:str(120), viewpoint:str(1000)}, ['title','publisher','viewpoint']);
+const sourceReferences = {...list(sourceReference), maxItems:10};
 const key = { type: 'string', pattern: '^[A-Za-z0-9+/]{43}=$' };
 const box = obj({
   epk: key,
@@ -112,16 +114,21 @@ const topic = obj(
     title: str(160),
     prompt: str(2000),
     context: { type: 'string', maxLength: 8000 },
-    source_urls: list(url),
+    source_urls: {...list(url), maxItems:10},
+    source_references: sourceReferences,
     closes_at: date,
     export_mode,
     canonical_url: url,
     min_post_tier: one(0, 1, 2),
     witness_available: flag,
+    ai_assisted: flag,
     statements: list(statement),
     version,
     report,
     board: id,
+    board_title: str(160),
+    scope: one('public', 'board'),
+    related_threads: {...list(obj({board_id: id, thread_id: id})), maxItems:50},
     created: count,
     host: id,
     locked: flag,
@@ -142,7 +149,7 @@ const topic = obj(
       ),
     ),
   },
-  ['board', 'created', 'host', 'locked', 'last_safe', 'rules', 'replies', 'audit', 'witness_available'],
+  ['board', 'created', 'host', 'locked', 'last_safe', 'rules', 'replies', 'audit', 'witness_available', 'ai_assisted', 'source_references', 'board_title', 'scope', 'related_threads'],
 );
 export const schemas = {
   Create: obj({
@@ -150,13 +157,17 @@ export const schemas = {
     title: str(160),
     prompt: str(2000),
     context: { type: 'string', maxLength: 8000 },
-    source_urls: list(url),
+    source_urls: {...list(url), maxItems:10},
+    source_references: sourceReferences,
+    source_thread_id: id,
     anchor_text: str(500),
     seed_statements: list(str(500), 3),
     closes_at: date,
     export_mode,
     intent_id,
-  }),
+  }, ['source_references', 'source_thread_id']),
+  RelatedThread: obj({board_id: id, thread_id: id}),
+  RelationResult: obj({related_threads: {...list(obj({board_id:id, thread_id:id})), maxItems:50}}),
   Topic: topic,
   Topics: list(topic),
   Statement: statement,
@@ -235,6 +246,7 @@ export const schemas = {
         'duplicate_statement',
         'intent_reused',
         'invalid_statement',
+        'relation_limit',
         'invalid_cohort',
         'encrypted_response_required',
         'rate_limited',

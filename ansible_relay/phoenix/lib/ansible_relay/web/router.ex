@@ -878,6 +878,10 @@ defmodule AnsibleRelay.Web.Router do
     |> send_json(200, AnsibleRelay.Consensus.highlights())
   end
 
+  get "/api/v3/deliberations/featured" do
+    AnsibleRelay.Consensus.call(conn, nil, ["featured"])
+  end
+
   get "/api/v3/deliberations" do
     AnsibleRelay.Consensus.call(conn, nil, [])
   end

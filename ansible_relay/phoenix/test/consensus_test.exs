@@ -284,6 +284,13 @@ defmodule AnsibleRelay.ConsensusTest do
 
       %{"topic" => topic} = request(:post, base <> "/editorial/publish", c.token, c.params)
 
+      assert %{"boards" => [%{"standalone" => true, "topics" => [card]}]} =
+               request(:get, "/api/v3/deliberations/featured", nil)
+      assert card["id"] == topic
+      assert Map.keys(card) |> Enum.sort() == ~w(created id prompt status title)
+      request(:post, base <> "/" <> topic <> "/related-threads", c.token,
+        %{board_id: c.b.hosted_board_id, thread_id: "unrelated"}, 404)
+
       assert request(:get, base <> "/" <> topic, nil)["canonical_url"] ==
                "https://elix.cool/deliberations/" <> topic
     end
@@ -651,6 +658,92 @@ defmodule AnsibleRelay.ConsensusTest do
       supersedes: v,
       box: cipher(k["peer"], scope, choice)
     }
+  end
+
+  test "public source metadata is optional, bounded and tied to the published source URLs", c do
+    url = "https://example.com/article"
+    other = "https://example.org/second"
+    ref = %{url: url, title: "Article", publisher: "News", viewpoint: "Focus on costs"}
+    d = Map.merge(draft(), %{source_urls: [url, other], source_references: [ref]})
+    t = request(:post, c.base, c.token, d, 201)
+    assert t["source_references"] == [Map.new(ref, fn {k, v} -> {to_string(k), v} end)]
+    path = c.base <> "/" <> t["id"]
+    assert request(:get, path, nil)["source_urls"] == [url, other]
+    assert request(:get, path, nil)["source_references"] == t["source_references"]
+    assert request(:post, c.base, c.token, d, 201) == t
+
+    for refs <- [
+          [%{ref | url: "https://example.net/not-listed"}],
+          [ref, ref],
+          [%{ref | viewpoint: String.duplicate("x", 1001)}],
+          [Map.put(ref, :did, "not-public")],
+          nil
+        ] do
+      invalid = Map.merge(draft(), %{source_urls: [url], source_references: refs})
+      request(:post, c.base, c.token, invalid, 422)
+    end
+  end
+
+  test "a topic inherits one board, references never grant participation, and removed sources disappear", c do
+    {writer, token} = account()
+    {_stranger, stranger_token} = account()
+    source = c.b.hosted_board_id
+    target = c.other.hosted_board_id
+    old_public = System.get_env("CONSENSUS_PUBLIC_BOARD")
+    on_exit(fn ->
+      if old_public, do: System.put_env("CONSENSUS_PUBLIC_BOARD", old_public),
+        else: System.delete_env("CONSENSUS_PUBLIC_BOARD")
+    end)
+    System.put_env("CONSENSUS_PUBLIC_BOARD", target)
+    post = "relation-" <> uuid()
+    body = %{board_id: source, thread_id: post}
+    request(:post, "/api/v3/content", token, %{
+      entity_type: "thread", entity_id: post,
+      payload: %{boardId: source, title: "Discussion", content: "Discuss"}
+    }, 201)
+
+    originating = Map.put(draft(), :source_thread_id, post)
+    origin = request(:post, c.base, token, originating, 201)
+    assert origin["board"] == source
+    assert origin["related_threads"] == [%{"board_id" => source, "thread_id" => post}]
+    assert request(:post, c.base, token, originating, 201) == origin
+
+    second = "/api/v3/boards/#{target}/deliberations"
+    request(:post, second, c.token, Map.put(draft(), :source_thread_id, post), 404)
+    topic = request(:post, second, c.token, draft(), 201)
+    assert topic["scope"] == "public"
+    assert origin["scope"] == "board"
+    path = second <> "/" <> topic["id"]
+    Repo.update!(Ecto.Changeset.change(c.other, posting_policy: %{"min_post_tier" => 2}))
+
+    request(:post, path <> "/related-threads", nil, body, 401)
+    request(:post, path <> "/related-threads", stranger_token, body, 403)
+    request(:post, path <> "/related-threads", token, %{body | board_id: target}, 404)
+    request(:post, path <> "/related-threads", token, Map.put(body, :tier, 2), 422)
+    result = request(:post, path <> "/related-threads", token, body)
+    assert result["related_threads"] == origin["related_threads"]
+    assert request(:post, path <> "/related-threads", token, body) == result
+    linked = request(:get, path, nil)
+    assert linked["board"] == target && linked["min_post_tier"] == 2
+    assert linked["id"] == topic["id"] && linked["version"] == topic["version"]
+    assert request(:post, path <> "/viewer", token, %{})["can_post"] == false
+    request(:post, path <> "/response-key", token, %{}, 403)
+    [[state]] = Repo.query!("SELECT state FROM consensus_topics WHERE id=$1", [topic["id"]]).rows
+    assert hd(state["related_threads"])["proof"]["signed_document"]["author"] == writer.did
+
+    assert request(:delete, path <> "/related-threads", token, body)["related_threads"] == []
+    assert request(:delete, path <> "/related-threads", token, body)["related_threads"] == []
+    request(:post, path <> "/related-threads", token, body)
+    System.put_env("CONSENSUS_BOARDS", target)
+    assert request(:get, path, nil)["related_threads"] == []
+    request(:get, c.base <> "/" <> origin["id"], nil, %{}, 404)
+    System.put_env("CONSENSUS_BOARDS", source <> "," <> target)
+
+    row = AnsibleRelay.HostedContentStore.get("thread", post)
+    Repo.update!(Ecto.Changeset.change(row, deleted: true))
+    assert request(:get, path, nil)["related_threads"] == []
+    assert request(:get, c.base <> "/" <> origin["id"], nil)["related_threads"] == []
+    request(:post, path <> "/related-threads", token, body, 404)
   end
 
   test "atomic creation, board isolation, idempotency, sources and signed tombstone", c do

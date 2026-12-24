@@ -5378,3 +5378,11 @@ elix-deliberations a:focus-visible { outline:3px solid var(--accent); outline-of
   elix-deliberations > div:has(.lead-topic) { grid-template-columns:1fr; }
   elix-deliberations > small { padding-inline-end:60px; }
 }
+
+elix-consensus[featured]:empty { display: none; }
+elix-consensus[featured] { display: block; margin-block: 12px; }
+.featured-consensus-card { padding: 16px; display: grid; gap: 8px; overflow-wrap: anywhere; }
+.featured-consensus-card a { color: var(--accent); min-height: 44px; display: flex; align-items: center; }
+.featured-consensus-title { font-weight: 700; font-size: 1.08rem; }
+.featured-consensus-card p { margin: 0; }
+.featured-consensus-more { font-size: .9em; }

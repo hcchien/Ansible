@@ -1,4 +1,6 @@
 import { registerHighlights } from './deliberation_highlights.mjs';
+
+import { featuredConsensus } from './featured_consensus.mjs';
 import {registerLocalDraft} from './local_draft.mjs';
 import {registerCompanions} from './companions.mjs';
 import {registerTaste} from './taste_panel.mjs';
@@ -88,19 +90,84 @@ if (discussionPilots && globalThis.customElements && !customElements.get('elix-t
     board => board.taste === true && [board.id,board.board_id].includes(id)));
 }
 
+// Coalesce only the short-lived public read; never block the home feed on it.
+// Keep only the selected public card for the current page, not individual answers.
+let featuredRequest;
+async function readFeaturedConsensus(boards) {
+  if (!featuredRequest || featuredRequest.until < Date.now()) {
+    const allowed = new Set(boards.filter(b => b.consensus === true).map(b => b.id));
+    featuredRequest = {
+      until: Date.now() + 15000,
+      request: fetch('/api/v3/deliberations/featured', {credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(5000)})
+        .then(r => r.ok ? r.json() : null)
+        .then(data => featuredConsensus(data, allowed))
+        .catch(() => null),
+    };
+  }
+  return featuredRequest.request;
+}
 if (discussionPilots && globalThis.customElements && !customElements.get('elix-consensus')) {
   registerHighlights(locale.startsWith('zh'));
   customElements.define('elix-consensus', class extends HTMLElement {
     async connectedCallback() {
       this.replaceChildren();
       const key=this.getAttribute('board');
-      const board=key && (await pilotBoards()).find(b=>b.consensus === true && [b.id,b.board_id].includes(key));
-      if (!this.isConnected || (key && !board)) return;
+      const boards = await pilotBoards();
+      const board=boards.find(b=>b.consensus === true && (!key || [b.id,b.board_id].includes(key)));
+      if (!this.isConnected || (!board && !this.hasAttribute('featured'))) return;
+      if (this.hasAttribute('featured')) {
+        const topic = await readFeaturedConsensus(boards);
+        if (!this.isConnected || !topic) return;
+        const zh = locale.startsWith('zh');
+        const card = document.createElement('article');
+        card.className = 'card featured-consensus-card';
+        const label = document.createElement('small');
+        label.textContent = topic?.count != null
+          ? (zh ? '精選話題 · 依公開高信任性意見參與數' : 'Popular deliberation · published high-trust participation')
+          : (zh ? '近期話題' : 'Recent deliberation');
+        card.append(label);
+        if (topic) {
+          const link = document.createElement('a');
+          link.href = (topic.board === 'elix:public' ? '/deliberations/' :
+            '/boards/' + encodeURIComponent(topic.board) + '/deliberations/') + encodeURIComponent(topic.id);
+          link.textContent = topic.title;
+          link.className = 'featured-consensus-title';
+          const prompt = document.createElement('p');
+          prompt.textContent = topic.prompt;
+          const cta = document.createElement('a');
+          cta.href = link.href;
+          cta.textContent = zh ? '逐題回答或看討論 →' : 'Answer one at a time or read the discussion →';
+          const owner = document.createElement('small');
+          owner.textContent = topic.scope === 'public'
+            ? (zh ? '大家怎麼看' : 'Public deliberation')
+            : topic.boardTitle;
+          if (owner.textContent) card.append(owner);
+          card.append(link, prompt, cta);
+        }
+        const more = document.createElement('a');
+        more.href = '/deliberations';
+        more.textContent = zh ? '全部話題 →' : 'All deliberations →';
+        more.className = 'featured-consensus-more';
+        card.append(more);
+        this.replaceChildren(card);
+        return;
+      }
       const id=key ? board.id : null;
       const link=document.createElement('a');
       link.href=id?'/boards/'+encodeURIComponent(id)+'/deliberations':'/deliberations';
       if(this.hasAttribute('thread'))link.href+='?source='+encodeURIComponent(this.getAttribute('thread'));
-      link.textContent=locale.startsWith('zh')?'大家怎麼看 →':'What do you think? →';
+      const thread = this.hasAttribute('thread');
+      link.textContent=locale.startsWith('zh')?(thread?'關聯或發起話題 →':'看板話題 →'):(thread?'Link or start deliberation →':'Board deliberations →');
+      // Existing legacy topics remain reachable, but don't offer two competing
+      // creation controls on boards with the canonical V3 feature enabled.
+      if (!thread && key) {
+        const legacy = this.closest('.board-detail')?.querySelector('.deliberation-list');
+        if (legacy) {
+          legacy.querySelector('[data-action="new-deliberation"]')?.remove();
+          if (!legacy.classList.contains('is-populated')) legacy.hidden = true;
+          else legacy.querySelector('h3').textContent = locale.startsWith('zh')?'舊版話題':'Legacy deliberations';
+        }
+      }
       this.replaceChildren(link);
     }
   });

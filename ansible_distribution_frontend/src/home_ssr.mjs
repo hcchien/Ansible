@@ -95,7 +95,7 @@ function preview(page, locale, highlights) {
       route: { pageId: PAGE_IDS.home, params: {} },
       forum: { publicFeed: { items: page.items.slice(0, 3) } },
     });
-    const shell = renderAppShell({ viewModel, bodyHtml: renderPageBody(viewModel, { highlights }) });
+    const shell = renderAppShell({ viewModel, bodyHtml: renderPageBody(viewModel, { highlights, hideFeaturedConsensus: true }) });
     return '<div id="forum-root" class="app-shell"><div data-home-preview>' + shell +
       '</div></div>' + pageData(page);
   } finally {
