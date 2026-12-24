@@ -474,3 +474,15 @@
 .reference-links li { border-block-start: 1px solid var(--line); padding: 8px 0; }
 .reference-links small { display: block; }
 .reference-links p { margin: 4px 0; font-size: .95rem; }
+#current-card { scroll-margin-top:90px; }
+#current-card .ballot { padding:0; border:0; background:transparent; }
+#current-card h2 { margin-block:.5em; }
+#current-card label, #current-card a, .topic-intro summary {
+  display:flex; align-items:center; gap:10px; min-height:44px;
+}
+#current-card label { margin:0; }
+#current-card input[type=checkbox] { width:22px; height:22px; flex:none; margin:0; }
+#current-card a { justify-content:center; font-weight:600; }
+#current-card .choices { margin:12px 0 0; }
+#current-card .choices button:disabled { opacity:1; filter:saturate(.35); cursor:not-allowed; }
+.topic-intro summary { display:list-item; cursor:pointer; padding-block:10px; }

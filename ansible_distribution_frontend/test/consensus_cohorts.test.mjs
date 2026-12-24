@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summary, nextCards } from '../src/consensus_view.mjs';
+import { summary, nextCards, entryCards } from '../src/consensus_view.mjs';
 
 test('consensus shows only all and high-trust opinions with unchanged route identifiers', () => {
   const make = (cohort) => summary({
@@ -36,7 +36,7 @@ test('the participation action comes before results, with private counts withhel
   const t = {board:'elix:public', id:'topic', status:'collecting', source_urls:[], statements:[],
     report:{cohort:'verified_human',status:'insufficient',items:[],reason_codes:[]}};
   const html = summary(t);
-  assert.match(html,/說說你的看法[\s\S]*目前的回應/);
+  assert.match(html,/正在載入待答觀點[\s\S]*目前的回應/);
   assert.match(html,/達到公開門檻/);
   assert.doesNotMatch(html,/目前沒有符合條件的共識/);
   assert.doesNotMatch(summary({...t,status:'frozen'}),/data-act="start"/);
@@ -97,4 +97,18 @@ test('anchor can occupy any of the first three positions without reordering ordi
   assert.deepEqual(nextCards(statements,{...viewer,queue:[]},[],true), ['anchor']);
   assert.deepEqual(nextCards(statements,{queue:['c','d','e'],answered:['a','b']},['c'],false),['d','e']);
   assert.deepEqual(nextCards(statements,{queue:['d','e'],answered:['d']},['e'],false),[]);
+});
+
+test('entry selects one guest preview, resumes unseen cards and respects closure', () => {
+  const t = {status:'collecting', statements:[
+    {id:'stance',kind:'anchor'}, {id:'a',kind:'ordinary'}, {id:'b',kind:'ordinary'},
+  ]};
+  const viewer = {answered:['a','stance'],queue:['a','b']};
+  assert.deepEqual(entryCards(t, null, true), ['a']);
+  assert.deepEqual(entryCards(t, null, false), []);
+  assert.deepEqual(entryCards(t, viewer, false), ['b']);
+  assert.deepEqual(entryCards(t, viewer, false, ['b']), []);
+  assert.deepEqual(entryCards(t, {...viewer,answered:['stance','a','b']}, false), []);
+  assert.deepEqual(entryCards({...t,status:'published'}, null, true), []);
+  assert.deepEqual(entryCards({...t,status:'frozen'}, viewer, false), []);
 });

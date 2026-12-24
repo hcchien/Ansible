@@ -73,6 +73,12 @@ void main() {
       for (final size in [const Size(1366, 900), const Size(375, 812)]) {
         tester.view.physicalSize = size;
         await tester.pumpAndSettle();
+        if (size.width > 1000) {
+          expect(find.text('news.example'), findsNothing);
+          await tester.ensureVisible(find.text('參考報導（1 篇）'));
+          await tester.tap(find.text('參考報導（1 篇）'));
+          await tester.pumpAndSettle();
+        }
         expect(find.text('news.example'), findsOneWidget);
         expect(find.text('夜間公車試辦'), findsOneWidget);
         expect(find.text('報導焦點：輪班通勤需求'), findsOneWidget);
@@ -116,8 +122,11 @@ void main() {
       tester.view.physicalSize = const Size(375, 812);
       await tester.pumpAndSettle();
       expect(find.byType(NavigationRail), findsNothing);
+      await tester.ensureVisible(find.text('參考報導（1 篇）'));
+      await tester.tap(find.text('參考報導（1 篇）'));
+      await tester.pumpAndSettle();
       expect(find.byType(NavigationBar), findsOneWidget);
-      expect(find.text('參考報導'), findsOneWidget);
+      expect(find.text('參考報導（1 篇）'), findsOneWidget);
       expect(find.text('news.example'), findsOneWidget);
       expect(find.text('尚未提供報導焦點'), findsOneWidget);
       await tester.tap(find.byKey(const Key('v3_nav_1')));
@@ -169,6 +178,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.textContaining('16:00（台北時間）'), 180);
     expect(find.textContaining('16:00（台北時間）'), findsOneWidget);
     await tester.drag(find.byType(ListView).first, const Offset(0, -480));
     await tester.pumpAndSettle();
@@ -247,6 +257,37 @@ void main() {
     },
   );
 
+  testWidgets('resume only outstanding cards and open results on completion', (
+    tester,
+  ) async {
+    await tester.runAsync(h.login);
+    var done = false;
+    h.override = (r) async => fixture.jsonResponse(
+      r.url.path.endsWith('/viewer')
+          ? {
+              ...viewer,
+              'answered': ['anchor', if (done) 's'],
+              'queue': [if (!done) 's'],
+            }
+          : t,
+    );
+    await tester.pumpWidget(screen());
+    await tester.pumpAndSettle();
+    expect(find.text('公布時段'), findsOneWidget);
+    expect(find.text('立場'), findsNothing);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, '同意'))
+          .onPressed,
+      isNull,
+    );
+    done = true;
+    await tester.tap(find.byTooltip('重新整理'));
+    await tester.pumpAndSettle();
+    expect(find.text('目前的回應'), findsOneWidget);
+    expect(find.text('我了解並同意上述作答方式'), findsNothing);
+    expect(h.requests.where((r) => r.url.path.endsWith('/vote')), isEmpty);
+  });
   testWidgets('guest sees strong shortage and explicit sample switch', (
     tester,
   ) async {
@@ -255,7 +296,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('高信任性意見樣本不足'), findsNothing);
     expect(find.text('所有觀點'), findsNothing);
-    await tester.tap(find.text('結果'));
+    expect(find.text('公布時段'), findsOneWidget);
+    expect(find.text('說說你的看法'), findsNothing);
+    await tester.ensureVisible(find.text('先看看目前結果'));
+    await tester.tap(find.text('先看看目前結果'));
     await tester.pumpAndSettle();
     expect(find.textContaining('高信任性意見樣本不足'), findsOneWidget);
     await tester.tap(find.text('全體意見'));
@@ -310,8 +354,7 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await tap('說說你的看法');
-      await tap('了解並同意，開始回答');
+      await tap('我了解並同意上述作答方式');
       const order = ['a', 'b', 'anchor', 'c', 'd', 'e', 'f', 'new'];
       for (final id in order) {
         expect(find.text(id == 'anchor' ? '立場' : '觀點 $id'), findsOneWidget);
@@ -321,6 +364,7 @@ void main() {
       }
       expect(votes, order);
       expect(find.textContaining('目前的觀點都看完了'), findsOneWidget);
+      expect(find.text('目前的回應'), findsOneWidget);
       await tap('討論');
       expect(find.text('補充觀點'), findsOneWidget);
       expect(find.text('目前的回應'), findsNothing);
@@ -351,13 +395,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      for (final label in ['說說你的看法', '了解並同意，開始回答']) {
+      for (final label in ['我了解並同意上述作答方式']) {
         await tester.scrollUntilVisible(
           find.text(label).hitTestable(),
           140,
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text(label));
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
       }
@@ -391,15 +436,18 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap('說說你的看法');
-    final toggle = find.byType(CheckboxListTile);
+    final toggle = find.widgetWithText(
+      CheckboxListTile,
+      '若我有有效社群見證，同意將這次作答納入高信任性意見的匿名彙總。',
+    );
+    await tester.ensureVisible(toggle);
     expect(tester.widget<CheckboxListTile>(toggle).value, isFalse);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(tester.widget<CheckboxListTile>(toggle).value, isTrue);
-    await tap('了解並同意，開始回答');
-    await tap('稍後繼續');
-    await tap('說說你的看法');
+    await tap('我了解並同意上述作答方式');
+    await tap('先看看目前結果');
+    await tap('參與');
     expect(tester.widget<CheckboxListTile>(toggle).value, isFalse);
   });
   testWidgets(
@@ -431,17 +479,18 @@ void main() {
       };
       await tester.pumpWidget(screen());
       await tester.pumpAndSettle();
-      for (final label in ['說說你的看法', '了解並同意，開始回答', '略過立場題（不記錄）', '不同意']) {
+      for (final label in ['我了解並同意上述作答方式', '略過立場題（不記錄）', '不同意']) {
         if (label == '不同意') {
           expect(find.bySemanticsLabel(RegExp('公布時段')), findsOneWidget);
           expect(find.bySemanticsLabel('不同意'), findsOneWidget);
         }
+        await tester.ensureVisible(find.text(label));
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
       }
       expect(find.text('公布時段'), findsOneWidget);
       expect(find.textContaining('加密服務暫不可用'), findsOneWidget);
-      expect(find.text('遠端協作'), findsNothing);
+      await tester.ensureVisible(find.text('不同意'));
       await tester.tap(find.text('不同意'));
       await tester.pumpAndSettle();
       expect(writes.length, 2);

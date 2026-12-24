@@ -59,8 +59,9 @@ test('active topic presents participation before reports, with no participation 
   const make = status => summary({board:'b',id:'id',status,title:'Question',prompt:'Prompt',
     statements:[],source_urls:[],report:{cohort:'verified_human',status:'insufficient',items:[],reason_codes:[]}});
   const html = make('collecting');
-  assert.ok(html.indexOf('data-act="start"') < html.indexOf('aria-label="比較參與帳號"'));
-  assert.equal(html.match(/data-act="start"/g).length,1);
+  assert.ok(html.includes('id="current-card"'));
+  assert.ok(html.indexOf('id="current-card"') < html.indexOf('aria-label="比較參與帳號"'));
+  assert.doesNotMatch(html, /data-act="start"|說說你的看法/);
   assert.doesNotMatch(make('published'), /data-act="start"/);
 });
 
@@ -82,7 +83,7 @@ test('reference links follow the topic URL list, escape metadata, and label miss
   const full = summary({...t,board:'b',id:'id',title:'Topic',prompt:'Question',status:'collecting',
     statements:[],report:{cohort:'verified_human',status:'insufficient',items:[],reason_codes:[]}});
   assert.ok(full.indexOf('Question') < full.indexOf('aria-label="參考報導"'));
-  assert.ok(full.indexOf('aria-label="參考報導"') < full.indexOf('data-act="start"'));
+  assert.ok(full.indexOf('aria-label="參考報導"') > full.indexOf('id="current-card"'));
 });
 
 test('thread discovery groups existing relations and creates only in the source board', () => {

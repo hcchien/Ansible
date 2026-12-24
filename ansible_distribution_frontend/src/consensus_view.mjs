@@ -95,8 +95,8 @@ export function referenceLinks(t) {
       <small>${esc(r.publisher && r.publisher !== u.hostname ? r.publisher + ' · ' + u.hostname : u.hostname)}</small>
       ${r.viewpoint ? '<p><strong>報導焦點</strong>：' + esc(r.viewpoint) + '</p>' : '<p>尚未提供報導焦點</p>'}</li>`];
   });
-  return entries.length ? '<section class="reference-links" aria-label="參考報導"><h2>參考報導</h2><ul>' +
-    entries.join('') + '</ul></section>' : '';
+  return entries.length ? '<details class="reference-links" aria-label="參考報導"><summary>參考報導（' + entries.length + ' 篇）</summary><ul>' +
+    entries.join('') + '</ul></details>' : '';
 }
 // Each page retains the server's coverage and author ordering.
 export function nextCards(statements, viewer, seen, first) {
@@ -110,6 +110,15 @@ export function nextCards(statements, viewer, seen, first) {
     ids.splice(Math.min(slot, slots - 1), 0, anchor.id);
   }
   return ids;
+}
+
+export function entryCards(topic, viewer, guest, completed = []) {
+  if (topic.status !== 'collecting' || viewer?.queue_unavailable) return [];
+  if (viewer) return nextCards(topic.statements, viewer, completed, true);
+  if (!guest) return [];
+  const preview = topic.statements.find(s => s.kind === 'ordinary') ??
+    topic.statements.find(s => s.kind === 'anchor');
+  return preview ? [preview.id] : [];
 }
 
 export function summary(t, complete = false) {
@@ -143,16 +152,17 @@ export function summary(t, complete = false) {
       : empty;
   };
   const open = t.status === 'collecting';
-  const help = complete && open ? '目前的觀點都看完了。可以提出新觀點，或查看結果與討論。' : open ? '逐句選擇同意、不同意或跳過。回答前會先說明隱私與撤回方式。' : '這題已停止收件，仍可閱讀觀點和討論。';
+  const help = complete && open ? '目前的觀點都看完了。可以提出新觀點，或查看結果與討論。' : open ? '正在載入待答觀點…' : '這題已停止收件，仍可閱讀觀點和討論。';
   return `<header class="topic-intro"><div class="meta"><span class="tag">${stages[t.status]} · Lv.${esc(t.min_post_tier)} 可參與</span><small>截止 ${displayTime(t.closes_at)}</small></div>
  <h1>${esc(t.title)}</h1><p class="question">${esc(t.prompt)}</p>
  <nav class="topic-modes" aria-label="話題內容">
  ${open ? '<a href="#participate">參與</a>' : ''}<a href="#results">結果</a><a href="#discussion">討論</a></nav>
  <div class="topic-context">
+ <div id="participate" class="participate"><div id="current-card"><p role="status">${help}</p>
+ ${open && complete ? '<button data-act="start">查看新觀點</button>' : ''}</div>
+ <div class="actions">${open ? '<button class="light" data-act="compose">＋ 提出觀點</button>' : ''}<button class="light" data-act="share">複製公開連結</button></div></div>
  ${referenceLinks(t)}${relatedThreads(t)}
  <small>${t.board === 'elix:public' ? '' : '所屬看板 · ' + esc(t.board_title ?? t.board) + '<br>'}${t.ai_assisted ? "AI 協作 · 由 "+esc(t.host)+" 審定發布" : "由 "+esc(t.host)+" 發起"}</small>
- <div id="participate" class="participate"><p role="status">${help}</p><div class="actions">
- ${open ? '<button data-act="start">' + (complete ? '查看新觀點' : '說說你的看法') + '</button>' : ''}${open ? '<button class="light" data-act="compose">＋ 提出觀點</button>' : ''}<button class="light" data-act="share">複製公開連結</button></div></div>
  <details><summary>查看背景與計算方式</summary><p>${rules(t)}</p><p>${esc(t.context)}</p>
  <p>立場題同意者為甲，不同意者為乙。未答或跳過者只計整體。兩樣本重疊，不能相加。每個帳號每句只算一次，不加權。${qualification}這反映參與來源的驗證，不代表意見較正確或較具代表性。同意率排除跳過。統計每 15 分鐘更新，可能因隱私門檻隱藏。</p></details></div></header>
  <section class="snapshot" id="outcome" aria-label="回應進度"><h2>目前的回應</h2>

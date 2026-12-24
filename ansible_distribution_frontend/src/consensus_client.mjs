@@ -1,4 +1,4 @@
-import { displayTime, esc, results, summary, topicInfo, voteChoices, nextCards, referenceLinks, base } from './consensus_view.mjs';
+import { displayTime, esc, results, summary, topicInfo, voteChoices, nextCards, entryCards, base } from './consensus_view.mjs';
 import { keypair, seal, open } from './consensus_crypto.mjs';
 import { loginV3Passkey } from './v3_hosted_auth_client.mjs';
 import { createRecaptchaIntegrityProvider } from './v3_client_integrity.mjs';
@@ -45,6 +45,7 @@ let topic,
   busy = false,
   draft,
   queue = [],
+  guest = false,
   continuous = false,
   finished = false,
   ahead = null,
@@ -107,6 +108,7 @@ async function identity() {
     await login();
     viewer = await api('/viewer', {});
   }
+  guest = false;
 }
 function selectMode() {
   const hash = location.hash;
@@ -114,16 +116,26 @@ function selectMode() {
     : hash === '#participate' && topic.status === 'collecting' ? 'participate'
     : hash === '#results' || hash.startsWith('#s-') || hash === '#responses' ||
       url.searchParams.has('cohort') || topic.status !== 'collecting' ? 'results' : 'participate';
+  if (reader.parentElement.dataset.mode === 'participate' && mode !== 'participate') {
+    accepted = witnessConsent = false;
+    ahead = null;
+    if (queue.length && !guest) stage(false);
+  }
   reader.parentElement.dataset.mode = mode;
   for (const link of reader.querySelectorAll('.topic-modes a'))
     link.setAttribute('aria-current', String(link.hash === '#' + mode));
 }
 
 function paint() {
-  const expanded = reader.querySelector('.topic-intro details')?.open;
+  const expanded = [...reader.querySelectorAll('.topic-intro details')].map(d => d.open);
   reader.innerHTML = summary(topic, finished) + '<div id="results">' + results(topic, mine) + '</div>';
   $('#topic-info').innerHTML = topicInfo(topic);
-  if (expanded) reader.querySelector('.topic-intro details').open = true;
+  reader.querySelectorAll('.topic-intro details').forEach((d, i) => { d.open = !!expanded[i]; });
+  if (topic.status !== 'collecting') queue = [];
+  if (queue.length) stage(false);
+  else if (!finished && topic.status === 'collecting')
+    $('#current-card').innerHTML = '<p role="status">' +
+      (viewer?.queue_unavailable ? '加密服務暫不可用' : '暫時無法取得待答觀點。') + '</p>' + btn('start', '重新載入觀點');
   selectMode();
 }
 const date = displayTime;
@@ -234,6 +246,8 @@ async function advance() {
   completed.add(sid);
   if (queue.length) return stage();
   if (!continuous) {
+    history.replaceState(null, '', '#results');
+    prepareCards();
     panel();
     paint();
     return msg('已更新回答。');
@@ -259,9 +273,11 @@ async function advance() {
       return stage();
     }
     finished = true;
+    history.replaceState(null, '', '#results');
     paint();
     panel();
-    reader.querySelector('[data-act="start"]')?.focus();
+    msg('目前的觀點都看完了。');
+    reader.querySelector('.topic-modes [href="#results"]')?.focus();
   } catch {
     paint();
     panel();
@@ -270,34 +286,50 @@ async function advance() {
   }
 }
 
-function stage() {
-  if (accepted) prefetch();
-  const s = topic.statements.find((x) => x.id === queue[0]);
+function prepareCards() {
+  continuous = true;
+  ahead = null;
+  queue = [];
+  finished = false;
+  if (topic.status !== 'collecting' || viewer?.queue_unavailable) return;
+  queue = entryCards(topic, viewer, guest, completed);
+  finished = !!viewer && !queue.length;
+}
+
+function stage(focus = true) {
+  const card = $('#current-card');
+  const s = topic.statements.find(x => x.id === queue[0]);
   if (!s) {
     queue = [];
-    panel();
-    msg('這句已撤回');
-    return;
+    return paint();
   }
-  reader.hidden = true;
-  const references = referenceLinks(topic);
-  work.innerHTML = `<section class="ballot">
- <div class="meta"><strong>${accepted ? '已回答 ' + viewer.answered.length + ' 個觀點' : '回答前請先確認'}</strong>
- ${s.kind === 'anchor' ? '<small>立場題 · 用於比較不同立場</small>' : ''}</div>
- <details><summary>話題背景與參考報導</summary><p>${esc(topic.prompt)}</p>${references}</details>
- <h2 tabindex="-1">${esc(s.text)}</h2>
- ${accepted ? '<p class="blind-purpose">你認同這個說法嗎？點選後立即送出，跳過也會記錄，稍後可改答。</p>' + voteChoices() + (s.kind === 'anchor' ? btn('skip', '略過立場題（不記錄）') : '') : `<p class="blind-purpose">主機知道參與帳號，選項在裝置加密，僅供統計服務彙總。小樣本仍有推論風險。可在截止後 90 天內撤回，期滿銷毀個別回應。</p>${topic.witness_available === true ? '<label><input type="checkbox" id="witness-consent"> 若我有有效社群見證，同意將這次作答納入高信任性意見的匿名彙總。</label>' : ''}${btn('consent', '了解並同意，開始回答', '', 'primary')}`} <div class="actions">${btn('leave', '稍後繼續')}${btn('compose', '＋ 提出觀點')}</div></section>`;
-  const title = work.querySelector('h2');
-  title.id = 'blind-question';
-  const prompt = work.querySelector('.blind-purpose');
-  if (prompt) prompt.id = 'blind-purpose';
-  for (const button of work.querySelectorAll('button'))
-    button.setAttribute(
-      'aria-describedby',
-      prompt ? 'blind-question blind-purpose' : 'blind-question',
-    );
-  title.focus({preventScroll:true});
-  work.scrollIntoView({block:'start'});
+  if (accepted && !guest) prefetch();
+  const privacy = guest ? '<p id="blind-purpose">點選選項後登入，再確認要回答的觀點。預覽不會送出回答。</p>' :
+    accepted ? '' : `<p>主機知道參與帳號，選項在裝置加密，僅供統計彙總。小樣本仍有推論風險。截止後 90 天內可撤回，期滿銷毀個別回應。</p>
+    <label><input type="checkbox" id="answer-consent"> 我了解並同意上述作答方式</label>
+    ${topic.witness_available === true ? '<label><input type="checkbox" id="witness-consent"> 若我有有效社群見證，同意將這次作答納入高信任性意見的匿名彙總。</label>' : ''}`;
+  card.innerHTML = `<section class="ballot">
+    <div class="meta"><strong>你怎麼看這個觀點？</strong>${viewer ? '<small>已回答 ' + viewer.answered.length + ' 個觀點</small>' : ''}</div>
+    ${s.kind === 'anchor' ? '<small>立場題 · 用於比較不同立場</small>' : ''}
+    <h2 id="blind-question" tabindex="-1" aria-live="polite">${esc(s.text)}</h2>
+    ${privacy}
+    ${guest ? '' : '<p id="blind-purpose">點選後立即送出，跳過也會記錄，稍後可改答。</p>'}
+    ${voteChoices()}
+    ${!guest && continuous && s.kind === 'anchor' ? btn('skip', '略過立場題（不記錄）') : ''}
+    <a href="#results">先看看目前結果 →</a></section>`;
+  const consent = $('#answer-consent');
+  function updateChoices() {
+    for (const button of card.querySelectorAll('[data-act="vote"]')) {
+      button.disabled = !!consent && !consent.checked;
+      button.setAttribute('aria-describedby', 'blind-question blind-purpose');
+    }
+  }
+  consent?.addEventListener('change', updateChoices);
+  updateChoices();
+  if (focus && reader.parentElement.dataset.mode === 'participate') {
+    $('#blind-question').focus({preventScroll:true});
+    card.scrollIntoView({block:'nearest'});
+  }
 }
 async function readMine(save) {
   await identity();
@@ -425,6 +457,7 @@ function create() {
 async function refresh() {
   topic = await api('?cohort=' + cohort);
   if (viewer) await identity();
+  prepareCards();
   paint();
   panel();
 }
@@ -492,42 +525,44 @@ async function action(act, id, method) {
     $('#proposal')?.focus();
     return;
   }
-  if (act === 'start' || act === 'answer') {
+  if (act === 'start' || act === 'answer' || (act === 'vote' && guest)) {
+    // Preview choices only initiate login. Never reuse the choice as a statement ID.
+    const statementId = act === 'answer' ? id : '';
     await identity();
     accepted = false;
     witnessConsent = false;
-    if (viewer.queue_unavailable) throw { code: 'analysis_key_unavailable' };
-    continuous = !id;
+    if (viewer.queue_unavailable) {
+      queue = [];
+      paint();
+      throw { code: 'analysis_key_unavailable' };
+    }
+    continuous = !statementId;
     finished = false;
     completed.clear();
     ahead = null;
     if (viewer.queue.some(sid => !topic.statements.some(s => s.id === sid)))
       topic = await api('?cohort=' + cohort);
-    queue = id ? [id] : nextCards(topic.statements, viewer, completed, true);
+    queue = statementId ? [statementId] : nextCards(topic.statements, viewer, completed, true);
+    history.replaceState(null, '', queue.length ? '#participate' : '#results');
+    selectMode();
     if (!queue.length) {
       finished = true;
       paint();
       panel();
-      reader.querySelector('[data-act="start"]')?.focus();
+      reader.querySelector('.topic-modes [href="#results"]')?.focus();
       return;
     }
-    return stage();
-  }
-  if (act === 'leave') {
-    queue = [];
-    ahead = null;
     panel();
-    return;
-  }
-  if (act === 'consent') {
-    witnessConsent = document.getElementById('witness-consent')?.checked === true;
-    accepted = true;
     return stage();
   }
   if (act === 'skip') {
     return advance();
   }
   if (act === 'vote') {
+    if (!accepted) {
+      if (!$('#answer-consent')?.checked) return;
+      witnessConsent = $('#witness-consent')?.checked === true;
+    }
     const sid = queue[0],
       v = viewer.versions[sid] || 0;
     if (!pending || pending.sid !== sid || pending.choice !== id || pending.v !== v || Boolean(pending.body.witness_consent) !== witnessConsent) {
@@ -554,6 +589,7 @@ async function action(act, id, method) {
     }
     await api('/statements/' + sid + '/vote', pending.body, 'PUT');
     pending = null;
+    accepted = true;
     delete mine[sid];
     viewer.versions[sid] = v + 1;
     if (!viewer.answered.includes(sid)) viewer.answered.push(sid);
@@ -637,7 +673,11 @@ if (publicTopic || (parts[4] && parts[3] === 'deliberations')) {
     } catch {}
     try {
       viewer = await api('/viewer', {});
-    } catch {}
+    } catch (err) { guest = err.code === 'login_required'; }
+    if (viewer?.queue?.some(id => !topic.statements.some(s => s.id === id)))
+      topic = await api('?cohort=' + cohort);
+    prepareCards();
+    if (finished && !location.hash && !url.searchParams.has('cohort')) history.replaceState(null, '', '#results');
     paint();
     panel();
     window.addEventListener('hashchange', selectMode);
@@ -651,13 +691,22 @@ if (publicTopic || (parts[4] && parts[3] === 'deliberations')) {
       active?.focus({preventScroll:true});
       active?.parentElement.scrollIntoView({block:'nearest'});
     });
+    const deferRefresh = () => reader.hidden || busy ||
+      (queue.length && reader.parentElement.dataset.mode === 'participate');
     setInterval(async () => {
-      if (reader.hidden || busy) return;
+      if (deferRefresh()) return;
       try {
         const updated = await api('?cohort=' + cohort);
-        if (reader.hidden || busy) return;
-        if (updated.statements.some(s => !topic.statements.some(old => old.id === s.id))) finished = false;
+        if (deferRefresh()) return;
+        const changed = updated.statements.some(s => !topic.statements.some(old => old.id === s.id)) ||
+          queue.some(id => !updated.statements.some(s => s.id === id));
+        if (changed && viewer && updated.status === 'collecting') {
+          const state = await api('/viewer', {});
+          if (deferRefresh()) return;
+          viewer = state;
+        }
         topic = updated;
+        if (changed) prepareCards();
         paint();
       } catch {
         $('#topic-info').replaceChildren();
