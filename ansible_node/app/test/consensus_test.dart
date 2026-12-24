@@ -54,8 +54,9 @@ void main() {
       MaterialApp(
         theme: ThemeData.dark(),
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: const TextScaler.linear(2)),
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(2)),
           child: child!,
         ),
         home: ConsensusScreen(
@@ -71,6 +72,79 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+  testWidgets(
+    'source discussion can relate an existing topic without changing its owning board',
+    (tester) async {
+      await tester.runAsync(h.login);
+      var linked = false;
+      final body = <Map<String, dynamic>>[];
+      h.override = (r) async {
+        if (r.url.path.endsWith('/related-threads')) {
+          expect(
+            r.url.path,
+            '/api/v3/boards/target/deliberations/topic/related-threads',
+          );
+          body.add(jsonDecode(r.body) as Map<String, dynamic>);
+          linked = r.method == 'POST';
+          return fixture.jsonResponse({'related_threads': []});
+        }
+        return fixture.jsonResponse({
+          'boards': [
+            {
+              'id': 'source',
+              'title': 'Source',
+              'min_post_tier': 0,
+              'topics': [],
+            },
+            {
+              'id': 'target',
+              'title': 'Target',
+              'min_post_tier': 2,
+              'topics': [
+                {
+                  ...t,
+                  'id': 'topic',
+                  'board': 'target',
+                  'min_post_tier': 2,
+                  'related_threads': linked
+                      ? [
+                          {'board_id': 'source', 'thread_id': 'thread'},
+                        ]
+                      : [],
+                },
+              ],
+            },
+          ],
+        });
+      };
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConsensusScreen(
+            service: h.service,
+            board: 'source',
+            source: 'thread',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('由此討論發起審議'), findsOneWidget);
+      final add = find.text('關聯此審議');
+      await tester.ensureVisible(add);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(body.single, {'board_id': 'source', 'thread_id': 'thread'});
+      expect(find.text('已關聯的審議'), findsOneWidget);
+      final remove = find.text('取消關聯');
+      await tester.ensureVisible(remove);
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+      expect(body.length, 2);
+      expect(find.text('關聯此審議'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+
   testWidgets('guest sees strong shortage and explicit sample switch', (
     tester,
   ) async {

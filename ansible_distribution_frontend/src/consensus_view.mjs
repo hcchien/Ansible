@@ -106,7 +106,7 @@ export function summary(t) {
       : empty;
   };
   return `<header><span class="tag">${stages[t.status]} · Lv.${esc(t.min_post_tier)} 可參與</span><h1>${esc(t.title)}</h1>
- <p>${esc(t.prompt)}</p>${referenceLinks(t)}<small>由 ${esc(t.host)} 發起<br>截止 ${displayTime(t.closes_at)}</small>
+ <p>${esc(t.prompt)}</p>${referenceLinks(t)}${relatedThreads(t)}<small>權限歸屬：${t.scope === "public" ? "公共審議" : esc(t.board_title ?? t.board)}<br>由 ${esc(t.host)} 發起<br>截止 ${displayTime(t.closes_at)}</small>
  ${t.status === 'collecting' ? '<section class="participation-entry"><button data-act="start">回答幾題</button><p>一次回答一個觀點，題目由系統公平派發。可以同意、不同意或跳過，也可以只看討論。</p></section>' : ''}
  <nav aria-label="比較參與帳號"><a aria-current="${v}" href="${path}">高信任性意見</a><a aria-current="${!v}" href="${path}?cohort=all_accounts">全體意見</a></nav>
  <p role="status">${v && r.status === 'insufficient' ? '高信任性意見樣本不足 · ' : ''}${status[r.status]} · ${sample}${shown.participant_count ? ' ' + shown.participant_count + ' 個帳號' : ''}</p>
@@ -173,18 +173,48 @@ export function results(t, mine = {}) {
     })
     .join('');
 }
-export function directory(data, board) {
-  return (
-    '<h1>共識與歧異</h1>' +
-    (data.boards
-      .filter((b) => !board || b.id === board)
-      .map(
-        (b) => `<section><h2>${esc(b.title)}</h2><small class="board-rules">${rules(b)}</small>
- <a class="button" href="${base(b.id)}?create=1">發起議題</a>
- ${b.topics.map((t) => `<article><a href="${base(b.id)}/${esc(t.id)}"><h3>${esc(t.title)}</h3>${esc(t.prompt)}</a><p>${stages[t.status]} · ${status[t.report.status]}</p></article>`).join('') || '<p>目前沒有議題</p>'}</section>`,
-      )
-      .join('') || '<p>目前沒有開放的試辦看板。</p>')
-  );
+// Directory is a discovery view, not a second authority. Source context is
+// explicit; every action keeps the destination's canonical board and topic.
+export function isRelated(topic, board, thread) {
+  return (topic.related_threads ?? []).some(r => r.board_id === board && r.thread_id === thread);
+}
+export function relatedThreads(t) {
+  const refs = t.related_threads ?? [];
+  if (!refs.length) return '';
+  return '<section aria-label="關聯討論"><h2>關聯討論</h2><ul>' +
+    refs.map(r => '<li><a href="/#/boards/' + encodeURIComponent(r.board_id) +
+      '/threads/' + encodeURIComponent(r.thread_id) + '">查看討論串</a></li>').join('') +
+    '</ul></section>';
+}
+export function directory(data, board, source) {
+  const sourceBoard = source && data.boards.find(b => b.id === board) ? board : null;
+  const boards = data.boards.filter(b => sourceBoard || !board || b.id === board);
+  const row = (b, t) => {
+    const linked = sourceBoard && isRelated(t, sourceBoard, source);
+    const path = base(b.id) + '/' + encodeURIComponent(t.id);
+    const action = sourceBoard ? '<button class="light" data-act="relation" data-id="' +
+      esc(path) + '" data-method="' + (linked ? 'DELETE' : 'POST') + '">' +
+      (linked ? '取消關聯' : '關聯此審議') + '</button>' : '';
+    return '<article><a href="' + esc(path) + '"><h3>' + esc(t.title) + '</h3>' +
+      esc(t.prompt) + '</a><p>' + esc(b.title) + ' · ' + stages[t.status] + ' · ' +
+      status[t.report.status] + (linked ? ' · 已關聯' : '') + '</p>' + action + '</article>';
+  };
+  const related = sourceBoard ? boards.flatMap(b => b.topics
+    .filter(t => isRelated(t, sourceBoard, source)).map(t => row(b, t))) : [];
+  return '<h1>' + (sourceBoard ? '此討論的審議' : board ? '看板審議' : '審議探索') + '</h1>' +
+    (sourceBoard ? '<p>討論作者或板務可關聯既有審議，也可以在原看板發起新審議。關聯不會變更審議的權限。</p>' +
+      '<section><h2>已關聯的審議</h2>' + (related.join('') || '<p>尚無關聯</p>') + '</section>' : '') +
+    (boards.map(b => {
+      const label = b.scope === 'public' ? '公共審議' : b.title;
+      const create = !sourceBoard || sourceBoard === b.id
+        ? '<a class="button" href="' + base(b.id) + '?create=1' +
+          (sourceBoard ? '&amp;source=' + encodeURIComponent(source) : '') + '">' +
+          (sourceBoard ? '由此討論發起審議' : '發起審議') + '</a>' : '';
+      const topics = b.topics.filter(t => !sourceBoard || !isRelated(t, sourceBoard, source));
+      return '<section><h2>' + esc(label) + '</h2><small class="board-rules" data-board="' +
+        esc(b.id) + '">' + rules(b) + '</small>' + create +
+        (topics.map(t => row(b,t)).join('') || '<p>目前沒有其他議題</p>') + '</section>';
+    }).join('') || '<p>目前沒有開放的試辦看板。</p>');
 }
 export async function renderConsensus(url, origin) {
   const match = /^\/boards\/([A-Za-z0-9_-]+)\/deliberations(?:\/([a-f0-9-]{36}))?$/.exec(
@@ -218,13 +248,13 @@ export async function renderConsensus(url, origin) {
       if (match?.[2]) {
         title = data.title;
         body = summary(data) + '<div id="results">' + results(data) + '</div>';
-      } else body = directory(data, match?.[1]);
+      } else body = directory(data, match?.[1], url.searchParams.has("create") ? null : url.searchParams.get("source"));
     } catch {
       if (code === 200) code = 503;
       body = '<h1>議題暫不可用</h1><a href="/deliberations">回到議題列表</a>';
     }
   return {
     code,
-    html: `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)} · Elix</title><link rel="stylesheet" href="/src/consensus.css"><script src="/runtime-config.js"></script><script type="module" src="/src/consensus_client.mjs"></script></head><body><main><nav aria-label="主要導覽"><a href="/">Elix</a><a href="/deliberations">共識與歧異</a></nav><div id="notice" role="status"></div><div id="reader">${body}</div><div id="work"></div></main></body></html>`,
+    html: `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)} · Elix</title><link rel="stylesheet" href="/src/consensus.css"><script src="/runtime-config.js"></script><script type="module" src="/src/consensus_client.mjs"></script></head><body><main><nav aria-label="主要導覽"><a href="/">Elix</a><a href="/deliberations">審議探索</a></nav><div id="notice" role="status"></div><div id="reader">${body}</div><div id="work"></div></main></body></html>`,
   };
 }

@@ -12,7 +12,7 @@ defmodule AnsibleRelay.Consensus do
 
   alias AnsibleRelay.PublicBoardAccess
   import AnsibleRelay.PublicBoardAccess, only: [auth: 1, minimum: 1, allowed?: 2]
-  alias AnsibleRelay.Db.HostedAccount
+  alias AnsibleRelay.Db.{HostedAccount, HostedContent}
   alias AnsibleRelay.ForumHost.{PostingGate, Moderation}
   alias AnsibleRelay.Consensus.{Clock, Stats, Witness}
 
@@ -52,6 +52,97 @@ defmodule AnsibleRelay.Consensus do
 
   defp board(id), do: PublicBoardAccess.board(id, boards())
 
+  # The optional official plaza owns public topics. It is still a real board,
+  # not a synthetic ACL or a way around the existing pilot/public-read gate.
+  defp scope(b) do
+    if b.hosted_board_id == System.get_env("CONSENSUS_PUBLIC_BOARD"),
+      do: "public",
+      else: "board"
+  end
+
+  defp public_thread(b, id) when is_binary(id) do
+    with thread when not is_nil(thread) <- HostedContentStore.get("thread", id),
+         true <- !thread.deleted && thread.sig_verified && thread.visibility == "public" &&
+                   thread.board_id == b.hosted_board_id,
+         [visible] <- Moderation.overlay_ops([thread]),
+         false <- Map.get(visible, :removed, false) do
+      visible
+    else
+      _ -> nil
+    end
+  end
+
+  defp public_thread(_, _), do: nil
+
+  defp public_related(t) do
+    links = Enum.reject(Map.get(t, "related_threads", []), & &1["deleted"])
+
+    if links == [] do
+      []
+    else
+      # Batch source records and moderation overlays; avoid one query per link.
+      readable = links |> Enum.map(& &1["board_id"]) |> Enum.uniq()
+      |> Enum.filter(&board/1) |> MapSet.new()
+      ids = links |> Enum.map(& &1["thread_id"]) |> Enum.uniq()
+      visible =
+        Repo.all(from(c in HostedContent,
+          where: c.entity_type == "thread" and c.entity_id in ^ids and
+            not c.deleted and c.sig_verified and c.visibility == "public"))
+        |> Moderation.overlay_ops()
+        |> Enum.reject(&Map.get(&1, :removed, false))
+        |> MapSet.new(&{&1.board_id, &1.entity_id})
+
+      for link <- links,
+          MapSet.member?(readable, link["board_id"]),
+          MapSet.member?(visible, {link["board_id"], link["thread_id"]}),
+          do: Map.take(link, ~w(board_id thread_id))
+    end
+  end
+
+  defp relation(a, t, b, thread, deleted) do
+    doc = %{"board_id" => b.hosted_board_id, "thread_id" => thread, "deleted" => deleted}
+    Map.put(doc, "proof", sign(a, t, doc))
+  end
+
+  # A reference belongs to the source thread. It never changes the target
+  # board, topic identity, vote state, or participation privileges.
+  defp relate(conn, t, target, method, p, a) do
+    require!(Enum.sort(Map.keys(p)) == ~w(board_id thread_id))
+    source = board(text(p["board_id"], 128))
+    id = text(p["thread_id"], 128)
+    require!(source, 404, "not_found")
+    thread = public_thread(source, id)
+    require!(thread, 404, "not_found")
+
+    source_editor = thread.author_did == a.did || Moderation.moderator?(a.did, source)
+    target_moderator = method == "DELETE" && Moderation.moderator?(a.did, target)
+    require!(
+      (source_editor && (method == "DELETE" ||
+        (allowed?(a, source) && PostingGate.authorize_board_post(conn, source, a.did) == :ok &&
+         Moderation.authorize_thread_post(id) == :ok))) ||
+      (target_moderator && allowed?(a, target)),
+      403, "board_restricted"
+    )
+
+    links = Map.get(t, "related_threads", [])
+    same = fn link -> link["board_id"] == source.hosted_board_id && link["thread_id"] == id end
+    existing = Enum.find(links, same)
+    deleted = method == "DELETE"
+
+    if deleted && is_nil(existing) do
+      %{related_threads: public_related(t)}
+    else
+      if existing && (!!existing["deleted"] == deleted) do
+        %{related_threads: public_related(t)}
+      else
+        require!(existing || length(links) < 50, 409, "relation_limit")
+        link = relation(a, t, source, id, deleted)
+        updated = Map.put(t, "related_threads", [link | Enum.reject(links, same)]) |> save()
+        %{related_threads: public_related(updated)}
+      end
+    end
+  end
+
   defp rules(b),
     do: %{
       "creation" => PostingGate.deliberation_creation_role(b),
@@ -80,6 +171,7 @@ defmodule AnsibleRelay.Consensus do
                   do: %{
                     id: i,
                     title: b.title,
+                    scope: scope(b),
                     rules: rules(b),
                     min_post_tier: minimum(b),
                     topics: list(b)
@@ -263,6 +355,10 @@ defmodule AnsibleRelay.Consensus do
         context = %{a: a, s: s, b: b, k: k, time: now(), mod: Moderation.moderator?(a.did, b)}
 
         cond do
+          method in ["POST", "DELETE"] and path == ["related-threads"] ->
+            if method == "POST", do: gate("CREATE")
+            relate(conn, t, b, method, p, a)
+
           method == "POST" and path == ["exports"] ->
             require!(
               t["export_mode"] == "aggregates_only" and p["kind"] == "aggregates",
@@ -363,6 +459,15 @@ defmodule AnsibleRelay.Consensus do
         %{}
       end
 
+    origin =
+      if Map.has_key?(p, "source_thread_id") do
+        id = text(p["source_thread_id"], 128)
+        thread = public_thread(b, id)
+        require!(thread, 404, "not_found")
+        require!(Moderation.authorize_thread_post(id) == :ok, 403, "board_restricted")
+        id
+      end
+
     closing =
       case DateTime.from_iso8601(text(p["closes_at"], 40)) do
         {:ok, d, 0} -> DateTime.to_unix(d)
@@ -375,6 +480,7 @@ defmodule AnsibleRelay.Consensus do
     meta =
       Map.take(p, ~w(mode context source_urls export_mode))
       |> Map.merge(references)
+      |> then(fn m -> if origin, do: Map.put(m, "source_thread_id", origin), else: m end)
       |> Map.merge(%{
         "id" => uuid(),
         "title" => text(p["title"], 160),
@@ -417,7 +523,8 @@ defmodule AnsibleRelay.Consensus do
         "muted" => %{},
         "reports" => %{},
         "cases" => %{},
-        "replies" => []
+        "replies" => [],
+        "related_threads" => if(origin, do: [relation(a, meta, b, origin, false)], else: [])
       })
 
     t = Map.put(t, "peer", Stats.run(t, "create")["peer"])
@@ -549,6 +656,9 @@ defmodule AnsibleRelay.Consensus do
     Map.take(t, @public)
     |> Map.merge(%{
       "canonical_url" => url(t),
+      "board_title" => b.title,
+      "scope" => scope(b),
+      "related_threads" => public_related(t),
       "min_post_tier" => minimum(b),
       "witness_available" => Witness.enabled?(),
       "report" => responses,
@@ -559,7 +669,12 @@ defmodule AnsibleRelay.Consensus do
       "status" =>
         if(now() >= t["end"] && t["status"] == "collecting", do: "frozen", else: t["status"]),
       "statements" =>
-        Enum.map(active(t), &Map.take(&1, ~w(id text kind source_thread_id created)))
+        Enum.map(active(t), fn item ->
+          view = Map.take(item, ~w(id text kind source_thread_id created))
+          if view["source_thread_id"] && !public_thread(b, view["source_thread_id"]),
+            do: Map.put(view, "source_thread_id", nil),
+            else: view
+        end)
     })
   end
 
@@ -855,12 +970,7 @@ defmodule AnsibleRelay.Consensus do
 
     if ref = p["source_thread_id"] do
       require!(is_binary(ref))
-      thread = HostedContentStore.get("thread", ref)
-
-      require!(
-        thread && !thread.deleted && thread.visibility == "public" &&
-          thread.board_id == t["board"]
-      )
+      require!(public_thread(c.b, ref))
     end
 
     i = entry(t, c.a, "ordinary", value, p["source_thread_id"])

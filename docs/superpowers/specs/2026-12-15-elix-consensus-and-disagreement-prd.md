@@ -48,6 +48,14 @@
 
 結果頁分「跨立場共識」「歧異」「其他觀點」「仍需更多回應」。每項均可展開原句、來源、討論、計算依據及樣本限制。不得只展示熱門前幾項。少數意見可按時間查閱。每次發送成功才更新個人進度，失敗保留本機輸入並提示重試。Web 與 App 共用文案與狀態，鍵盤、讀屏均可操作，正反立場不能只靠顏色辨識。
 
+### 2.2 審議歸屬、探索與討論關聯（2026-12-24）
+
+- 審議是獨立互動形式，不另建立討論空間或每題 ACL。唯一 canonical owner 為不可變的 hosted Board ID，API、投票、討論、分析、統計與板務一律走同一 consensus_v1 topic。全站公共議題使用明確設定的官方公開廣場 Board（`CONSENSUS_PUBLIC_BOARD` 須同時在 `CONSENSUS_BOARDS`，沿用該板全站公開參與規則），不製造虛擬權限。未設定則只提供 Board 審議探索。
+- 審議探索聚合可公開閱讀的試辦議題，Board 入口只顯示所屬議題；原討論入口顯示已關聯議題、可關聯其他公開試辦 Board 的既有議題，或於原 Board 發起新審議。Board 設定與審議權限說明須在題目與建立流程可見。試辦 Board 不再提供舊版審議的競爭性建立入口，舊版既有資料與網址仍可瀏覽，不重建票數或合併不同模型。
+- 發起可帶選填 `source_thread_id`，只允許原 Board 仍有效、未移除、公開、未鎖定的討論串。關聯既有議題由來源討論作者／來源板務執行，來源 Board 當前發文權限與鎖定規則重新檢查；解除由來源作者／板務或目標板務執行。跨板只存簽署的來源 Board、thread ID 及刪除標記，不搬移內容或授權。每題最多 50 筆關聯（含撤回標記），重試冪等，不影響題目版本、作答鍵或統計。來源/目標 Board 或討論變得不可公開、退出試辦、刪除或被移除時即停止展示。
+- 契約：`POST/DELETE /api/v3/boards/:board_id/deliberations/:id/related-threads` body `{board_id,thread_id}`（body 是來源，路徑是唯一目標權限歸屬）；公開 Topic 回傳 `board_title`、`scope`（public/board）、`related_threads` 僅含目前可見的來源 ID。不公開作者 DID、簽章或被隱藏的來源。題目沿原 API 取得與作答，關聯不另開審議。此階段無需新增 DB migration，沿用既有 topic state。封閉／私密 Board 仍 fail-closed，不在 hosted pilot 實作未加密私密審議。
+- Constitution Review：沿用 hosted custody、當前有效資格及最小 Board claims（不增加身份揭露、nullifier、驗證或排名）；只發布已公開來源 ID，保留來源板務、目標板務、鎖定及已刪除內容的治理邊界；不同 Board 的引用不得授予參與、讀取、治理、匯出或分析權限。簽章與撤回標記保持可追溯，舊資料不搬移，無外部 host。匿名仍可閱讀公開議題，私密內容不受此變更。
+
 ## 3. 參與權限與樣本
 
 | 身分 | 讀取 | 提案、表態、回覆 | 統計 |

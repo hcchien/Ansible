@@ -17,7 +17,9 @@ const options = ['同意', '不同意', '跳過'];
 const reasons = {
   login_required: '請先登入',
   reauth_required: '請重新驗證同一帳號',
-  board_restricted: '權限不足或已被禁言',
+  board_restricted: '權限不足、非討論作者／板務或已被禁言',
+  relation_limit: '此審議的關聯數已達上限',
+  not_found: '議題或來源討論已不存在或不可公開瀏覽',
   tier_required: '未達看板驗證門檻',
   duplicate_statement: '已有相同觀點，請對原句表態',
   stale_vote_intent: '其他裝置已更新，請重新載入我的回應',
@@ -259,6 +261,7 @@ async function readMine(save) {
 function create() {
   reader.hidden = true;
   work.innerHTML = `<h1>發起議題</h1><p>${esc($('.board-rules')?.textContent)}</p><form><p>公開假名陳述，主機可識別作者。立場題定義甲乙，兩方均達門檻才顯示共識。發布後不可改題。</p>
+ ${source ? '<p>將關聯目前的公開討論串，並沿用本看板權限。</p>' : ''}
  ${[
    ['title', '標題', 160],
    ['prompt', '問題', 2000],
@@ -316,12 +319,14 @@ function create() {
       mode: 'consensus_v1',
       intent_id: uid(),
       seed_statements: [one, two, three],
+      ...(source ? {source_thread_id: source} : {}),
       closes_at: new Date(end).toISOString(),
       source_urls: refs.map(r => r.url),
       ...(refs.some(r => r.title || r.publisher || r.viewpoint) ? {source_references: refs} : {}),
     };
     const preview = $('#preview');
     const sections = [
+      ...(source ? [['關聯討論', source]] : []),
       ['問題', v.prompt],
       ['背景與正反理由', v.context],
       ['立場題', v.anchor_text],
@@ -351,7 +356,7 @@ async function refresh() {
   paint();
   panel();
 }
-async function action(act, id) {
+async function action(act, id, method) {
   if (act === 'login') {
     const provider = createRecaptchaIntegrityProvider({
       siteKey: globalThis.__ELIX_RUNTIME_CONFIG__.recaptchaSiteKey,
@@ -363,6 +368,23 @@ async function action(act, id) {
     new BroadcastChannel('elix-consensus-login').postMessage('ok');
     msg('已登入，可以回到原題。');
     window.close();
+    return;
+  }
+  if (act === 'relation') {
+    // id is the canonical destination path generated from the public directory.
+    if (!source || parts[1] !== 'boards' ||
+        !/^\/boards\/[A-Za-z0-9_-]+\/deliberations\/[a-f0-9-]{36}$/.test(id)) return;
+    if (!['POST', 'DELETE'].includes(method)) return;
+    const body = {board_id: parts[2], thread_id: source};
+    const endpoint = '/api/v3' + id;
+    try {
+      await api('/related-threads', body, method, endpoint);
+    } catch (e) {
+      if (e.code !== 'login_required') throw e;
+      await login();
+      await api('/related-threads', body, method, endpoint);
+    }
+    location.reload();
     return;
   }
   if (act === 'publish-topic') {
@@ -500,7 +522,7 @@ document.addEventListener('click', async (e) => {
   button.disabled = true;
   msg('');
   try {
-    await action(button.dataset.act, button.dataset.id);
+    await action(button.dataset.act, button.dataset.id, button.dataset.method);
   } catch (err) {
     msg(
       (reasons[err.code] || '操作未完成，請重試') +
@@ -540,7 +562,3 @@ if (parts[4] && parts[3] === 'deliberations') {
   }
 } else if (parts[3] === 'deliberations' && url.searchParams.has('create') && $('.board-rules'))
   create();
-else if (source)
-  document
-    .querySelectorAll('article a')
-    .forEach((a) => (a.href += '?source=' + encodeURIComponent(source)));

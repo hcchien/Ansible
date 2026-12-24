@@ -32,6 +32,8 @@ Map<String, dynamic>? featuredConsensus(
         'id': id,
         'title': title,
         'prompt': t['prompt']?.toString() ?? '',
+        'boardTitle': (b['title'] ?? t['board_title'])?.toString() ?? '',
+        'scope': b['scope'] == 'public' ? 'public' : 'board',
         'count': count,
         'created': t['created'] is int ? t['created'] : 0,
       });

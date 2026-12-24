@@ -133,6 +133,11 @@ if (discussionPilots && globalThis.customElements && !customElements.get('elix-c
           const cta = document.createElement('a');
           cta.href = link.href;
           cta.textContent = zh ? '逐題回答或看討論 →' : 'Answer one at a time or read the discussion →';
+          const owner = document.createElement('small');
+          owner.textContent = topic.scope === 'public'
+            ? (zh ? '公共審議' : 'Public deliberation')
+            : topic.boardTitle;
+          if (owner.textContent) card.append(owner);
           card.append(link, prompt, cta);
         }
         const more = document.createElement('a');
@@ -147,7 +152,18 @@ if (discussionPilots && globalThis.customElements && !customElements.get('elix-c
       const link=document.createElement('a');
       link.href=id?'/boards/'+encodeURIComponent(id)+'/deliberations':'/deliberations';
       if(this.hasAttribute('thread'))link.href+='?source='+encodeURIComponent(this.getAttribute('thread'));
-      link.textContent=locale.startsWith('zh')?'共識與歧異 →':'Consensus and differences →';
+      const thread = this.hasAttribute('thread');
+      link.textContent=locale.startsWith('zh')?(thread?'關聯或發起審議 →':'看板審議 →'):(thread?'Link or start deliberation →':'Board deliberations →');
+      // Existing legacy topics remain reachable, but don't offer two competing
+      // creation controls on boards with the canonical V3 feature enabled.
+      if (!thread && key) {
+        const legacy = this.closest('.board-detail')?.querySelector('.deliberation-list');
+        if (legacy) {
+          legacy.querySelector('[data-action="new-deliberation"]')?.remove();
+          if (!legacy.classList.contains('is-populated')) legacy.hidden = true;
+          else legacy.querySelector('h3').textContent = locale.startsWith('zh')?'舊版審議':'Legacy deliberations';
+        }
+      }
       this.replaceChildren(link);
     }
   });

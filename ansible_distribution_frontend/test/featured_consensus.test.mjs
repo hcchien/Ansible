@@ -3,7 +3,7 @@ import test from 'node:test';
 import { featuredConsensus } from '../src/featured_consensus.mjs';
 import { renderPageBody } from '../src/forum_page_renderers.mjs';
 import { buildAppViewModel, PAGE_IDS } from '../src/state_model.mjs';
-import { summary, referenceLinks } from '../src/consensus_view.mjs';
+import { summary, referenceLinks, directory as renderDirectory, relatedThreads } from '../src/consensus_view.mjs';
 
 const topic = (id, created, count, status='collecting', reportStatus='ready') => ({
   id, created, status, title: id, prompt: 'A question',
@@ -65,4 +65,22 @@ test('reference links follow the topic URL list, escape metadata, and label miss
     statements:[],report:{cohort:'verified_human',status:'insufficient',items:[],reason_codes:[]}});
   assert.ok(full.indexOf('Question') < full.indexOf('aria-label="參考報導"'));
   assert.ok(full.indexOf('aria-label="參考報導"') < full.indexOf('data-act="start"'));
+});
+
+test('thread discovery groups existing relations and creates only in the source board', () => {
+  const a = {...topic('first',3,30),related_threads:[{board_id:'b',thread_id:'thread'}]};
+  const other = {...topic('second',4,40),related_threads:[]};
+  const data = {boards:[{id:'b',title:'Source',topics:[]},
+    {id:'target',title:'Target',topics:[a,other]}]};
+  const html = renderDirectory(data,'b','thread');
+  assert.match(html,/此討論的審議/);
+  assert.match(html,/已關聯的審議/);
+  assert.equal((html.match(/create=1/g) ?? []).length,1);
+  assert.match(html,/boards\/b\/deliberations\?create=1&amp;source=thread/);
+  assert.match(html,/boards\/target\/deliberations\/first/);
+  assert.match(html,/data-method="DELETE"/);
+  assert.match(html,/data-method="POST"/);
+  assert.doesNotMatch(renderDirectory(data,'b'),/boards\/target\/deliberations\/first/);
+  assert.match(relatedThreads(a),/boards\/b\/threads\/thread/);
+  assert.doesNotMatch(relatedThreads({...a,related_threads:[]}),/關聯討論/);
 });

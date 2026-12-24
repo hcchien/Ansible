@@ -1130,6 +1130,10 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
             ),
             if (topic != null) ...[
               const SizedBox(height: 8),
+              if (topic['scope'] == 'public')
+                Text(context.uiCopy(zh: '公共審議', en: 'Public deliberation'))
+              else if ((topic['boardTitle'] as String).isNotEmpty)
+                Text(topic['boardTitle'] as String),
               Text(
                 topic['title'] as String,
                 style: Theme.of(context).textTheme.titleMedium,

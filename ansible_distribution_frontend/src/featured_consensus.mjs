@@ -15,6 +15,7 @@ export function featuredConsensus(directory, allowedBoardIds) {
         ? report.participant_count : null;
       valid.push({
         board: b.id, id: t.id, title: t.title, prompt: String(t.prompt ?? ''),
+        boardTitle: String(b.title ?? t.board_title ?? ''), scope: b.scope === 'public' ? 'public' : 'board',
         count, created: Number.isSafeInteger(t.created) ? t.created : 0,
       });
     }

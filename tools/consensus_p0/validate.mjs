@@ -61,4 +61,11 @@ assert.ok(v.Create({...mock.create,source_urls:[source],source_references:[ref]}
 assert.ok(v.Topic({...mock.topic,source_urls:[source],source_references:[ref]}));
 assert.ok(!v.Create({...mock.create,source_urls:[source],source_references:[{...ref,viewpoint:'x'.repeat(1001)}]}));
 assert.ok(!v.Topic({...mock.topic,source_references:[{...ref,did:'private'}]}));
+const link = {board_id:'board-b',thread_id:'thread-a'};
+assert.ok(v.Create({...mock.create,source_thread_id:'thread-a'}));
+assert.ok(v.Topic({...mock.topic,board_title:'Board B',scope:'board',related_threads:[link]}));
+assert.ok(v.RelatedThread(link));
+assert.ok(v.RelationResult({related_threads:[link]}));
+assert.ok(!v.RelatedThread({...link,acl:'public'}));
+assert.ok(!v.Topic({...mock.topic,related_threads:[{...link,did:'private'}]}));
 console.log('Validated', Object.keys(v).length, 'schemas, mock responses and rejection cases');

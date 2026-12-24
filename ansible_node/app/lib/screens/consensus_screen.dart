@@ -37,7 +37,9 @@ const _stage = {
   'archived': '已歸檔',
 };
 const _errors = {
-  'board_restricted': '權限不足或已禁言',
+  'board_restricted': '權限不足、非討論作者／板務或已禁言',
+  'relation_limit': '此審議的關聯數已達上限',
+  'not_found': '議題或來源討論已不存在或不可公開瀏覽',
   'tier_required': '未達看板驗證門檻',
   'duplicate_statement': '已有相同陳述',
   'deliberation_closed': '已停止收件',
@@ -87,10 +89,14 @@ class ConsensusEntry extends StatelessWidget {
       return TextButton.icon(
         onPressed: open,
         icon: icon,
-        label: const Text('共識與歧異'),
+        label: Text(source == null ? '看板審議' : '關聯或發起審議'),
       );
     }
-    return IconButton(tooltip: '共識與歧異', icon: icon, onPressed: open);
+    return IconButton(
+      tooltip: board == null ? '審議探索' : '看板審議',
+      icon: icon,
+      onPressed: open,
+    );
   }
 }
 
@@ -201,7 +207,12 @@ class _ConsensusState extends State<ConsensusScreen> {
     if (widget.topic == null) {
       final data = await service.relayClient.consensus('/api/v3/deliberations');
       boards = (data['boards'] as List)
-          .where((b) => widget.board == null || b['id'] == widget.board)
+          .where(
+            (b) =>
+                widget.source != null ||
+                widget.board == null ||
+                b['id'] == widget.board,
+          )
           .toList();
       return;
     }
@@ -304,7 +315,7 @@ class _ConsensusState extends State<ConsensusScreen> {
         service: service,
         board: b,
         topic: id,
-        source: widget.source,
+        source: b == widget.board ? widget.source : null,
       ),
     ),
   );
@@ -320,23 +331,65 @@ class _ConsensusState extends State<ConsensusScreen> {
     return 'Lv.${b["min_post_tier"]} 可參與 · $role 可發起 · 最低 ${r?["min_participants"] ?? 30} 人，兩方各 ${r?["min_group"] ?? 10} 人。${(r?["attributes"] ?? []).join("、")}';
   }
 
+  bool related(dynamic t) =>
+      widget.source != null &&
+      (t['related_threads'] as List? ?? []).any(
+        (r) => r['board_id'] == widget.board && r['thread_id'] == widget.source,
+      );
+
+  Widget directoryTopic(dynamic b, dynamic t) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      ListTile(
+        title: Text(t['title']),
+        subtitle: Text(
+          '${b["title"]} · ${_stage[t["status"]]} · ${_states[t["report"]["status"]]}${related(t) ? " · 已關聯" : ""}',
+        ),
+        onTap: () => openTopic(b['id'], t['id']),
+      ),
+      if (widget.source != null && widget.board != null)
+        TextButton(
+          onPressed: busy
+              ? null
+              : () => run(() async {
+                  await send(
+                    '',
+                    {'board_id': widget.board, 'thread_id': widget.source},
+                    method: related(t) ? 'DELETE' : 'POST',
+                    endpoint:
+                        '${_base(b["id"])}/${Uri.encodeComponent(t["id"])}/related-threads',
+                  );
+                  await load();
+                }),
+          child: Text(related(t) ? '取消關聯' : '關聯此審議'),
+        ),
+    ],
+  );
+
   List<Widget> directory() => [
     if (boards.isEmpty && !busy) const Text('目前沒有開放的試辦看板。'),
+    if (widget.source != null)
+      group([
+        title('已關聯的審議'),
+        const Text('討論作者或板務可關聯既有議題，也可以在原看板發起新審議；關聯不會改變參與權限。'),
+        if (!boards.any((b) => (b['topics'] as List).any(related)))
+          const Text('尚無關聯'),
+        for (final b in boards)
+          for (final t in b['topics'])
+            if (related(t)) directoryTopic(b, t),
+      ]),
     for (final b in boards)
       group([
-        title('${b["title"]} · Lv.${b["min_post_tier"]}'),
-        action('發起議題', () async {
-          creating = b['id'];
-          top();
-        }),
+        title(
+          '${b["scope"] == "public" ? "公共審議" : b["title"]} · Lv.${b["min_post_tier"]}',
+        ),
+        if (widget.source == null || widget.board == b['id'])
+          action(widget.source == null ? '發起審議' : '由此討論發起審議', () async {
+            creating = b['id'];
+            top();
+          }),
         for (final t in b['topics'])
-          ListTile(
-            title: Text(t['title']),
-            subtitle: Text(
-              '${_stage[t["status"]]} · ${_states[t["report"]["status"]]}',
-            ),
-            onTap: () => openTopic(b['id'], t['id']),
-          ),
+          if (!related(t)) directoryTopic(b, t),
       ]),
   ];
   String sourceField(int index, String name) =>
@@ -384,6 +437,7 @@ class _ConsensusState extends State<ConsensusScreen> {
     title('發起議題'),
     Text(ruleText(boards.firstWhere((b) => b['id'] == creating))),
     const Text('公開假名陳述，主機可辨識作者。以立場題同意與不同意分甲乙，兩方回應達門檻才可形成共識。發布後不可改題。'),
+    if (widget.source != null) const Text('將關聯目前的公開討論串，並沿用原看板權限。'),
     input('標題', length: 160),
     input('問題', length: 2000),
     input('背景與正反理由', length: 8000),
@@ -449,6 +503,7 @@ class _ConsensusState extends State<ConsensusScreen> {
         'prompt': field('問題').text,
         'context': field('背景與正反理由').text,
         'source_urls': urls.toList(),
+        if (widget.source != null) 'source_thread_id': widget.source,
         if (refs.any((r) => r.length > 1)) 'source_references': refs,
         'anchor_text': field('立場題').text,
         'seed_statements': [for (int i = 1; i <= 3; i++) field('種子陳述 $i').text],
@@ -462,6 +517,7 @@ class _ConsensusState extends State<ConsensusScreen> {
     if (preview != null)
       group([
         title(preview!['title']),
+        if (widget.source != null) Text('關聯討論 · ${widget.source}'),
         for (final field in {
           'prompt': '問題',
           'context': '背景與正反理由',
@@ -820,6 +876,21 @@ class _ConsensusState extends State<ConsensusScreen> {
       Text(t['prompt']),
       referenceLinks(),
       Text(
+        '權限歸屬：${t["scope"] == "public" ? "公共審議" : t["board_title"] ?? t["board"]}',
+      ),
+      if ((t['related_threads'] as List? ?? []).isNotEmpty)
+        group([
+          title('關聯討論'),
+          for (final ref in t['related_threads'])
+            action('查看討論串', () async {
+              await launchUrl(
+                Uri.parse(t['canonical_url']).resolve(
+                  '/#/boards/${Uri.encodeComponent(ref["board_id"])}/threads/${Uri.encodeComponent(ref["thread_id"])}',
+                ),
+              );
+            }),
+        ]),
+      Text(
         '${_stage[t["status"]]} · ${t["host"]} 發起 · Lv.${t["min_post_tier"]} 可參與\n截止 ${_displayTime(t["closes_at"])}',
       ),
       if (open)
@@ -1097,7 +1168,15 @@ class _ConsensusState extends State<ConsensusScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('共識與歧異'),
+      title: Text(
+        widget.topic != null
+            ? '審議'
+            : widget.source != null
+            ? '此討論的審議'
+            : widget.board != null
+            ? '看板審議'
+            : '審議探索',
+      ),
       actions: [
         IconButton(
           onPressed: busy
