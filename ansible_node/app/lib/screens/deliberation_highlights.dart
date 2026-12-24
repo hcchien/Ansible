@@ -37,8 +37,9 @@ bool isPublicDeliberationLink(Uri uri) {
           !_id.hasMatch(id) ||
           title is! String ||
           title.trim().isEmpty ||
-          !seen.add(id))
+          !seen.add(id)) {
         continue;
+      }
       topics.add(t);
     }
     return topics;
