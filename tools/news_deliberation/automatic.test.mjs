@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { selectTopic, assemble, reconcile, automatic } from './automatic.mjs';
+import { selectTopic, assemble, reconcile, automatic, sharedPhrases } from './automatic.mjs';
 import { requestBody } from './gemini.mjs';
 import { readFileSync } from 'node:fs';
 const fixture = JSON.parse(readFileSync(new URL('./example.json', import.meta.url)));
@@ -73,4 +73,57 @@ test('one Gemini request binds one focus to each cited title regardless of order
     [a, { ...b, focus: '成本 https://example.org' }], [a, { ...b, focus: '成本'.repeat(41) }],
     [a, { ...b, url: 'https://example.org' }],
   ]) assert.throws(() => run(invalid), /invalid_draft|invalid_focus_reference|unsupported_focus/);
+});
+
+const chips = [
+  ['川普將簽晶片出口管制法案、北京揚言反制', '半導體業者再添變數，川普將簽署晶片出口管制法案'],
+  ['川普：很快會簽署晶片出口管制法案', '川普證實「很快簽署晶片出口管制法案」中國揚言反制'],
+];
+
+test('only corroborated headline phrases link different events', () => {
+  const phrases = (titles) => sharedPhrases(titles.map((text, group) => ({ group: String(group), text })));
+  const first = phrases(chips[0]);
+  assert.ok(first.has('晶片出口管制法案'));
+  assert.ok([...phrases(chips[1])].some(x => first.has(x)));
+  assert.equal(sharedPhrases(chips[0].map(text => ({ group: 'same', text }))).size, 0);
+  const other = phrases(['報復美方 大陸喊擴大稀土出口管制', '中國擬擴大稀土出口管制']);
+  assert.ok(![...other].some(x => first.has(x)));
+});
+
+test('closed revisions and split clusters do not spend another Gemini request', async () => {
+  const uuid = n => '10000000-0000-4000-8000-' + String(n).padStart(12, '0');
+  const sources = ['a','b','c','d'].map(id => ({ id, group: id }));
+  const valid_until = new Date(Date.now() + 3600000).toISOString();
+  const events = [0,1,2].map(i => ({
+    event_id: uuid(i), revision: 8, limited_sources: false, publisher_count: 4, valid_until,
+  }));
+  const get = async path => {
+    const page = { cursor: 'current', has_more: false, items: [] };
+    if (path.startsWith('/v1/candidates')) return { items: events };
+    if (!path.includes('/articles')) return page;
+    const i = events.findIndex(e => path.includes(e.event_id));
+    assert.ok(i > 0);
+    return { ...page, ...events[i], state: 'active', items: sources.map(({id}, j) => ({
+      event_id: uuid(i), id: uuid(10*i+j), revision: 1, source_id: id, rights: 'link',
+      canonical_url: 'https://example.org/' + i + id, valid_until,
+      title: chips[i-1][j%2],
+    })) };
+  };
+  let calls = 0;
+  const db = { query: async q => {
+    if (q.includes('pg_try_advisory_lock')) return { rows: [{ locked: true }] };
+    if (q.includes('SELECT cursor_token')) return { rows: [{ cursor_token: '' }] };
+    if (q.startsWith('SELECT event_id')) return { rows: [{ event_id: uuid(0) }] };
+    return { rows: [], rowCount: 1 };
+  }};
+  const stats = await automatic(db, get, sources, 'mesh-feed-batch-split', async () => {
+    calls++;
+    const { language, duplicate_candidates, context, ...proposal } = fixture.response;
+    proposal.source_focus = [{ ref: 'A', focus: '出口管制' }, { ref: 'B', focus: '晶片法案' }];
+    return { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(proposal) }] }}] };
+  });
+  assert.equal(calls, 1);
+  assert.equal(stats.created, 1);
+  assert.equal(stats.closed, 1);
+  assert.equal(stats.similar, 1);
 });

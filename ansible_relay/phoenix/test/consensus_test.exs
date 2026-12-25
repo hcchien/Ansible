@@ -431,10 +431,23 @@ defmodule AnsibleRelay.ConsensusTest do
       assert length(request(:post, c.path <> "list", c.token)["drafts"]) == 1
     end
 
-    test "rejection is terminal for this revision and never public", c do
+    test "rejection is terminal across event revisions and never public", c do
       p = Map.put(c.params, :reason, "來源不足")
       res = request(:post, c.path <> "reject", c.token, p)
       assert res == request(:post, c.path <> "reject", c.token, p)
+      request(:post, c.path <> "open", c.token, c.params, 409)
+
+      Repo.query!(
+        "UPDATE editorial.drafts SET revision=2,body=jsonb_set(body,'{revision}','2') WHERE event_id=$1",
+        [Ecto.UUID.dump!(p.event)]
+      )
+
+      next = %{c.params | revision: 2}
+
+      for op <- ~w(open save reject publish) do
+        request(:post, c.path <> op, c.token, next, 409)
+      end
+
       request(:post, c.path <> "publish", c.token, c.params, 409)
       assert request(:post, c.path <> "list", c.token)["drafts"] == []
       assert request(:get, c.base, nil) == []

@@ -87,13 +87,22 @@ node cli.mjs generate .private/new-policy.json
 正式入口為 [公共審議](https://elix.cool/deliberations) 的 [主持人審核](https://elix.cool/deliberations/review)。公開目錄不含待審資料。公共審議以 elix:public 作為獨立儲存範圍，未建立論壇看板。公開閱讀免登入，參與至少 Lv.1。只有符合資格並列入 PUBLIC_DELIBERATION_HOSTS 的託管帳號可以審稿、發起議題及管理公共審議。一般看板權限不繼承。
 
 - 來源連結由後端固定。左欄列出公開引用、其他報導、AI 原稿、疑點和與本板共用來源或標題相符的既有議題。右欄可編輯標題、問題、背景、立場題及 3 至 10 句陳述。內容可先儲存，截止時間在發布時設定，預設 14 天，最多 90 天。
-- 拒絕須填寫內部原因，該事件版本退出清單。已公開的事件不再進入清單。審定時需確認公開預覽與帳號，模型取捨、疑點、內部紀錄和未引用文章不會自動公開。
+- 拒絕須填寫內部原因，同一事件編號的所有版本都退出清單。已公開的事件不再進入清單。審定時需確認公開預覽與帳號，模型取捨、疑點、內部紀錄和未引用文章不會自動公開。
 - Relay 在同一交易內鎖定事件、核對版本與來源、以主持人身份簽署並建立 consensus_v1 議題、寫入決定。公開資料標記 AI 協作與主持人名稱，僅允許安全彙總。編輯及決定歷史在 consensus_draft_reviews，原始 editorial.drafts 由新聞工作流程管理。查詢待審清單請使用主持人 API，單看原始稿件狀態無法判斷是否已處理。
 
 ### 上線設定
 
-1. 在與 editorial.drafts 相同的 Relay 資料庫執行 Ecto migration 20261223000000。Relay 需要 editorial schema 的 USAGE、drafts 的 SELECT 與供 FOR SHARE 使用的單欄 UPDATE 權限（例如 created_at）。建題 Job 不需要審核表寫入權。
+1. 在與 editorial.drafts 相同的 Relay 資料庫依序執行 Ecto migration 20261223000000 和 20261225000000。Relay 需要 editorial schema 的 USAGE、drafts 的 SELECT 與供 FOR SHARE 使用的單欄 UPDATE 權限（例如 created_at）。建題 Job 不需要審核表寫入權。
 2. 正式 Relay 設定 PUBLIC_DELIBERATIONS=1、CONSENSUS_EDITORIAL_BOARD=elix:public 和 PUBLIC_DELIBERATION_HOSTS（以逗號分隔的固定帳號 UUID，勿使用可更名的 handle）。保留原 CONSENSUS_BOARDS。使用專用穩定 CONSENSUS_INDEX_KEY，維持 V3 登入來源及公開網址設定。前端啟用 ELIX_DISCUSSION_PILOTS。既有看板的審議功能另行設定。
 3. Relay 的 EDITORIAL_MESH_URL 設為 mesh-feed-api 的 HTTPS Cloud Run origin，EDITORIAL_MESH_TOKEN 由 mesh-feed-api-token 注入。Relay 執行身分須可呼叫該私有服務。核准時使用 metadata identity token，重新查驗文章、授權、四家媒體及事件版本。失敗即不發布。
 4. CONSENSUS_STATS_URL 為私有 elix-topic-stats 的 Cloud Run HTTPS origin。Relay 使用 IAM identity token 呼叫 /stats，常駐執行統計時鐘。統計身分只需專用桶的物件讀取、建立、刪除和專用 Cloud KMS 金鑰的加解密權限。每題密鑰以題號作為附加驗證資料，桶內只存密文，停用版本與軟刪除。既有題目到期清除前須保留統計程序、金鑰與時鐘。統計服務不注入 Relay DB 和索引金鑰。測試仍使用本機 Unix socket。
 5. 部署 Relay 和 Web 後先驗證訪客無法讀稿。停用時移除 CONSENSUS_EDITORIAL_BOARD，保留歷史與已發布議題。
+
+
+### 自動建題去重
+
+先部署 Relay migration 20261225000000，再部署 Relay、Web 與 elix-nd-pipeline。確認 elix_nd_writer 可以 SELECT public.closed_editorial_events 且無法 SELECT consensus_draft_reviews。若後建角色，須由檢視表擁有者另行授予前者的 SELECT。回滾時先切回舊 Job 和 Relay，再移除檢視表。
+
+- 拒絕與發布沿用原始審核紀錄，跨版本排除同一事件。建題時在候選篩選、預留模型用量、寫稿時檢查。未取得檢視表權限會停止建題。
+- 同輪及近 72 小時尚有效的草稿，用各自至少兩家媒體標題共同出現的連續八個漢字比對。命中就先跳過後一事件，不合併新聞、不改寫拒絕紀錄。這是文字比對，仍可能漏掉改寫或誤判共用長詞的不同事件。失效稿不保留內文供跨事件比對。
+- 日誌 closed 和 similar 分別計算掃描時已結案、標題相似而跳過的候選，兩者均包含於 skipped。

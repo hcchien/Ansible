@@ -24,7 +24,7 @@ defmodule AnsibleRelay.Consensus.Editorial do
         @select <>
           """
           AND (r.board IS NULL OR r.board=$1) AND (r.decision IS NULL OR r.decision='save')
-          AND NOT EXISTS (SELECT 1 FROM consensus_draft_reviews v WHERE v.event_id=d.event_id AND v.decision='publish')
+          AND NOT EXISTS (SELECT 1 FROM public.closed_editorial_events v WHERE v.event_id=d.event_id)
           ORDER BY d.created_at DESC LIMIT 100
           """,
         [b.hosted_board_id]
@@ -71,7 +71,7 @@ defmodule AnsibleRelay.Consensus.Editorial do
 
       decision in ["reject", "publish"] or
           query(
-            "SELECT 1 FROM consensus_draft_reviews WHERE event_id=$1 AND decision='publish'",
+            "SELECT 1 FROM public.closed_editorial_events WHERE event_id=$1",
             [Ecto.UUID.dump!(id)]
           ) != [] ->
         Repo.rollback({409, "draft_unavailable", %{}})

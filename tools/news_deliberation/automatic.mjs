@@ -68,6 +68,25 @@ export async function reconcile(db, get) {
   }
 }
 
+// Only match a phrase corroborated by independent publishers on BOTH sides.
+// Index approved headlines, never the model's proposed title or reviewer notes.
+export function sharedPhrases(evidence) {
+  const first = new Map();
+  const repeated = new Set();
+  for (const { group, text } of Object.values(evidence)) {
+    if (!group || !text) continue;
+    for (const run of text.normalize('NFKC').match(/\p{Script=Han}{8,}/gu) || []) {
+      const chars = [...run];
+      for (let i = 8; i <= chars.length; i++) {
+        const phrase = chars.slice(i - 8, i).join('');
+        if (!first.has(phrase)) first.set(phrase, group);
+        else if (first.get(phrase) !== group) repeated.add(phrase);
+      }
+    }
+  }
+  return repeated;
+}
+
 export async function automatic(db, get, sources, batch, infer) {
   check(/^mesh-feed-batch-[a-z0-9-]+$/.test(batch), 'missing_batch');
   check(
@@ -77,7 +96,20 @@ export async function automatic(db, get, sources, batch, infer) {
   // A single fresh connection holds the session lock until the job exits.
   const invalidated = await reconcile(db, get);
   const list = await candidates(get);
+  const closed = new Set((await db.query(
+    'SELECT event_id FROM public.closed_editorial_events WHERE event_id = ANY($1::uuid[])',
+    [list.map(e => e.event_id)],
+  )).rows.map(r => r.event_id));
+  const known = new Set();
+  const remember = phrases => { for (const phrase of phrases) known.add(phrase); };
+  const existing = await db.query(
+    `SELECT body->'evidence' AS evidence FROM editorial.drafts
+     WHERE state='needs_review' AND expires_at>now() AND created_at>now()-interval '72 hours'`,
+  );
+  for (const row of existing.rows) remember(sharedPhrases(row.evidence || {}));
   const stats = {
+    closed: 0,
+    similar: 0,
     batch,
     invalidated,
     candidates: list.length,
@@ -88,6 +120,11 @@ export async function automatic(db, get, sources, batch, infer) {
   };
   for (const e of list.slice(0, 25)) {
     if (stats.attempts >= 2) break;
+    if (closed.has(e.event_id)) {
+      stats.closed++;
+      stats.skipped++;
+      continue;
+    }
     const policy = { event: e.event_id, revision: e.revision, sources };
     let s;
     try {
@@ -114,10 +151,17 @@ export async function automatic(db, get, sources, batch, infer) {
       stats.skipped++;
       continue;
     }
+    const phrases = sharedPhrases(s.evidence);
+    if ([...phrases].some(phrase => known.has(phrase))) {
+      stats.similar++;
+      stats.skipped++;
+      continue;
+    }
     const args = [s.event, s.revision, batch];
     const reserve = await db.query(
       `INSERT INTO editorial.attempts(event_id,revision,batch_execution)
  SELECT $1,$2,$3 WHERE NOT EXISTS (SELECT 1 FROM editorial.drafts WHERE state='needs_review' AND (event_id=$1 OR fingerprint=$4))
+ AND NOT EXISTS (SELECT 1 FROM public.closed_editorial_events WHERE event_id=$1)
  AND (SELECT count(*) FROM editorial.attempts WHERE event_id=$1 AND revision=$2)<2
  AND (SELECT count(*) FROM editorial.attempts WHERE batch_execution=$3)<2
  AND (SELECT count(*) FROM editorial.attempts WHERE started_at>=date_trunc('day',now(),'Asia/Taipei'))<12
@@ -151,6 +195,7 @@ export async function automatic(db, get, sources, batch, infer) {
       const insert = await db.query(
         `INSERT INTO editorial.drafts(event_id,revision,batch_execution,fingerprint,body,expires_at,state)
  SELECT $1,$2,$3,$4,$5,$6,'needs_review' WHERE $6::timestamptz>now()
+ AND NOT EXISTS (SELECT 1 FROM public.closed_editorial_events WHERE event_id=$1)
  AND NOT EXISTS(SELECT 1 FROM editorial.drafts WHERE state='needs_review' AND
  (body->>'title'=$7 OR body->>'anchor_text'=$8))
  ON CONFLICT(event_id) DO UPDATE SET revision=excluded.revision,batch_execution=excluded.batch_execution,
@@ -160,6 +205,7 @@ export async function automatic(db, get, sources, batch, infer) {
       );
       if (insert.rowCount) {
         status = 'needs_review';
+        remember(phrases);
         stats.created++;
       } else {
         status = 'duplicate';

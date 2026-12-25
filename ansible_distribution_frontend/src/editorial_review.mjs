@@ -256,7 +256,7 @@ export async function mountReview(root, { api, login, msg, reasons, board }) {
       '</div></section>' +
       '<section><h2>發布設定</h2><label>截止時間（裝置當地時間，90 天內）<input type="datetime-local" name="end" required></label>' +
       '<small>儲存修改只會保留公開內容，截止時間在發布時設定。</small><div><button>預覽發布</button></div></section></form></div>' +
-      '<section hidden id="nd-reject"><h2 tabindex="-1">拒絕這一版草稿？</h2><p>拒絕後會移出清單，未儲存的修改會捨棄。</p><label>拒絕原因（僅供內部紀錄）<textarea maxlength="500" required></textarea></label>' +
+      '<section hidden id="nd-reject"><h2 tabindex="-1">拒絕這個新聞事件？</h2><p>拒絕後，同一事件即使新增報導也不會再送審。未儲存的修改會捨棄。</p><label>拒絕原因（僅供內部紀錄）<textarea maxlength="500" required></textarea></label>' +
       button('cancel', '取消') +
       button('confirm-reject', '確認拒絕', 'nd-danger light') +
       '</section>' +
