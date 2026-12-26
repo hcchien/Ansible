@@ -494,12 +494,26 @@ defmodule AnsibleRelay.LegacyContentMigrationTest do
     end
 
     assert migrate().inserted == 100
+
+    {:ok, reader} =
+      HostedCustody.register(%{
+        handle: "legacy_perf",
+        auth_method: "email",
+        auth_subject: "legacy-perf@example.test"
+      })
+
+    {:ok, session} = HostedCustody.create_session(reader, "ios", "test")
+
+    Repo.insert_all("private_author_subscriptions", [
+      %{account_id: Ecto.UUID.dump!(reader.id), author_did: ctx.did}
+    ])
+
     id = make_ref()
 
     :telemetry.attach(
       id,
       [:ansible_relay, :repo, :query],
-      fn _, _, meta, pid -> send(pid, {:batch_sql, meta.query}) end,
+      fn _, _, meta, pid -> if self() == pid, do: send(pid, {:batch_sql, meta.query}) end,
       self()
     )
 
@@ -518,10 +532,19 @@ defmodule AnsibleRelay.LegacyContentMigrationTest do
         assert length(result.items) == limit
         assert Enum.all?(result.items, &(&1.comment_count == 1))
         counts = length(collect_batch_queries([]))
-        {reads, counts}
+        {:ok, %{account: account}} = HostedCustody.read_session(session.token)
+
+        assert Queries.personal_home(account, limit: limit, include_engagement: false).items ==
+                 items
+
+        home = collect_batch_queries([])
+        assert Enum.all?(home, &String.starts_with?(&1, "SELECT"))
+        {reads, counts, length(home)}
       end
 
-    assert [{reads, counts}, {reads, counts}] = costs
+    assert [{reads, counts, home}, {reads, counts, home}] = costs
+    assert home <= 20
+    IO.puts("FEED legacy limits=10,50 home_sql=#{home} engagement_sql=#{counts}")
     assert reads <= 20
     assert counts <= 25
 

@@ -9,6 +9,7 @@ config :ansible_relay, AnsibleRelay.Repo,
   pool: Ecto.Adapters.SQL.Sandbox,
   pool_size: 5
 
+config :ansible_relay, :listen_options, ip: {127, 0, 0, 1}
 config :ansible_relay, :port, String.to_integer(System.get_env("RELAY_TEST_PORT") || "4002")
 
 # Push wakes: capture sends in-process and shrink the debounce window so

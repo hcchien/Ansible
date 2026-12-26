@@ -8,17 +8,17 @@ defmodule AnsibleRelay.PrivateAuthors do
   end
 
   # Also handle preferences written against old links before self-service shipped.
-  def list(id) do
-    Repo.all(
-      from(s in sources(id),
-        join: a in AnsibleRelay.Db.HostedAccount,
-        on: a.id == s.account_id,
-        left_join: m in AnsibleRelay.Db.LegacyAccountMapping,
-        on: m.source_did == s.author_did,
-        where: coalesce(m.target_did, s.author_did) != a.did,
-        distinct: true,
-        select: coalesce(m.target_did, s.author_did)
-      )
+  def list(id), do: Repo.all(author_query(id))
+
+  def author_query(id) do
+    from(s in sources(id),
+      join: a in AnsibleRelay.Db.HostedAccount,
+      on: a.id == s.account_id,
+      left_join: m in AnsibleRelay.Db.LegacyAccountMapping,
+      on: m.source_did == s.author_did,
+      where: coalesce(m.target_did, s.author_did) != a.did,
+      distinct: true,
+      select: coalesce(m.target_did, s.author_did)
     )
   end
 

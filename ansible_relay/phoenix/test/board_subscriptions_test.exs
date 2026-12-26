@@ -303,4 +303,85 @@ defmodule AnsibleRelay.BoardSubscriptionsTest do
     assert {:error, :invalid_visibility} =
              HostedContentStore.write(nil, c.account, Map.put(params, "entity_type", "note"))
   end
+
+  test "home and engagement stay read-only within five statements including board policies", c do
+    assert set(c, true).status == 200
+
+    Repo.insert!(%ReadFollowEdge{
+      follower_did: c.account.did,
+      author_did: c.other.did,
+      created_at: DateTime.utc_now()
+    })
+
+    for i <- 1..10 do
+      {:ok, _} =
+        HostedContentStore.write(nil, c.other, %{
+          "entity_type" => "note",
+          "entity_id" => "cost-#{i}",
+          "payload" => %{"content" => "Body"}
+        })
+    end
+
+    Repo.update_all(from(f in HostedContent, where: f.entity_id == "cost-1"),
+      set: [entity_type: "thread", board_id: to_string(c.board.board_id)]
+    )
+
+    for action <- ["lock_thread", "unlock_thread", "lock_thread"] do
+      Repo.insert!(%AnsibleRelay.Db.ForumHostModerationAction{
+        action: action,
+        target_ref: "cost-1",
+        moderator_did: c.other.did,
+        board_id: c.board.hosted_board_id,
+        reason_code: "test"
+      })
+    end
+
+    ref = make_ref()
+
+    :ok =
+      :telemetry.attach(
+        ref,
+        [:ansible_relay, :repo, :query],
+        fn _, _, m, pid ->
+          if self() == pid,
+            do: send(pid, {:feed_statement, m.result |> elem(1) |> Map.get(:command)})
+        end,
+        self()
+      )
+
+    on_exit(fn -> :telemetry.detach(ref) end)
+
+    for _ <- 1..2 do
+      rows =
+        request(:get, "/api/v3/home?limit=10&include_engagement=false", c.token)
+        |> body()
+        |> Map.fetch!("items")
+
+      assert length(rows) == 10
+      assert List.last(rows)["locked"]
+      targets = Enum.map(rows, &Map.take(&1, ["entity_type", "entity_id"]))
+
+      stats =
+        request(:post, "/api/v1/engagement", nil, %{targets: targets, viewer: c.account.did})
+        |> body()
+
+      assert length(stats["items"]) == 10
+      for _ <- 1..5, do: assert_received({:feed_statement, :select})
+      refute_received {:feed_statement, _}
+    end
+
+    Repo.update_all(from(f in HostedContent, where: f.entity_id in ["cost-1", "cost-2"]),
+      set: [trust_tier: 2]
+    )
+
+    url = "/api/v3/home?sort=human_weighted&min_trust_tier=2&limit=1"
+    first = request(:get, url, c.token) |> body()
+    assert [%{"entity_id" => "cost-2"}] = first["items"]
+    next = request(:get, url <> "&cursor=#{first["next_cursor"]}", c.token) |> body()
+    assert [%{"entity_id" => "cost-1"}] = next["items"]
+    refute next["has_more"]
+
+    {:ok, _} = HostedCustody.revoke_session(c.token)
+    assert request(:get, "/api/v3/home", c.token).status == 401
+  end
 end

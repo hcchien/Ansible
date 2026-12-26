@@ -6,17 +6,17 @@ defmodule AnsibleRelay.BoardSubscriptions do
   alias AnsibleRelay.ForumHost.PostingGate
 
   def list(account_id) do
-    Repo.all(
-      from(s in "hosted_board_subscriptions",
-        join: b in ForumHostBoard,
-        on: b.hosted_board_id == s.board_id,
-        where: s.account_id == type(^account_id, :binary_id),
-        where: b.content_visibility == "public",
-        where: fragment("?->>'discovery' = 'public'", b.access_policy),
-        where: fragment("?->'read'->>'requirement' = 'public'", b.access_policy),
-        order_by: s.board_id,
-        select: s.board_id
-      )
+    Repo.all(from(s in visible_query(account_id), order_by: s.board_id, select: s.board_id))
+  end
+
+  def visible_query(account_id) do
+    from(s in "hosted_board_subscriptions",
+      join: b in ForumHostBoard,
+      on: b.hosted_board_id == s.board_id,
+      where: s.account_id == type(^account_id, :binary_id),
+      where: b.content_visibility == "public",
+      where: fragment("?->>'discovery' = 'public'", b.access_policy),
+      where: fragment("?->'read'->>'requirement' = 'public'", b.access_policy)
     )
   end
 

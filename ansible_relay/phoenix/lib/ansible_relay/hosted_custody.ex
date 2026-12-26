@@ -140,7 +140,12 @@ defmodule AnsibleRelay.HostedCustody do
   end
 
   @doc "Resolves an active, non-expired, non-revoked session and its hosted account."
-  def get_session(token) when is_binary(token) and byte_size(token) > 0 do
+  def get_session(token), do: lookup_session(token, :anchor)
+
+  # Home only consumes session identity. Signing paths retain key anchoring.
+  def read_session(token), do: lookup_session(token, :read)
+
+  defp lookup_session(token, mode) when is_binary(token) and byte_size(token) > 0 do
     token_hash = hash_token(token)
     now = DateTime.utc_now()
 
@@ -158,7 +163,7 @@ defmodule AnsibleRelay.HostedCustody do
     case Repo.one(query) do
       {session, account} ->
         account = HostedQualifications.effective(account)
-        anchor_hosted_identity(account)
+        if mode == :anchor, do: anchor_hosted_identity(account)
         {:ok, %{session: session, account: account, session_id: short_session_id(token_hash)}}
 
       nil ->
@@ -166,7 +171,7 @@ defmodule AnsibleRelay.HostedCustody do
     end
   end
 
-  def get_session(_), do: {:error, :invalid_session}
+  defp lookup_session(_, _), do: {:error, :invalid_session}
 
   @doc "Revokes an active session token."
   def revoke_session(token) when is_binary(token) and byte_size(token) > 0 do

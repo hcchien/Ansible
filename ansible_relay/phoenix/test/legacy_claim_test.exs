@@ -171,6 +171,7 @@ defmodule AnsibleRelay.LegacyClaimTest do
 
     assert status.status == 200
     assert get_resp_header(status, "cache-control") == ["private, no-store"]
+
     assert %{"claims" => [%{"source_did" => ^id}], "target_did" => target} =
              Jason.decode!(status.resp_body)
 
@@ -223,7 +224,7 @@ defmodule AnsibleRelay.LegacyClaimTest do
 
     for page <- [
           Queries.explore(),
-          Queries.home(reader.did, private_authors: authors, limit: 1),
+          Queries.personal_home(reader, limit: 1),
           Queries.for_authors([c.did]),
           Queries.for_authors(authors)
         ] do
@@ -233,7 +234,11 @@ defmodule AnsibleRelay.LegacyClaimTest do
 
     assert Queries.search("reply-only-marker").posts == []
     assert %{thread_id: "legacy-note"} = Queries.content("comment", "legacy-comment")
-    assert Enum.any?(Queries.thread_feed("legacy-note").items, &(&1.entity_id == "legacy-comment"))
+
+    assert Enum.any?(
+             Queries.thread_feed("legacy-note").items,
+             &(&1.entity_id == "legacy-comment")
+           )
   end
 
   test "wrong key, wrong account, replay, missing integrity and expiry fail closed", c do

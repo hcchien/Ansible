@@ -206,6 +206,37 @@ defmodule AnsibleRelay.ForumHost.Moderation do
     end
   end
 
+  # Compute flags on the bounded page without changing the cursor when a
+  # removed row is filtered. Latest lock/unlock wins independently of removal.
+  def page(query) do
+    removal =
+      from(a in ForumHostModerationAction,
+        where: a.target_ref == parent_as(:root).entity_id and a.action == @remove_action,
+        order_by: [desc: a.id],
+        limit: 1,
+        select: a.reason_code
+      )
+
+    lock =
+      from(a in ForumHostModerationAction,
+        where: a.target_ref == parent_as(:root).entity_id and a.action in @lock_actions,
+        order_by: [desc: a.id],
+        limit: 1,
+        select: fragment("CASE WHEN ? = 'lock_thread' THEN ? END", a.action, a.reason_code)
+      )
+
+    rows = Repo.all(from(f in query, as: :root, select: {f, subquery(removal), subquery(lock)}))
+    removed = Map.new(rows, fn {f, r, _} -> {f.entity_id, r} end)
+    locked = Map.new(rows, fn {f, _, l} -> {f.entity_id, l} end)
+
+    {Enum.map(rows, &elem(&1, 0)),
+     fn items ->
+       items
+       |> Enum.map(&overlay_op(&1, removed, locked))
+       |> Enum.reject(&Map.get(&1, :removed, false))
+     end}
+  end
+
   defp overlay_op(op, removed, locked) do
     lock_reason = if op.entity_type == "thread", do: locked[op.entity_id]
 

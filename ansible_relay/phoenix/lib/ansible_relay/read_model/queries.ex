@@ -67,7 +67,51 @@ defmodule AnsibleRelay.ReadModel.Queries do
     |> paginate(opts)
   end
 
-  @doc "Followed authors and subscribed boards. Never backfill a private feed."
+  @doc "Session-bound sources with no guest fallback."
+  def personal_home(account, opts) do
+    from(f in HostedContent,
+      where: not f.deleted and f.sig_verified and f.visibility in @relayable_visibilities,
+      where: f.entity_type in @root_types
+    )
+    |> paginate(Keyword.put(opts, :reader_account, account))
+  end
+
+  # Each source can contribute at most limit+1 results to the merged page.
+  # Seek by author/board even for sparse or empty accounts, instead of scanning
+  # backwards over the global timeline. Apply cursor and tier before each limit.
+  defp source_page(page, account) do
+    private = AnsibleRelay.PrivateAuthors.author_query(account.id)
+
+    authors =
+      from(e in ReadFollowEdge,
+        where: e.follower_did == ^account.did,
+        select: %{id: e.author_did},
+        union_all: ^private
+      )
+
+    boards =
+      from([s, b] in AnsibleRelay.BoardSubscriptions.visible_query(account.id),
+        select: %{id: fragment("unnest(ARRAY[?::text, ?::text])", s.board_id, b.board_id)}
+      )
+
+    by_author = candidates(page, authors, :author_did)
+    by_board = candidates(page, boards, :board_id)
+    sequences = union_all(by_author, ^by_board)
+    from(f in page, where: f.sequence in subquery(sequences))
+  end
+
+  defp candidates(page, sources, column) do
+    slice = from(f in page, where: field(f, ^column) == parent_as(:source).id, select: f.sequence)
+
+    from(s in subquery(sources),
+      as: :source,
+      inner_lateral_join: f in subquery(slice),
+      on: true,
+      select: f.sequence
+    )
+  end
+
+  @doc "Legacy public graph only. Reader hints cannot select private sources."
   def home(reader_did, opts \\ []) when is_binary(reader_did) do
     following =
       from(e in ReadFollowEdge,
@@ -76,43 +120,14 @@ defmodule AnsibleRelay.ReadModel.Queries do
       )
       |> Repo.all()
 
-    following = Enum.uniq(following ++ Keyword.get(opts, :private_authors, []))
-    subscribed = Keyword.get(opts, :subscribed_boards, [])
-
-    boards =
-      if subscribed == [] do
-        []
-      else
-        Repo.all(
-          from(b in AnsibleRelay.Db.ForumHostBoard,
-            where: b.hosted_board_id in ^subscribed,
-            select: {b.hosted_board_id, b.board_id}
-          )
-        )
-        |> Enum.flat_map(fn {id, sequence} -> [id, to_string(sequence)] end)
-        |> Enum.uniq()
-      end
-
-    if following == [] and boards == [] do
-      if Keyword.get(opts, :personal_home, false),
-        do: %{
-          items: [],
-          next_cursor: nil,
-          has_more: false,
-          sort: Keyword.get(opts, :sort, "chronological"),
-          min_trust_tier: Keyword.get(opts, :min_trust_tier, 0)
-        },
-        else: guest_home(opts)
+    if following == [] do
+      guest_home(opts)
     else
-      base =
-        from(f in HostedContent,
-          where: f.deleted == false and f.sig_verified == true,
-          where: f.visibility in ^@relayable_visibilities,
-          where: f.entity_type in ^@root_types,
-          where: f.author_did in ^following or f.board_id in ^boards
-        )
-
-      paginate(base, opts)
+      from(f in HostedContent,
+        where: not f.deleted and f.sig_verified and f.visibility in @relayable_visibilities,
+        where: f.entity_type in @root_types and f.author_did in ^following
+      )
+      |> paginate(opts)
     end
   end
 
@@ -301,7 +316,13 @@ defmodule AnsibleRelay.ReadModel.Queries do
         do: from(f in q, where: f.entity_type != "reaction"),
         else: q
 
-    rows = Repo.all(q)
+    {rows, overlay} =
+      if account = opts[:reader_account] do
+        Moderation.page(source_page(q, account))
+      else
+        {Repo.all(q), &apply_moderation_overlay/1}
+      end
+
     has_more = length(rows) > limit
     visible = Enum.take(rows, limit)
 
@@ -321,7 +342,7 @@ defmodule AnsibleRelay.ReadModel.Queries do
     items =
       visible
       |> current_item_maps()
-      |> apply_moderation_overlay()
+      |> overlay.()
       |> Enum.filter(&(&1.trust_tier >= min_trust_tier))
       |> maybe_engagement(opts)
 
@@ -343,33 +364,13 @@ defmodule AnsibleRelay.ReadModel.Queries do
 
   @doc "Bounded batch of current public target statistics; viewer is a presentation hint only."
   def engagement(targets, opts \\ []) do
-    pairs = MapSet.new(Enum.map(targets, &{&1["entity_type"], &1["entity_id"]}))
-    ids = Enum.map(targets, & &1["entity_id"])
+    pairs =
+      for t <- targets,
+          t["entity_type"] in ~w(thread post comment murmur note),
+          do: {t["entity_type"], t["entity_id"]}
 
-    items =
-      from(f in HostedContent,
-        where:
-          f.entity_id in ^ids and f.entity_type in ~w(thread post comment murmur note) and
-            not f.deleted and f.sig_verified and f.visibility in ^@relayable_visibilities
-      )
-      |> Repo.all()
-      |> Enum.filter(&MapSet.member?(pairs, {&1.entity_type, &1.entity_id}))
-      |> apply_moderation_overlay()
-      |> public_board_items()
-      |> target_engagement(opts)
-      |> Enum.map(
-        &Map.take(&1, [
-          :entity_type,
-          :entity_id,
-          :comment_count,
-          :reaction_count,
-          :reaction_counts,
-          :my_reaction,
-          :engagement_loaded
-        ])
-      )
-
-    %{items: items}
+    stats = summaries(pairs, opts)
+    %{items: Enum.uniq(pairs) |> Enum.map(&stats[&1]) |> Enum.reject(&is_nil/1)}
   end
 
   defp current_item_maps(rows) do
@@ -379,179 +380,17 @@ defmodule AnsibleRelay.ReadModel.Queries do
     |> Enum.map(&current_item_map/1)
   end
 
-  # The standalone batch must validate both targets and legacy children.
-  # Hydrate their common ancestors and check their histories in one batch.
-  defp target_engagement([], _opts), do: []
-
-  defp target_engagement(rows, opts) do
-    ids = Enum.uniq(Enum.map(rows, & &1.entity_id))
-    {verified, children} = engagement_query(ids, rows)
-
-    verified
-    |> Enum.reject(&is_nil/1)
-    |> Enum.map(&Map.take(&1, [:entity_type, :entity_id]))
-    |> aggregate_engagement(opts, children)
-  end
-
-  defp with_engagement([], _opts), do: []
-
   defp with_engagement(items, opts) do
-    ids = Enum.uniq(Enum.map(items, & &1.entity_id))
-    {[], children} = engagement_query(ids, [])
-    aggregate_engagement(items, opts, children)
+    stats = summaries(Enum.map(items, &{&1.entity_type, &1.entity_id}), opts)
+
+    for item <- items,
+        summary = stats[{item.entity_type, item.entity_id}],
+        do: Map.merge(item, summary)
   end
 
-  defp aggregate_engagement([], _, _), do: []
-
-  defp aggregate_engagement(items, opts, children) do
-    ids = Enum.map(items, & &1.entity_id) |> Enum.uniq()
-    viewer = Keyword.get(opts, :viewer_did)
-
-    # Aggregate in SQL. A reply can reference the same target through multiple
-    # compatibility fields; DISTINCT inside the lateral relation counts it once.
-    replies =
-      from(c in children,
-        where: c.entity_type in ["post", "comment"],
-        inner_lateral_join:
-          target in fragment(
-            "SELECT DISTINCT unnest(ARRAY[?::text, ?->>'targetId', ?->>'parentPostId', ?->>'parent_post_id']) AS id",
-            c.thread_id,
-            c.payload,
-            c.payload,
-            c.payload
-          ),
-        on: true,
-        where: target.id in ^ids,
-        group_by: target.id,
-        select: {target.id, count(c.entity_id)}
-      )
-      |> Repo.all()
-      |> Map.new()
-
-    latest =
-      from(c in children,
-        where:
-          c.entity_type == "reaction" and
-            fragment("?->>'reactionType'", c.payload) in ~w(like thumbsUp happy sad angry),
-        distinct: [
-          fragment("?->>'targetType'", c.payload),
-          fragment("?->>'targetId'", c.payload),
-          c.author_did
-        ],
-        order_by: [
-          asc: fragment("?->>'targetType'", c.payload),
-          asc: fragment("?->>'targetId'", c.payload),
-          asc: c.author_did,
-          desc: c.sequence
-        ],
-        select: %{
-          target_type: fragment("?->>'targetType'", c.payload),
-          target_id: fragment("?->>'targetId'", c.payload),
-          kind: fragment("?->>'reactionType'", c.payload),
-          author_did: c.author_did,
-          entity_id: c.entity_id,
-          publication_id: c.publication_id
-        }
-      )
-
-    counts =
-      from(r in subquery(latest),
-        group_by: [r.target_type, r.target_id, r.kind],
-        select: {r.target_type, r.target_id, r.kind, count(r.entity_id)}
-      )
-      |> Repo.all()
-      |> Enum.reduce(%{}, fn {type, id, kind, count}, acc ->
-        Map.update(acc, {type, id}, %{reaction_kind(kind) => count}, fn kinds ->
-          Map.update(kinds, reaction_kind(kind), count, &(&1 + count))
-        end)
-      end)
-
-    mine =
-      if is_binary(viewer) do
-        from(r in subquery(latest), where: r.author_did == ^viewer)
-        |> Repo.all()
-        |> Map.new(
-          &{{&1.target_type, &1.target_id},
-           %{
-             id: &1.entity_id,
-             revision: &1.publication_id,
-             authorDid: &1.author_did,
-             reactionType: reaction_kind(&1.kind)
-           }}
-        )
-      else
-        %{}
-      end
-
-    Enum.map(items, fn item ->
-      key = {item.entity_type, item.entity_id}
-      kinds = Map.get(counts, key, %{})
-
-      Map.merge(item, %{
-        engagement_loaded: true,
-        comment_count: Map.get(replies, item.entity_id, 0),
-        reaction_count: kinds |> Map.values() |> Enum.sum(),
-        reaction_counts: kinds,
-        my_reaction: mine[key]
-      })
-    end)
+  defp summaries(pairs, opts) do
+    AnsibleRelay.ReadModel.Engagement.batch(pairs, opts[:viewer_did], &public_board_ids/1)
   end
-
-  defp engagement_query(ids, targets) do
-    base =
-      from(c in HostedContent,
-        where: not c.deleted and c.sig_verified and c.visibility == "public",
-        where: c.entity_type in ["post", "comment", "reaction"],
-        where:
-          c.thread_id in ^ids or fragment("?->>'targetId'", c.payload) in ^ids or
-            fragment("?->>'parentPostId'", c.payload) in ^ids or
-            fragment("?->>'parent_post_id'", c.payload) in ^ids
-      )
-
-    board_ids =
-      from(c in base, distinct: true, select: c.board_id)
-      |> Repo.all()
-      |> Enum.reject(&is_nil/1)
-      |> public_board_ids()
-      |> MapSet.to_list()
-
-    removed =
-      from(a in ForumHostModerationAction,
-        where: a.action == "remove_post_from_board" and not is_nil(a.target_ref),
-        select: a.target_ref
-      )
-
-    base =
-      from(c in base,
-        where:
-          (is_nil(c.board_id) or c.board_id in ^board_ids) and
-            c.entity_id not in subquery(removed)
-      )
-
-    legacy =
-      dynamic(
-        [c],
-        c.signature_format == "elix.legacy-op.v1" or
-          fragment("jsonb_exists(?, 'legacy_source')", c.signed_document)
-      )
-
-    # Only imported rows need their full legacy provenance hydrated; ordinary
-    # V3 bodies/signatures never leave PostgreSQL for count calculation.
-    imported = Repo.all(from(c in base, where: ^legacy))
-
-    {verified, checked} =
-      (targets ++ imported)
-      |> AnsibleRelay.LegacyContentMigration.current_items()
-      |> Enum.split(length(targets))
-
-    valid_legacy = for c <- checked, not is_nil(c), do: c.publication_id
-    allowed = dynamic([c], not (^legacy) or c.publication_id in ^valid_legacy)
-    {verified, from(c in base, where: ^allowed)}
-  end
-
-  defp reaction_kind("like"), do: "thumbsUp"
-  defp reaction_kind(kind) when kind in ["thumbsUp", "happy", "sad", "angry"], do: kind
-  defp reaction_kind(_), do: nil
 
   defp public_board_items(items) do
     allowed = public_board_ids(Enum.map(items, & &1.board_id))

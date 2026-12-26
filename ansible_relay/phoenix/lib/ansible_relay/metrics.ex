@@ -48,6 +48,11 @@ defmodule AnsibleRelay.Metrics do
   # even before the first event — making the metric discoverable and the later
   # phases' exit criteria queryable from day one.
   @metric_defs %{
+    "elix_feed_sql_total" => {:counter, "Synchronous SQL statements during feed reads."},
+    "elix_feed_writes_total" => {:counter, "Successful DML during feed reads."},
+    "elix_feed_queue_seconds" => {:histogram, "Pool wait per feed request."},
+    "elix_feed_db_seconds" => {:histogram, "Database query time per feed request."},
+    "elix_feed_request_seconds" => {:histogram, "Feed controller time including session lookup."},
     "elix_consensus_read_seconds" => {:histogram, "Public snapshot read duration."},
     "elix_consensus_snapshot_seconds" => {:gauge, "Latest successful recomputation duration."},
     "elix_consensus_failures_total" => {:counter, "Failed scheduled consensus runs."},
@@ -203,6 +208,7 @@ defmodule AnsibleRelay.Metrics do
 
   @impl true
   def init(opts) do
+    AnsibleRelay.ReadModel.FeedMetrics.attach()
     ensure_table()
     interval = Keyword.get(opts, :poll_interval_ms, poll_interval_ms())
 

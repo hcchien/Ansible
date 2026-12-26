@@ -318,4 +318,22 @@ defmodule AnsibleRelay.FeedEngagementTest do
       0 -> acc
     end
   end
+
+  test "unknown boards never contribute replies, viewer reactions or targets", c do
+    {:ok, _} = write(c.owner, "note", "root", %{"content" => "Body"})
+    {:ok, _} = write(c.owner, "post", "hidden", %{"threadId" => "root", "content" => "Reply"})
+    {:ok, _} = reaction(c.viewer, "mine", "note", "root")
+
+    Repo.update_all(from(x in HostedContent, where: x.entity_id in ["hidden", "mine"]),
+      set: [board_id: "unknown"]
+    )
+
+    targets = [
+      %{"entity_type" => "note", "entity_id" => "root"},
+      %{"entity_type" => "post", "entity_id" => "hidden"}
+    ]
+
+    assert [%{entity_id: "root", comment_count: 0, reaction_count: 0, my_reaction: nil}] =
+             Queries.engagement(targets, viewer_did: c.viewer.did).items
+  end
 end

@@ -17,9 +17,15 @@ defmodule AnsibleRelay.Web.Plugs.VerifyHostedSession do
   def cookie_name, do: @session_cookie_name
 
   def call(conn, required_scopes \\ []) when is_list(required_scopes) do
+    verify(conn, required_scopes, &HostedCustody.get_session/1)
+  end
+
+  def home_reader(conn), do: verify(conn, ["forum:read"], &HostedCustody.read_session/1)
+
+  defp verify(conn, required_scopes, lookup) do
     with {:ok, token} <- extract_token(conn),
          {:ok, %{session: session, account: account, session_id: session_id}} <-
-           HostedCustody.get_session(token),
+           lookup.(token),
          :ok <- require_scopes(session.scopes, required_scopes) do
       conn
       |> assign(:hosted_session, session)

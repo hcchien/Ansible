@@ -17,7 +17,7 @@ def port():
         return str(sock.getsockname()[1])
 
 
-def verify(directory):
+def verify(directory, *, feed_load=False):
     password = secrets.token_hex(24)
     db_port = port()
     env = {key: os.environ[key] for key in
@@ -41,7 +41,7 @@ def verify(directory):
             print(output[-3000:])
             raise RuntimeError(f"{args[0]} failed or skipped required coverage")
         for line in output.splitlines():
-            if " tests, " in line or line.startswith(("P67 ", "P2 recompute_ms=", "Result:", "ok\t", "ok ", "== Running")):
+            if line.startswith("FEED ") or " tests, " in line or line.startswith(("P67 ", "P2 recompute_ms=", "Result:", "ok\t", "ok ", "== Running")):
                 print(line, flush=True)
         return output
 
@@ -56,6 +56,10 @@ def verify(directory):
     try:
         for name in ("review_v3", "cv_synthetic_test"):
             run("createdb", "-U", "postgres", "-h", str(directory), "-p", db_port, name)
+        if feed_load:
+            run("mix", "ecto.migrate")
+            run("mix", "run", "--no-start", "bench/feed.exs", FEED_LOAD="isolated")
+            return
         run("mix", "ecto.migrate", "--to", "20261215000002")
         # Exercise the cutover with a real pending row in this disposable database.
         def sql(statement):
@@ -104,6 +108,7 @@ def verify(directory):
         suites = sorted(str(p.relative_to(RELAY)) for p in (RELAY / "test").glob("v3_*test.exs"))
         suites.extend(f"test/{name}_test.exs" for name in (
             "legacy_claim", "legacy_account_data_migration", "board_subscriptions", "hosted_public_actors",
+            "feed_engagement", "legacy_content_migration", "explore_lookup", "metrics",
             "consensus", "consensus_witness", "community_session", "community_badge", "client_integrity", "recaptcha_verifier"))
         run("node", "--test", "tools/consensus_p1/service.test.mjs", cwd=ROOT)
         result = run("mix", "test", *suites)
@@ -126,5 +131,5 @@ def verify(directory):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="elix-", dir="/tmp") as temp:
-        verify(Path(temp))
+        verify(Path(temp), feed_load=os.environ.get("FEED_LOAD") == "1")
 

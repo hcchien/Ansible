@@ -34,10 +34,14 @@ defmodule AnsibleRelay.Web.Controllers.ReadPlaneController do
   end
 
   def private_home(conn, params) do
+    AnsibleRelay.ReadModel.FeedMetrics.measure(:home, fn -> load_home(conn, params) end)
+  end
+
+  defp load_home(conn, params) do
     conn =
       conn
       |> put_resp_header("cache-control", "private, no-store")
-      |> VerifyHostedSession.call(["forum:read"])
+      |> VerifyHostedSession.home_reader()
 
     if conn.halted do
       conn
@@ -47,11 +51,8 @@ defmodule AnsibleRelay.Web.Controllers.ReadPlaneController do
       opts =
         query_opts(params)
         |> Keyword.put(:viewer_did, account.did)
-        |> Keyword.put(:personal_home, true)
-        |> Keyword.put(:private_authors, AnsibleRelay.PrivateAuthors.list(account.id))
-        |> Keyword.put(:subscribed_boards, AnsibleRelay.BoardSubscriptions.list(account.id))
 
-      read_json(conn, fn -> Queries.home(account.did, opts) end)
+      read_json(conn, fn -> Queries.personal_home(account, opts) end)
     end
   end
 
@@ -107,9 +108,11 @@ defmodule AnsibleRelay.Web.Controllers.ReadPlaneController do
         end)
 
     if valid do
-      conn
-      |> put_resp_header("cache-control", "private, no-store")
-      |> read_json(fn -> Queries.engagement(targets, query_opts(params)) end)
+      AnsibleRelay.ReadModel.FeedMetrics.measure(:engagement, fn ->
+        conn
+        |> put_resp_header("cache-control", "private, no-store")
+        |> read_json(fn -> Queries.engagement(targets, query_opts(params)) end)
+      end)
     else
       send_json(conn, 422, %{error: "invalid_engagement_targets"})
     end
@@ -126,7 +129,7 @@ defmodule AnsibleRelay.Web.Controllers.ReadPlaneController do
   defp resolve_reader_did(conn, params) do
     case VerifyHostedSession.extract_token(conn) do
       {:ok, token} ->
-        case HostedCustody.get_session(token) do
+        case HostedCustody.read_session(token) do
           {:ok, %{account: account}} -> account.did
           _ -> params["reader"]
         end
