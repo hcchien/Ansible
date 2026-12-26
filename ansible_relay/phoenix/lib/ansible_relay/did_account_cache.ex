@@ -317,40 +317,13 @@ defmodule AnsibleRelay.DidAccountCache do
   end
 
   @doc false
-  def reputation_tiers(dids) do
-    {hits, missing} =
-      Enum.reduce(dids, {%{}, []}, fn did, {hits, missing} ->
-        case :ets.lookup(@table, did) do
-          [{^did, entry}] -> {Map.put(hits, did, entry[:reputation_tier] || "basic"), missing}
-          [] -> {hits, [did | missing]}
-        end
-      end)
-
-    direct =
-      Repo.all(
-        from(d in DidAccount,
-          where: d.did in ^missing,
-          select: {d.did, d.reputation_tier}
-        )
-      )
-      |> Map.new()
-
-    remaining = Enum.reject(missing, &Map.has_key?(direct, &1))
-
-    migrated =
-      Repo.all(
-        from(m in DidElixMigration,
-          join: legacy in DidAccount,
-          on: legacy.did == m.legacy_did,
-          join: a in IdentityAnchor,
-          on: a.did == m.v1_did and a.state == "active",
-          where: m.state == "completed" and m.v1_did in ^remaining,
-          select: {m.v1_did, legacy.reputation_tier}
-        )
-      )
-      |> Map.new()
-
-    Map.merge(hits, Map.merge(migrated, direct))
+  def snapshot_tiers(dids, persisted) do
+    Map.new(dids, fn did ->
+      case :ets.lookup(@table, did) do
+        [{^did, entry}] -> {did, entry[:reputation_tier] || "basic"}
+        [] -> {did, persisted[did] || "basic"}
+      end
+    end)
   end
 
   @doc "Clear all in-memory DID account state. Intended for tests."

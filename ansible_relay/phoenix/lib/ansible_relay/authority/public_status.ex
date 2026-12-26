@@ -72,6 +72,15 @@ defmodule AnsibleRelay.Authority.PublicStatus do
           )
           |> Map.new()
 
+    statuses(pairs, active, latest, credentials)
+  end
+
+  @doc false
+  def for_snapshot(ops, active, latest, credentials) do
+    statuses(Enum.map(ops, &{&1, credential_id(&1)}), active, latest, credentials)
+  end
+
+  defp statuses(pairs, active, latest, credentials) do
     Map.new(pairs, fn {op, id} ->
       key = {op.author_did, op.entity_type, op.entity_id}
 

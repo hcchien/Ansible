@@ -237,7 +237,8 @@ defmodule AnsibleRelay.ForumHost.Moderation do
      end}
   end
 
-  defp overlay_op(op, removed, locked) do
+  @doc false
+  def overlay_op(op, removed, locked) do
     lock_reason = if op.entity_type == "thread", do: locked[op.entity_id]
 
     cond do

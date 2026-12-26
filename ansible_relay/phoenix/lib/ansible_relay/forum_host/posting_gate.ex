@@ -154,22 +154,9 @@ defmodule AnsibleRelay.ForumHost.PostingGate do
     import Ecto.Query
     alias AnsibleRelay.Db.ForumHostBoardPolicyVersion
 
-    aliases =
-      for id <- Enum.uniq(ids), is_binary(id), id != "", into: %{} do
-        candidates =
-          case String.split(id, "_", parts: 2) do
-            [_, suffix] when suffix != "" -> [id, suffix]
-            _ -> [id]
-          end
+    resolve_boards(ids, fn keys, numbers ->
+      now = DateTime.utc_now()
 
-        {id, candidates}
-      end
-
-    keys = aliases |> Map.values() |> List.flatten() |> Enum.uniq()
-    numbers = keys |> Enum.map(&numeric_id/1) |> Enum.reject(&is_nil/1)
-    now = DateTime.utc_now()
-
-    rows =
       if keys == [] do
         []
       else
@@ -184,7 +171,25 @@ defmodule AnsibleRelay.ForumHost.PostingGate do
           )
         )
       end
+    end)
+  end
 
+  @doc false
+  def resolve_boards(ids, loader) do
+    aliases =
+      for id <- Enum.uniq(ids), is_binary(id), id != "", into: %{} do
+        candidates =
+          case String.split(id, "_", parts: 2) do
+            [_, suffix] when suffix != "" -> [id, suffix]
+            _ -> [id]
+          end
+
+        {id, candidates}
+      end
+
+    keys = aliases |> Map.values() |> List.flatten() |> Enum.uniq()
+    numbers = keys |> Enum.map(&numeric_id/1) |> Enum.reject(&is_nil/1)
+    rows = loader.(keys, numbers)
     by_id = Map.new(rows, fn {b, _} = row -> {b.board_id, row} end)
     by_key = Map.new(rows, fn {b, _} = row -> {b.hosted_board_id, row} end)
 

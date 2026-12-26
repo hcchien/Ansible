@@ -1,4 +1,5 @@
-# Run via FEED_LOAD=1 python3 scripts/release/v3_isolated.py only.
+# Run via FEED_LOAD=1 FEED_SCENARIO=legacy python3 scripts/release/v3_isolated.py
+# Use FEED_SCENARIO=native for the V3 control.
 defmodule FeedLoad do
   alias AnsibleRelay.{Repo, HostedCustody, BoardSubscriptions, ForumHost.Store}
   @readers 100
@@ -22,13 +23,17 @@ defmodule FeedLoad do
     {:ok, _} = Application.ensure_all_started(:ansible_relay)
     {:ok, _} = Finch.start_link(name: BenchClient, pools: %{default: [size: 64]})
     url = "http://127.0.0.1:#{Application.fetch_env!(:ansible_relay, :port)}"
-    readers = seed()
+    scenario = System.fetch_env!("FEED_SCENARIO")
+    true = scenario in ~w(native legacy)
+    legacy = scenario == "legacy"
+    readers = seed(legacy)
+    IO.puts("FEED scenario=#{if legacy, do: "legacy", else: "native"}")
     :ets.new(:samples, [:named_table, :public, :duplicate_bag, write_concurrency: true])
 
     :ok =
       :telemetry.attach(:feed_bench, [:ansible_relay, :feed, :stop], &__MODULE__.sample/4, nil)
 
-    for i <- 0..99, do: pair(url, elem(readers, i))
+    for i <- 0..(@readers - 1), do: pair(url, elem(readers, i))
     for rate <- [100, 500], do: phase(rate, url, readers)
 
     %{rows: [[scans, tuples]]} =
@@ -43,7 +48,47 @@ defmodule FeedLoad do
     :ets.insert(:samples, {key, m.sql, m.writes, m.queue, m.db})
   end
 
-  defp seed do
+  defp signed(did, key, type, id, payload) do
+    op = %{
+      op_id: "op-" <> id,
+      author_did: did,
+      entity_type: type,
+      entity_id: id,
+      op_type: "insert",
+      payload: Base.encode64(Jason.encode!(payload)),
+      received_at: "2026-09-14T00:00:00Z"
+    }
+
+    sig =
+      :crypto.sign(:eddsa, :none, HostedCustody.canonical_op_signing_payload(op), [key, :ed25519])
+
+    {:ok, _} =
+      AnsibleRelay.OpStore.append(Map.put(op, :signature, Base.encode16(sig, case: :lower)))
+  end
+
+  defp history(i, board) do
+    did = "did:key:load-#{i}"
+    {pub, key} = :crypto.generate_key(:eddsa, :ed25519)
+    AnsibleRelay.IdentityCache.put(did, Base.encode16(pub, case: :lower), "fixture-#{i}")
+
+    for j <- 1..10 do
+      type = if j == 10, do: "thread", else: "note"
+      root = "#{type}-#{i}-#{j}"
+      payload = %{"visibility" => "public", "body" => String.duplicate("x", 160)}
+      payload = if j == 10, do: Map.put(payload, "boardId", board), else: payload
+      signed(did, key, type, root, payload)
+
+      signed(did, key, "comment", "comment-#{i}-#{j}", %{
+        "threadId" => root,
+        "targetId" => root,
+        "body" => "reply"
+      })
+    end
+
+    did
+  end
+
+  defp seed(legacy) do
     # Background roots and interactions ensure index selection matters.
     Repo.query!("""
     INSERT INTO hosted_contents (publication_id,entity_type,entity_id,author_did,payload,
@@ -81,8 +126,10 @@ defmodule FeedLoad do
           [a.did, to_string(i)]
         )
 
+        author = if legacy, do: history(i, b.hosted_board_id), else: "did:test:private-#{i}"
+
         Repo.insert_all("private_author_subscriptions", [
-          %{account_id: Ecto.UUID.dump!(a.id), author_did: "did:test:private-#{i}"}
+          %{account_id: Ecto.UUID.dump!(a.id), author_did: author}
         ])
 
         Repo.query!(
@@ -99,13 +146,25 @@ defmodule FeedLoad do
           FROM generate_series(1,10) j
           CROSS JOIN LATERAL (SELECT '-'||$2::text||'-'||j AS id, CASE WHEN j=10 THEN 'thread' ELSE 'note' END AS t) f
           CROSS JOIN LATERAL (SELECT t||id AS root,unnest(ARRAY[t,'comment','reaction']) AS k) r
+          WHERE NOT $4::boolean OR k='reaction'
           """,
-          [a.did, to_string(i), b.hosted_board_id]
+          [a.did, to_string(i), b.hosted_board_id, legacy]
         )
 
         {s.token, a.did,
+         if(legacy, do: "legacy_derived_payload", else: "signed_current_publication"),
          MapSet.new(for j <- 1..10, do: "#{if j == 10, do: "thread", else: "note"}-#{i}-#{j}")}
       end
+
+    if legacy do
+      {:ok, dry} = AnsibleRelay.LegacyContentMigration.run()
+
+      {:ok, %{inserted: 2000}} =
+        AnsibleRelay.LegacyContentMigration.run(
+          apply: true,
+          expected_fingerprint: dry.fingerprint
+        )
+    end
 
     Repo.query!("ANALYZE")
     List.to_tuple(readers)
@@ -120,7 +179,7 @@ defmodule FeedLoad do
     Jason.decode!(data)["items"]
   end
 
-  defp pair(url, {token, did, expected}) do
+  defp pair(url, {token, did, provenance, expected}) do
     start = now()
 
     rows =
@@ -134,6 +193,7 @@ defmodule FeedLoad do
     mid = now()
     10 = length(rows)
     ^expected = MapSet.new(rows, & &1["entity_id"])
+    true = Enum.all?(rows, &(&1["content_provenance"] == provenance))
 
     body =
       Jason.encode!(%{

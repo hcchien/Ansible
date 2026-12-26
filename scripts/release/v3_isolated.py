@@ -58,7 +58,8 @@ def verify(directory, *, feed_load=False):
             run("createdb", "-U", "postgres", "-h", str(directory), "-p", db_port, name)
         if feed_load:
             run("mix", "ecto.migrate")
-            run("mix", "run", "--no-start", "bench/feed.exs", FEED_LOAD="isolated")
+            run("mix", "run", "--no-start", "bench/feed.exs", FEED_LOAD="isolated",
+                FEED_SCENARIO=os.environ.get("FEED_SCENARIO", "native"))
             return
         run("mix", "ecto.migrate", "--to", "20261215000002")
         # Exercise the cutover with a real pending row in this disposable database.

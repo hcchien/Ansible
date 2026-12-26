@@ -3,9 +3,7 @@ defmodule AnsibleRelay.ReadModel.Engagement do
   One snapshot of target eligibility, replies and latest reactions. Only
   summaries and policy references cross the DB boundary for native rows.
   """
-  import Ecto.Query
   alias AnsibleRelay.{LegacyContentMigration, Repo}
-  alias AnsibleRelay.Db.HostedContent
 
   # Never return provisional counts if a policy or legacy check excludes a
   # contributor. Recompute with an explicit allow-list BEFORE deduplication,
@@ -16,8 +14,13 @@ defmodule AnsibleRelay.ReadModel.Engagement do
     {types, ids} = pairs |> Enum.uniq() |> Enum.unzip()
     args = [types, ids, viewer]
     [boards, legacy, stats] = aggregate(args, nil, nil)
-    allowed = public_boards.(boards)
-    verified = verify(legacy)
+
+    {verified, resolved} =
+      if legacy == [],
+        do: {[], nil},
+        else: LegacyContentMigration.verified_publications(legacy, boards)
+
+    allowed = public_boards.(boards, resolved)
 
     stats =
       if Enum.all?(boards, &MapSet.member?(allowed, &1)) and length(verified) == length(legacy) do
@@ -48,16 +51,6 @@ defmodule AnsibleRelay.ReadModel.Engagement do
          my_reaction: reaction
        }}
     end)
-  end
-
-  defp verify([]), do: []
-
-  defp verify(ids) do
-    from(c in HostedContent, where: c.publication_id in ^ids)
-    |> Repo.all()
-    |> LegacyContentMigration.current_items()
-    |> Enum.reject(&is_nil/1)
-    |> Enum.map(& &1.publication_id)
   end
 
   # Narrow the indexed candidates before materializing. Keep reply aliases

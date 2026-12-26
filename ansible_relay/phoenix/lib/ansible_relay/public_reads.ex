@@ -23,59 +23,31 @@ defmodule AnsibleRelay.PublicReads do
   end
 
   @doc false
-  def adoption_items(rows) do
-    ids = Enum.map(rows, & &1.entity_id)
-
-    authors =
-      Repo.all(
-        from(o in AnsibleRelay.Db.Op,
-          where: o.entity_id in ^ids and o.op_type == "insert",
-          distinct: [o.entity_type, o.entity_id],
-          order_by: [o.entity_type, o.entity_id, o.id],
-          select: {o.entity_type, o.entity_id, o.author_did}
-        )
-      )
-      |> Map.new(fn {type, id, author} -> {{type, id}, author} end)
-
-    boards =
-      rows
-      |> Enum.map(fn r -> r.payload["boardId"] || r.payload["board_id"] end)
-      |> PostingGate.get_boards()
-
-    # A migrated author may have signed a later revision under the other
-    # DID. Resolve completed pairs once, only when a comparison needs them.
-    changed =
-      for row <- rows,
-          authors[{row.entity_type, row.entity_id}] != row.author_did,
-          do: row.author_did
-
-    aliases =
-      if changed == [] do
-        %{}
-      else
-        Repo.all(
-          from(m in AnsibleRelay.Db.DidElixMigration,
-            where: m.state == "completed" and (m.legacy_did in ^changed or m.v1_did in ^changed),
-            select: {m.legacy_did, m.v1_did}
-          )
-        )
-        |> Map.new()
-      end
-
+  def adoption_items(rows, snapshot) do
     ops = Enum.map(rows, &operation/1)
 
     overlaid =
-      ops
-      |> Moderation.overlay_ops()
-      |> Map.new(&{{&1.entity_type, &1.entity_id}, &1})
+      Map.new(ops, fn op ->
+        {{op.entity_type, op.entity_id},
+         Moderation.overlay_op(op, snapshot.removed, snapshot.locked)}
+      end)
 
     context = %{
-      authors: authors,
-      aliases: aliases,
-      status: AnsibleRelay.Authority.PublicStatus.for_read_page(ops),
+      authors: snapshot.authors,
+      aliases: snapshot.aliases,
+      status:
+        AnsibleRelay.Authority.PublicStatus.for_snapshot(
+          ops,
+          snapshot.active,
+          snapshot.latest,
+          snapshot.credentials
+        ),
       tiers:
-        AnsibleRelay.DidAccountCache.reputation_tiers(Enum.uniq(Enum.map(ops, & &1.author_did))),
-      boards: boards,
+        AnsibleRelay.DidAccountCache.snapshot_tiers(
+          Enum.uniq(Enum.map(ops, & &1.author_did)),
+          snapshot.tiers
+        ),
+      boards: snapshot.boards,
       overlays: overlaid,
       parents: Enum.group_by(rows, & &1.entity_id)
     }
@@ -92,7 +64,8 @@ defmodule AnsibleRelay.PublicReads do
   @doc false
   def mapping_authority_valid?(evidence), do: valid_authority?(evidence)
 
-  def explore(params), do: page(from(r in PublicReadItem, where: r.entity_type in ^@roots), params)
+  def explore(params),
+    do: page(from(r in PublicReadItem, where: r.entity_type in ^@roots), params)
 
   def timeline(dids, params) do
     dids = aliases(dids)

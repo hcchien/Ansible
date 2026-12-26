@@ -207,6 +207,31 @@ defmodule AnsibleRelay.LegacyContentMigrationTest do
     assert summary.skipped.invalid_signature == 1
   end
 
+  test "legacy snapshot honors changing WebAuthn revocations without a cached decision", ctx do
+    id = :crypto.strong_rand_bytes(91)
+
+    credential =
+      Repo.insert!(%AnsibleRelay.Db.WebauthnCredential{
+        credential_id: id,
+        did: ctx.did,
+        cose_key: <<1>>,
+        transports: ["internal"]
+      })
+
+    append(ctx, "note", "web", %{
+      "body" => "Body",
+      "visibility" => "public",
+      "web_author_proof" => %{"credential_id" => Base.url_encode64(id, padding: false)}
+    })
+
+    assert migrate().inserted == 1
+    targets = [%{"entity_type" => "note", "entity_id" => "web"}]
+    assert [%{entity_id: "web"}] = Queries.engagement(targets).items
+    Repo.update!(Ecto.Changeset.change(credential, revoked_at: ~U[2026-09-13 00:00:00.000000Z]))
+    assert Queries.engagement(targets).items == []
+    assert Queries.explore().items == []
+  end
+
   test "moderation after adoption still hides content", ctx do
     b = board()
     append(ctx, "thread", "moderated", %{"boardId" => b.hosted_board_id, "title" => "Thread"})
@@ -473,7 +498,7 @@ defmodule AnsibleRelay.LegacyContentMigrationTest do
         Enum.filter(
           queries,
           &(String.contains?(&1, "FROM \"relay_read_items\"") and
-              String.contains?(&1, "WHERE (r0.\"entity_id\" = ANY"))
+              String.contains?(&1, "WHERE r.entity_id = ANY"))
         )
 
       assert length(source_reads) == 1
@@ -513,7 +538,9 @@ defmodule AnsibleRelay.LegacyContentMigrationTest do
     :telemetry.attach(
       id,
       [:ansible_relay, :repo, :query],
-      fn _, _, meta, pid -> if self() == pid, do: send(pid, {:batch_sql, meta.query}) end,
+      fn _, _, meta, pid ->
+        if self() == pid, do: send(pid, {:batch_sql, elem(meta.result, 1).command})
+      end,
       self()
     )
 
@@ -531,27 +558,91 @@ defmodule AnsibleRelay.LegacyContentMigrationTest do
         result = Queries.engagement(targets)
         assert length(result.items) == limit
         assert Enum.all?(result.items, &(&1.comment_count == 1))
-        counts = length(collect_batch_queries([]))
+        statements = collect_batch_queries([])
+        assert Enum.all?(statements, &(&1 == :select))
+        counts = length(statements)
         {:ok, %{account: account}} = HostedCustody.read_session(session.token)
 
         assert Queries.personal_home(account, limit: limit, include_engagement: false).items ==
                  items
 
         home = collect_batch_queries([])
-        assert Enum.all?(home, &String.starts_with?(&1, "SELECT"))
+        assert Enum.all?(home, &(&1 == :select))
         {reads, counts, length(home)}
       end
 
     assert [{reads, counts, home}, {reads, counts, home}] = costs
-    assert home <= 20
+    assert home + counts <= 5
     IO.puts("FEED legacy limits=10,50 home_sql=#{home} engagement_sql=#{counts}")
     assert reads <= 20
-    assert counts <= 25
+    assert counts <= 2
 
     append(ctx, "comment", "reply-1", %{}, action: "delete")
+    collect_batch_queries([])
 
     assert [%{comment_count: 0}] =
              Queries.engagement([%{"entity_type" => "note", "entity_id" => "perf-1"}]).items
+
+    recheck = collect_batch_queries([])
+    assert Enum.all?(recheck, &(&1 == :select))
+    assert length(recheck) <= counts + 1
+    IO.puts("FEED legacy deleted-child engagement_sql=#{length(recheck)}")
+  end
+
+  test "a mixed page keeps native board policy checks independent of the old author", ctx do
+    b = board()
+    append(ctx, "note", "personal", %{"visibility" => "public", "body" => "Earlier"})
+    assert migrate().inserted == 1
+
+    {:ok, reader} =
+      HostedCustody.register(%{
+        handle: "mixed_reader",
+        auth_method: "email",
+        auth_subject: "mixed-reader@example.test"
+      })
+
+    {:ok, author} =
+      HostedCustody.register(%{
+        handle: "mixed_writer",
+        auth_method: "email",
+        auth_subject: "mixed-writer@example.test"
+      })
+
+    {:ok, _} =
+      AnsibleRelay.HostedContentStore.write(nil, author, %{
+        "entity_type" => "note",
+        "entity_id" => "new",
+        "payload" => %{"content" => "Now"}
+      })
+
+    native = Repo.get_by!(HostedContent, entity_id: "new")
+    Repo.update!(Ecto.Changeset.change(native, board_id: b.hosted_board_id))
+
+    Repo.insert_all(
+      "private_author_subscriptions",
+      for(
+        did <- [ctx.did, author.did],
+        do: %{account_id: Ecto.UUID.dump!(reader.id), author_did: did}
+      )
+    )
+
+    home = fn ->
+      Queries.personal_home(reader, include_engagement: false).items |> Enum.map(& &1.entity_id)
+    end
+
+    targets = for id <- ["new", "personal"], do: %{"entity_type" => "note", "entity_id" => id}
+    assert home.() == ["new", "personal"]
+    assert length(Queries.engagement(targets).items) == 2
+
+    Repo.update!(
+      Ecto.Changeset.change(b, access_policy: %{"read" => %{"requirement" => "credential"}})
+    )
+
+    assert home.() == ["personal"]
+    assert [%{entity_id: "personal"}] = Queries.engagement(targets).items
+    append(ctx, "note", "personal", %{}, action: "delete")
+    assert home.() == []
+    assert Queries.engagement(targets).items == []
   end
 
   defp collect_batch_queries(acc) do

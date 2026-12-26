@@ -937,6 +937,15 @@ defmodule AnsibleRelay.Identity.AnchorStore do
       Repo.all(from(f in IdentityAccountFreeze, where: f.did in ^dids, select: f.did))
       |> MapSet.new()
 
+    active_public_authors(dids, frozen, fn others ->
+      Repo.all(
+        from(a in IdentityAnchor, where: a.did in ^others and a.state in ["active", "superseded"])
+      )
+    end)
+  end
+
+  @doc false
+  def active_public_authors(dids, frozen, load) do
     {keys, others} =
       dids
       |> Enum.reject(&MapSet.member?(frozen, &1))
@@ -945,11 +954,7 @@ defmodule AnsibleRelay.Identity.AnchorStore do
     if others == [] do
       MapSet.new(keys)
     else
-      Repo.all(
-        from(a in IdentityAnchor,
-          where: a.did in ^others and a.state in ["active", "superseded"]
-        )
-      )
+      load.(others)
       |> Enum.group_by(& &1.did)
       |> Enum.reduce(MapSet.new(keys), fn {did, rows}, active ->
         case checked_chain(rows) do

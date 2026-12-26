@@ -326,133 +326,32 @@ defmodule AnsibleRelay.LegacyContentMigration do
 
   # Request-local batches only: never cache visibility, source revisions or
   # qualifications across requests. Signature/ownership checks remain intact.
-  def current_items(rows) do
-    legacy =
-      Enum.filter(rows, fn row ->
-        row.signature_format == @format or
-          Map.has_key?(row.signed_document || %{}, "legacy_source")
-      end)
+  def current_items(rows), do: elem(current_page(rows), 0)
 
-    if legacy == [] do
-      rows
+  def current_page(rows) do
+    ids =
+      for r <- rows,
+          r.signature_format == @format or Map.has_key?(r.signed_document || %{}, "legacy_source"),
+          do: r.publication_id
+
+    if ids == [] do
+      {rows, nil}
     else
-      ids = Enum.uniq(Enum.map(legacy, & &1.entity_id))
-      sources = Repo.all(from(r in PublicReadItem, where: r.entity_id in ^ids))
-      sources = load_ancestors(sources, MapSet.new(ids), 4)
-      ids = Enum.map(sources, & &1.entity_id)
-      # Window limits preserve the existing 1000-revision fail-closed boundary
-      # without fetching an unbounded history for each entity.
-      ranked =
-        from(o in Op,
-          where: o.entity_id in ^ids,
-          select: %{id: o.id, rank: over(row_number(), :entity)},
-          windows: [entity: [partition_by: [o.entity_type, o.entity_id], order_by: o.id]]
-        )
-
-      history =
-        from(o in Op,
-          join: r in subquery(ranked),
-          on: r.id == o.id,
-          where: r.rank <= 1001,
-          order_by: o.id,
-          select: o
-        )
-        |> Repo.all()
-
-      dids = Enum.map(history, & &1.author_did) |> Enum.uniq()
-
-      verified =
-        Repo.all(
-          from(d in VerifiedDid,
-            where: d.did in ^dids,
-            select: {d.did, {d.signing_algorithm, d.public_key_hex}}
-          )
-        )
-
-      accounts =
-        Repo.all(
-          from(d in DidAccount,
-            where: d.did in ^dids,
-            select: {d.did, {d.signing_algorithm, d.public_key_hex}}
-          )
-        )
-
-      anchors =
-        Repo.all(
-          from(d in IdentityAnchor,
-            where: d.did in ^dids,
-            select: {d.did, {d.identity_key_algorithm, d.identity_key}}
-          )
-        )
-
-      hosted_dids = Enum.map(legacy, & &1.author_did) |> Enum.uniq()
-
-      hosted =
-        Repo.all(
-          from(h in HostedContent,
-            where: h.entity_id in ^ids,
-            select:
-              struct(h, [
-                :entity_id,
-                :entity_type,
-                :board_id,
-                :visibility,
-                :sig_verified,
-                :deleted,
-                :payload
-              ])
-          )
-        )
-
-      context = %{
-        sources: Map.new(sources, &{{&1.entity_type, &1.entity_id}, &1}),
-        parents: Enum.group_by(sources, & &1.entity_id),
-        histories: Enum.group_by(history, &{&1.entity_type, &1.entity_id}),
-        keys:
-          Enum.group_by(Enum.uniq(verified ++ accounts ++ anchors), &elem(&1, 0), &elem(&1, 1)),
-        boards: AnsibleRelay.ForumHost.PostingGate.get_boards(Enum.map(hosted, & &1.board_id)),
-        adoption: PublicReads.adoption_items(sources),
-        hosted:
-          hosted
-          |> Map.new(&{{&1.entity_type, &1.entity_id}, &1}),
-        accounts:
-          Repo.all(from(a in HostedAccount, where: a.did in ^hosted_dids))
-          |> Map.new(&{&1.did, HostedQualifications.effective(&1)})
-      }
-
-      proofs =
-        Map.new(sources, fn row ->
-          {{row.entity_type, row.entity_id}, verified_history(row, context)}
-        end)
-
-      context = Map.put(context, :proofs, proofs)
-      Enum.map(rows, &checked_item(&1, context))
+      {_, context} = snapshot(ids, Enum.map(rows, & &1.board_id))
+      {Enum.map(rows, &checked_item(&1, context)), context.boards}
     end
   end
 
-  defp load_ancestors(rows, _seen, 0), do: rows
+  def verified_publications(ids, boards) do
+    {stored, context} = snapshot(ids, boards)
+    valid = for row <- stored, checked_item(row, context) != nil, do: row.publication_id
+    {valid, context.boards}
+  end
 
-  defp load_ancestors(rows, seen, depth) do
-    ids =
-      rows
-      |> Enum.flat_map(fn r ->
-        p = r.payload || %{}
-        [p["targetId"], p["threadId"], p["thread_id"], p["targetEntityId"]]
-      end)
-      |> Enum.filter(&(is_binary(&1) and not MapSet.member?(seen, &1)))
-      |> Enum.uniq()
-
-    if ids == [],
-      do: rows,
-      else:
-        load_ancestors(
-          rows ++
-            Repo.all(
-              from(r in PublicReadItem, where: r.entity_id in ^ids and r.entity_type in ^@types)
-            ),
-          MapSet.union(seen, MapSet.new(ids)),
-          depth - 1
-        )
+  defp snapshot(ids, boards) do
+    {stored, context} = AnsibleRelay.ReadModel.LegacySnapshot.fetch(ids, boards)
+    proofs = Map.new(context.sources, fn {key, row} -> {key, verified_history(row, context)} end)
+    {stored, Map.put(context, :proofs, proofs)}
   end
 
   defp checked_item(%HostedContent{signature_format: @format} = stored, context) do
@@ -522,6 +421,7 @@ defmodule AnsibleRelay.LegacyContentMigration do
     end
   end
 
+  defp checked_item(%HostedContent{signed_document: %{"legacy_source" => _}}, _context), do: nil
   defp checked_item(row, _context), do: row
 
   defp adoption_item(row, nil), do: PublicReads.adoption_item(row)

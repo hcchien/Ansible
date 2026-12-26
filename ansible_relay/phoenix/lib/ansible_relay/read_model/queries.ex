@@ -339,12 +339,15 @@ defmodule AnsibleRelay.ReadModel.Queries do
           List.last(list).sequence
       end
 
+    {checked, boards} = AnsibleRelay.LegacyContentMigration.current_page(visible)
+
     items =
-      visible
-      |> current_item_maps()
+      checked
+      |> Enum.reject(&is_nil/1)
+      |> Enum.map(&current_item_map/1)
       |> overlay.()
       |> Enum.filter(&(&1.trust_tier >= min_trust_tier))
-      |> maybe_engagement(opts)
+      |> maybe_engagement(opts, boards)
 
     %{
       items: items,
@@ -356,10 +359,12 @@ defmodule AnsibleRelay.ReadModel.Queries do
   end
 
   # Old clients retain inline counts; new clients explicitly request a light page.
-  defp maybe_engagement(items, opts) do
+  defp maybe_engagement(items, opts, boards \\ nil) do
+    items = public_board_items(items, boards)
+
     if Keyword.get(opts, :include_engagement, true),
-      do: with_engagement(public_board_items(items), opts),
-      else: items |> public_board_items() |> Enum.map(&Map.put(&1, :engagement_loaded, false))
+      do: with_engagement(items, opts),
+      else: items |> Enum.map(&Map.put(&1, :engagement_loaded, false))
   end
 
   @doc "Bounded batch of current public target statistics; viewer is a presentation hint only."
@@ -389,16 +394,16 @@ defmodule AnsibleRelay.ReadModel.Queries do
   end
 
   defp summaries(pairs, opts) do
-    AnsibleRelay.ReadModel.Engagement.batch(pairs, opts[:viewer_did], &public_board_ids/1)
+    AnsibleRelay.ReadModel.Engagement.batch(pairs, opts[:viewer_did], &public_board_ids/2)
   end
 
-  defp public_board_items(items) do
-    allowed = public_board_ids(Enum.map(items, & &1.board_id))
+  defp public_board_items(items, boards \\ nil) do
+    allowed = public_board_ids(Enum.map(items, & &1.board_id), boards)
     Enum.filter(items, &MapSet.member?(allowed, &1.board_id))
   end
 
-  defp public_board_ids(ids) do
-    boards = PostingGate.get_boards(ids)
+  defp public_board_ids(ids, boards) do
+    boards = boards || PostingGate.get_boards(ids)
 
     MapSet.new(
       Enum.filter(ids, fn id ->
