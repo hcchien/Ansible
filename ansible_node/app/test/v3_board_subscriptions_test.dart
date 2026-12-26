@@ -32,6 +32,13 @@ void main() {
       }
       return fixture.jsonResponse(body);
     };
+    await h.service.fetchHomeFeed(cursor: 21);
+    final guest = h.requests.lastWhere((r) => r.url.path == '/api/v1/explore');
+    expect(guest.url.queryParameters['scope'], 'boards');
+    expect(guest.url.queryParameters['cursor'], '21');
+    expect(guest.headers['authorization'], isNull);
+    await h.service.fetchExploreFeed();
+    expect(h.requests.last.url.queryParameters['scope'], isNull);
     await h.login();
     await Future<void>.delayed(Duration.zero);
     expect(h.service.subscriptionsReady, true);

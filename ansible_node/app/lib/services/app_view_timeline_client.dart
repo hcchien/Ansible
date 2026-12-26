@@ -139,10 +139,11 @@ class AppViewTimelineClient {
     return _parse('home', response);
   }
 
-  /// Fetches the newest public content used to fill a sparse home feed. The
+  /// Guest Home requests board discussions only. Discover retains all public roots. The
   /// AppView applies the same signature, visibility, and deletion gates as its
   /// other timeline endpoints.
   Future<AppViewTimelinePage> fetchExplore({
+    bool guestHome = false,
     int? cursor,
     String? viewerDid,
     bool includeEngagement = true,
@@ -153,6 +154,7 @@ class AppViewTimelineClient {
     final base = baseUrl.replaceAll(RegExp(r'/+$'), '');
     final uri = Uri.parse('$base/api/v1/explore').replace(
       queryParameters: {
+        if (guestHome) 'scope': 'boards',
         if (viewerDid != null) 'viewer': viewerDid,
         if (cursor != null) 'cursor': '$cursor',
         if (!includeEngagement) 'include_engagement': 'false',

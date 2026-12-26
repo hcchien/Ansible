@@ -16,7 +16,7 @@ const read = (params = '', signal, headers = {}) => fetch(url + '/' + params, {
   headers: { accept: 'text/html', 'accept-encoding': 'identity', ...headers }, signal,
 });
 const page = title => ({ items: [{
-  entity_type: 'thread', entity_id: 't', author_did: 'did:elix:fixture',
+  entity_type: 'thread', board_id: 'general', entity_id: 't', author_did: 'did:elix:fixture',
   visibility: 'public', sig_verified: true, payload: { title },
 }] });
 const waitFor = async predicate => {

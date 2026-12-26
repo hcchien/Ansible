@@ -58,7 +58,16 @@ defmodule AnsibleRelay.ReadModel.Queries do
     paginate(base, opts)
   end
 
-  @doc "Personalized home feed for `reader_did` (falls back to explore when follow graph is empty)."
+  @doc "Public board discussions only. Filter before sorting and cursor pagination."
+  def guest_home(opts) do
+    from(f in HostedContent,
+      where: not f.deleted and f.sig_verified and f.visibility == "public",
+      where: f.entity_type == "thread" and not is_nil(f.board_id) and f.board_id != ""
+    )
+    |> paginate(opts)
+  end
+
+  @doc "Followed authors and subscribed boards. Never backfill a private feed."
   def home(reader_did, opts \\ []) when is_binary(reader_did) do
     following =
       from(e in ReadFollowEdge,
@@ -85,7 +94,15 @@ defmodule AnsibleRelay.ReadModel.Queries do
       end
 
     if following == [] and boards == [] do
-      explore(opts)
+      if Keyword.get(opts, :personal_home, false),
+        do: %{
+          items: [],
+          next_cursor: nil,
+          has_more: false,
+          sort: Keyword.get(opts, :sort, "chronological"),
+          min_trust_tier: Keyword.get(opts, :min_trust_tier, 0)
+        },
+        else: guest_home(opts)
     else
       base =
         from(f in HostedContent,
@@ -320,7 +337,7 @@ defmodule AnsibleRelay.ReadModel.Queries do
   # Old clients retain inline counts; new clients explicitly request a light page.
   defp maybe_engagement(items, opts) do
     if Keyword.get(opts, :include_engagement, true),
-      do: with_engagement(items, opts),
+      do: with_engagement(public_board_items(items), opts),
       else: items |> public_board_items() |> Enum.map(&Map.put(&1, :engagement_loaded, false))
   end
 

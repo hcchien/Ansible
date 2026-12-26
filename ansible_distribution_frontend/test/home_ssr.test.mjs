@@ -35,7 +35,7 @@ try {
   const data = JSON.parse(html.match(/id="elix-home-data">([\s\S]*?)<\/script>/)[1]);
   assert.deepEqual(data, { items: [item], next_cursor: 3, has_more: true });
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, '/api/v1/explore?limit=10&include_engagement=false');
+  assert.equal(calls[0].url, '/api/v1/explore?limit=10&include_engagement=false&scope=boards');
   assert.equal(calls[0].headers.cookie, undefined);
   assert.equal(calls[0].headers.authorization, undefined);
   for (const headers of [
@@ -47,7 +47,7 @@ try {
   await (await read('/?cursor=12')).text();
   assert.equal(calls.length, 1);
 
-  for (const patch of [{ deleted: true }, { removed: true }, { sig_verified: false },
+  for (const patch of [{ entity_type: 'murmur' }, { board_id: null }, { deleted: true }, { removed: true }, { sig_verified: false },
     { visibility: 'unlisted' }, { visibility: 'private' }]) {
     reply = res => res.end(JSON.stringify({ items: [{ ...item, ...patch }] }));
     assert.doesNotMatch(await (await read()).text(), /Sample title|elix-home-data/);

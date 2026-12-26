@@ -543,6 +543,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
     _privateHomeRevision = widget.service.privateHomeRevision;
     if (_readerDid != did ||
         (changed && _tabIndex == 0 && _activeBoard == null)) {
+      _items = [];
+      _nextCursor = null;
       _readerDid = did;
       unawaited(_refresh());
     }
@@ -1352,6 +1354,16 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
               children: [
+                if (_tabIndex == 0)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      widget.service.isAuthenticated
+                          ? context.uiCopy(zh: '追蹤的作者與訂閱的看板', en: 'People and boards you follow')
+                          : context.uiCopy(zh: '公開看板討論', en: 'Public board discussions'),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
                 if (_tabIndex == 3 && widget.service.account != null) ...[
                   V3ProfileHeader(
                     did: widget.service.account!.did,
@@ -1395,6 +1407,17 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                     action: OutlinedButton(
                       onPressed: _refresh,
                       child: Text(context.uiCopy(zh: '重試', en: 'Retry')),
+                    ),
+                  )
+                else if (items.isEmpty && _tabIndex == 0)
+                  V3EmptyState(
+                    title: context.uiCopy(zh: '目前沒有符合條件的動態', en: 'No matching posts'),
+                    message: widget.service.isAuthenticated
+                        ? context.uiCopy(zh: '試試其他篩選條件，或追蹤作者與訂閱看板。', en: 'Try another filter, follow people or subscribe to boards.')
+                        : context.uiCopy(zh: '登入後即可查看追蹤的作者與訂閱的看板。', en: 'Sign in to see the people and boards you follow.'),
+                    action: TextButton(
+                      onPressed: () => _selectTab(2),
+                      child: Text(context.uiCopy(zh: '前往探索', en: 'Open Discover')),
                     ),
                   )
                 else if (items.isEmpty)

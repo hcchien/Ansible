@@ -11,7 +11,7 @@ const maxBytes = 512 * 1024;
 // Use the same moderated, light public page as the browser. Never forward
 // browser headers, account identifiers, query parameters or cookies.
 async function publicPage(origin, signal) {
-  const url = new URL('/api/v1/explore?limit=10&include_engagement=false', origin);
+  const url = new URL('/api/v1/explore?limit=10&include_engagement=false&scope=boards', origin);
   const response = await fetch(url, { signal, redirect: 'error', credentials: 'omit' });
   if (response.status === 408 || response.status === 504) {
     await response.body?.cancel();
@@ -31,7 +31,7 @@ async function publicPage(origin, signal) {
   const page = JSON.parse(Buffer.concat(chunks).toString('utf8'));
   if (!Array.isArray(page?.items) || page.items.length > 10 || !page.items.every(item =>
     item?.visibility === 'public' && item.sig_verified === true && !item.deleted && !item.removed &&
-    ['thread', 'post', 'murmur', 'note'].includes(item.entity_type) && typeof item.entity_id === 'string'
+    item.entity_type === 'thread' && !!item.board_id && typeof item.entity_id === 'string'
   )) return null;
   return { items: page.items, next_cursor: page.next_cursor ?? null, has_more: page.has_more === true };
 }

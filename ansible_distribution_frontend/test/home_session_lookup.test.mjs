@@ -14,7 +14,7 @@ function fixture(initialSessionLookup, accounts = {}, initialPublicFeed) {
   const requests = [];
   async function fetchImpl(url, options) {
     const { pathname, searchParams } = new URL(url);
-    requests.push({ limit: searchParams.get("limit"), path: pathname, reader: searchParams.get('reader'), credentials: options.credentials });
+    requests.push({ scope: searchParams.get('scope'), limit: searchParams.get("limit"), path: pathname, reader: searchParams.get('reader'), credentials: options.credentials });
     if (pathname === v3 || pathname === legacy) {
       const did = accounts[pathname];
       if (!did) return Response.json({ error: 'invalid_web_session' }, { status: 401 });
@@ -51,6 +51,7 @@ for (const [lookup, accounts, paths, did] of [
   assert.deepEqual(result.paths, paths);
   assert.equal(result.session.subjectDid, did);
   assert.equal(result.last.credentials, paths.at(-1) === home ? 'same-origin' : 'omit');
+  assert.equal(result.last.scope, did ? null : 'boards');
   assert.equal(result.last.reader, did);
   assert.equal(result.last.limit, '10');
 }
@@ -85,3 +86,37 @@ assert.equal(next.last.limit, '50');
 const failed = fixture('guest', {}, { unavailable: true });
 assert.deepEqual((await failed.load()).paths, []);
 assert.deepEqual((await failed.load()).paths, [v3, legacy, explore]);
+
+// Compare rendered data on the same controller, including a signed-in empty
+// account and logout. A public bootstrap must never fill a personal feed.
+{
+  let reader = 'did:elix:alice';
+  const board = {entity_id:'board-thread', entity_type:'thread', board_id:'general'};
+  const friend = {entity_id:'friend-note', entity_type:'note'};
+  const config = {relayBaseUrl:origin, webOrigin:origin, fetchImpl:async (url, options) => {
+    const {pathname, searchParams} = new URL(url);
+    if (pathname === v3 && reader) return Response.json({account:{did:reader}});
+    if ([legacy, v3].includes(pathname)) return Response.json({}, {status:401});
+    if (pathname === home) {
+      assert.equal(options.credentials, 'same-origin');
+      return Response.json({items:reader === 'did:elix:alice' ? [friend] : []});
+    }
+    if (pathname === explore) {
+      assert.equal(searchParams.get('scope'), 'boards');
+      assert.equal(options.credentials, 'omit');
+      return Response.json({items:[board]});
+    }
+    return Response.json({boards:[], items:[]});
+  }};
+  const controller = createPageController({
+    initialPublicFeed:{items:[board]},
+    sessionLifecycle:createSessionLifecycle(config),
+    forumDataAdapter:createForumDataAdapter(config),
+  });
+  const ids = async () => (await controller.loadRoute(parseRoute('#/'))).viewModel.publicFeed.items.map(i => i.entity_id);
+  assert.deepEqual(await ids(), ['friend-note']);
+  reader = 'did:elix:bob';
+  assert.deepEqual(await ids(), []);
+  reader = null;
+  assert.deepEqual(await ids(), ['board-thread']);
+}

@@ -132,6 +132,48 @@ defmodule AnsibleRelay.BoardSubscriptionsTest do
     assert Repo.aggregate("hosted_board_subscriptions", :count) == 0
   end
 
+  test "guest home excludes personal posts before pagination and private home never falls back",
+       c do
+    for id <- ["first", "second", "personal"] do
+      {:ok, _} =
+        HostedContentStore.write(nil, c.other, %{
+          "entity_type" => "note",
+          "entity_id" => id,
+          "action" => "insert",
+          "payload" => %{"content" => id}
+        })
+
+      if id != "personal" do
+        Repo.update_all(from(f in HostedContent, where: f.entity_id == ^id),
+          set: [entity_type: "thread", board_id: c.board.hosted_board_id]
+        )
+      end
+    end
+
+    assert %{"items" => [], "has_more" => false, "next_cursor" => nil} =
+             body(request(:get, "/api/v3/home", c.token))
+
+    assert Enum.any?(
+             body(request(:get, "/api/v1/explore", nil))["items"],
+             &(&1["entity_id"] == "personal")
+           )
+
+    assert set(c, true).status == 200
+    assert length(body(request(:get, "/api/v3/home", c.token))["items"]) == 2
+    assert set(c, false).status == 200
+    assert body(request(:get, "/api/v3/home", c.token))["items"] == []
+
+    for sort <- ["chronological", "human_weighted"] do
+      url = "/api/v1/explore?scope=boards&sort=#{sort}&limit=1&include_engagement=false"
+      page = body(request(:get, url, nil))
+      assert [%{"entity_id" => "second"}] = page["items"]
+      assert page["has_more"]
+      next = body(request(:get, url <> "&cursor=#{page["next_cursor"]}", nil))
+      assert [%{"entity_id" => "first"}] = next["items"]
+      refute next["has_more"]
+    end
+  end
+
   test "private home unions followed authors and board roots without duplicates; public reader reveals no subscriptions",
        c do
     {unfollowed, _} = account()

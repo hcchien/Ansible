@@ -168,9 +168,10 @@ export async function searchPublicContent({ appViewBaseUrl, fetchImpl = globalTh
 
 // Same public read contract and defaults as the native V3 timeline client.
 export async function fetchTimelineFeed({ appViewBaseUrl, fetchImpl = globalThis.fetch,
-  readerDid = null, authenticatedHome = false, viewerDid = null, includeEngagement = true, cursor = null, sort = 'chronological', minTrustTier = 0, limit = 50 }) {
+  readerDid = null, guestHome = false, authenticatedHome = false, viewerDid = null, includeEngagement = true, cursor = null, sort = 'chronological', minTrustTier = 0, limit = 50 }) {
   const params = new URLSearchParams({limit: String(limit)});
   if (!includeEngagement) params.set('include_engagement', 'false');
+  if (guestHome && !readerDid && !authenticatedHome) params.set('scope', 'boards');
   if (readerDid) params.set('reader', readerDid);
   if (viewerDid && !readerDid) params.set('viewer', viewerDid);
   if (cursor != null && cursor !== '') params.set('cursor', String(cursor));

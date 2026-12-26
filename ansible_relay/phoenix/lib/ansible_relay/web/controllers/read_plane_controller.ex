@@ -14,6 +14,10 @@ defmodule AnsibleRelay.Web.Controllers.ReadPlaneController do
   alias AnsibleRelay.Web.Plugs.VerifyHostedSession
 
   # GET /api/v1/explore?cursor=&limit=&sort=chronological|human_weighted&min_trust_tier=0|1|2
+  def explore(conn, %{"scope" => "boards"} = params) do
+    read_json(conn, fn -> Queries.guest_home(query_opts(params)) end)
+  end
+
   def explore(conn, params) do
     read_json(conn, fn -> Queries.explore(query_opts(params)) end)
   end
@@ -25,8 +29,7 @@ defmodule AnsibleRelay.Web.Controllers.ReadPlaneController do
     if is_binary(reader) and reader != "" do
       read_json(conn, fn -> Queries.home(reader, query_opts(params)) end)
     else
-      # Unauthenticated/guest home falls back gracefully to public explore.
-      read_json(conn, fn -> Queries.explore(query_opts(params)) end)
+      read_json(conn, fn -> Queries.guest_home(query_opts(params)) end)
     end
   end
 
@@ -44,6 +47,7 @@ defmodule AnsibleRelay.Web.Controllers.ReadPlaneController do
       opts =
         query_opts(params)
         |> Keyword.put(:viewer_did, account.did)
+        |> Keyword.put(:personal_home, true)
         |> Keyword.put(:private_authors, AnsibleRelay.PrivateAuthors.list(account.id))
         |> Keyword.put(:subscribed_boards, AnsibleRelay.BoardSubscriptions.list(account.id))
 

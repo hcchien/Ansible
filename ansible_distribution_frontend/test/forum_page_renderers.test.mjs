@@ -131,7 +131,7 @@ assert.doesNotMatch(profileHtml, /國籍|18\+|passport|legal name/i);
 const homeHarness = createFrontendFlowHarness({ routeHash: '#/', sessionMode: 'anonymous' });
 const homeState = await runPublicHomeFlow(homeHarness);
 const homeHtml = renderPageBody(homeState.viewModel);
-assert.match(homeHtml, /首頁動態/);
+assert.match(homeHtml, /公開看板討論/);
 assert.match(homeHtml, /General/);
 // The handoff's feed column opens straight into the composer and the stream:
 // no page heading, kicker or blurb. The read-only state is carried by the

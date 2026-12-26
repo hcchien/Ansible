@@ -229,7 +229,9 @@ export function createForumDataAdapter({
     const feedRequest = includePublicFeed ? loadFeed() : Promise.resolve(null);
     async function loadFeed() {
       try {
-        const page = initialPublicFeed ?? await appViewClient.fetchTimelineFeed({
+        const guestHome = !sessionViewModel?.authenticated;
+        const page = (guestHome ? initialPublicFeed : null) ?? await appViewClient.fetchTimelineFeed({
+          guestHome,
           appViewBaseUrl, fetchImpl,
           readerDid: sessionViewModel?.authenticated ? sessionViewModel.subjectDid : null,
           authenticatedHome: sessionViewModel?.authenticated && sessionViewModel.authRail === 'v3_hosted',

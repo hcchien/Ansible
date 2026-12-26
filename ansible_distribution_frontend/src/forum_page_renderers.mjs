@@ -241,6 +241,12 @@ function renderNotificationRow(notification) {
   `;
 }
 
+function homeFeedLabel(viewModel, label, fallback) {
+  if (!viewModel.publicFeed?.items) return t(fallback);
+  const guest = label === 'title' ? 'feed.guestTitle' : 'feed.guestScope';
+  return t(viewModel.session?.authenticated ? 'feed.' + label : guest);
+}
+
 function renderHome(viewModel, uiState = {}) {
   const boards = viewModel.boards ?? [];
   const preferences = normalizeUiPreferences(uiState.preferences);
@@ -251,7 +257,7 @@ function renderHome(viewModel, uiState = {}) {
       ${renderLeftRail(viewModel, 'feed')}
       <section class="feed focus-feed" aria-labelledby="feed-title">
         <!-- Keep a visible page heading above the stream and its controls. -->
-        <h1 id="feed-title" class="page-title">${escapeHtml(t(viewModel.publicFeed?.items ? 'feed.title' : 'home.publicScopeTitle'))}</h1>
+        <h1 id="feed-title" class="page-title">${escapeHtml(homeFeedLabel(viewModel, 'title', 'home.publicScopeTitle'))}</h1>
         ${renderMobileFocusStage(viewModel, boards, preferences, uiState)}
       </section>
       ${renderRightRail(viewModel, boards)}
@@ -1135,7 +1141,7 @@ function renderThreadContextRail(viewModel, board = {}) {
         <p class="thread-board-meta">${escapeHtml(permission)} · ${escapeHtml(t('common.trustTier'))}: ${escapeHtml(trustTier)}</p>
       </section>
       <section class="side-note">
-        ${escapeHtml(t(viewModel.publicFeed?.items ? 'feed.scope' : 'home.publicScopeNote'))}
+        ${escapeHtml(homeFeedLabel(viewModel, 'scope', 'home.publicScopeNote'))}
       </section>
     </aside>
   `;
@@ -1807,7 +1813,7 @@ function renderRightRail(viewModel, boards) {
         </div>
       </section>
       <section class="side-note">
-        ${escapeHtml(t(viewModel.publicFeed?.items ? 'feed.scope' : 'home.publicScopeNote'))}
+        ${escapeHtml(homeFeedLabel(viewModel, 'scope', 'home.publicScopeNote'))}
       </section>
     </aside>
   `;
@@ -1834,7 +1840,7 @@ function renderRelayFeed(boards, viewModel, uiState = {}) {
     const cards = renderFeedCards(feed.items, viewModel, topics);
     return `${renderFeedControls(viewModel)}<section class="home-timeline" aria-label="${escapeAttribute(t('common.feed'))}">
       ${feed.unavailable ? `<p role="status">${escapeHtml(t('home.publicFeedUnavailable'))}<button data-action="retry-current-page">${escapeHtml(t('content.retry'))}</button></p>`
-        : cards || `<p class="empty-state">${escapeHtml(t('feed.empty'))}</p>${topics}`}
+        : cards || `<p class="empty-state">${escapeHtml(t(viewModel.session?.authenticated ? 'feed.followingEmpty' : 'feed.empty'))}</p>${topics}`}
       ${renderFeedPagination(viewModel, feed)}
     </section>`;
   }

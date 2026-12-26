@@ -684,7 +684,9 @@ class V3ThinClientService extends ChangeNotifier {
     // Match Web Home: small first page, up to 50 older items per cursor.
     final pageSize = limit ?? (cursor == null ? 10 : 50);
     if (!isAuthenticated) {
-      return fetchExploreFeed(
+      return appViewClient.fetchExplore(
+        guestHome: true,
+        includeEngagement: false,
         cursor: cursor,
         limit: pageSize,
         sort: sort,
