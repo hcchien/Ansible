@@ -6,7 +6,41 @@ import '../services/external_url_launcher.dart';
 import '../config/app_environment.dart';
 
 class V3SafetyScreen extends StatelessWidget {
-  const V3SafetyScreen({super.key, required this.service});
+  const V3SafetyScreen({
+    super.key,
+    required this.service,
+    this.launcher = const UrlLauncherExternalUrlLauncher(),
+  });
+  final ExternalUrlLauncher launcher;
+
+  Future<void> _open(BuildContext context, String path) async {
+    final uri = Uri.parse(AppEnvironment.forumWebBaseUrl).resolve(path);
+    try {
+      if (await launcher.open(uri)) return;
+    } catch (_) {
+      // A restricted device may have no browser. Keep the URL copyable.
+    }
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          context.uiCopy(
+            zh: '無法開啟網頁，請複製網址',
+            en: 'Copy this link to open it in a browser',
+          ),
+        ),
+        content: SelectableText(uri.toString()),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(context.uiCopy(zh: '關閉', en: 'Close')),
+          ),
+        ],
+      ),
+    );
+  }
+
   final V3ThinClientService service;
   Future<void> _run(
     BuildContext context,
@@ -50,9 +84,25 @@ class V3SafetyScreen extends StatelessWidget {
                 en: 'Terms and Community Safety Rules',
               ),
             ),
-            onTap: () => const UrlLauncherExternalUrlLauncher().open(
-              Uri.parse('${AppEnvironment.forumWebBaseUrl}/terms'),
+            onTap: () => _open(context, '/terms'),
+          ),
+          ListTile(
+            key: const Key('v3_safety_support'),
+            leading: const Icon(Icons.support_agent_outlined),
+            title: Text(
+              context.uiCopy(
+                zh: '聯絡客服與回報問題',
+                en: 'Contact support and report a problem',
+              ),
             ),
+            subtitle: const Text('support@reviz.tw'),
+            onTap: () => _open(context, '/support'),
+          ),
+          ListTile(
+            key: const Key('v3_safety_privacy'),
+            leading: const Icon(Icons.privacy_tip_outlined),
+            title: Text(context.uiCopy(zh: '隱私權政策', en: 'Privacy policy')),
+            onTap: () => _open(context, '/privacy'),
           ),
           if (service.account == null)
             Text(

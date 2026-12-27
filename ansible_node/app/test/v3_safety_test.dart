@@ -7,6 +7,7 @@ import 'package:ansible_node/screens/v3_verification_widgets.dart';
 import 'package:ansible_node/screens/v3_safety_screen.dart';
 import 'package:ansible_node/screens/v3_thin_client_shell.dart';
 import 'package:ansible_node/services/v3_safety_state.dart';
+import 'package:ansible_node/services/external_url_launcher.dart';
 import 'package:ansible_node/services/v3_session_store.dart';
 import 'package:ansible_node/services/terms_acceptance_store.dart';
 import 'package:ansible_node/l10n/app_localizations.dart';
@@ -38,9 +39,63 @@ Map<String, dynamic> targetJson(String id, String type, String text) => {
   'payload': {'content': text},
 };
 
+class _UnavailableBrowser implements ExternalUrlLauncher {
+  Uri? requested;
+
+  @override
+  Future<bool> open(Uri url) async {
+    requested = url;
+    return false;
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('guests reach support and privacy without entering auth', (
+    tester,
+  ) async {
+    final h = fixture.Harness();
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      V3ThinClientApp(service: h.service, locale: const Locale('en')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('v3_nav_3')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('v3_safety_settings')));
+    await tester.pumpAndSettle();
+    expect(find.text('support@reviz.tw'), findsOneWidget);
+    expect(find.byKey(const Key('v3_safety_privacy')), findsOneWidget);
+    expect(
+      h.requests.where((r) => r.url.path.startsWith('/api/v3/auth/')),
+      isEmpty,
+    );
+    await tester.pumpWidget(const SizedBox());
+    h.dispose();
+  });
+
+  testWidgets('support links have copyable fallbacks without a browser', (
+    tester,
+  ) async {
+    final h = fixture.Harness();
+    final browser = _UnavailableBrowser();
+    await tester.pumpWidget(
+      app(V3SafetyScreen(service: h.service, launcher: browser)),
+    );
+    for (final path in ['support', 'privacy']) {
+      await tester.tap(find.byKey(Key('v3_safety_$path')));
+      await tester.pumpAndSettle();
+      expect(browser.requested?.path, '/$path');
+      expect(find.text(browser.requested.toString()), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+    }
+    await tester.pumpWidget(const SizedBox());
+    h.dispose();
+  });
 
   testWidgets(
     'V3 auth requires unchecked terms before registration or login; cancel preserves public reading',

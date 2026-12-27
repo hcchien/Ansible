@@ -1863,9 +1863,21 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
   }
 
   Widget _buildAccountTab(BuildContext context, V3AccountState? account) {
+    final safetySettings = ListTile(
+      key: const Key('v3_safety_settings'),
+      leading: const Icon(Icons.shield_outlined),
+      title: Text(
+        context.uiCopy(zh: '安全與封鎖', en: 'Safety and blocked users'),
+      ),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => V3SafetyScreen(service: widget.service),
+        ),
+      ),
+    );
     if (account == null) {
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1884,6 +1896,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                   context.uiCopy(zh: '登入 / 建立帳號', en: 'Sign in / Sign up'),
                 ),
               ),
+              const SizedBox(height: 12),
+              safetySettings,
             ],
           ),
         ),
@@ -1910,18 +1924,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
           ],
         ),
         const SizedBox(height: 16),
-        ListTile(
-          key: const Key('v3_safety_settings'),
-          leading: const Icon(Icons.shield_outlined),
-          title: Text(
-            context.uiCopy(zh: '安全與封鎖', en: 'Safety and blocked users'),
-          ),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => V3SafetyScreen(service: widget.service),
-            ),
-          ),
-        ),
+        safetySettings,
         Card(
           key: const Key('v3_account_status_card'),
           child: Padding(
