@@ -431,6 +431,55 @@ void main() {
     );
   }
 
+  testWidgets('Me keeps scroll position separate from DID disclosure', (
+    tester,
+  ) async {
+    h.tier = 1;
+    h.override = (request) async => request.url.path == '/api/v1/timeline'
+        ? fixture.jsonResponse({
+            'items': List.generate(12, (i) => post('mine-$i', '我的公開構想 $i')),
+          })
+        : null;
+    await tester.runAsync(h.login);
+    await shell(tester, dark: true, size: const Size(440, 956));
+
+    Future<void> selectTab(int index) async {
+      await tester.tap(find.byKey(Key('v3_nav_$index')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    await selectTab(3);
+    final disclosure = find.text('帳號識別碼（DID）');
+    expect(disclosure, findsOneWidget);
+    final beforeScroll = tester.getTopLeft(disclosure).dy;
+    await tester.drag(find.text('公開貼文'), const Offset(0, -100));
+    await tester.pumpAndSettle();
+    final afterScroll = tester.getTopLeft(disclosure).dy;
+    expect(afterScroll, lessThan(beforeScroll));
+    await selectTab(0);
+    await selectTab(3);
+    expect(disclosure, findsOneWidget);
+    expect(tester.getTopLeft(disclosure).dy, closeTo(afterScroll, 1));
+    await tester.tap(disclosure);
+    await tester.pumpAndSettle();
+    await selectTab(0);
+    await selectTab(3);
+    final identifier = find.descendant(
+      of: find.byType(V3ProfileHeader),
+      matching: find.byType(SelectableText),
+    );
+    expect(identifier, findsOneWidget);
+    await tester.tap(disclosure);
+    await tester.pumpAndSettle();
+    await selectTab(2);
+    await selectTab(3);
+    expect(identifier, findsNothing);
+    expect(find.text('我的公開構想 0'), findsOneWidget);
+    expect(find.byType(ErrorWidget), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'explore searches server and Me loads only current author timeline',
     (tester) async {

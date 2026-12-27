@@ -271,12 +271,20 @@ class V3ProfileHeader extends StatelessWidget {
                 const Divider(indent: 16, endIndent: 16, height: 1),
               ],
               ExpansionTile(
+                // Keep the disclosure bool separate from the feed's scroll offset.
+                key: PageStorageKey<String>('profile-did-$did'),
                 title: Text(
                   context.uiCopy(zh: '帳號識別碼（DID）', en: 'Account ID (DID)'),
                 ),
                 childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 expandedAlignment: Alignment.centerLeft,
-                children: [SelectableText(did)],
+                children: [
+                  // SelectableText also owns a scrollable when restored.
+                  SelectableText(
+                    did,
+                    key: PageStorageKey<String>('profile-did-text-$did'),
+                  ),
+                ],
               ),
             ],
           ),
