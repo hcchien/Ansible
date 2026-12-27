@@ -1,6 +1,10 @@
 # Elix 1.0.17 再送審準備
 
-依 [12 月 12 日處理紀錄](../deployment/ugc_safety_20261212.md)，退件版本為 2026121202，案件 de96b45e-26a6-4956-834f-716967735723。登入 [App Store Connect](https://appstoreconnect.apple.com/apps/6792972380/testflight/ios) 後比對最新案件與審查訊息。不要沿用舊文件的候選版號或舊影片。2026122601 上傳時尚未加入本次客服入口。
+依 [12 月 12 日處理紀錄](../deployment/ugc_safety_20261212.md)，退件版本為 2026121202，案件 de96b45e-26a6-4956-834f-716967735723。已在 [Apple 審查案件](https://appstoreconnect.apple.com/apps/6792972380/distribution/reviewsubmissions/details/de96b45e-26a6-4956-834f-716967735723) 核對唯一訊息，狀態為問題未解決。版本頁及備註仍指向 2026121202。[TestFlight](https://appstoreconnect.apple.com/apps/6792972380/testflight/ios) 顯示 2026122601 準備提交。不要沿用舊文件的候選版號或舊影片。2026122601 上傳時尚未加入本次客服入口。
+
+## Apple 實際要求
+
+12 月 12 日審查裝置為 iPad Air 11 吋 M3 和 iPhone 17 Pro Max。唯一退件條款是 1.2。Apple 要求在登入或註冊前取得零容忍條款同意、可標記不當內容、可封鎖濫用者。封鎖必須同時通知開發者並立即移除動態中的相關內容。實機錄影需隨原案件回覆提供，並且列入 App Review Information 的 Notes，供後續送審使用。
 
 ## 已驗證
 
