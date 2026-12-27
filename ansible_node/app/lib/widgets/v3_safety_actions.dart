@@ -26,14 +26,6 @@ class V3SafetyActions extends StatelessWidget {
       );
       return;
     }
-    final draft = await showReportDialog(
-      context,
-      blockUser: block,
-      hostedAccount: true,
-    );
-    if (draft == null || !context.mounted || did != service.account?.did) {
-      return;
-    }
     final pendingText = context.uiCopy(
       zh: block ? '已封鎖。檢舉保留待送，可在「安全與封鎖」重試。' : '檢舉保留待送，可在「安全與封鎖」重試。',
       en: block
@@ -41,15 +33,23 @@ class V3SafetyActions extends StatelessWidget {
           : 'Report queued; retry in Safety and blocked users.',
     );
     final sentText = context.uiCopy(
-      zh: block ? '已封鎖，並已通知管理者。' : '檢舉已送交管理者。',
-      en: block
-          ? 'Blocked and reported to the operator.'
-          : 'Report sent to the operator.',
+      zh: block ? '已封鎖，系統已受理檢舉。' : '檢舉已送交管理者。',
+      en: block ? 'Blocked. Report received.' : 'Report sent to the operator.',
     );
     final failedText = context.uiCopy(
       zh: '無法儲存此操作，請重試。',
       en: 'Could not save this action. Please retry.',
     );
+    final draft = await showReportDialog(
+      context,
+      blockUser: block,
+      hostedAccount: true,
+    );
+    if (draft == null ||
+        did != service.account?.did ||
+        service.safety.owner != did) {
+      return;
+    }
     try {
       final sent = await service.safety.report(
         authorDid: item.authorDid,

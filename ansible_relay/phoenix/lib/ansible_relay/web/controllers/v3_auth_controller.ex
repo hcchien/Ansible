@@ -348,6 +348,7 @@ defmodule AnsibleRelay.Web.Controllers.V3AuthController do
         account: HostedCustody.public_account_view(account),
         session: %{
           session_id: conn.assigns.hosted_session_id,
+          can_review_safety: AnsibleRelay.SafetyQueue.admin?(account.did),
           can_moderate:
             AnsibleRelay.ForumHost.Moderation.can_moderate?(account.did, session.scopes),
           client_type: session.client_type,
@@ -377,6 +378,7 @@ defmodule AnsibleRelay.Web.Controllers.V3AuthController do
   defp auth_response(account, session_bundle, integrity, client_type) do
     session_payload = %{
       session_id: session_bundle.session_id,
+      can_review_safety: AnsibleRelay.SafetyQueue.admin?(account.did),
       can_moderate:
         AnsibleRelay.ForumHost.Moderation.can_moderate?(
           account.did,

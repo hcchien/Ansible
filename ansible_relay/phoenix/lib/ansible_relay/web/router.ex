@@ -825,6 +825,14 @@ defmodule AnsibleRelay.Web.Router do
     AnsibleRelay.Web.Controllers.V3OpsController.create_content(conn, conn.body_params)
   end
 
+  get "/api/v3/safety/cases" do
+    AnsibleRelay.Web.Controllers.SafetyReportController.review(conn, :list)
+  end
+
+  post "/api/v3/safety/decisions" do
+    AnsibleRelay.Web.Controllers.SafetyReportController.review(conn, :decide)
+  end
+
   post "/api/v3/safety/reports" do
     AnsibleRelay.Web.Controllers.SafetyReportController.create_hosted(conn, conn.body_params)
   end

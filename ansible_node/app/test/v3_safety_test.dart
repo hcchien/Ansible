@@ -202,7 +202,12 @@ void main() {
       expect(jsonDecode(request.body).containsKey('reporter_did'), isFalse);
       h.override = (r) async => r.url.path == '/api/v3/safety/reports'
           ? fixture.jsonResponse({
-              'event': {'id': 1},
+              'event': {
+                'id': 1,
+                'event_type': jsonDecode(r.body)['event_type'],
+                'target_ref':
+                    "${jsonDecode(r.body)['entity_type']}:${jsonDecode(r.body)['entity_id']}",
+              },
             }, 201)
           : null;
       await tester.pumpWidget(app(V3SafetyScreen(service: h.service)));
@@ -226,7 +231,12 @@ void main() {
       h.override = (r) async {
         if (r.url.path == '/api/v3/safety/reports') {
           return fixture.jsonResponse({
-            'event': {'id': 2},
+            'event': {
+              'id': 2,
+              'event_type': jsonDecode(r.body)['event_type'],
+              'target_ref':
+                  "${jsonDecode(r.body)['entity_type']}:${jsonDecode(r.body)['entity_id']}",
+            },
           }, 201);
         }
         if (r.url.path.contains('thread')) {
@@ -319,6 +329,40 @@ void main() {
     expect((await store.loadSafety(fixture.alice))!['blocked'], isEmpty);
   });
 
+  testWidgets('mismatched receipt stays queued and a bounded retry recovers', (
+    tester,
+  ) async {
+    final h = fixture.Harness();
+    await h.login();
+    var attempts = 0;
+    h.override = (r) async => r.url.path == '/api/v3/safety/reports'
+        ? fixture.jsonResponse({
+            'event': {
+              'id': 91,
+              'event_type': 'block_user',
+              'target_ref': ++attempts == 1 ? 'note:wrong' : 'note:n',
+            },
+          })
+        : null;
+    expect(
+      await h.service.safety.report(
+        authorDid: fixture.bob,
+        entityType: 'note',
+        entityId: 'n',
+        reasonCode: 'spam',
+        block: true,
+      ),
+      isFalse,
+    );
+    expect(h.service.safety.pendingCount, 1);
+    await tester.pump(const Duration(seconds: 10));
+    expect(h.service.safety.pendingCount, 0);
+    expect(h.service.lastSafetyReceipt, 91);
+    await tester.pump(const Duration(seconds: 30));
+    expect(attempts, 2);
+    h.dispose();
+  });
+
   test('account switch during delivery never sends queued report as the new account', () async {
     final h = fixture.Harness();
     addTearDown(h.dispose);
@@ -342,7 +386,7 @@ void main() {
     await h.login();
     send.complete(
       fixture.jsonResponse({
-        'event': {'id': 3},
+        'event': {'id': 3, 'event_type': 'block_user', 'target_ref': 'note:n'},
       }),
     );
     expect(await reporting, isFalse);
@@ -394,55 +438,59 @@ void main() {
     },
   );
 
-  testWidgets(
-    'feed refresh and late engagement cannot reveal a blocked author',
-    (tester) async {
-      final h = fixture.Harness();
-      await h.login();
-      final engagement = Completer<http.Response>();
-      h.override = (r) async {
-        if (r.url.path == '/api/v3/safety/reports') {
-          return fixture.jsonResponse({
-            'event': {'id': 4},
-          });
-        }
-        if (r.url.path == '/api/v1/engagement') return engagement.future;
-        if (['/api/v1/explore', '/api/v3/home'].contains(r.url.path)) {
-          return fixture.jsonResponse({
-            'items': [targetJson('bad-note', 'note', 'Blocked feed body')],
-          });
-        }
-        return null;
-      };
-      await tester.pumpWidget(
-        V3ThinClientApp(service: h.service, locale: const Locale('en')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Blocked feed body'), findsOneWidget);
-      await h.service.safety.report(
-        authorDid: fixture.bob,
-        entityType: 'note',
-        entityId: 'bad-note',
-        reasonCode: 'spam',
-        block: true,
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Blocked feed body'), findsNothing);
-      engagement.complete(
-        fixture.jsonResponse({
+  testWidgets('feed refresh and late engagement cannot reveal a blocked author', (
+    tester,
+  ) async {
+    final h = fixture.Harness();
+    await h.login();
+    final engagement = Completer<http.Response>();
+    h.override = (r) async {
+      if (r.url.path == '/api/v3/safety/reports') {
+        return fixture.jsonResponse({
+          'event': {
+            'id': 4,
+            'event_type': jsonDecode(r.body)['event_type'],
+            'target_ref':
+                "${jsonDecode(r.body)['entity_type']}:${jsonDecode(r.body)['entity_id']}",
+          },
+        });
+      }
+      if (r.url.path == '/api/v1/engagement') return engagement.future;
+      if (['/api/v1/explore', '/api/v3/home'].contains(r.url.path)) {
+        return fixture.jsonResponse({
           'items': [targetJson('bad-note', 'note', 'Blocked feed body')],
-        }),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Blocked feed body'), findsNothing);
-      final refresh = tester.widget<RefreshIndicator>(
-        find.byType(RefreshIndicator).first,
-      );
-      await refresh.onRefresh();
-      await tester.pumpAndSettle();
-      expect(find.text('Blocked feed body'), findsNothing);
-      await tester.pumpWidget(const SizedBox());
-      h.dispose();
-    },
-  );
+        });
+      }
+      return null;
+    };
+    await tester.pumpWidget(
+      V3ThinClientApp(service: h.service, locale: const Locale('en')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Blocked feed body'), findsOneWidget);
+    await h.service.safety.report(
+      authorDid: fixture.bob,
+      entityType: 'note',
+      entityId: 'bad-note',
+      reasonCode: 'spam',
+      block: true,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Blocked feed body'), findsNothing);
+    engagement.complete(
+      fixture.jsonResponse({
+        'items': [targetJson('bad-note', 'note', 'Blocked feed body')],
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Blocked feed body'), findsNothing);
+    final refresh = tester.widget<RefreshIndicator>(
+      find.byType(RefreshIndicator).first,
+    );
+    await refresh.onRefresh();
+    await tester.pumpAndSettle();
+    expect(find.text('Blocked feed body'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    h.dispose();
+  });
 }

@@ -300,6 +300,7 @@ function v3AccountToSession(account, scopes, session) {
       ? TRUST_TIERS.webPasskey
       : TRUST_TIERS.basicWeb;
   return {
+    can_review_safety: session?.can_review_safety === true,
     can_moderate: session?.can_moderate === true,
     subject_did: account?.did ?? null,
     handle: account?.handle ?? null,
@@ -321,7 +322,8 @@ export function sessionViewModel(session) {
     mode: sessionModeForTrustTier(tier),
     authenticated: true,
     trustTier: tier,
-    canModerate: session.can_moderate === true,
+    canModerate: session.can_moderate === true || session.can_review_safety === true,
+    ...(session.can_review_safety ? {canReviewSafety: true} : {}),
     subjectDid: session.subject_did ?? null,
     ...(session.auth_rail ? { authRail: session.auth_rail } : {}),
     ...(session.auth_rail === 'v3_hosted' ? {

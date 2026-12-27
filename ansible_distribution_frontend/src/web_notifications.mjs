@@ -100,7 +100,9 @@ export function createWebNotificationReadStore({ storage }) {
   }
 
   function write(subjectDid, ids) {
-    storage.setItem(storageKey(subjectDid), JSON.stringify(ids));
+    // A disabled or full browser store must not suppress incoming alerts.
+    try { storage?.setItem(storageKey(subjectDid), JSON.stringify(ids)); }
+    catch { /* read markers are best effort */ }
   }
 
   function migrateReadIds(subjectDid, sourceDids = []) {

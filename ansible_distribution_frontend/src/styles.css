@@ -5387,3 +5387,10 @@ elix-consensus[featured] { display: block; margin-block: 12px; }
 .featured-consensus-title { font-weight: 700; font-size: 1.08rem; }
 .featured-consensus-card p { margin: 0; }
 .featured-consensus-more { font-size: .9em; }
+
+.safety-queue { padding: 1rem; }
+.safety-queue [aria-current="page"] { font-weight: 700; text-decoration: underline; }
+.safety-case { margin-block: .75rem; padding: 1rem; overflow-wrap: anywhere; }
+.safety-case summary { cursor: pointer; font-weight: 600; }
+.safety-case blockquote { margin: 1rem 0; white-space: pre-wrap; max-height: 16rem; overflow: auto; }
+.safety-case textarea, .safety-case select { display: block; box-sizing: border-box; width: 100%; margin-block: .5rem; padding: .6rem; font: inherit; color: inherit; background: inherit; border: 1px solid currentColor; border-radius: .5rem; }

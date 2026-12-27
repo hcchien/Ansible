@@ -202,6 +202,26 @@ export function createForumUiApp({
         await deleteOwnContent(actionElement);
       } else if (action === 'submit-report') {
         await submitReport(actionElement);
+      } else if (action === 'safety-decision') {
+        const panel = actionElement.closest('[data-case]');
+        const reason = panel.querySelector('textarea');
+        if (!reason.value.trim() || !reason.reportValidity()) { reason.focus(); return; }
+        const decision = actionElement.dataset.decision;
+        const picker = panel.querySelector('select');
+        if (decision === 'remove' && (!picker.reportValidity() || !windowLike.confirm(actionElement.dataset.confirm))) return;
+        const controls = panel.querySelectorAll('button');
+        controls.forEach(button => { button.disabled = true; });
+        try {
+          await forumDataAdapter.decideSafety({id:Number(panel.dataset.case), decision, reason:reason.value.trim(),
+            ...(decision === 'remove' ? {public_reason:picker.value} : {})});
+          uiError = null;
+          await pageController.loadCurrentRoute();
+          await pageController.refreshNotifications();
+          state = pageController.getState();
+          render();
+        } catch (error) {
+          renderUiError(error);
+        } finally { controls.forEach(button => { button.disabled = false; }); }
       } else if (action === 'moderation-action') {
         await submitModerationAction(actionElement);
       } else if (action === 'open-notification') {

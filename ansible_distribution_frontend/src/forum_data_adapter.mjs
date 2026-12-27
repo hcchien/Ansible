@@ -753,7 +753,8 @@ export function createForumDataAdapter({
         isRead: read.has(item.id) || (item.readAliases ?? []).some((id) => read.has(id)),
       }));
       notificationReadStore.markAllRead(subjectDid, items.filter((item) => item.isRead).map((item) => item.id));
-      return {items, unreadCount: items.filter((item) => !item.isRead).length,
+      const safetyOpen = Number.isSafeInteger(response.safety_open) && response.safety_open > 0 ? response.safety_open : 0;
+      return {items, ...(safetyOpen ? {safetyOpen} : {}), unreadCount: items.filter((item) => !item.isRead).length + safetyOpen,
         nextCursor: response.next_cursor, hasMore: response.has_more};
     }
 
@@ -1233,7 +1234,29 @@ export function createForumDataAdapter({
   // Loads the moderator console: open reports grouped by board + the audit
   // trail. A relay 403 not_board_moderator becomes a renderable console state
   // instead of a thrown error.
-  async function loadModerationConsole({ sessionViewModel } = {}) {
+  async function decideSafety(body) {
+    const result = await createRelayApiClient({relayBaseUrl, fetchImpl}).postJson(
+      '/api/v3/safety/decisions', body, {authenticated:true, signal:AbortSignal.timeout(15000)});
+    if (result.id !== body.id || result.status !== (body.decision === 'dismissed' ? 'dismissed' : 'actioned')) {
+      throw new Error('invalid_safety_decision');
+    }
+  }
+
+  async function loadModerationConsole({ sessionViewModel, filters = {} } = {}) {
+    const board = await loadBoardConsole(sessionViewModel);
+    if (sessionViewModel?.authenticated && sessionViewModel.authRail === 'v3_hosted' && sessionViewModel.canReviewSafety) {
+      const params = new URLSearchParams();
+      if (filters.view === 'history') params.set('view', 'history');
+      if (filters.after) params.set('after', filters.after);
+      const queue = await createRelayApiClient({relayBaseUrl, fetchImpl}).getJson(
+        '/api/v3/safety/cases?' + params, {authenticated:true, signal:AbortSignal.timeout(15000)});
+      if (queue.account_did !== sessionViewModel.subjectDid) throw new Error('safety_account_mismatch');
+      board.moderation.safety = queue;
+    }
+    return board;
+  }
+
+  async function loadBoardConsole(sessionViewModel) {
     if (!sessionViewModel?.authenticated) {
       return {
         moderation: {
@@ -1340,6 +1363,7 @@ export function createForumDataAdapter({
     submitContentMutation,
     submitReport,
     loadModerationConsole,
+    decideSafety,
     submitModerationAction,
   };
 }

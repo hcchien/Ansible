@@ -58,7 +58,11 @@ export function parseRoute(hash) {
   }
 
   if (segments.length === 1 && segments[0] === 'moderation') {
-    return { pageId: PAGE_IDS.moderation, params: {} };
+    const query = new URLSearchParams(queryString);
+    const params = {};
+    if (query.get('view') === 'history') params.view = 'history';
+    if (/^[0-9]{1,18}$/.test(query.get('after'))) params.after = query.get('after');
+    return { pageId: PAGE_IDS.moderation, params };
   }
 
   if (segments.length === 1 && segments[0] === 'about') {
@@ -102,7 +106,7 @@ export function routeToHash(route) {
       return '#/login';
 
     case PAGE_IDS.moderation:
-      return '#/moderation';
+      return '#/moderation' + (Object.keys(route.params ?? {}).length ? '?' + new URLSearchParams(route.params) : '');
 
     case PAGE_IDS.faq:
       return '#/about';
@@ -227,6 +231,7 @@ export function createPageController({
 
     if (route.pageId === PAGE_IDS.moderation) {
       const forum = await forumDataAdapter.loadModerationConsole({
+        filters: route.params,
         sessionViewModel: session,
         progressive,
       });

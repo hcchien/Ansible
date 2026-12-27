@@ -26,6 +26,9 @@ defmodule AnsibleRelay.Db.SafetyEvent do
     field(:target_ref, :string)
     field(:reason_code, :string)
     field(:note, :string)
+    field(:reviewer_did, :string)
+    field(:decision_reason, :string)
+    field(:reviewed_at, :utc_datetime_usec)
     field(:status, :string, default: "open")
 
     timestamps(type: :utc_datetime_usec)

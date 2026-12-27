@@ -156,3 +156,20 @@ video URL or say evidence is attached before it is.
 
 This is a draft only; no reviewer response or resubmission was sent during this
 remediation. The existing 12 localized store listings are unchanged.
+
+## V3 operator inbox (P12, 2026-12-27)
+
+Apply migration 20261227000000 before activating the new Relay. Set
+`ELIX_SAFETY_ADMIN_DIDS` on the Core service to a comma-separated list of
+explicitly authorized hosted DIDs. Unset means no access. Verify each DID
+against its current account before granting access. Remove the DID to revoke
+access and verify the serving revision. Do not authorize by handle, inherited
+legacy identities or board roles.
+
+Refresh the signed-in web session. Open Notifications or #/moderation. The
+pending count follows the open queue even when personal notifications are
+marked read. Review private notes outside screen recordings. Record an internal
+reason to resolve or dismiss. Removal additionally requires board authority and
+a separate public reason. Missing previews do not imply a violation.
+Use the existing alert as a fallback only. Test the complete isolated flow
+with P12_HTTP=1 python3 scripts/release/v3_isolated.py.

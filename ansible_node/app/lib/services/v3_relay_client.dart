@@ -569,7 +569,7 @@ class V3RelayClient {
     return _decodeOrThrow(response);
   }
 
-  Future<void> reportSafety({
+  Future<int> reportSafety({
     required String sessionToken,
     required Map<String, dynamic> report,
   }) async {
@@ -578,12 +578,17 @@ class V3RelayClient {
       report,
       sessionToken: sessionToken,
     ).timeout(const Duration(seconds: 15));
-    if (result['event'] is! Map || result['event']['id'] == null) {
+    final event = result['event'];
+    final id = event is Map ? event['id'] : null;
+    if (id is! int || id <= 0 ||
+        event['event_type'] != report['event_type'] ||
+        event['target_ref'] != "${report['entity_type']}:${report['entity_id']}") {
       throw const V3RelayException(
         statusCode: 502,
         error: 'invalid_safety_receipt',
       );
     }
+    return id;
   }
 
   Future<String> communityAuthorization(String sessionToken,String commitment,ClientIntegrityProof proof) async {

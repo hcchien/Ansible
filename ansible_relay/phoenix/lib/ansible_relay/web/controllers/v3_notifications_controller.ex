@@ -7,7 +7,7 @@ defmodule AnsibleRelay.Web.Controllers.V3NotificationsController do
   def index(conn, params) do
     authenticated(conn, fn conn, did ->
       case AccountNotifications.list(did, params) do
-        {:ok, data} -> json(conn, 200, data)
+        {:ok, data} -> json(conn, 200, AnsibleRelay.SafetyQueue.notify(data, did))
         {:error, _} -> json(conn, 422, %{error: "invalid_cursor"})
       end
     end)

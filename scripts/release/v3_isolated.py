@@ -56,6 +56,11 @@ def verify(directory, *, feed_load=False):
     try:
         for name in ("review_v3", "cv_synthetic_test"):
             run("createdb", "-U", "postgres", "-h", str(directory), "-p", db_port, name)
+        if os.environ.get("P12_HTTP") == "1":
+            run("mix", "ecto.migrate")
+            run("mix", "test", "test/v3_safety_reports_test.exs", "test/safety_report_controller_test.exs",
+                "test/account_notifications_test.exs", "test/forum_host_moderation_test.exs", P12_HTTP="1")
+            return
         if feed_load:
             run("mix", "ecto.migrate")
             run("mix", "run", "--no-start", "bench/feed.exs", FEED_LOAD="isolated",

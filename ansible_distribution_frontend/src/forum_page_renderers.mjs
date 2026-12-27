@@ -181,7 +181,7 @@ function renderProfilePost(post, viewModel) {
 
 function renderNotifications(viewModel) {
   const notifications = viewModel.notifications?.items ?? [];
-  const {loading, unavailable, hasMore, nextCursor} = viewModel.notifications ?? {};
+  const {loading, unavailable, hasMore, nextCursor, safetyOpen} = viewModel.notifications ?? {};
   const hasUnread = notifications.some((notification) => !notification.isRead);
   return `
     <section class="cols" aria-labelledby="notifications-title">
@@ -198,7 +198,8 @@ function renderNotifications(viewModel) {
         <section class="card notification-list">
           ${loading ? `<p class="notification-empty" role="status">${escapeHtml(t('common.loading'))}</p>` : ''}
           ${unavailable ? `<p class="notification-empty" role="status">${escapeHtml(t('notifications.unavailable'))}</p>` : ''}
-          ${!loading && !unavailable && !notifications.length ? `<p class="notification-empty" role="status">${escapeHtml(t('notifications.empty'))}</p>` : ''}
+          ${safetyOpen > 0 ? `<a class="notification-row is-unread" href="#/moderation"><strong>${safetyCopy('平台安全案件待處理','Safety cases awaiting review')} · ${Number(safetyOpen)}</strong></a>` : ''}
+          ${!loading && !unavailable && !safetyOpen && !notifications.length ? `<p class="notification-empty" role="status">${escapeHtml(t('notifications.empty'))}</p>` : ''}
           ${notifications.map(renderNotificationRow).join('')}
           <div class="notification-actions">
             ${!loading ? `<button class="secondary-action" type="button" data-action="refresh-notifications">${escapeHtml(t(unavailable ? 'content.retry' : 'notifications.refresh'))}</button>` : ''}
@@ -2105,6 +2106,43 @@ function renderReportControl({ targetKind, targetRef, boardId }) {
   `;
 }
 
+function safetyCopy(zh, en) {
+  return getCurrentLocale().startsWith('zh') ? zh : en;
+}
+
+function renderSafetyQueue(queue) {
+  if (!queue) return '';
+  const s = safetyCopy;
+  const tab = (history, label) => `<a class="secondary-action" href="#/moderation${history ? '?view=history' : ''}" ${history === queue.history ? 'aria-current="page"' : ''}>${label}</a>`;
+  const cards = queue.cases.map(row => {
+    const title = row.event_type === 'block_user' ? s('封鎖並檢舉', 'Block and report') : s('內容檢舉', 'Content report');
+    const button = (type, label) => `<button type="button" class="secondary-action" data-action="safety-decision" data-decision="${type}" data-confirm="${s('確定從看板移除內容並公開處置原因？','Remove this content from the board and publish the reason?')}">${label}</button>`;
+    const review = row.status === 'open' ? `
+      <label>${s('處理理由（僅管理員可見）','Decision reason (private)')}
+        <textarea required maxlength="500" rows="2"></textarea></label>
+      <div class="notification-actions">${button('actioned',s('結案','Resolve'))}${button('dismissed',s('駁回','Dismiss'))}</div>
+      ${row.can_remove ? `<label>${s('看板處置（公開理由）','Board action (public reason)')}
+        <select required><option value="">${s('選擇原因','Select reason')}</option>
+          ${REPORT_REASON_CODES.map(code=>`<option value="${code}">${escapeHtml(reasonCodeLabel(code))}</option>`).join('')}
+        </select></label>${button('remove',s('從看板移除並結案','Remove from board and resolve'))}` : ''}`
+      : `<p>${row.status === 'dismissed' ? s('已駁回','Dismissed') : s('已結案','Resolved')} · ${escapeHtml(row.reviewer_did ?? '—')} · ${renderThreadTime(row.reviewed_at ?? row.inserted_at)}</p>
+        <p>${escapeHtml(row.decision_reason ?? '—')}</p>`;
+    return `<details class="card safety-case" data-case="${escapeAttribute(String(row.id))}">
+      <summary>#${escapeHtml(String(row.id))} · ${title} · ${escapeHtml(reasonCodeLabel(row.reason_code))} · ${renderThreadTime(row.inserted_at)}</summary>
+      <p>${escapeHtml(row.target_ref)}</p>
+      <blockquote>${escapeHtml(row.preview || s('無可用的文字預覽','Text preview unavailable'))}</blockquote>
+      ${row.note ? `<p>${s('私密說明','Private note')} · ${escapeHtml(row.note)}</p>` : ''}
+      ${review}</details>`;
+  }).join('');
+  return `<section class="safety-queue">
+    <h2>${s('平台安全案件','Platform safety')}</h2>
+    <div class="notification-actions">${tab(false, s('待處理','Open')+' · '+Number(queue.open))}${tab(true,s('處理紀錄','History'))}
+    <button type="button" class="secondary-action" data-action="retry-current-page">${escapeHtml(t('notifications.refresh'))}</button></div>
+    ${cards || `<p>${s('此頁沒有案件','No cases on this page')}</p>`}
+    ${queue.next ? `<a class="secondary-action" href="#/moderation?view=${queue.history?'history':'open'}&amp;after=${Number(queue.next)}">${s('下一頁','Next page')}</a>` : ''}
+  </section>`;
+}
+
 function renderModeration(viewModel, uiState = {}) {
   const moderation = viewModel.moderation ?? {
     status: 'signed_out',
@@ -2127,7 +2165,8 @@ function renderModeration(viewModel, uiState = {}) {
           </div>
           <a class="primary-action" href="#/">${escapeHtml(t('common.backToFeed'))}</a>
         </div>
-        ${renderModerationBody(moderation)}
+        ${renderSafetyQueue(moderation.safety)}
+        ${moderation.safety && moderation.status === 'not_moderator' ? '' : renderModerationBody(moderation)}
       </section>
       ${renderRightRail(viewModel, viewModel.boards ?? [])}
     </section>

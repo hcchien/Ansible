@@ -146,6 +146,13 @@ class V3SafetyScreen extends StatelessWidget {
                 child: Text(context.uiCopy(zh: '重試', en: 'Retry')),
               ),
             ),
+            if (service.lastSafetyReceipt != null)
+              ListTile(
+                title: Text(context.uiCopy(
+                  zh: '最近受理案件 #${service.lastSafetyReceipt}',
+                  en: 'Latest receipt #${service.lastSafetyReceipt}',
+                )),
+              ),
             const Divider(),
             Text(
               context.uiCopy(

@@ -228,7 +228,10 @@ class V3ThinClientService extends ChangeNotifier {
     }
   }
 
+  int? lastSafetyReceipt;
+
   Future<void> reloadSafety() async {
+    lastSafetyReceipt = null;
     final current = _session;
     await safety.activate(
       account?.did,
@@ -236,7 +239,7 @@ class V3ThinClientService extends ChangeNotifier {
           ? null
           : (report) async {
               _assertCurrent(current.sessionToken);
-              await _authenticated(
+              lastSafetyReceipt = await _authenticated(
                 (token) => relayClient.reportSafety(
                   sessionToken: token,
                   report: report,
@@ -346,6 +349,7 @@ class V3ThinClientService extends ChangeNotifier {
     _epoch++;
     _session = null;
     _resetSubscriptions();
+    lastSafetyReceipt = null;
     await safety.activate(null, null);
     _pendingOAuth = null;
     qualificationsCurrent = false;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 /// Private, account/Core-scoped preferences and an explicit report outbox.
@@ -15,6 +17,7 @@ class V3SafetyState extends ChangeNotifier {
   Future<void> Function(Map<String, dynamic>)? _send;
   int _generation = 0;
   int? _flushing;
+  Timer? _retry;
   bool _disposed = false;
   Set<String> get blocked => Set.unmodifiable(_blocked);
   int get pendingCount => _pending.length;
@@ -26,6 +29,7 @@ class V3SafetyState extends ChangeNotifier {
     String? did,
     Future<void> Function(Map<String, dynamic>)? send,
   ) async {
+    _retry?.cancel();
     final generation = ++_generation;
     owner = did;
     _send = send;
@@ -111,10 +115,13 @@ class V3SafetyState extends ChangeNotifier {
   Future<void> unblock(String did) =>
       _change((blocked, _) => blocked.remove(did));
 
-  Future<void> flush() async {
+  Future<void> flush() => _flush(retryOnce: true);
+
+  Future<void> _flush({required bool retryOnce}) async {
     final generation = _generation;
     final send = _send;
     if (_disposed || !ready || send == null || _flushing == generation) return;
+    _retry?.cancel();
     _flushing = generation;
     final attempted = <String>{};
     try {
@@ -142,11 +149,24 @@ class V3SafetyState extends ChangeNotifier {
       }
     } finally {
       if (_flushing == generation) _flushing = null;
+      // One bounded retry for a lost response, even if the user stays on
+      // the same screen. Never keep a periodic background poll running.
+      if (retryOnce &&
+          !_disposed &&
+          generation == _generation &&
+          _pending.isNotEmpty) {
+        _retry = Timer(const Duration(seconds: 10), () {
+          if (!_disposed && generation == _generation) {
+            unawaited(_flush(retryOnce: false));
+          }
+        });
+      }
     }
   }
 
   @override
   void dispose() {
+    _retry?.cancel();
     _disposed = true;
     _generation++;
     super.dispose();

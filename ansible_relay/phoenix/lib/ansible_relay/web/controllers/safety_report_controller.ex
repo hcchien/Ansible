@@ -5,6 +5,59 @@ defmodule AnsibleRelay.Web.Controllers.SafetyReportController do
   alias AnsibleRelay.ReadModel.Queries
   alias AnsibleRelay.Web.Plugs.VerifyHostedSession
 
+  alias AnsibleRelay.SafetyQueue
+
+  def review(conn, action) do
+    scopes = if action == :decide, do: ["forum:read", "forum:delete"], else: ["forum:read"]
+
+    conn =
+      conn
+      |> put_resp_header("cache-control", "private, no-store")
+      |> VerifyHostedSession.call(scopes)
+
+    cond do
+      conn.halted ->
+        conn
+
+      not SafetyQueue.admin?(conn.assigns.verified_did) ->
+        send_json(conn, 403, %{error: "safety_admin_required"})
+
+      action == :decide and not permitted_origin?(conn) ->
+        send_json(conn, 403, %{error: "invalid_origin"})
+
+      true ->
+        did = conn.assigns.verified_did
+
+        result =
+          if action == :list,
+            do: SafetyQueue.page(did, conn.query_params),
+            else: SafetyQueue.decide(did, conn.body_params)
+
+        case result do
+          {:ok, data} -> send_json(conn, 200, data)
+          {:error, :already_closed} -> send_json(conn, 409, %{error: "already_closed"})
+          {:error, :forbidden} -> send_json(conn, 403, %{error: "not_board_moderator"})
+          _ -> send_json(conn, 422, %{error: "invalid_decision"})
+        end
+    end
+  end
+
+  defp permitted_origin?(conn) do
+    case get_req_header(conn, "origin") do
+      [origin] ->
+        origin in Application.get_env(:ansible_relay, :web_allowed_origins, [
+          "http://localhost:5173",
+          "http://127.0.0.1:5173"
+        ])
+
+      [] ->
+        match?(["Bearer " <> _], get_req_header(conn, "authorization"))
+
+      _ ->
+        false
+    end
+  end
+
   # Native hosted accounts authenticate with their session, not the retired
   # client-side DID signing path. Never accept reporter/author assertions.
   def create_hosted(conn, params) do
