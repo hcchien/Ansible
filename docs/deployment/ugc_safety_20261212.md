@@ -32,7 +32,8 @@ remediation, not a response asserting the old build already complied.
   open receipt without consuming additional report tokens.
 - Current report reason codes, including `suspected_misinformation` (疑似假資訊) and
   `suspected_automated_or_ai_account` (疑似自動化或 AI 帳號), are listed in
-  [the report reasons API contract](../protocol/report-reasons-api.md).
+  [the report reasons API contract](../protocol/report-reasons-api.md). Since 2026-12-30 this endpoint also accepts Web cookie sessions
+  with an allowlisted Origin; see the same contract for routing and deduplication.
 - Intake persists in `safety_events`; `ELIX_SAFETY_REPORT_RECEIVED event_id=N`
   signals operator notification. Private notes are excluded from receipts and
   SQL insert logging. No content or account is automatically deleted/downgraded.

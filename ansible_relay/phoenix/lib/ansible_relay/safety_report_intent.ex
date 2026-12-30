@@ -20,6 +20,7 @@ defmodule AnsibleRelay.SafetyReportIntent do
          :ok <- require_envelope(params),
          {:ok, attrs} <- report_attrs(params),
          :ok <- ReportReason.validate(attrs.reason_code, attrs.note),
+         :ok <- ReportReason.validate_target(attrs.reason_code, attrs.target_kind),
          :ok <- require_audience(params["target_relay"]),
          :ok <- require_timestamp_window(params),
          :ok <- require_known_did(params["author_did"]),

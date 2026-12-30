@@ -88,7 +88,7 @@ defmodule AnsibleRelay.V3ReportReasonsTest do
 
   @new_reasons ~w(suspected_misinformation suspected_automated_or_ai_account)
   @legacy_reasons ~w(spam harassment illegal_content off_topic impersonation other)
-  @event_fields ~w(event_type id inserted_at reason_code reporter_did status subject_did target_kind target_ref)
+  @event_fields ~w(event_type id inserted_at reason_code reporter_did reviewer status subject_did target_kind target_ref)
 
   defp get_as(token, path) do
     conn(:get, path) |> put_req_header("authorization", "Bearer " <> token) |> Router.call(@opts)
@@ -165,7 +165,7 @@ defmodule AnsibleRelay.V3ReportReasonsTest do
       assert event["reason_code"] == @reason
       assert event["status"] == "open"
 
-      duplicate = report(ctx.token, payload("spam"))
+      duplicate = report(ctx.token, payload(@reason))
       assert duplicate.status == 200
       assert decode(duplicate)["event"] == event
 
@@ -439,6 +439,33 @@ defmodule AnsibleRelay.V3ReportReasonsTest do
         assert response.status == 201
         assert decode(response)["event"]["reason_code"] == reason
       end
+
+      if reason == "suspected_misinformation" do
+        profile =
+          put_in(params, ["report"], %{
+            "reason_code" => reason,
+            "subject_did" => ctx.author.did,
+            "target_kind" => "profile",
+            "target_ref" => "profile:" <> ctx.author.did
+          })
+
+        profile_signature =
+          :crypto.sign(:eddsa, :none, SignedIntent.canonical_json(profile), [
+            private_key,
+            :ed25519
+          ])
+          |> Base.encode16(case: :lower)
+
+        rejected =
+          request(
+            "/api/v1/safety/reports",
+            Map.put(profile, "signature", profile_signature),
+            nil
+          )
+
+        assert rejected.status == 422
+        assert decode(rejected) == %{"error" => "invalid_reason_code"}
+      end
     end
 
     {moderator, _} = account()
@@ -476,5 +503,340 @@ defmodule AnsibleRelay.V3ReportReasonsTest do
 
     assert action.reason_code == first.reason_code
     assert Repo.get!(ForumHostReport, second.id).status == "open"
+  end
+
+  defp web_request(path, body, token, origin, extra_headers \\ []) do
+    c =
+      conn(:post, path, Jason.encode!(body))
+      |> put_req_header("content-type", "application/json")
+      |> put_req_header("cookie", "elix_session=" <> token)
+
+    c = if origin, do: put_req_header(c, "origin", origin), else: c
+    c = Enum.reduce(extra_headers, c, fn {k, v}, acc -> put_req_header(acc, k, v) end)
+    Router.call(c, @opts)
+  end
+
+  defp web_body(reason) do
+    %{
+      "event_type" => "report_content",
+      "entity_type" => "thread",
+      "entity_id" => "safety-target",
+      "reason_code" => reason
+    }
+  end
+
+  defp board_body(reason) do
+    %{
+      "target_kind" => "thread",
+      "target_ref" => "safety-target",
+      "board_id" => board(),
+      "reason_code" => reason,
+      "note" => "private board evidence"
+    }
+  end
+
+  test "platform duplicates are specific to the reporter, target and reason", ctx do
+    reasons = ["spam", "harassment" | @new_reasons]
+
+    ids =
+      for reason <- reasons do
+        ReportRateLimiter.reset()
+        first = report(ctx.token, payload(reason))
+        assert first.status == 201
+        event = decode(first)["event"]
+
+        again = report(ctx.token, payload(reason))
+        assert again.status == 200
+        assert decode(again)["event"]["id"] == event["id"]
+        event["id"]
+      end
+
+    assert length(Enum.uniq(ids)) == 4
+    assert Repo.aggregate(SafetyEvent, :count) == 4
+
+    existing = Repo.get!(SafetyEvent, hd(ids))
+
+    duplicate_attrs = %{
+      event_type: existing.event_type,
+      reporter_did: existing.reporter_did,
+      subject_did: existing.subject_did,
+      target_kind: existing.target_kind,
+      target_ref: existing.target_ref,
+      reason_code: existing.reason_code
+    }
+
+    assert {:error, changeset} =
+             %SafetyEvent{}
+             |> SafetyEvent.changeset(Map.put(duplicate_attrs, :status, "open"))
+             |> Repo.insert()
+
+    assert Enum.any?(changeset.errors, fn {_field, {_msg, opts}} ->
+             opts[:constraint] == :unique
+           end)
+
+    Repo.update_all(from(e in SafetyEvent, where: e.id == ^existing.id),
+      set: [status: "dismissed"]
+    )
+
+    ReportRateLimiter.reset()
+    assert report(ctx.token, payload("spam")).status == 201
+  end
+
+  test "board duplicates are specific to the reason", ctx do
+    for reason <- ["spam", "off_topic"] do
+      first = request("/api/v1/forum-host/web/reports", board_body(reason), ctx.token)
+      assert first.status == 201
+      assert decode(first)["report"]["reviewer"] == "board"
+
+      again = request("/api/v1/forum-host/web/reports", board_body(reason), ctx.token)
+      assert again.status == 200
+      assert decode(again)["report"]["id"] == decode(first)["report"]["id"]
+      assert decode(again)["report"]["reviewer"] == "board"
+    end
+
+    assert Repo.aggregate(ForumHostReport, :count) == 2
+    old = Repo.one!(from(r in ForumHostReport, where: r.reason_code == "spam"))
+
+    assert {:error, _} =
+             %ForumHostReport{}
+             |> ForumHostReport.changeset(
+               Map.take(old, [
+                 :target_kind,
+                 :target_ref,
+                 :board_id,
+                 :reporter_did,
+                 :reason_code,
+                 :status
+               ])
+             )
+             |> Repo.insert()
+  end
+
+  test "new categories sent to board endpoints go to the private platform queue", ctx do
+    admin = operator()
+
+    for reason <- @new_reasons do
+      created =
+        web_request(
+          "/api/v1/forum-host/web/reports",
+          board_body(reason),
+          ctx.token,
+          "http://localhost:5173"
+        )
+
+      assert created.status == 201
+      result = decode(created)["report"]
+      assert result["reviewer"] == "platform"
+      assert result["target_kind"] == "thread"
+      assert result["target_ref"] == "safety-target"
+      assert result["board_id"] == board()
+
+      duplicate = report(ctx.token, payload(reason))
+      assert duplicate.status == 200
+      assert decode(duplicate)["event"]["id"] == result["id"]
+      assert decode(duplicate)["event"]["reviewer"] == "platform"
+    end
+
+    assert Repo.aggregate(ForumHostReport, :count) == 0
+    assert Repo.aggregate(SafetyEvent, :count) == 2
+
+    board_list = get_as(ctx.author_token, "/api/v1/forum-host/web/moderation/reports")
+    assert board_list.status == 200
+    assert decode(board_list)["reports"] == []
+
+    cases = decode(get_as(admin, "/api/v3/safety/cases"))["cases"]
+    assert length(cases) == 2
+    assert Enum.all?(cases, &(&1["reviewer"] == "platform"))
+
+    legacy = request("/api/v1/forum-host/web/reports", board_body("spam"), ctx.token)
+    assert legacy.status == 201
+
+    assert [%{"reason_code" => "spam", "reviewer" => "board"}] =
+             decode(get_as(ctx.author_token, "/api/v1/forum-host/web/moderation/reports"))[
+               "reports"
+             ]
+
+    rejected =
+      web_request(
+        "/api/v1/forum-host/web/reports",
+        board_body("suspected_misinformation"),
+        ctx.token,
+        "https://evil.example"
+      )
+
+    assert rejected.status == 403
+    assert decode(rejected) == %{"error" => "invalid_origin"}
+
+    wrong =
+      request(
+        "/api/v1/forum-host/web/reports",
+        Map.put(board_body("suspected_misinformation"), "target_ref", "missing"),
+        ctx.token
+      )
+
+    assert wrong.status == 422
+    assert decode(wrong) == %{"error" => "unknown_target"}
+    assert Repo.aggregate(ForumHostModerationAction, :count) == 0
+  end
+
+  test "routing can be changed by configuration without relabeling stored reports", ctx do
+    first = report(ctx.token, payload("suspected_misinformation"))
+    assert decode(first)["event"]["reviewer"] == "platform"
+
+    previous = Application.fetch_env(:ansible_relay, :report_routing)
+
+    Application.put_env(:ansible_relay, :report_routing, %{
+      "suspected_misinformation" => "board",
+      "suspected_automated_or_ai_account" => "board"
+    })
+
+    on_exit(fn ->
+      case previous do
+        {:ok, value} -> Application.put_env(:ansible_relay, :report_routing, value)
+        :error -> Application.delete_env(:ansible_relay, :report_routing)
+      end
+    end)
+
+    routed = report(ctx.token, payload("suspected_automated_or_ai_account"))
+    assert routed.status == 201
+    event = decode(routed)["event"]
+    assert event["reviewer"] == "board"
+    assert event["target_ref"] == "thread:safety-target"
+    assert Repo.aggregate(ForumHostReport, :count) == 1
+
+    ReportRateLimiter.reset()
+
+    board_result =
+      request("/api/v1/forum-host/web/reports", board_body("suspected_misinformation"), ctx.token)
+
+    assert decode(board_result)["report"]["reviewer"] == "board"
+
+    admin = operator()
+    assert [%{"reviewer" => "platform"}] = decode(get_as(admin, "/api/v3/safety/cases"))["cases"]
+
+    # Block events remain private platform records.
+    block =
+      report(ctx.token, %{
+        "event_type" => "block_user",
+        "reason_code" => "suspected_misinformation"
+      })
+
+    assert block.status == 201
+    assert decode(block)["event"]["reviewer"] == "platform"
+  end
+
+  test "web cookie session submits platform reports from an allowed origin", ctx do
+    admin = operator()
+    path = "/api/v3/safety/reports"
+
+    for reason <- @new_reasons do
+      created = web_request(path, web_body(reason), ctx.token, "http://localhost:5173")
+      assert created.status == 201
+      event = decode(created)["event"]
+      assert event["reviewer"] == "platform"
+      assert event["reporter_did"] == ctx.reader.did
+      assert event["subject_did"] == ctx.author.did
+      assert get_resp_header(created, "cache-control") == ["private, no-store"]
+
+      duplicate = web_request(path, web_body(reason), ctx.token, "http://127.0.0.1:5173")
+      assert duplicate.status == 200
+      assert decode(duplicate)["event"] == event
+    end
+
+    assert length(decode(get_as(admin, "/api/v3/safety/cases"))["cases"]) == 2
+    assert Repo.aggregate(ForumHostReport, :count) == 0
+    assert Repo.aggregate(ForumHostModerationAction, :count) == 0
+  end
+
+  test "cookie reports reject cross-origin, missing-origin and invalid authentication", ctx do
+    path = "/api/v3/safety/reports"
+    body = web_body("suspected_misinformation")
+
+    for origin <- [nil, "null", "https://evil.example", "http://localhost:5173.evil.example"] do
+      response = web_request(path, body, ctx.token, origin)
+      assert response.status == 403
+      assert decode(response) == %{"error" => "invalid_origin"}
+    end
+
+    assert_raise Plug.Parsers.UnsupportedMediaTypeError, fn ->
+      web_request(path, body, ctx.token, "http://localhost:5173", [
+        {"content-type", "text/plain"}
+      ])
+    end
+
+    invalid = web_request(path, body, "invalid", "http://localhost:5173")
+    assert invalid.status == 401
+
+    bad_auth =
+      web_request(path, body, ctx.token, "http://localhost:5173", [
+        {"authorization", "Basic invalid"}
+      ])
+
+    assert bad_auth.status == 401
+    assert decode(bad_auth) == %{"error" => "native_session_required"}
+
+    forged =
+      web_request(
+        path,
+        Map.put(body, "reporter_did", ctx.author.did),
+        ctx.token,
+        "http://localhost:5173"
+      )
+
+    assert forged.status == 422
+    assert Repo.aggregate(SafetyEvent, :count) == 0
+
+    # Existing Bearer clients do not need an Origin header.
+    assert request(path, body, ctx.token).status == 201
+  end
+
+  test "profile reports reject misinformation through every platform entry", ctx do
+    assert {:ok, _} =
+             AnsibleRelay.HostedContentStore.write(nil, ctx.author, %{
+               "entity_type" => "profile",
+               "entity_id" => ctx.author.did,
+               "payload" => %{"displayName" => "Author"}
+             })
+
+    body = %{
+      "event_type" => "report_content",
+      "entity_type" => "profile",
+      "entity_id" => ctx.author.did,
+      "reason_code" => "suspected_misinformation"
+    }
+
+    for response <- [
+          request("/api/v3/safety/reports", body, ctx.token),
+          web_request("/api/v3/safety/reports", body, ctx.token, "http://localhost:5173"),
+          request(
+            "/api/v3/safety/reports",
+            %{body | "event_type" => "block_user"},
+            ctx.token
+          )
+        ] do
+      assert response.status == 422
+      assert decode(response) == %{"error" => "invalid_reason_code"}
+    end
+
+    attrs = %{
+      event_type: "report_content",
+      reporter_did: ctx.reader.did,
+      subject_did: ctx.author.did,
+      target_kind: "profile",
+      target_ref: "profile:" <> ctx.author.did,
+      reason_code: "suspected_misinformation"
+    }
+
+    assert {:error, :invalid_reason_code} = AnsibleRelay.SafetyReports.create(attrs)
+
+    assert {:error, :invalid_reason_code} =
+             AnsibleRelay.SafetyReports.create(%{attrs | target_kind: "user"})
+
+    assert Repo.aggregate(SafetyEvent, :count) == 0
+
+    allowed =
+      request("/api/v3/safety/reports", %{body | "reason_code" => "impersonation"}, ctx.token)
+
+    assert allowed.status == 201
   end
 end

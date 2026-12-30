@@ -33,6 +33,12 @@ defmodule AnsibleRelay.ForumHost.ReportReason do
     end
   end
 
+  @doc "Misinformation can only be reported on content, not on a profile or user."
+  def validate_target("suspected_misinformation", kind) when kind in ["profile", "user"],
+    do: {:error, :invalid_reason_code}
+
+  def validate_target(_code, _kind), do: :ok
+
   defp blank?(value) when is_binary(value), do: String.trim(value) == ""
   defp blank?(_value), do: true
 end

@@ -1,7 +1,7 @@
 defmodule AnsibleRelay.Web.Controllers.SafetyReportController do
   import Plug.Conn
 
-  alias AnsibleRelay.{SafetyReportIntent, SafetyReports}
+  alias AnsibleRelay.SafetyReportIntent
   alias AnsibleRelay.ReadModel.Queries
   alias AnsibleRelay.Web.Plugs.VerifyHostedSession
 
@@ -58,16 +58,50 @@ defmodule AnsibleRelay.Web.Controllers.SafetyReportController do
     end
   end
 
-  # Native hosted accounts authenticate with their session, not the retired
-  # client-side DID signing path. Never accept reporter/author assertions.
+  # Native and web hosted accounts use their session, never reporter/author
+  # assertions. Cookie writes require an explicitly allowlisted Origin.
   def create_hosted(conn, params) do
     case get_req_header(conn, "authorization") do
       ["Bearer " <> token] when byte_size(token) > 0 ->
         conn = VerifyHostedSession.call(conn)
         if conn.halted, do: conn, else: hosted_report(conn, params)
 
+      [] ->
+        case VerifyHostedSession.extract_token(conn) do
+          {:ok, _cookie} ->
+            cond do
+              not permitted_origin?(conn) ->
+                send_json(conn, 403, %{error: "invalid_origin"})
+
+              not json_request?(conn) ->
+                send_json(conn, 415, %{error: "unsupported_media_type"})
+
+              true ->
+                conn =
+                  conn
+                  |> put_resp_header("cache-control", "private, no-store")
+                  |> VerifyHostedSession.call()
+
+                if conn.halted, do: conn, else: hosted_report(conn, params)
+            end
+
+          _ ->
+            send_json(conn, 401, %{error: "native_session_required"})
+        end
+
       _ ->
         send_json(conn, 401, %{error: "native_session_required"})
+    end
+  end
+
+  defp json_request?(conn) do
+    case get_req_header(conn, "content-type") do
+      [type] ->
+        type |> String.split(";", parts: 2) |> hd() |> String.trim() |> String.downcase() ==
+          "application/json"
+
+      _ ->
+        false
     end
   end
 
@@ -94,7 +128,7 @@ defmodule AnsibleRelay.Web.Controllers.SafetyReportController do
         item ->
           send_result(
             conn,
-            SafetyReports.create(
+            AnsibleRelay.ReportRouting.platform(
               %{
                 event_type: params["event_type"],
                 reporter_did: conn.assigns.verified_did,
@@ -104,6 +138,7 @@ defmodule AnsibleRelay.Web.Controllers.SafetyReportController do
                 reason_code: params["reason_code"],
                 note: note
               },
+              item,
               rate_limit: true
             )
           )
@@ -116,7 +151,7 @@ defmodule AnsibleRelay.Web.Controllers.SafetyReportController do
   def create(conn, params) do
     case SafetyReportIntent.verify(params) do
       {:ok, attrs} ->
-        send_result(conn, SafetyReports.create(attrs))
+        send_result(conn, AnsibleRelay.ReportRouting.signed_platform(attrs))
 
       {:error, :audience_mismatch} ->
         send_json(conn, 403, %{error: "audience_mismatch"})
@@ -129,8 +164,11 @@ defmodule AnsibleRelay.Web.Controllers.SafetyReportController do
     end
   end
 
-  defp send_result(conn, {:ok, :created, event}), do: send_json(conn, 201, %{event: event})
-  defp send_result(conn, {:ok, :duplicate, event}), do: send_json(conn, 200, %{event: event})
+  defp send_result(conn, {:ok, :created, event}),
+    do: send_json(conn, 201, %{event: AnsibleRelay.ReportRouting.safety_json(event)})
+
+  defp send_result(conn, {:ok, :duplicate, event}),
+    do: send_json(conn, 200, %{event: AnsibleRelay.ReportRouting.safety_json(event)})
 
   defp send_result(conn, {:error, :rate_limited, detail}),
     do:

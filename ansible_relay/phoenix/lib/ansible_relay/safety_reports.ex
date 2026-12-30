@@ -16,6 +16,7 @@ defmodule AnsibleRelay.SafetyReports do
 
   def create(attrs, opts \\ []) do
     with :ok <- ReportReason.validate(attrs[:reason_code], attrs[:note]),
+         :ok <- ReportReason.validate_target(attrs[:reason_code], attrs[:target_kind]),
          :ok <- validate_distinct_users(attrs[:reporter_did], attrs[:subject_did]),
          :ok <- validate_shape(attrs) do
       case open_duplicate(attrs) do
@@ -85,7 +86,8 @@ defmodule AnsibleRelay.SafetyReports do
           e.reporter_did == ^attrs[:reporter_did] and
             e.event_type == ^attrs[:event_type] and
             e.target_kind == ^attrs[:target_kind] and
-            e.target_ref == ^attrs[:target_ref] and e.status == "open",
+            e.target_ref == ^attrs[:target_ref] and e.reason_code == ^attrs[:reason_code] and
+            e.status == "open",
         limit: 1
       )
     )
