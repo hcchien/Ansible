@@ -60,7 +60,7 @@ export function renderDynamicOgSvg({
   title,
   subtitle = '',
   boardLabel = 'Elix',
-  tierBadge = '社群討論區',
+  tierBadge = '看板',
 }) {
   const safeBoard = escapeHtml(truncate(boardLabel, 32));
   const safeTier = escapeHtml(truncate(tierBadge, 28));

@@ -219,6 +219,15 @@ try {
     /<meta property="og:url" content="http:\/\/elix\.example\/boards\/general\/threads\/thread-9" \/>/,
   );
 
+  for (const [imagePath, badge] of [
+    ['/og/boards/general.svg', '看板'],
+    ['/og/boards/general/threads/thread-9.svg', '討論串'],
+  ]) {
+    const image = await request(baseUrl + imagePath, { headers: { host: 'elix.example' } });
+    assert.equal(image.status, 200);
+    assert.ok(image.body.includes('>' + badge + '</text>'), imagePath + ' shows ' + badge);
+  }
+
   // Non-share routes are unaffected: home still serves the plain SPA shell.
   const home = await request(`${baseUrl}/`, { headers: { host: 'elix.example' } });
   assert.equal(home.status, 200);
