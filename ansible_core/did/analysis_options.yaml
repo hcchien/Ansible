@@ -6,3 +6,7 @@ analyzer:
     - cargokit/**
     # Generated flutter_rust_bridge bindings.
     - lib/src/rust/**
+    - build/**
+    - android/**
+    - ios/**
+    - macos/**
