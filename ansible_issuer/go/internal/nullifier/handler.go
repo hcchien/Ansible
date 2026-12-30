@@ -133,6 +133,10 @@ func (h *Handler) handleOAuthComplete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleSMSStart(w http.ResponseWriter, r *http.Request) {
+	if !h.sms.Available() {
+		h.writeError(w, ErrSMSUnavailable)
+		return
+	}
 	var req struct {
 		AccountID string `json:"account_id"`
 		Phone     string `json:"phone"`
@@ -150,6 +154,10 @@ func (h *Handler) handleSMSStart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleSMSComplete(w http.ResponseWriter, r *http.Request) {
+	if !h.sms.Available() {
+		h.writeError(w, ErrSMSUnavailable)
+		return
+	}
 	var req struct {
 		ChallengeID   string `json:"challenge_id"`
 		AccountID     string `json:"account_id"`
@@ -325,7 +333,7 @@ func (h *Handler) writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrNotFound):
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": err.Error()})
 	case errors.Is(err, ErrStatusSyncUnavailable), errors.Is(err, ErrPassportVerifierUnavailable), errors.Is(err, ErrSMSProviderFailed),
-		errors.Is(err, ErrOAuthProviderUnconfigured):
+		errors.Is(err, ErrOAuthProviderUnconfigured), errors.Is(err, ErrSMSUnavailable):
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": err.Error()})
 	default:
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "verification_internal_error"})
