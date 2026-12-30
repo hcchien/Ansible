@@ -42,8 +42,8 @@ RELAY_BASE=https://relay-dev.elix.cool \
 curl -s https://relay-dev.elix.cool/api/v1/forum-host/boards | jq '.boards[].title'
 ```
 
-The built-in genesis set (4 boards): 大廳, 公共討論（真人版, `verified_human`
-gate — the flagship promise made visitable), 工具與工作流, 讀書會.
+The built-in genesis set (4 boards): 大廳, 公共討論（`verified_human`
+gate), 工具與工作流, 讀書會.
 
 ## The part tooling cannot do (owner needed)
 

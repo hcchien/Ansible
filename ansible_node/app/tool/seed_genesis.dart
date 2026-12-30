@@ -19,9 +19,7 @@
 //
 // Board config JSON: [{"title": ..., "description": ...,
 //   "min_post_tier": null|"verified_human", "opening_thread": ...}, ...]
-// Without --boards, the built-in genesis set below is used (行銷策略書:
-// 獲客主訴求「沒有網軍的真人討論區」 — the genesis boards make that promise
-// visitable on day one).
+// Without --boards, the built-in genesis set below is used.
 
 import 'dart:convert';
 import 'dart:io';
@@ -34,7 +32,7 @@ import 'package:uuid/uuid.dart';
 const _protocolHeader = {'x-ansible-protocol': '1'};
 
 /// Built-in genesis set: broad, conversation-forward topics with a zh-Hant
-/// voice, one 真人版 to showcase the flagship gate.
+/// voice, including a board with its own posting requirements.
 const _defaultBoards = [
   {
     'title': '大廳',
@@ -43,10 +41,10 @@ const _defaultBoards = [
     'opening_thread': '歡迎來到 Elix — 說說你從哪裡來？',
   },
   {
-    'title': '公共討論（真人版）',
-    'description': '公共議題的長對話。這個板要求真人驗證才能發文 — 沒有機器人，沒有網軍。',
+    'title': '公共討論',
+    'description': '公共議題的長篇討論，歡迎閱讀與參與討論。',
     'min_post_tier': 'verified_human',
-    'opening_thread': '如果一個討論區保證每個發言的都是真人，你最想聊什麼？',
+    'opening_thread': '最近有哪些公共議題是你想一起討論的？',
   },
   {
     'title': '工具與工作流',
@@ -187,7 +185,11 @@ Future<void> main(List<String> args) async {
   const uuid = Uuid();
   for (final config in boards) {
     final title = config['title'] as String;
-    if (existingTitles.contains(title)) {
+    final legacyPublicBoard =
+        boardsPath == null &&
+        title == '公共討論' &&
+        existingTitles.contains('公共討論（真人版）');
+    if (existingTitles.contains(title) || legacyPublicBoard) {
       stdout.writeln('board "$title" exists — skipped');
       continue;
     }

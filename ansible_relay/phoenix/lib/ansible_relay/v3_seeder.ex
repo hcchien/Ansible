@@ -20,45 +20,44 @@ defmodule AnsibleRelay.V3Seeder do
       description: "零門檻交流區，歡迎剛加入 Elix 的朋友打招呼、測試發文與認識社群。",
       tags: ["新手", "廣場", "開放"],
       min_post_tier: "basic",
-      welcome_title: "歡迎來到 Elix！沒有機器人、內容永遠屬於你的討論區",
-      welcome_body:
-        "這裡是完全開放看板（Lv.0），免驗證即可留言互動。準備好參與一般真人版或敏感議題專區時，再按需完成 20 秒門號或 60 秒護照 NFC 匿名認證即可。"
+      welcome_title: "歡迎來到 Elix 社群討論平台！",
+      welcome_body: "Elix 社群討論平台，歡迎閱讀與參與討論。你可以在這裡打招呼、分享日常，或到其他看板尋找感興趣的話題。"
     },
     %{
       slug_key: "tw-current-affairs",
       title: "台灣時事",
-      description: "公共政策、社會新聞與在地時事深度討論（Lv.2 強驗證真人專區，防網軍帶風向）。",
+      description: "公共政策、社會新聞與在地時事討論，歡迎閱讀與參與討論。",
       tags: ["台灣", "時事", "公共議題"],
       min_post_tier: "verified_human",
-      welcome_title: "【置頂】台灣時事版開版說明：一證一號，理性對談",
-      welcome_body: "本版採 Lv.2 強驗證真人門檻（晶片護照 NFC 去重，不存真實姓名與證件號碼），讓所有公共議題討論回到真實台灣公民的對話。"
+      welcome_title: "台灣時事版開版說明：歡迎分享觀點與資料",
+      welcome_body: "歡迎在此分享公共議題的相關資料與不同觀點，並尊重他人的意見。"
     },
     %{
       slug_key: "tech-engineering",
       title: "科技工程",
-      description: "軟體開發、AI、資安、系統架構與開源專案交流（Lv.1 一般真人版）。",
+      description: "軟體開發、AI、資安、系統架構與開源專案交流，歡迎閱讀與參與討論。",
       tags: ["科技", "工程", "AI", "開源"],
       min_post_tier: "sms_verified",
       welcome_title: "大家最近在生產環境導入 AI 工具遇到哪些真實踩坑經驗？",
-      welcome_body: "歡迎分享實際工程案例、效能調校、架構取捨或開源工具推薦。本版為 Lv.1 實體門號去重真人版，拒絕 AI 洗版農場。"
+      welcome_body: "歡迎分享實際工程案例、效能調校、架構取捨或開源工具推薦。"
     },
     %{
       slug_key: "finance-investing",
       title: "投資理財",
-      description: "台股、美股、ETF、總體經濟與資產配置交流（Lv.2 強驗證真人專區，防詐騙群組）。",
+      description: "台股、美股、ETF、總體經濟與資產配置交流，歡迎閱讀與參與討論。",
       tags: ["投資", "理財", "台股", "美股"],
       min_post_tier: "verified_human",
       welcome_title: "投資理財專區規範：禁止報明牌與導流私訊群組",
-      welcome_body: "本版採 Lv.2 一證一號門檻，大幅提高詐騙免洗帳號成本。歡迎分享財報拆解、資產配置邏輯與風險管理心得。"
+      welcome_body: "請勿在本版推薦明牌或導流至私訊群組。歡迎分享財報拆解、資產配置邏輯與風險管理心得。"
     },
     %{
       slug_key: "digital-life",
       title: "數位生活",
-      description: "手機、電腦硬體、生產力工具、電信資費與日常消費情報（Lv.1 一般真人版）。",
+      description: "手機、電腦硬體、生產力工具、電信資費與日常消費情報，歡迎閱讀與參與討論。",
       tags: ["數位", "3C", "生活"],
       min_post_tier: "sms_verified",
       welcome_title: "今年最讓你覺得物超所值的數位工具或 3C 配件是什麼？",
-      welcome_body: "分享真實使用心得，拒絕業配水軍洗評分！點擊上方「只看真人」即可過濾未驗證訪客留言。"
+      welcome_body: "歡迎分享數位工具與 3C 配件的使用心得、評測或選購建議。"
     },
     %{
       slug_key: "elix-feedback",
@@ -67,7 +66,7 @@ defmodule AnsibleRelay.V3Seeder do
       tags: ["站務", "回饋", "治理"],
       min_post_tier: "basic",
       welcome_title: "Elix V3 公測啟動：功能建議與問題回報集中串",
-      welcome_body: "所有看板皆公開版主操作日誌（Audit Log），演算法提供純時間序與真人熱度切換。歡迎在此留下任何使用回饋！"
+      welcome_body: "歡迎在此提出產品功能建議、回報問題，或討論看板治理與版本更新。"
     }
   ]
 
@@ -125,14 +124,35 @@ defmodule AnsibleRelay.V3Seeder do
       {:ok, board} ->
         board
 
+      {:error, :duplicate_intent} ->
+        # The seed copy may have changed since this board was created. Keep the
+        # existing board, including any subsequent edits, without duplicating it.
+        existing_seed_board(account, intent_id) || fallback_board(spec)
+
       {:error, _reason} ->
-        # Fallback lookup if board title already existed from a prior run.
-        Store.list_public_boards()
-        |> Enum.find(&(&1.title == spec.title))
-        |> case do
-          nil -> PostingGate.get_board("general")
-          found -> found
-        end
+        fallback_board(spec)
+    end
+  end
+
+  defp existing_seed_board(account, intent_id) do
+    case Repo.get_by(AnsibleRelay.Db.ForumHostAcceptedIntent,
+           intent_id: intent_id,
+           author_did: account.did,
+           action: "create_board",
+           result_kind: "forum_host_board"
+         ) do
+      nil -> nil
+      intent -> Repo.get(AnsibleRelay.Db.ForumHostBoard, intent.result_id)
+    end
+  end
+
+  # Fallback lookup if board title already existed from a prior run.
+  defp fallback_board(spec) do
+    Store.list_public_boards()
+    |> Enum.find(&(&1.title == spec.title))
+    |> case do
+      nil -> PostingGate.get_board("general")
+      found -> found
     end
   end
 
