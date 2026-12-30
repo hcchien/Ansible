@@ -78,7 +78,8 @@ void main() {
       'ios/Runner/RunnerRelease.entitlements',
     ).readAsStringSync();
     expect(releaseEntitlements, contains('<string>production</string>'));
-    expect(releaseEntitlements, contains('webcredentials:dev.elix.cool'));
+    expect(releaseEntitlements, isNot(contains('dev.elix.cool')));
+    expect(releaseEntitlements, contains('applinks:elix.cool'));
     expect(releaseEntitlements, contains('webcredentials:elix.cool'));
 
     final iosInfo = File('ios/Runner/Info.plist').readAsStringSync();
