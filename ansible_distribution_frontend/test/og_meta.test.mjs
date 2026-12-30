@@ -84,6 +84,21 @@ assert.ok(!boardTags.includes('<board>'), 'title angle brackets are escaped');
 assert.match(boardTags, /Friendly &quot;general&quot; discussion &amp; more/);
 console.log('ok - board metadata emits escaped og/twitter/canonical tags');
 
+for (const descriptor of [
+  { kind: 'board', boardId: 'general' },
+  { kind: 'thread', boardId: 'general', threadId: 'thread-9' },
+]) {
+  const fallback = buildPageMetadata(descriptor, {
+    boards: [{ hosted_board_id: 'general', slug: 'general', title: 'General' }],
+    origin: 'https://elix.example',
+  });
+  assert.ok(fallback.description.endsWith('— Elix 社群討論平台，歡迎閱讀與參與討論。'));
+  const tags = renderMetaTags(fallback);
+  assert.ok(tags.includes('<meta property="og:description" content="' + fallback.description + '" />'));
+  assert.ok(tags.includes('<meta name="twitter:description" content="' + fallback.description + '" />'));
+}
+console.log('ok - default board and thread descriptions use neutral copy');
+
 const threadMeta = buildPageMetadata(
   { kind: 'thread', boardId: 'general', threadId: 'thread-9' },
   { boards, origin: 'https://elix.example' },
