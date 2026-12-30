@@ -14,6 +14,13 @@ import 'community_ios.dart';
 import 'forum_host_client.dart';
 import 'webauthn_platform.dart';
 import 'zkpassport_srs_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../config/app_environment.dart';
+import 'composer_draft_store.dart';
+import 'v3_draft_payload_codec.dart';
+import 'v3_draft_sync_controller.dart';
+import 'v3_drafts_client.dart';
 import 'v3_relay_client.dart';
 import 'v3_session_store.dart';
 import 'v3_safety_state.dart';
@@ -42,6 +49,10 @@ class V3ThinClientService extends ChangeNotifier {
     V3VerificationClient? verificationClient,
     WebAuthnPlatform? webAuthnPlatform,
     V3SilentWalletStore? silentWalletStore,
+    V3DraftsClient? draftsClient,
+    V3LocalDraftStore? localDraftStore,
+    V3DraftKeyStore? draftKeyStore,
+    DraftPayloadCodec? draftPayloadCodec,
     this.communitySession,
     String? clientTypeOverride,
     Future<bool> Function(Uri)? openExternalUrl,
@@ -52,6 +63,14 @@ class V3ThinClientService extends ChangeNotifier {
            V3VerificationClient(baseUrl: relayClient.baseUrl),
        _webAuthnPlatform = webAuthnPlatform ?? NativeWebAuthnPlatform(),
        silentWalletStore = silentWalletStore ?? V3SilentWalletStore(),
+       draftsClient = draftsClient ?? V3DraftsClient(baseUrl: relayClient.baseUrl),
+       localDraftStore = localDraftStore ?? V3LocalDraftStore.shared,
+       draftKeyStore = draftKeyStore ?? V3DraftKeyStore.shared,
+       draftPayloadCodec =
+           draftPayloadCodec ??
+           E2eDraftPayloadCodec(
+             keyStore: draftKeyStore ?? V3DraftKeyStore.shared,
+           ),
        _clientTypeOverride = clientTypeOverride,
        _openExternalUrl =
            openExternalUrl ??
@@ -74,6 +93,87 @@ class V3ThinClientService extends ChangeNotifier {
   }
 
   final V3RelayClient relayClient;
+  final V3DraftsClient draftsClient;
+  final V3LocalDraftStore localDraftStore;
+  final V3DraftKeyStore draftKeyStore;
+  final DraftPayloadCodec draftPayloadCodec;
+
+  final Set<V3DraftSyncController> _activeDraftControllers = {};
+  bool _serverDraftsOptedIn = false;
+
+  bool get isServerDraftsFlagEnabled => AppEnvironment.enableServerDrafts;
+  bool get serverDraftsOptedIn => _serverDraftsOptedIn;
+  bool get isServerDraftsActive =>
+      isServerDraftsFlagEnabled && _serverDraftsOptedIn && isAuthenticated;
+
+  void registerDraftController(V3DraftSyncController controller) {
+    _activeDraftControllers.add(controller);
+  }
+
+  void unregisterDraftController(V3DraftSyncController controller) {
+    _activeDraftControllers.remove(controller);
+  }
+
+  static String _optInPrefKey(String did) => 'elix.v3.server_drafts_opt_in.$did';
+
+  Future<bool> loadServerDraftsOptIn() async {
+    final did = account?.did;
+    if (did == null || !isServerDraftsFlagEnabled) {
+      _serverDraftsOptedIn = false;
+      return false;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _serverDraftsOptedIn = prefs.getBool(_optInPrefKey(did)) ?? false;
+    } catch (_) {
+      _serverDraftsOptedIn = false;
+    }
+    notifyListeners();
+    return _serverDraftsOptedIn;
+  }
+
+  Future<void> setServerDraftsOptIn(
+    bool enabled, {
+    bool deleteEnvelopes = false,
+  }) async {
+    final did = account?.did;
+    final token = _session?.sessionToken;
+    if (did == null) return;
+    if (token != null && isServerDraftsFlagEnabled) {
+      try {
+        await draftsClient.putDraftSync(
+          sessionToken: token,
+          enabled: enabled,
+          expectedAuthorDid: did,
+          deleteEnvelopes: deleteEnvelopes,
+        );
+      } catch (_) {}
+    }
+    _serverDraftsOptedIn = enabled;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_optInPrefKey(did), enabled);
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  /// Flushes active draft controllers up to [timeout] before logout.
+  Future<void> flushActiveDrafts({
+    Duration timeout = const Duration(seconds: 3),
+  }) async {
+    if (_activeDraftControllers.isEmpty) return;
+    try {
+      await Future.wait(
+        _activeDraftControllers.toList().map((c) => c.flush()),
+      ).timeout(timeout);
+    } catch (_) {}
+  }
+
+  Future<bool> hasUnsyncedLocalDrafts() async {
+    final did = account?.did;
+    if (did == null) return false;
+    return localDraftStore.hasUnsynced(did);
+  }
   final AppViewTimelineClient appViewClient;
   final ClientIntegrityService integrityService;
   final V3SessionStore sessionStore;
@@ -641,8 +741,9 @@ class V3ThinClientService extends ChangeNotifier {
     return _acceptSession(loggedIn, epoch);
   }
 
-  Future<void> logout() async {
+  Future<void> logout({bool keepEncryptedDrafts = false}) async {
     final current = _session;
+    final did = current?.account.did;
     if (current != null) {
       try {
         await beforeLogout?.call(current.sessionToken);
@@ -657,6 +758,18 @@ class V3ThinClientService extends ChangeNotifier {
         } catch (_) {}
       }
     }
+    if (did != null) {
+      try {
+        if (keepEncryptedDrafts) {
+          // Keep DK + unsynced encrypted drafts so the same account can recover on re-login.
+          await localDraftStore.clearSyncedForAccount(did);
+        } else {
+          await localDraftStore.clearAllForAccount(did);
+          await draftKeyStore.delete(did);
+        }
+      } catch (_) {}
+    }
+    _serverDraftsOptedIn = false;
     // Credentials belong to the account, not to this login's lifetime.
   }
 
@@ -778,6 +891,9 @@ class V3ThinClientService extends ChangeNotifier {
     required String type,
     required String content,
     String title = '',
+    String? idempotencyKey,
+    String? draftId,
+    int? draftRevision,
   }) {
     if (!const {'murmur', 'note'}.contains(type) ||
         content.trim().isEmpty ||
@@ -791,6 +907,11 @@ class V3ThinClientService extends ChangeNotifier {
         sessionToken: token,
         entityType: type,
         action: 'insert',
+        idempotencyKey: idempotencyKey,
+        expectedAuthorDid:
+            (idempotencyKey != null || draftId != null) ? account?.did : null,
+        draftId: draftId,
+        draftRevision: draftRevision,
         payload: {
           'content': content,
           if (type == 'note') 'title': title,
@@ -806,6 +927,9 @@ class V3ThinClientService extends ChangeNotifier {
     required String title,
     required String content,
     String? threadId,
+    String? idempotencyKey,
+    String? draftId,
+    int? draftRevision,
   }) {
     return _authenticated((token) async {
       return relayClient.writeContent(
@@ -813,6 +937,11 @@ class V3ThinClientService extends ChangeNotifier {
         entityType: 'thread',
         entityId: threadId,
         action: 'insert',
+        idempotencyKey: idempotencyKey,
+        expectedAuthorDid:
+            (idempotencyKey != null || draftId != null) ? account?.did : null,
+        draftId: draftId,
+        draftRevision: draftRevision,
         payload: {
           'boardId': boardId,
           'title': title,
@@ -828,6 +957,9 @@ class V3ThinClientService extends ChangeNotifier {
     required String threadId,
     required String content,
     String? postId,
+    String? idempotencyKey,
+    String? draftId,
+    int? draftRevision,
   }) {
     return _authenticated((token) async {
       return relayClient.writeContent(
@@ -835,6 +967,11 @@ class V3ThinClientService extends ChangeNotifier {
         entityType: 'post',
         entityId: postId,
         action: 'insert',
+        idempotencyKey: idempotencyKey,
+        expectedAuthorDid:
+            (idempotencyKey != null || draftId != null) ? account?.did : null,
+        draftId: draftId,
+        draftRevision: draftRevision,
         payload: {
           'boardId': boardId,
           'threadId': threadId,
@@ -875,12 +1012,20 @@ class V3ThinClientService extends ChangeNotifier {
     required String entityType,
     required Map<String, dynamic> payload,
     String? entityId,
+    String? idempotencyKey,
+    String? draftId,
+    int? draftRevision,
   }) => _authenticated(
     (token) => relayClient.writeContent(
       sessionToken: token,
       entityType: entityType,
       entityId: entityId,
       action: 'insert',
+      idempotencyKey: idempotencyKey,
+      expectedAuthorDid:
+          (idempotencyKey != null || draftId != null) ? account?.did : null,
+      draftId: draftId,
+      draftRevision: draftRevision,
       payload: payload,
     ),
   );

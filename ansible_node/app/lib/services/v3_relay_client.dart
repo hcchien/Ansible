@@ -64,6 +64,9 @@ class V3ContentReceipt {
     this.publicKeyHex = '',
     this.keyVersion = 0,
     this.signedDocument = const {},
+    this.draftDeleted,
+    this.draftConflict,
+    this.idempotencyReplayed = false,
   });
 
   final bool accepted;
@@ -80,9 +83,18 @@ class V3ContentReceipt {
   final String publicKeyHex;
   final int keyVersion;
   final Map<String, dynamic> signedDocument;
+  final bool? draftDeleted;
+  final bool? draftConflict;
+  final bool idempotencyReplayed;
 
-  factory V3ContentReceipt.fromJson(Map<String, dynamic> json) {
+  factory V3ContentReceipt.fromJson(
+    Map<String, dynamic> json, {
+    bool idempotencyReplayed = false,
+  }) {
     return V3ContentReceipt(
+      draftDeleted: json['draft_deleted'] as bool?,
+      draftConflict: json['draft_conflict'] as bool?,
+      idempotencyReplayed: idempotencyReplayed,
       revision: (json['revision'] as num?)?.toInt() ?? 0,
       deleted: json['deleted'] == true,
       signature: json['signature'] as String? ?? '',
@@ -270,6 +282,10 @@ class V3RelayClient {
     required Map<String, dynamic> payload,
     String? entityId,
     Object? expectedRevision,
+    String? idempotencyKey,
+    String? expectedAuthorDid,
+    String? draftId,
+    int? draftRevision,
   }) async {
     if (payload.containsKey('visibility') &&
         !['public', 'unlisted'].contains(payload['visibility'])) {
@@ -293,6 +309,12 @@ class V3RelayClient {
       if (action == 'insert' && entityId != null) 'entity_id': entityId,
       'payload': payload,
       if (expectedRevision != null) 'expected_revision': expectedRevision,
+      if (expectedAuthorDid != null && expectedAuthorDid.isNotEmpty)
+        'expected_author_did': expectedAuthorDid,
+      if (action == 'insert' && draftId != null && draftRevision != null) ...{
+        'draft_id': draftId.toLowerCase(),
+        'draft_revision': draftRevision,
+      },
     };
     final request =
         http.Request(
@@ -306,12 +328,26 @@ class V3RelayClient {
           ..headers.addAll({
             'content-type': 'application/json',
             ..._headers(sessionToken: sessionToken),
+            if (action == 'insert' &&
+                idempotencyKey != null &&
+                idempotencyKey.isNotEmpty)
+              'idempotency-key': idempotencyKey,
           })
           ..body = jsonEncode(body);
     final response = await http.Response.fromStream(
-      await _client.send(request),
+      await _client.send(request).timeout(const Duration(seconds: 25)),
     );
-    return V3ContentReceipt.fromJson(_decodeOrThrow(response));
+    final replayed =
+        response.headers.entries
+            .where((e) => e.key.toLowerCase() == 'idempotency-replayed')
+            .firstOrNull
+            ?.value
+            .toLowerCase() ==
+        'true';
+    return V3ContentReceipt.fromJson(
+      _decodeOrThrow(response),
+      idempotencyReplayed: replayed,
+    );
   }
 
   @Deprecated(
