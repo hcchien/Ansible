@@ -1,5 +1,7 @@
 # App notification polling — 2026-12-13
 
+> 更新：此文件為歷史紀錄。文中舊的 TestFlight 腳本 `elix_testflight_20261213_notification_polling.sh` 已移除（可從 commit `59cefe03` 查閱）。目前請使用 `scripts/release/elix_testflight.sh`，預設只建置；參見 [iOS TestFlight 發布](ios-testflight.md)。
+
 Version: 1.0.17 (2026121304), bundle com.reviz.elix.
 
 Native App now polls notifications on a five-minute interval, configured through ANSIBLE_NOTIFICATION_POLL_INTERVAL_MS in production.json / dart-define. Session initialization does not fetch notifications. Background lifecycle pauses polling; resuming restarts the interval without an immediate fetch. Explicit notification-page entry and APNs wake remain immediate. Busy refreshes cannot overlap; disposal cancels the timer and existing epoch/token checks reject stale results after account changes.

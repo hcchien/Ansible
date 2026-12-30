@@ -39,6 +39,13 @@ When `ANSIBLE_APP_ENV=prod`, the app fails fast on startup if relay, issuer, or
 AT Protocol endpoints are local/insecure, or if either insecure fallback is
 enabled.
 
+## iOS TestFlight
+
+From the repository root, run `bash scripts/release/elix_testflight.sh` to build
+and verify a production IPA. The default mode never uploads. Version and build
+number come from `pubspec.yaml`. See
+[iOS TestFlight release](../../docs/deployment/ios-testflight.md).
+
 ## Standalone iOS Staging Install
 
 Use the script below when installing a standalone release build onto a phone for
