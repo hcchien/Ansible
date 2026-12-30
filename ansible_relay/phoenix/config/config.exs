@@ -74,6 +74,16 @@ config :ansible_relay, :abuse_detector, %{
   }
 }
 
+# B2: ordinary post/comment (thread/post/comment) rate limits per effective
+# trust tier. Token bucket per DID; exceeding it suspends for suspension_ms.
+# Lv.1 defaults to the :abuse_detector DID policy above and shares that bucket,
+# so it is exactly the current behaviour. Lv.0 is stricter, Lv.2 looser.
+# Override per tier, e.g. %{0 => %{capacity: 3, refill_per_second: 3}}.
+config :ansible_relay, :content_rate_limits, %{
+  0 => %{capacity: 3, refill_per_second: 3, suspension_ms: 60_000},
+  2 => %{capacity: 8, refill_per_second: 8, suspension_ms: 60_000}
+}
+
 # Issuer Trust Registry for VP verification (layered identity Phase B).
 # Each entry: %{
 #   did: string,                # issuer did:web (never did:key — must be nameable)

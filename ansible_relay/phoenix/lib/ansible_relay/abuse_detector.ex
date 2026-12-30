@@ -36,6 +36,107 @@ defmodule AnsibleRelay.AbuseDetector do
   @spec check_peer(String.t()) :: decision()
   def check_peer(peer_id), do: check(:peer, peer_id)
 
+  @doc """
+  Check and consume one token for an ordinary hosted post/comment write
+  (`thread`, `post`, `comment`), using the bucket policy of the author's
+  effective trust tier (0 = Lv.0, 1 = Lv.1, 2 = Lv.2).
+
+  Lv.1 delegates to `check_did/1`, so it shares the existing per-DID bucket
+  with every other DID-limited write and keeps exactly the current behaviour.
+  Other tiers use a separate per-DID content bucket (`{:content, did}`) with
+  the tier's configured capacity/refill, so a looser Lv.2 tier is not capped
+  by the shared DID bucket. The tier is part of the stored bucket state; when
+  an account's tier changes, the content bucket restarts full.
+  """
+  @spec check_content(String.t(), integer() | nil) :: decision()
+  def check_content(did, trust_tier) when is_binary(did) do
+    tier = content_tier(trust_tier)
+
+    if tier == 1 and not content_tier_override?(1) do
+      check_did(did)
+    else
+      content_check(did, tier, content_policy(tier))
+    end
+  end
+
+  @doc "Effective trust tier bucket: 0, 1 or 2 (unknown values fall back to 0)."
+  def content_tier(tier) when tier in [0, 1, 2], do: tier
+  def content_tier(_), do: 0
+
+  @doc "Resolved bucket policy for ordinary post/comment writes at `tier`."
+  def content_policy(tier) do
+    tier = content_tier(tier)
+    base = policy(:did)
+    cfg = Application.get_env(@app, :content_rate_limits, %{})
+    tier_cfg = Map.get(cfg, tier, Map.get(cfg, Integer.to_string(tier), %{})) || %{}
+    defaults = default_content_policy(tier, base)
+
+    %{defaults | capacity: pick(tier_cfg, :capacity, defaults.capacity)}
+    |> Map.put(:refill_per_second, pick(tier_cfg, :refill_per_second, defaults.refill_per_second))
+    |> Map.put(:suspension_ms, pick(tier_cfg, :suspension_ms, defaults.suspension_ms))
+  end
+
+  defp pick(cfg, key, default) when is_map(cfg) do
+    case Map.get(cfg, key) do
+      v when is_number(v) and v > 0 -> v
+      _ -> default
+    end
+  end
+
+  defp pick(_, _, default), do: default
+
+  # Lv.0: burst 3, 3/s sustained (vs 5 / 5 per second today).
+  # Lv.1: exactly the current DID policy.
+  # Lv.2: burst 8, 8/s sustained.
+  defp default_content_policy(0, base), do: %{base | capacity: 3, refill_per_second: 3}
+  defp default_content_policy(1, base), do: base
+  defp default_content_policy(2, base), do: %{base | capacity: 8, refill_per_second: 8}
+
+  defp content_tier_override?(tier) do
+    cfg = Application.get_env(@app, :content_rate_limits, %{})
+    tier_cfg = Map.get(cfg, tier, Map.get(cfg, Integer.to_string(tier)))
+    is_map(tier_cfg) and tier_cfg != %{} and content_policy(tier) != policy(:did)
+  end
+
+  defp content_check(did, tier, policy) do
+    decision =
+      case Application.get_env(:ansible_relay, :abuse_limiter_adapter) do
+        nil -> ets_content_check(did, tier, policy)
+        adapter -> adapter.check_content(did, tier, policy)
+      end
+
+    maybe_log_limit(decision, :did, did)
+    decision
+  end
+
+  defp ets_content_check(did, tier, policy) do
+    now = now_ms()
+    key = {:content, did}
+
+    case :ets.lookup(@table, key) do
+      [{^key, _tokens, _updated, until, ^tier}] when is_integer(until) and until > now ->
+        limited(:did, until - now)
+
+      found ->
+        {tokens, updated_at} =
+          case found do
+            [{^key, t, u, _until, ^tier}] -> {t, u}
+            _ -> {policy.capacity * 1.0, now}
+          end
+
+        available = refill(tokens, updated_at, policy, now)
+
+        if available >= 1.0 do
+          :ets.insert(@table, {key, available - 1.0, now, nil, tier})
+          :ok
+        else
+          until = now + policy.suspension_ms
+          :ets.insert(@table, {key, 0.0, now, until, tier})
+          limited(:did, policy.suspension_ms)
+        end
+    end
+  end
+
   @doc "Check and consume one token for a subject."
   @spec check(subject_type(), String.t()) :: decision()
   def check(type, subject) when type in [:did, :peer] and is_binary(subject) do
@@ -141,8 +242,19 @@ defmodule AnsibleRelay.AbuseDetector do
     now = now_ms()
 
     :ets.foldl(
-      fn {{type, _subject} = key, tokens, updated_at, until}, acc ->
-        policy = policy(type)
+      fn entry, acc ->
+        {key, tokens, updated_at, until} =
+          case entry do
+            {k, t, u, x} -> {k, t, u, x}
+            {k, t, u, x, _tier} -> {k, t, u, x}
+          end
+
+        policy =
+          case {key, entry} do
+            {{:content, _did}, {_, _, _, _, tier}} -> content_policy(tier)
+            {{type, _subject}, _} -> policy(type)
+          end
+
         suspended? = is_integer(until) and until > now
         full? = refill(tokens, updated_at, policy, now) >= policy.capacity * 1.0
 

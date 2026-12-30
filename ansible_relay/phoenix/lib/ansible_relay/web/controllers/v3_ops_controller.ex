@@ -80,7 +80,9 @@ defmodule AnsibleRelay.Web.Controllers.V3OpsController do
         send_json(conn, 422, %{error: "private_content_not_relayable"})
 
       {:error, :rate_limited, detail} ->
-        send_json(conn, 429, %{error: "rate_limited", detail: detail})
+        conn
+        |> put_retry_after(detail)
+        |> send_json(429, %{error: "rate_limited", detail: detail})
 
       {:error, :posting_requires_tier, required_tier, current_tier} ->
         send_json(
@@ -255,6 +257,20 @@ defmodule AnsibleRelay.Web.Controllers.V3OpsController do
   defp random_hex(bytes) do
     bytes |> :crypto.strong_rand_bytes() |> Base.encode16(case: :lower)
   end
+
+  # Adds the standard Retry-After header (whole seconds, rounded up, min 1)
+  # without changing the JSON body, so existing clients are unaffected.
+  defp put_retry_after(conn, detail) when is_map(detail) do
+    case Map.get(detail, :retry_after_ms) || Map.get(detail, "retry_after_ms") do
+      ms when is_integer(ms) and ms >= 0 ->
+        put_resp_header(conn, "retry-after", Integer.to_string(max(div(ms + 999, 1000), 1)))
+
+      _ ->
+        conn
+    end
+  end
+
+  defp put_retry_after(conn, _), do: conn
 
   defp send_json(conn, status, body) do
     conn
