@@ -50,11 +50,12 @@
 
 ## 版本基準
 
-pubspec.yaml 目前記錄已確認的 production 版本 1.0.17+2026122202。
-[2026-12-27 再送審紀錄](../reviews/2026-12-27-elix-ugc-resubmission.md)顯示同一個
-App Store Connect app 已上傳 2026122601，但未明確指出該 build 使用 production
-或 staging 設定。下次上傳必須高於 App Store Connect 上所有既有 build；--bump-build
-也會跳過 2026122601，但仍須人工核對 App Store Connect。
+pubspec.yaml 目前記錄最新已知的 production 上傳版本 1.0.17+2026122701。
+本機保留的發布紀錄顯示，2026122601 與 2026122701 都使用
+config/testflight_prod.json 建置，並成功上傳至 com.reviz.elix 的 TestFlight；
+2026122701 對應 commit 59cefe03，於 2026-12-27 上傳。
+下次上傳必須高於 App Store Connect 上所有既有 build。--bump-build
+會產生更高的版本，但仍須人工核對 App Store Connect。
 
 ## 手機直接安裝
 

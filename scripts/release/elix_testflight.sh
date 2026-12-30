@@ -93,8 +93,8 @@ PUBSPEC="$APP_DIR/pubspec.yaml"
 POINTER="$REPO_ROOT/deliverables/ios/current-$ENV_NAME.json"
 
 # Latest builds recorded in this repository. App Store Connect remains authoritative.
-KNOWN_PROD_BUILD=2026122202
-KNOWN_UPLOADED_BUILD=2026122601
+KNOWN_PROD_BUILD=2026122701
+KNOWN_UPLOADED_BUILD=2026122701
 
 if [[ "$ENV_NAME" == prod ]]; then
   CONFIG=config/testflight_prod.json
@@ -195,7 +195,7 @@ summary() {
 reminder() {
   printf '\nReminder: before uploading, check App Store Connect and use a build number higher than every existing build there.\n'
   printf '  %s\n' 'https://appstoreconnect.apple.com/apps/6792972380/testflight/ios'
-  printf '  Known production build: %s. Another documented upload to the same app: %s (environment not explicitly recorded).\n' "$KNOWN_PROD_BUILD" "$KNOWN_UPLOADED_BUILD"
+  printf '  Latest known uploaded production build: %s.\n' "$KNOWN_PROD_BUILD"
   printf '  Next release: bash scripts/release/elix_testflight.sh --bump-build, then commit pubspec.yaml.\n'
 }
 summary
@@ -503,6 +503,7 @@ step() { printf '\n==> %s\n' "$*"; }
 if [[ ! -f "$APP_DIR/.dart_tool/package_config.json" ]]; then
   step 'Restore Flutter dependencies'
   "$FLUTTER_BIN" --no-version-check --suppress-analytics pub get 2>&1 | tee "$RUN_DIR/pub-get.log"
+  check_git
 fi
 
 step 'Full Flutter analysis'
@@ -532,6 +533,7 @@ for package in domain store ap nostr did vc; do
   fi
 done
 
+check_git
 step 'Canonical Flutter and package tests: make test-flutter'
 make -C "$REPO_ROOT" test-flutter 2>&1 | tee "$RUN_DIR/make-test-flutter.log"
 
