@@ -6,6 +6,7 @@ defmodule AnsibleAppview.Web.Router do
 
   plug(Plug.Parsers,
     parsers: [:json],
+    length: 8_000_000,
     pass: ["application/json"],
     json_decoder: Jason
   )

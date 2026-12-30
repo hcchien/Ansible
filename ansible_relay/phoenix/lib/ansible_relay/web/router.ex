@@ -7,6 +7,7 @@ defmodule AnsibleRelay.Web.Router do
 
   plug(Plug.Parsers,
     parsers: [:json],
+    length: 8_000_000,
     pass: ["application/json"],
     json_decoder: Jason,
     body_reader: {AnsibleRelay.Web.RawBodyReader, :read_body, []}
