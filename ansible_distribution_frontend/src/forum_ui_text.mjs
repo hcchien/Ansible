@@ -31,6 +31,8 @@ const REASON_CODE_LABELS = Object.freeze({
   illegal_content: 'reason.illegalContent',
   off_topic: 'reason.offTopic',
   impersonation: 'reason.impersonation',
+  suspected_misinformation: 'reason.suspectedMisinformation',
+  suspected_automated_or_ai_account: 'reason.suspectedAutomatedOrAiAccount',
   other: 'reason.other',
 });
 
@@ -65,8 +67,9 @@ export function formatScope(scope) {
 }
 
 export function reasonCodeLabel(reasonCode) {
-  const key = REASON_CODE_LABELS[reasonCode];
-  return key ? t(key) : reasonCode ?? '';
+  const key = Object.hasOwn(REASON_CODE_LABELS, reasonCode) ? REASON_CODE_LABELS[reasonCode] : null;
+  if (key) return t(key);
+  return reasonCode ? t('report.u3.moderation.unknown') : '';
 }
 
 export function moderationActionLabel(action) {
