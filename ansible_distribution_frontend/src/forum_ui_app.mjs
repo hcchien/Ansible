@@ -41,6 +41,8 @@ export function createForumUiApp({
   storage,
   windowLike = globalThis.window,
   notificationPollIntervalMs,
+  draftController = null,
+  onLogoutDraftChoice = null,
 }) {
   let closeCommunity;
   let state = initialAppState();
@@ -475,6 +477,9 @@ export function createForumUiApp({
   }
 
   async function navigate(hash) {
+    if (draftController?.flush) {
+      await draftController.flush({ keepalive: true }).catch(() => {});
+    }
     const previousHash = windowLike.location.hash;
     const relyOnHashchange = previousHash !== hash && shouldRelyOnHashchange(windowLike);
     let hashLoadPromise = null;
@@ -565,6 +570,19 @@ export function createForumUiApp({
     accountBusy = true;
     render();
     try {
+      if (draftController?.prepareLogout) {
+        const subjectDid = currentSessionViewModel()?.subjectDid ?? null;
+        const prompt = await draftController.prepareLogout(subjectDid);
+        if (prompt?.needsChoice) {
+          const choice = typeof onLogoutDraftChoice === 'function'
+            ? await onLogoutDraftChoice(prompt)
+            : 'keep_encrypted';
+          const outcome = await draftController.completeLogout(subjectDid, choice);
+          if (!outcome?.proceed) return;
+        } else if (draftController.completeLogout) {
+          await draftController.completeLogout(subjectDid, 'keep_encrypted');
+        }
+      }
       await sessionLifecycle.revokeCurrentSession();
       loginState = null;
       threadDraft = null;
@@ -676,9 +694,15 @@ export function createForumUiApp({
     render();
     try {
       if (draft.authorDid !== currentSessionViewModel()?.subjectDid) throw new Error('oauth_account_changed');
+      if (!draft.idempotencyKey && typeof globalThis.crypto?.randomUUID === 'function') {
+        draft.idempotencyKey = globalThis.crypto.randomUUID();
+      }
       const result = await forumDataAdapter.submitThreadDraft({
         title: draft.title, content: draft.body, type: personal ? draft.type : 'thread',
-        boardId: draft.boardId, poll: draft.poll, sessionViewModel: currentSessionViewModel(),
+        boardId: draft.boardId, poll: draft.poll,
+        ...(draft.idempotencyKey ? { idempotencyKey: draft.idempotencyKey } : {}),
+        ...(draft.entityId ? { entityId: draft.entityId } : {}),
+        sessionViewModel: currentSessionViewModel(),
       });
       if (!result?.accepted) throw new Error('publication_not_accepted');
     } catch (error) {
@@ -1261,6 +1285,12 @@ export function createForumUiApp({
       root?.removeEventListener?.('pointerdown', handlePointerDown);
       root?.removeEventListener?.('pointerup', handlePointerUp);
       windowLike?.removeEventListener?.('hashchange', handleHashChange);
+      windowLike?.removeEventListener?.('pagehide', handleDraftPageHide);
+      windowLike?.removeEventListener?.('pageshow', handleDraftPageShow);
+      windowLike?.removeEventListener?.('online', handleDraftOnline);
+      windowLike?.document?.removeEventListener?.('visibilitychange', handleDraftVisibilityChange);
+      root?.removeEventListener?.('compositionstart', handleCompositionStart);
+      root?.removeEventListener?.('compositionend', handleCompositionEnd);
       bound = false;
     }
   }
@@ -1289,7 +1319,41 @@ export function createForumUiApp({
     root?.addEventListener?.('pointerdown', handlePointerDown);
     root?.addEventListener?.('pointerup', handlePointerUp);
     windowLike?.addEventListener?.('hashchange', handleHashChange);
+    windowLike?.addEventListener?.('pagehide', handleDraftPageHide);
+    windowLike?.addEventListener?.('pageshow', handleDraftPageShow);
+    windowLike?.addEventListener?.('online', handleDraftOnline);
+    windowLike?.document?.addEventListener?.('visibilitychange', handleDraftVisibilityChange);
+    root?.addEventListener?.('compositionstart', handleCompositionStart);
+    root?.addEventListener?.('compositionend', handleCompositionEnd);
     bound = true;
+  }
+
+  function handleDraftVisibilityChange() {
+    if (windowLike?.document?.visibilityState === 'hidden') {
+      draftController?.flush?.({ keepalive: true })?.catch?.(() => {});
+    }
+  }
+
+  function handleDraftPageHide() {
+    draftController?.flush?.({ keepalive: true })?.catch?.(() => {});
+  }
+
+  function handleDraftPageShow(event) {
+    if (event?.persisted && draftController?.handleAccountSwitch) {
+      draftController.handleAccountSwitch(currentSessionViewModel()?.subjectDid ?? null);
+    }
+  }
+
+  function handleDraftOnline() {
+    draftController?.handleReconnect?.()?.catch?.(() => {});
+  }
+
+  function handleCompositionStart() {
+    draftController?.setComposing?.(true);
+  }
+
+  function handleCompositionEnd() {
+    draftController?.setComposing?.(false);
   }
 
   function updateNotificationBadges() {

@@ -328,14 +328,29 @@ export async function logoutV3Session({
 
 export async function writeV3Content({
   relayBaseUrl, entityType, entityId, action = 'insert', payload = {},
-  expectedRevision, expectedAuthorDid, fetchImpl = globalThis.fetch,
+  expectedRevision, expectedAuthorDid, idempotencyKey, draftId, draftRevision,
+  protocolVersion, withMeta = false, signal, fetchImpl = globalThis.fetch,
 }) {
   if (payload?.visibility === 'private') throw new Error('private_content_not_relayable');
+  const hasDraftId = draftId !== undefined && draftId !== null && draftId !== '';
+  const hasDraftRev = draftRevision !== undefined && draftRevision !== null;
+  if (hasDraftId !== hasDraftRev) {
+    throw new Error('draft_id_and_revision_must_be_paired');
+  }
   const client = createRelayApiClient({ relayBaseUrl, fetchImpl });
-  const options = { authenticated: true };
+  const headers = {};
+  if (idempotencyKey) headers['Idempotency-Key'] = String(idempotencyKey);
+  if (protocolVersion) headers['x-ansible-protocol'] = String(protocolVersion);
+  const options = {
+    authenticated: true,
+    ...(Object.keys(headers).length ? { headers } : {}),
+    ...(withMeta ? { withMeta: true } : {}),
+    ...(signal ? { signal } : {}),
+  };
   if (action === 'insert') {
     return client.postJson('/api/v3/content', {
       ...(expectedAuthorDid ? { expected_author_did: expectedAuthorDid } : {}),
+      ...(hasDraftId ? { draft_id: String(draftId).toLowerCase(), draft_revision: Number(draftRevision) } : {}),
       entity_type: entityType, ...(entityId ? { entity_id: entityId } : {}), payload,
     }, options);
   }
