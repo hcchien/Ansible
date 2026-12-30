@@ -26,6 +26,8 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // TODO(dev-domain-removed): The Dart demo that used this channel was removed with the dev site.
+        // Remove this native channel separately to avoid conflicts with parallel Android work.
         // Disposable sample persona. This channel never opens AndroidKeyStore
         // or receives an alias for a real account.
         var demoKey: java.security.KeyPair? = null

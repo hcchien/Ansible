@@ -232,7 +232,7 @@ void main() {
       );
       final existingCredential = WalletCredential(
         credentialId: 'urn:uuid:existing-passport',
-        issuerDid: 'did:web:issuer-dev.elix.cool',
+        issuerDid: 'did:web:issuer.elix.cool',
         holderDid: 'did:plc:abcdefghijklmnop',
         credentialType: 'TrisAuraHumanityCredential',
         status: WalletCredentialStatus.active,

@@ -195,7 +195,7 @@ void main() {
     final repo = InMemoryWalletRepository();
     final metadata = WalletCredential(
       credentialId: 'urn:uuid:test-citizenship',
-      issuerDid: 'did:web:issuer-dev.elix.cool',
+      issuerDid: 'did:web:issuer.elix.cool',
       holderDid: 'did:plc:abcdefghijklmnop',
       credentialType: 'TaiwanCitizenshipCredential',
       status: WalletCredentialStatus.active,
@@ -211,7 +211,7 @@ void main() {
 {
   "id": "urn:uuid:test-citizenship",
   "type": ["VerifiableCredential", "TaiwanCitizenshipCredential"],
-  "issuer": "did:web:issuer-dev.elix.cool",
+  "issuer": "did:web:issuer.elix.cool",
   "validFrom": "2026-07-24T00:00:00Z",
   "validUntil": "2026-10-22T00:00:00Z",
   "credentialSubject": {
@@ -259,7 +259,7 @@ void main() {
       final repo = InMemoryWalletRepository();
       final metadata = WalletCredential(
         credentialId: 'urn:uuid:legacy-citizenship',
-        issuerDid: 'did:web:issuer-dev.elix.cool',
+        issuerDid: 'did:web:issuer.elix.cool',
         holderDid: 'did:plc:legacyholder',
         credentialType: 'TaiwanCitizenshipCredential',
         status: WalletCredentialStatus.active,

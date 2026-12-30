@@ -81,17 +81,16 @@ void main() {
 
       final domains =
           entitlements['com.apple.developer.associated-domains']! as List;
+      for (final domain in domains.cast<String>()) {
+        expect(domain, isNot(contains('dev.elix.cool')));
+      }
       if (debug) {
-        // Development-only domains remain available for local Debug testing.
         expect(
           domains,
           unorderedEquals([
-            'applinks:relay-dev.elix.cool',
             'applinks:relay.elix.cool',
             'applinks:forum.elix.cool',
-            'applinks:dev.elix.cool',
             'applinks:elix.cool',
-            'webcredentials:dev.elix.cool',
             'webcredentials:elix.cool',
           ]),
         );
