@@ -16,6 +16,11 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    buildFeatures {
+        // Generates res/values from defaultConfig.resValue (Play Integrity project number).
+        resValues = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -29,6 +34,19 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // Optional Google Cloud project number linked to the Play Console app,
+        // used by the classic Play Integrity request. Google requires it for
+        // builds not installed from Google Play (e.g. local debug builds).
+        // Set with -PelixPlayIntegrityCloudProjectNumber=<number> or in
+        // ~/.gradle/gradle.properties. Empty = use the Play-linked project.
+        val playIntegrityCloudProjectNumber =
+            (project.findProperty("elixPlayIntegrityCloudProjectNumber") as String?)?.trim().orEmpty()
+        require(
+            playIntegrityCloudProjectNumber.isEmpty() ||
+                playIntegrityCloudProjectNumber.matches(Regex("^[1-9][0-9]{0,18}$"))
+        ) { "elixPlayIntegrityCloudProjectNumber must be a decimal Google Cloud project number" }
+        resValue("string", "elix_play_integrity_cloud_project_number", playIntegrityCloudProjectNumber)
     }
 
     signingConfigs {
@@ -77,6 +95,12 @@ tasks.configureEach {
 
 dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
+    // Google Play Integrity API (classic request). The Relay verifier decodes
+    // the token with decodeIntegrityToken and matches requestDetails.nonce.
+    implementation("com.google.android.play:integrity:1.6.0")
+    // On-device Latin text recognition for the Android passport MRZ camera
+    // channel (elix/passport_mrz). Bundled model: no network, no image upload.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     // ICAO 9303 eMRTD protocol stack.  The reader uses only BAC/PACE plus
     // DG1/SOD; it never requests DG2 or other biometric data groups.
     implementation("org.jmrtd:jmrtd:0.8.6")

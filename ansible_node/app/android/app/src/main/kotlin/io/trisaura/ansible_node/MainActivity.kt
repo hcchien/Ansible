@@ -23,6 +23,15 @@ class MainActivity : FlutterFragmentActivity() {
     private val zkPassportProver by lazy { AndroidZkPassportProver() }
     private val zkPassportInputRuntime by lazy { AndroidZkPassportInputRuntime(this) }
     private val myDataDownloader by lazy { AndroidMyDataDownloader(this) }
+    private val playIntegrity by lazy { AndroidPlayIntegrity(this) }
+
+    // Registered before the activity is STARTED (Activity Result API rule).
+    private lateinit var passportMrzScanner: AndroidPassportMrzScanner
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        passportMrzScanner = AndroidPassportMrzScanner(this)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -74,7 +83,9 @@ class MainActivity : FlutterFragmentActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "isSupported" -> {
-                    result.success(isPlayIntegrityAvailable())
+                    // The SDK is compiled in; Play services / Play Store problems
+                    // are reported by requestIntegrityToken with a specific code.
+                    result.success(true)
                 }
                 "requestIntegrityToken" -> {
                     val nonce = call.argument<String>("nonce")
@@ -82,7 +93,7 @@ class MainActivity : FlutterFragmentActivity() {
                         result.error("play_integrity_invalid_arguments", "Missing nonce.", null)
                         return@setMethodCallHandler
                     }
-                    requestPlayIntegrityToken(nonce, result)
+                    playIntegrity.requestToken(nonce, result)
                 }
                 else -> result.notImplemented()
             }
@@ -133,6 +144,17 @@ class MainActivity : FlutterFragmentActivity() {
 
                     result.success(directory.absolutePath)
                 }
+                else -> result.notImplemented()
+            }
+        }
+        // Same contract as the iOS elix/passport_mrz channel: "scan" returns
+        // recognized text lines; Dart validates the TD3 MRZ.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "elix/passport_mrz"
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "scan" -> passportMrzScanner.scan(result)
                 else -> result.notImplemented()
             }
         }
@@ -396,86 +418,6 @@ class MainActivity : FlutterFragmentActivity() {
             }
         } catch (_: Exception) {
             false
-        }
-    }
-
-    private fun isPlayIntegrityAvailable(): Boolean {
-        return try {
-            Class.forName("com.google.android.play.core.integrity.IntegrityManagerFactory")
-            true
-        } catch (_: Throwable) {
-            false
-        }
-    }
-
-    private fun requestPlayIntegrityToken(nonce: String, result: MethodChannel.Result) {
-        try {
-            val factoryClass = Class.forName("com.google.android.play.core.integrity.IntegrityManagerFactory")
-            val createMethod = factoryClass.getMethod("create", android.content.Context::class.java)
-            val manager = createMethod.invoke(null, applicationContext)
-
-            val reqClass = Class.forName("com.google.android.play.core.integrity.IntegrityTokenRequest")
-            val builder = reqClass.getMethod("builder").invoke(null)
-            builder.javaClass.getMethod("setNonce", String::class.java).invoke(builder, nonce)
-            val request = builder.javaClass.getMethod("build").invoke(builder)
-
-            val task = manager.javaClass
-                .getMethod("requestIntegrityToken", reqClass)
-                .invoke(manager, request)
-
-            val onSuccessClass = Class.forName("com.google.android.gms.tasks.OnSuccessListener")
-            val onFailureClass = Class.forName("com.google.android.gms.tasks.OnFailureListener")
-
-            val successProxy = java.lang.reflect.Proxy.newProxyInstance(
-                classLoader,
-                arrayOf(onSuccessClass)
-            ) { _, method, args ->
-                if (method.name == "onSuccess") {
-                    val response = args?.firstOrNull()
-                    val token = response?.javaClass?.getMethod("token")?.invoke(response) as? String
-                    if (!token.isNullOrBlank()) {
-                        result.success(
-                            mapOf(
-                                "platform" to "android_play_integrity",
-                                "integrity_token" to token
-                            )
-                        )
-                    } else {
-                        result.error("play_integrity_empty_response", "Empty integrity token.", null)
-                    }
-                }
-                null
-            }
-
-            val failureProxy = java.lang.reflect.Proxy.newProxyInstance(
-                classLoader,
-                arrayOf(onFailureClass)
-            ) { _, method, args ->
-                if (method.name == "onFailure") {
-                    val err = args?.firstOrNull() as? Exception
-                    result.error(
-                        "play_integrity_request_failed",
-                        err?.message ?: "Play Integrity token request failed.",
-                        null
-                    )
-                }
-                null
-            }
-
-            task.javaClass.getMethod("addOnSuccessListener", onSuccessClass).invoke(task, successProxy)
-            task.javaClass.getMethod("addOnFailureListener", onFailureClass).invoke(task, failureProxy)
-        } catch (_: ClassNotFoundException) {
-            result.error(
-                "play_integrity_unavailable",
-                "Google Play Integrity SDK is unavailable on this build/device.",
-                null
-            )
-        } catch (error: Exception) {
-            result.error(
-                "play_integrity_request_failed",
-                error.message ?: error.javaClass.simpleName,
-                null
-            )
         }
     }
 
