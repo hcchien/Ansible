@@ -464,11 +464,43 @@ with tempfile.TemporaryDirectory(prefix='elix-verify-') as tmp:
         raise SystemExit('Production APNs entitlement missing. Upload stopped.')
     if entitlements.get('application-identifier') != 'K3X2X4CL3H.com.reviz.elix':
         raise SystemExit('Unexpected signing team/application. Upload stopped.')
-    # Enforce it in the signed IPA whenever the source declares it.
-    source = plistlib.loads(pathlib.Path('ios/Runner/RunnerRelease.entitlements').read_bytes())
+    # Check the exported, signed IPA itself, independently of source settings.
     attest = 'com.apple.developer.devicecheck.appattest-environment'
-    if attest in source and entitlements.get(attest) != 'production':
+    if entitlements.get(attest) != 'production':
         raise SystemExit('Production App Attest entitlement missing. Upload stopped.')
+
+    domains = entitlements.get('com.apple.developer.associated-domains', [])
+    if not isinstance(domains, list) or not all(isinstance(d, str) for d in domains):
+        raise SystemExit('Invalid associated domains. Upload stopped.')
+    if 'applinks:elix.cool' not in domains:
+        raise SystemExit('Missing production applinks domain. Upload stopped.')
+    if any(dev in d.lower() for d in domains for dev in ('dev.elix.cool', 'relay-dev.elix.cool')):
+        raise SystemExit('Development associated domain detected. Upload stopped.')
+
+    nfc = entitlements.get('com.apple.developer.nfc.readersession.formats', [])
+    if not isinstance(nfc, list) or 'TAG' not in nfc:
+        raise SystemExit('NFC TAG entitlement missing. Upload stopped.')
+
+    ats = info.get('NSAppTransportSecurity')
+    if not isinstance(ats, dict) or ats.get('NSAllowsLocalNetworking') is not False:
+        raise SystemExit('NSAllowsLocalNetworking must be Boolean false. Upload stopped.')
+    if 'NSAllowsArbitraryLoads' in ats:
+        raise SystemExit('NSAllowsArbitraryLoads must be absent. Upload stopped.')
+
+    profile_path = app / 'embedded.mobileprovision'
+    if not profile_path.is_file():
+        raise SystemExit('Embedded provisioning profile missing. Upload stopped.')
+    try:
+        decoded = subprocess.run(['security', 'cms', '-D', '-i', str(profile_path)],
+                                 capture_output=True, check=True)
+        profile = plistlib.loads(decoded.stdout)
+    except (subprocess.CalledProcessError, OSError, ValueError, plistlib.InvalidFileException):
+        raise SystemExit('Cannot decode embedded provisioning profile. Upload stopped.')
+    profile_entitlements = profile.get('Entitlements') if isinstance(profile, dict) else None
+    if not isinstance(profile_entitlements, dict) or profile_entitlements.get(attest) != 'production':
+        raise SystemExit('Provisioning profile lacks production App Attest entitlement. Upload stopped.')
+    if profile_entitlements.get('application-identifier') != 'K3X2X4CL3H.com.reviz.elix':
+        raise SystemExit('Unexpected provisioning profile application. Upload stopped.')
 shutil.copy2(ipas[0], out / ipas[0].name)
 (out / 'selected-ipa.txt').write_text(str(ipas[0]) + '\n')
 print(f'Verified {version} ({build}), com.reviz.elix, {env}, distribution signature.')

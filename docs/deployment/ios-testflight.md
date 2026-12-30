@@ -40,6 +40,12 @@
    匯出使用 ios/ExportOptions-TestFlight.plist 的副本，設定
    manageAppVersionAndBuildNumber=false 以固定版本。
 5. 檢查 IPA 與 archive 的 bundle ID、版本、簽章、entitlements 和內嵌環境設定。
+   production 與 staging 都會檢查匯出的 IPA：signed entitlements 與
+   embedded.mobileprovision 的 App Attest 必須為 production；associated domains
+   必須包含 applinks:elix.cool 與 webcredentials:elix.cool，且不可包含
+   dev.elix.cool 或 relay-dev.elix.cool；Info.plist 的 NSAllowsLocalNetworking
+   必須是 Boolean false，且不可有 NSAllowsArbitraryLoads；另檢查 APNs production、
+   get-task-allow false、application identifier 與 NFC TAG。
 6. 只有 --upload 會使用 ios/ExportOptions-TestFlight-Upload.plist，並要求在
    終端機輸入 build number。例外參數見 --help，只能在 HC 同意後使用。
 
