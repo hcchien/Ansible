@@ -39,6 +39,22 @@ When `ANSIBLE_APP_ENV=prod`, the app fails fast on startup if relay, issuer, or
 AT Protocol endpoints are local/insecure, or if either insecure fallback is
 enabled.
 
+## TestFlight Configuration
+
+There is currently no hosted staging environment, and none is planned for now.
+The endpoints and community-verification issuer settings in
+[config/testflight.json](config/testflight.json) are intentionally empty because
+that file previously pointed to the development domains, which have been retired.
+Do not use this file for builds.
+
+For TestFlight builds, use
+[config/testflight_prod.json](config/testflight_prod.json):
+
+```bash
+cd ansible_node/app
+flutter build ios --release --dart-define-from-file=config/testflight_prod.json
+```
+
 ## Standalone iOS Staging Install
 
 Use the script below when installing a standalone release build onto a phone for
