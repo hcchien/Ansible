@@ -110,7 +110,8 @@ check_git() {
   fi
   gitdir="$(git -C "$REPO_ROOT" rev-parse --git-dir)"
   case "$gitdir" in /*) ;; *) gitdir="$REPO_ROOT/$gitdir" ;; esac
-  for marker in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD REBASE_HEAD rebase-merge rebase-apply sequencer; do
+  # REBASE_HEAD can outlive a finished rebase. Active rebases have a state directory.
+  for marker in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply sequencer; do
     if [[ -e "$gitdir/$marker" ]]; then die "Git operation in progress: $marker"; fi
   done
   if [[ -n "${HEAD_COMMIT:-}" && "$head" != "$HEAD_COMMIT" ]]; then

@@ -40,6 +40,12 @@ reject() {
   [[ "$output" == *"$expected"* ]] || { echo "$output" >&2; exit 1; }
 }
 snapshot
+git rev-parse HEAD > .git/REBASE_HEAD
+for state in rebase-merge rebase-apply; do
+  mkdir ".git/$state"
+  reject "Git operation in progress: $state" bash "$script" --preflight
+  rmdir ".git/$state"
+done
 bash "$script" --preflight | grep -F 'config/testflight_prod.json'
 make ios-testflight-preflight | grep -F 'Preflight passed'
 bash "$script" --dry-run --env=prod | grep -F 'Preflight passed'
