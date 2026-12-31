@@ -27,6 +27,7 @@
     "analysis": "No issues found",
     "tests_passed": 91,
     "script": "scripts/release/elix_testflight_20261213_inline_replies.sh",
+    "superseded_by": "scripts/release/elix_testflight.sh",
     "built": true,
     "uploaded": false,
     "sha256": "e063d49e54c522c9753ab0a97743d12096b20e65a7cb5dc958b51e5a0efe9ca1",
