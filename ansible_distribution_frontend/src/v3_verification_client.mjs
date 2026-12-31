@@ -19,7 +19,7 @@ export const V3_BOARD_TIER_PRESETS = Object.freeze([
     minPostTier: 'sms_verified',
     labelZh: '一般討論版（Lv.1 預設・防機器人）',
     labelEn: 'Verified Accounts (Lv.1 Default)',
-    descriptionZh: '需完成 Google / GitHub 帳號匿名去重驗證（$0、10 秒，亦支援門號驗證）',
+    descriptionZh: '需完成 Google / GitHub 帳號匿名去重驗證（$0、10 秒）',
     isDefault: true,
   }),
   Object.freeze({
@@ -27,7 +27,7 @@ export const V3_BOARD_TIER_PRESETS = Object.freeze([
     minPostTier: 'verified_human',
     labelZh: '強驗證真人專區（Lv.2）',
     labelEn: 'High-Assurance Humans (Lv.2)',
-    descriptionZh: '需完成晶片護照 NFC 匿名去重驗證（一證一號，支援台灣公民／18+ 屬性）',
+    descriptionZh: '需完成晶片護照 NFC 匿名去重驗證（一證一號，支援台灣國籍／18+ 屬性）',
   }),
 ]);
 

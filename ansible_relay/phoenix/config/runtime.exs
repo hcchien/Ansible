@@ -394,7 +394,8 @@ if config_env() == :prod do
 
   config :ansible_relay, :verification_service,
     base_url: System.get_env("VERIFICATION_SERVICE_URL"),
-    service_token: System.get_env("VERIFICATION_SERVICE_TOKEN")
+    service_token: System.get_env("VERIFICATION_SERVICE_TOKEN"),
+    sms_enabled: env_bool.("SMS_VERIFICATION_ENABLED", true)
 
   config :ansible_relay, :verification_events_token, System.get_env("VERIFICATION_EVENTS_TOKEN")
 

@@ -550,6 +550,27 @@ await moderationRoot.listeners.get('click')({
 assert.match(moderationRoot.innerHTML, /已記錄板務動作/);
 assert.match(moderationRoot.innerHTML, /鎖定討論串/);
 
+// Both the button and the enclosing case have data-report-id. Only the
+// case contains the moderator's public reason picker.
+const privateButton = createContainedActionElement(moderationRoot, 'moderation-action', {
+  modAction: 'lock_thread', reportId: '43', targetRef: 'thread-9',
+  boardId: 'general', reasonCode: 'suspected_misinformation',
+});
+const submitted = [];
+const originalSubmit = moderationHarness.forumDataAdapter.submitModerationAction;
+moderationHarness.forumDataAdapter.submitModerationAction = async (params) => {
+  submitted.push(params);
+  return params;
+};
+privateButton.closest = (selector) => selector === 'article[data-report-id]'
+  ? { querySelector: () => ({ value: 'spam' }) } : privateButton;
+await moderationRoot.listeners.get('click')({ target: privateButton, preventDefault() {} });
+assert.equal(submitted[0].reasonCode, 'spam');
+privateButton.dataset.modAction = 'dismiss_report';
+await moderationRoot.listeners.get('click')({ target: privateButton, preventDefault() {} });
+assert.equal(submitted[1].reasonCode, 'other');
+moderationHarness.forumDataAdapter.submitModerationAction = originalSubmit;
+
 await moderationApp.navigate('#/boards/general');
 await moderationRoot.listeners.get('click')({
   target: createContainedActionElement(moderationRoot, 'submit-report', {

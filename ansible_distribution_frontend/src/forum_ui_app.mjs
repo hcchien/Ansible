@@ -1,9 +1,11 @@
+import { createReportDialog } from './report_dialog.mjs';
+import { PRIVATE_REPORT_REASON_CODES, REPORT_REASON_CODES } from './moderation_model.mjs';
 import { mountCommunityAccount } from './community_account.mjs';
 import {createNotificationPoller} from './notification_polling.mjs';
 import { normalizeFrontendError } from './error_taxonomy.mjs';
 import { renderPageBody } from './forum_page_renderers.mjs';
 import { renderAppShell } from './forum_shell_renderer.mjs';
-import { moderationActionLabel, reasonCodeLabel } from './forum_ui_text.mjs';
+import { moderationActionLabel, publicReasonLabel } from './forum_ui_text.mjs';
 import { buildAppViewModel, initialAppState, PAGE_IDS } from './state_model.mjs';
 import { t } from './web_i18n.mjs';
 import { buildRecaptchaProof } from './v3_client_integrity.mjs';
@@ -36,6 +38,7 @@ export function createForumUiApp({
   pageController,
   sessionLifecycle,
   forumDataAdapter = null,
+  reportClient = null,
   integrityProvider = null,
   oauthVerification = null,
   storage,
@@ -200,14 +203,19 @@ export function createForumUiApp({
         await editOwnContent(actionElement);
       } else if (action === 'delete-own-content') {
         await deleteOwnContent(actionElement);
+      } else if (action === 'open-report') {
+        reportDialog.sync();
+        reportDialog.openFrom(actionElement);
       } else if (action === 'submit-report') {
         await submitReport(actionElement);
       } else if (action === 'safety-decision') {
         const panel = actionElement.closest('[data-case]');
+        if (panel.dataset.reviewer && panel.dataset.reviewer !== 'platform') return;
         const reason = panel.querySelector('textarea');
         if (!reason.value.trim() || !reason.reportValidity()) { reason.focus(); return; }
         const decision = actionElement.dataset.decision;
         const picker = panel.querySelector('select');
+        if (decision === 'remove' && !REPORT_REASON_CODES.includes(picker.value)) { picker.focus(); return; }
         if (decision === 'remove' && (!picker.reportValidity() || !windowLike.confirm(actionElement.dataset.confirm))) return;
         const controls = panel.querySelectorAll('button');
         controls.forEach(button => { button.disabled = true; });
@@ -508,6 +516,7 @@ export function createForumUiApp({
       state = pageController.getState?.() ?? loaded;
       uiError = null;
       render();
+      reportDialog.finishLoginRoute();
       return state;
     } catch (error) {
       state = { ...state, viewModel: { ...state.viewModel, loadFailed: true } };
@@ -549,6 +558,7 @@ export function createForumUiApp({
   }
 
   async function revokeSession() {
+    reportDialog.reset();
     try {
       await sessionLifecycle.revokeCurrentSession();
       loginState = null;
@@ -562,6 +572,7 @@ export function createForumUiApp({
 
   async function signOut() {
     if (accountBusy) return;
+    reportDialog.reset();
     accountBusy = true;
     render();
     try {
@@ -1156,11 +1167,46 @@ export function createForumUiApp({
 
     try {
       const dataset = actionElement.dataset ?? {};
+      if (dataset.reportReviewer && dataset.reportReviewer !== 'board') return;
+      let publicReason = dataset.reasonCode;
+      if (PRIVATE_REPORT_REASON_CODES.includes(publicReason)) {
+        const selector = actionElement.closest?.('article[data-report-id]')?.querySelector?.('[data-public-report-reason]');
+        // Dismissing a report does not publish a moderation reason.
+        if (dataset.modAction === 'dismiss_report') {
+          publicReason = 'other';
+        } else {
+          publicReason = selector?.value ?? '';
+          if (!REPORT_REASON_CODES.includes(publicReason)) {
+            selector?.setAttribute?.('aria-invalid', 'true');
+            selector?.focus?.();
+            uiError = null;
+            uiNotice = {
+              tone: 'warning',
+              title: t('report.u3.moderation.required'),
+              message: t('report.u3.moderation.required'),
+            };
+            // Preserve the current moderation panel and its selector.
+            if (!selector) render();
+            else {
+              let hint = selector.parentElement.querySelector('[data-public-reason-error]');
+              if (!hint) {
+                hint = selector.ownerDocument.createElement('span');
+                hint.dataset.publicReasonError = '';
+                hint.setAttribute('role', 'alert');
+                selector.parentElement.append(hint);
+              }
+              hint.textContent = t('report.u3.moderation.required');
+              uiNotice = null;
+            }
+            return;
+          }
+        }
+      }
       const recorded = await forumDataAdapter.submitModerationAction({
         action: dataset.modAction,
         targetRef: dataset.targetRef,
         boardId: dataset.boardId,
-        reasonCode: dataset.reasonCode,
+        reasonCode: publicReason,
         reportId: dataset.reportId || null,
       });
 
@@ -1171,7 +1217,7 @@ export function createForumUiApp({
         message: t('moderation.actionDone.message', {
           action: moderationActionLabel(recorded?.action ?? dataset.modAction),
           board: recorded?.boardId ?? dataset.boardId ?? '',
-          reason: reasonCodeLabel(recorded?.reasonCode ?? dataset.reasonCode),
+          reason: publicReasonLabel(recorded?.reasonCode ?? publicReason),
         }),
       };
       const loaded = await pageController.loadCurrentRoute();
@@ -1202,6 +1248,24 @@ export function createForumUiApp({
       null
     );
   }
+
+  const reportDialog = createReportDialog({
+    root,
+    windowLike,
+    getSession: () => currentSessionViewModel(),
+    submit: (request, session) => {
+      if (reportClient) return reportClient(request, session);
+      if (forumDataAdapter?.submitCategorizedReport) {
+        return forumDataAdapter.submitCategorizedReport(request, session);
+      }
+      throw { code: 'report_unavailable', status: 501 };
+    },
+    requestLogin: async (origin) => {
+      storage?.setItem?.('elix.login.return_route', origin || '#/');
+      await navigate('#/login');
+    },
+    route: () => windowLike?.location?.hash ?? '',
+  });
 
   function render() {
     if (!root || !state?.viewModel) return;
@@ -1240,10 +1304,12 @@ export function createForumUiApp({
       field?.setSelectionRange?.(focusedReply.start, focusedReply.end);
       if (field) field.scrollTop = focusedReply.scroll;
     }
+    reportDialog.sync();
     uiNotice = null;
   }
 
   function stop() {
+    reportDialog.destroy();
     closeCommunity?.();
     closeCommunity = null;
     notificationPoller.stop();
@@ -1270,6 +1336,7 @@ export function createForumUiApp({
     unsubscribePage = pageController.subscribe?.((updated, change) => {
       const previousDraftId = replyDraft?.id;
       state = updated;
+      reportDialog.sync();
       if (change?.kind === 'notifications' && state?.route?.pageId !== PAGE_IDS.notifications) {
         updateNotificationBadges();
         return;

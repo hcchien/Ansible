@@ -12,7 +12,7 @@ import 'package:http/testing.dart';
 void main() {
   test('parses a single-use hosted credential offer', () {
     final offer = Oid4vciCredentialOffer.parse({
-      'credential_issuer': 'https://issuer-dev.elix.cool/tenants/ntp',
+      'credential_issuer': 'https://issuer.elix.cool/tenants/ntp',
       'credential_configuration_ids': ['PoliticalPartyMembershipCredential-v1'],
       'forum_host_id': 'host-local-dev',
       'board_id': 'board-ntp-members',
@@ -23,7 +23,7 @@ void main() {
       },
     });
 
-    expect(offer.credentialIssuer.host, 'issuer-dev.elix.cool');
+    expect(offer.credentialIssuer.host, 'issuer.elix.cool');
     expect(offer.configurationId, 'PoliticalPartyMembershipCredential-v1');
     expect(offer.preAuthorizedCode, 'eix_offer_v1_secret');
     expect(offer.forumHostId, 'host-local-dev');

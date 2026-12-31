@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build and install a standalone iOS release build for local staging testing.
+# Build and install an iOS staging build. Local HTTP requires an attached Debug session.
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,7 +17,8 @@ usage() {
   cat <<'USAGE'
 Usage: scripts/install_ios_staging_release.sh [options]
 
-Builds and installs a release iOS app with staging/local dart-defines.
+Use an attached Debug session for LAN HTTP. With HTTPS on all endpoints,
+install a standalone Release build. This script only accepts staging.
 
 Options:
   --watchdog-clang-probe  Kill stuck descendant clang metadata probes after
@@ -80,34 +81,35 @@ detect_host_ip() {
   ipconfig getifaddr en0 2>/dev/null || true
 }
 
-LOCAL_IP="$(detect_host_ip)"
-if [[ -z "$LOCAL_IP" ]]; then
-  echo "Could not detect local host IP. Set ANSIBLE_LOCAL_HOST_IP." >&2
-  exit 1
+if [[ "$ANSIBLE_APP_ENV" != staging ]]; then
+  echo "Use this script only for staging. For production use install_ios_prod_release.sh." >&2
+  exit 2
 fi
 
-ANSIBLE_RELAY_BASE_URL="${ANSIBLE_RELAY_BASE_URL:-http://${LOCAL_IP}:4001}"
-ANSIBLE_ISSUER_BASE_URL="${ANSIBLE_ISSUER_BASE_URL:-http://${LOCAL_IP}:4002}"
+if [[ -z "${ANSIBLE_RELAY_BASE_URL:-}" || -z "${ANSIBLE_ISSUER_BASE_URL:-}" ]]; then
+  LOCAL_IP="$(detect_host_ip)"
+  if [[ -z "$LOCAL_IP" ]]; then
+    echo "Could not detect local host IP. Set ANSIBLE_LOCAL_HOST_IP." >&2
+    exit 1
+  fi
+  ANSIBLE_RELAY_BASE_URL="${ANSIBLE_RELAY_BASE_URL:-http://${LOCAL_IP}:4001}"
+  ANSIBLE_ISSUER_BASE_URL="${ANSIBLE_ISSUER_BASE_URL:-http://${LOCAL_IP}:4002}"
+fi
 ANSIBLE_ATPROTO_BASE_URL="${ANSIBLE_ATPROTO_BASE_URL:-$ANSIBLE_RELAY_BASE_URL}"
+
+BUILD_MODE=release
+for endpoint in "$ANSIBLE_RELAY_BASE_URL" "$ANSIBLE_ISSUER_BASE_URL" "$ANSIBLE_ATPROTO_BASE_URL"; do
+  case "$endpoint" in
+    https://?*) ;;
+    http://?*) BUILD_MODE=debug; STAY_ATTACHED=true ;;
+    *) echo "Staging endpoints must use http:// or https://." >&2; exit 2 ;;
+  esac
+done
 # One-shot: wipe the local DID/passkeys/keypair on launch so a fresh identity is
 # created and anchored against the active relay. Use when an identity anchored on
 # an old relay can't re-anchor on a newly-pointed relay. Rebuild with =false after.
 ANSIBLE_RESET_LOCAL_IDENTITY_ON_START="${ANSIBLE_RESET_LOCAL_IDENTITY_ON_START-false}"
 # Social discovery and timeline reads use the selected Relay.
-
-tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/elix-ios-release.XXXXXX")"
-stdin_fifo="$tmp_dir/flutter-stdin"
-log_file="$tmp_dir/flutter-run.log"
-mkfifo "$stdin_fifo"
-
-cleanup() {
-  local status=$?
-  exec 3>&- 2>/dev/null || true
-  rm -rf "$tmp_dir"
-  trap - EXIT INT TERM
-  exit "$status"
-}
-trap cleanup EXIT INT TERM
 
 descendants_of() {
   local root="$1"
@@ -167,7 +169,7 @@ kill_stuck_clang_probes() {
 
 cmd=(
   flutter run
-  --release
+  "--$BUILD_MODE"
   -d "$IOS_DEVICE_ID"
   --device-connection "$IOS_DEVICE_CONNECTION"
   --dart-define="ANSIBLE_APP_ENV=$ANSIBLE_APP_ENV"
@@ -178,7 +180,14 @@ cmd=(
   --dart-define="ANSIBLE_RESET_LOCAL_IDENTITY_ON_START=$ANSIBLE_RESET_LOCAL_IDENTITY_ON_START"
 )
 
-echo "Installing iOS release build"
+if [[ "$STAY_ATTACHED" == false ]]; then
+  cmd+=(--no-resident)
+fi
+
+echo "Installing iOS $BUILD_MODE build"
+if [[ "$BUILD_MODE" == debug ]]; then
+  echo "HTTP staging requires Debug. Keep Flutter attached during testing."
+fi
 echo "  app dir:                $APP_DIR"
 echo "  device:                 $IOS_DEVICE_ID ($IOS_DEVICE_CONNECTION)"
 echo "  env:                    $ANSIBLE_APP_ENV"
@@ -197,23 +206,27 @@ fi
 
 cd "$APP_DIR"
 
-exec 3<>"$stdin_fifo"
-"${cmd[@]}" < "$stdin_fifo" > >(tee "$log_file") 2>&1 &
+if [[ "$WATCHDOG_CLANG_PROBE" == false ]]; then
+  exec "${cmd[@]}"
+fi
+
+tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/elix-ios-watchdog.XXXXXX")"
+trap 'rm -rf "$tmp_dir"' EXIT
+# Preserve stdin for interactive Debug commands while the watchdog runs.
+watch_probes() {
+  while kill -0 "$1" 2>/dev/null; do
+    sleep 2
+    kill_stuck_clang_probes "$1"
+  done
+}
+exec 3<&0
+"${cmd[@]}" <&3 &
 flutter_pid=$!
-sent_quit=false
-
-while kill -0 "$flutter_pid" 2>/dev/null; do
-  if [[ "$WATCHDOG_CLANG_PROBE" == true ]]; then
-    kill_stuck_clang_probes "$flutter_pid"
-  fi
-
-  if [[ "$STAY_ATTACHED" == false && "$sent_quit" == false ]] &&
-    grep -q "Flutter run key commands" "$log_file" 2>/dev/null; then
-    printf 'q' >&3
-    sent_quit=true
-  fi
-
-  sleep 2
-done
-
-wait "$flutter_pid"
+watch_probes "$flutter_pid" &
+watchdog_pid=$!
+trap 'kill "$flutter_pid" "$watchdog_pid" 2>/dev/null || true' INT TERM
+status=0
+wait "$flutter_pid" || status=$?
+kill "$watchdog_pid" 2>/dev/null || true
+wait "$watchdog_pid" 2>/dev/null || true
+exit "$status"

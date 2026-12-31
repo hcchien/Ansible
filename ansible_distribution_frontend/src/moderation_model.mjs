@@ -12,6 +12,13 @@ export const REPORT_REASON_CODES = Object.freeze([
   'other',
 ]);
 
+// Kept separate from REPORT_REASON_CODES: these suspicions must not become
+// public moderation reasons (U3 §2.11).
+export const PRIVATE_REPORT_REASON_CODES = Object.freeze([
+  'suspected_misinformation',
+  'suspected_automated_or_ai_account',
+]);
+
 export const MODERATION_ACTIONS = Object.freeze([
   'dismiss_report',
   'remove_post_from_board',
@@ -62,6 +69,9 @@ export function normalizeReport(report) {
     boardId: report?.board_id ?? '',
     reporterDid: report?.reporter_did ?? null,
     reasonCode: report?.reason_code ?? null,
+    reviewer: report?.reviewer ?? 'board',
+    signals: Array.isArray(report?.signals) ? report.signals : [],
+    sourceUrl: report?.source_url ?? null,
     note: report?.note ?? null,
     status: report?.status ?? 'open',
     insertedAt: report?.inserted_at ?? null,
@@ -165,4 +175,8 @@ export function applyModerationStateToThreads(threads = [], moderationState) {
       lockReasonCode: thread.lockReasonCode ?? lockReason,
     };
   });
+}
+
+export function reportCaseKey(report, fallback = 'board') {
+  return String(report?.reviewer ?? fallback) + ':' + String(report?.id ?? '');
 }

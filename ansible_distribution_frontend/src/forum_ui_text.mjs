@@ -1,3 +1,4 @@
+import { REPORT_REASON_CODES } from './moderation_model.mjs';
 import { TRUST_TIERS, meetsMinPostTier } from './web_session_client.mjs';
 import { ERROR_TYPES } from './error_taxonomy.mjs';
 import { t } from './web_i18n.mjs';
@@ -31,6 +32,8 @@ const REASON_CODE_LABELS = Object.freeze({
   illegal_content: 'reason.illegalContent',
   off_topic: 'reason.offTopic',
   impersonation: 'reason.impersonation',
+  suspected_misinformation: 'reason.suspectedMisinformation',
+  suspected_automated_or_ai_account: 'reason.suspectedAutomatedOrAiAccount',
   other: 'reason.other',
 });
 
@@ -65,8 +68,13 @@ export function formatScope(scope) {
 }
 
 export function reasonCodeLabel(reasonCode) {
-  const key = REASON_CODE_LABELS[reasonCode];
-  return key ? t(key) : reasonCode ?? '';
+  const key = Object.hasOwn(REASON_CODE_LABELS, reasonCode) ? REASON_CODE_LABELS[reasonCode] : null;
+  if (key) return t(key);
+  return reasonCode ? t('report.u3.moderation.unknown') : '';
+}
+
+export function publicReasonLabel(code) {
+  return reasonCodeLabel(!code || REPORT_REASON_CODES.includes(code) ? code : 'other');
 }
 
 export function moderationActionLabel(action) {
@@ -191,7 +199,7 @@ export function describeError(error) {
       tone: 'warning',
       title: t('error.threadLocked.title'),
       message: t('error.threadLocked.message', {
-        reason: reasonCodeLabel(error.detail?.reasonCode ?? ''),
+        reason: publicReasonLabel(error.detail?.reasonCode ?? ''),
       }),
     };
   }

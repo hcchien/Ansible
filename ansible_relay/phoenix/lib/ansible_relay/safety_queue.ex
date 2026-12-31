@@ -80,7 +80,11 @@ defmodule AnsibleRelay.SafetyQueue do
       :decision_reason,
       :reviewed_at
     ])
-    |> Map.merge(%{preview: preview, can_remove: e.status == "open" and removable?(item, did)})
+    |> Map.merge(%{
+      preview: preview,
+      can_remove: e.status == "open" and removable?(item, did),
+      reviewer: "platform"
+    })
   end
 
   defp removable?(%{entity_type: type, board_id: board}, did)

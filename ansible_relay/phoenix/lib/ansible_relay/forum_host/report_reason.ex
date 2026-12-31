@@ -1,14 +1,13 @@
 defmodule AnsibleRelay.ForumHost.ReportReason do
   @moduledoc """
-  Fixed reason-code enum for content reports and moderation actions.
-
-  Constitution Base Rules 6/7 make this mandatory: every report and every
-  moderation effect carries a reason code from this single enum, so outcomes
-  stay explainable to the affected author. `other` requires a non-empty
-  free-text note (visible to moderators only — never on a public surface).
+  Reports may include private suspicions. Public moderation actions require
+  an independent reason, including when an operator reviews a safety case.
+  Report notes are private and required for the "other" category.
   """
 
-  @codes ~w(spam harassment illegal_content off_topic impersonation other)
+  @common ~w(spam harassment illegal_content off_topic impersonation)
+  @codes @common ++ ~w(suspected_misinformation suspected_automated_or_ai_account other)
+  def public_codes, do: @common ++ ["other"]
 
   @doc "All valid reason codes, in canonical order."
   def codes, do: @codes
@@ -31,6 +30,12 @@ defmodule AnsibleRelay.ForumHost.ReportReason do
       true -> :ok
     end
   end
+
+  @doc "Misinformation can only be reported on content, not on a profile or user."
+  def validate_target("suspected_misinformation", kind) when kind in ["profile", "user"],
+    do: {:error, :invalid_reason_code}
+
+  def validate_target(_code, _kind), do: :ok
 
   defp blank?(value) when is_binary(value), do: String.trim(value) == ""
   defp blank?(_value), do: true

@@ -175,6 +175,11 @@ cd ansible_node/app
 flutter run
 ```
 
+## iOS TestFlight
+
+Run `make ios-testflight` to build and verify the iOS app without uploading.
+See [iOS TestFlight release](docs/deployment/ios-testflight.md).
+
 ## Key V3 Design Decisions
 
 - **Value first, friction later:** Public threads and boards render via Web SSR

@@ -2,18 +2,34 @@ import 'package:ansible_node/config/app_environment.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('defaults to the local development environment', () {
-    expect(AppEnvironment.rawName, 'dev');
-    expect(AppEnvironment.name, AppEnvironmentName.dev);
-    expect(AppEnvironment.isProduction, isFalse);
-    expect(AppEnvironment.defaultRelayBaseUrl, 'http://127.0.0.1:4001');
-    expect(AppEnvironment.issuerBaseUrl, 'http://localhost:4002');
-    expect(AppEnvironment.atProtoBaseUrl, AppEnvironment.defaultRelayBaseUrl);
-    expect(AppEnvironment.allowInsecureSigningFallback, isFalse);
-    expect(AppEnvironment.allowInsecureIdentityFallback, isFalse);
-    expect(AppEnvironment.defaultHandleSuffix, 'user');
-    expect(AppEnvironment.resetLocalIdentityOnStart, isFalse);
-  });
+  test(
+    'uses production endpoints with prod defines and local defaults otherwise',
+    () {
+      const selected = String.fromEnvironment(
+        'ANSIBLE_APP_ENV',
+        defaultValue: 'dev',
+      );
+      if (selected == 'prod') {
+        expect(AppEnvironment.rawName, 'prod');
+        expect(AppEnvironment.name, AppEnvironmentName.prod);
+        expect(AppEnvironment.isProduction, isTrue);
+        expect(AppEnvironment.defaultRelayBaseUrl, 'https://relay.elix.cool');
+        expect(AppEnvironment.issuerBaseUrl, 'https://issuer.elix.cool');
+        expect(AppEnvironment.hasRealRustBridge, isTrue);
+      } else {
+        expect(AppEnvironment.rawName, 'dev');
+        expect(AppEnvironment.name, AppEnvironmentName.dev);
+        expect(AppEnvironment.isProduction, isFalse);
+        expect(AppEnvironment.defaultRelayBaseUrl, 'http://127.0.0.1:4001');
+        expect(AppEnvironment.issuerBaseUrl, 'http://localhost:4002');
+      }
+      expect(AppEnvironment.atProtoBaseUrl, AppEnvironment.defaultRelayBaseUrl);
+      expect(AppEnvironment.allowInsecureSigningFallback, isFalse);
+      expect(AppEnvironment.allowInsecureIdentityFallback, isFalse);
+      expect(AppEnvironment.defaultHandleSuffix, 'user');
+      expect(AppEnvironment.resetLocalIdentityOnStart, isFalse);
+    },
+  );
 
   test('does not block local endpoints outside production', () {
     final issues = AppEnvironment.productionReadinessIssues(

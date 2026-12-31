@@ -1,5 +1,7 @@
 # Card label and report icon rollout — 2026-12-12
 
+> 此文件為歷史紀錄。文中舊的 TestFlight 腳本 `elix_testflight_20261212_card_icons.sh` 已移除（可從 commit `59cefe03` 查閱）。目前請使用 `scripts/release/elix_testflight.sh`，預設只建置。參見 [iOS TestFlight 發布](ios-testflight.md)。
+
 The native shared V3 thread card no longer shows the redundant Discussion
 type label. Tapping the card still opens the detail view; reply/reaction icons
 and counts remain. Web report controls now use a flag icon with localized
@@ -36,7 +38,8 @@ group availability has not yet been verified. Final release state is recorded
 in `scripts/release/card-icons-20261212/release.json`.
 
 ```bash
-bash /Users/hcchien/code/Ansible/scripts/release/elix_testflight_20261212_card_icons.sh
+# Historical command for this build (retired)
+# bash /Users/hcchien/code/Ansible/scripts/release/elix_testflight_20261212_card_icons.sh
 ```
 
 The script validates the IPA and archive version, bundle ID, signing team and

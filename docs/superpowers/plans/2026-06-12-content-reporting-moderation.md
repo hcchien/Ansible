@@ -62,6 +62,12 @@ Key existing code:
 
 ## Constitution Review
 
+The V3 hosted session identifies the reporter for native and Web requests.
+The two suspicion codes belong only in private intake and review. Moderators
+must select a separate public reason for any action. An intake event alone
+does not change access, trust tier, ranking or publication status.
+
+
 1. **Identity/credential involved:** reporter DID (reports are signed intents
    — accountable, not anonymous to the host) and moderator DID. No
    credentials or legal identity involved.
@@ -104,6 +110,9 @@ elements.
 - **Reason codes (fixed enum, v1):** `spam`, `harassment`, `illegal_content`,
   `off_topic`, `impersonation`, `other` (requires note). Enum lives in one
   relay module; UI labels localized app/frontend-side.
+  Update 2026-12-30: added `suspected_misinformation` and
+  `suspected_automated_or_ai_account`; see
+  [the current API contract](../../protocol/report-reasons-api.md).
 - **Reports ride the signed-intent rail** (app) and the web-session write
   rail (frontend) — the same two authenticated chokepoints as posting; no
   new auth surface.
