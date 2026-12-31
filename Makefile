@@ -68,8 +68,8 @@ lint: analyze ## Alias for analyze
 
 .PHONY: ios-testflight ios-testflight-preflight
 
-ios-testflight: ## Build and verify Elix iOS TestFlight IPA (no upload; ENV=prod|staging)
-	bash scripts/release/elix_testflight.sh --build-only --env "$(or $(ENV),prod)"
+ios-testflight: ## Build and verify Elix iOS TestFlight production IPA without uploading
+	bash scripts/release/elix_testflight.sh --build-only --env "$${ENV-prod}"
 
 ios-testflight-preflight: ## Check Elix iOS TestFlight release preconditions
-	bash scripts/release/elix_testflight.sh --preflight --env "$(or $(ENV),prod)"
+	bash scripts/release/elix_testflight.sh --preflight --env "$${ENV-prod}"

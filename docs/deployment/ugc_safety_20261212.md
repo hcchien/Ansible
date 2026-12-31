@@ -1,6 +1,6 @@
 # V3 UGC safety remediation — 2026-12-12
 
-> 更新：此文件為歷史紀錄。文中舊的 TestFlight 腳本 `elix_testflight_20261212_ugc_safety.sh` 已移除（可從 commit `59cefe03` 查閱）。目前請使用 `scripts/release/elix_testflight.sh`，預設只建置；參見 [iOS TestFlight 發布](ios-testflight.md)。
+> 此文件為歷史紀錄。文中舊的 TestFlight 腳本 `elix_testflight_20261212_ugc_safety.sh` 已移除（可從 commit `59cefe03` 查閱）。目前請使用 `scripts/release/elix_testflight.sh`，預設只建置。參見 [iOS TestFlight 發布](ios-testflight.md)。
 
 Apple rejected 1.0.17 (2026121202), submission
 `de96b45e-26a6-4956-834f-716967735723`, under guideline 1.2. The V3 app
@@ -112,9 +112,8 @@ The subsequent normal-Terminal run successfully uploaded 2026121203 at
 and physical-device recording are still unverified. The command used was:
 
 ```bash
-# 目前的安全建置指令（不會上傳）
-cd /Users/hcchien/code/Ansible
-bash scripts/release/elix_testflight.sh --build-only
+# Historical command for this build (retired)
+# bash /Users/hcchien/code/Ansible/scripts/release/elix_testflight_20261212_ugc_safety.sh
 ```
 
 The script reruns analysis/tests, builds with production config, checks bundle,

@@ -1,6 +1,6 @@
 # Progressive feed loading — 2026-12-12
 
-> 更新：此文件為歷史紀錄。文中舊的 TestFlight 腳本 `elix_testflight_20261212_progressive.sh` 已移除（可從 commit `59cefe03` 查閱）。目前請使用 `scripts/release/elix_testflight.sh`，預設只建置；參見 [iOS TestFlight 發布](ios-testflight.md)。
+> 此文件為歷史紀錄。文中舊的 TestFlight 腳本 `elix_testflight_20261212_progressive.sh` 已移除（可從 commit `59cefe03` 查閱）。目前請使用 `scripts/release/elix_testflight.sh`，預設只建置。參見 [iOS TestFlight 發布](ios-testflight.md)。
 
 Status: Relay and Web deployed to production on 2026-12-12, both serving 100%
 traffic. Database index migration completed and validated. Build 1.0.17
@@ -132,9 +132,8 @@ The release script passed analysis and **71 tests**, then Xcode failed to write
 macOS Terminal with the existing Xcode account:
 
 ```bash
-# 目前的安全建置指令（不會上傳）
-cd /Users/hcchien/code/Ansible
-bash scripts/release/elix_testflight.sh --build-only
+# Historical command for this build (retired)
+# bash /Users/hcchien/code/Ansible/scripts/release/elix_testflight_20261212_progressive.sh
 ```
 
 The script builds and verifies 1.0.17 (2026121202), checks distribution signing

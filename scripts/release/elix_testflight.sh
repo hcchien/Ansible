@@ -5,7 +5,7 @@ set -euo pipefail
 
 usage() {
   cat <<'HELP'
-Usage: bash scripts/release/elix_testflight.sh [mode] [--env prod|staging]
+Usage: bash scripts/release/elix_testflight.sh [mode] [--env prod]
 
 Default mode builds and verifies only; it never uploads.
 Version and build number come from ansible_node/app/pubspec.yaml.
@@ -20,8 +20,7 @@ Modes:
   -h, --help                   Show this help.
 
 Options:
-  --env prod|staging           prod: config/testflight_prod.json (default)
-                               staging: config/testflight.json with passport pilot enabled
+  --env prod                   Optional. Only config/testflight_prod.json is supported.
   --reuse-build                With --upload: rerun checks and tests, then upload the last verified
                                build of this exact commit and env instead of rebuilding.
   --skip-upload-confirmation-i-am-authorized
@@ -32,7 +31,7 @@ Environment:
   FLUTTER_BIN                  Flutter executable (default /opt/homebrew/share/flutter/bin/flutter).
 
 Before every upload, check App Store Connect: the new build number must be higher
-than every build already uploaded there. Both environments use com.reviz.elix.
+than every build already uploaded there. The production bundle ID is com.reviz.elix.
 https://appstoreconnect.apple.com/apps/6792972380/testflight/ios
 HELP
 }
@@ -42,7 +41,7 @@ bad_args() { printf 'Error: %s\nRun with --help for usage.\n' "$*" >&2; exit 2; 
 
 MODE=build
 MODE_SET=0
-ENV_NAME=prod
+readonly ENV_NAME=prod
 REUSE=0
 SKIP_CONFIRM=0
 
@@ -61,9 +60,10 @@ while [[ $# -gt 0 ]]; do
     --upload) set_mode upload ;;
     --bump-build) set_mode bump ;;
     --env)
-      if [[ $# -lt 2 ]]; then bad_args "--env requires prod or staging."; fi
-      ENV_NAME="$2"; shift ;;
-    --env=*) ENV_NAME="${1#--env=}" ;;
+      [[ "${2:-}" == prod ]] || bad_args "TestFlight only supports --env prod."
+      shift ;;
+    --env=prod) ;;
+    --env=*) bad_args "TestFlight only supports --env prod." ;;
     --reuse-build) REUSE=1 ;;
     --skip-upload-confirmation-i-am-authorized) SKIP_CONFIRM=1 ;;
     *) bad_args "Unknown argument: $1" ;;
@@ -71,10 +71,6 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
-case "$ENV_NAME" in
-  prod|staging) ;;
-  *) bad_args "Unknown environment: $ENV_NAME (expected prod or staging)." ;;
-esac
 if [[ "$MODE" != upload ]]; then
   if [[ "$REUSE" == 1 ]]; then bad_args "--reuse-build requires --upload."; fi
   if [[ "$SKIP_CONFIRM" == 1 ]]; then bad_args "The confirmation override requires --upload."; fi
@@ -93,14 +89,9 @@ PUBSPEC="$APP_DIR/pubspec.yaml"
 POINTER="$REPO_ROOT/deliverables/ios/current-$ENV_NAME.json"
 
 # Latest builds recorded in this repository. App Store Connect remains authoritative.
-KNOWN_PROD_BUILD=2026122701
 KNOWN_UPLOADED_BUILD=2026122701
 
-if [[ "$ENV_NAME" == prod ]]; then
-  CONFIG=config/testflight_prod.json
-else
-  CONFIG=config/testflight.json
-fi
+readonly CONFIG=config/testflight_prod.json
 
 check_git() {
   local top head status hidden marker gitdir
@@ -195,20 +186,18 @@ summary() {
 reminder() {
   printf '\nReminder: before uploading, check App Store Connect and use a build number higher than every existing build there.\n'
   printf '  %s\n' 'https://appstoreconnect.apple.com/apps/6792972380/testflight/ios'
-  printf '  Latest known uploaded production build: %s.\n' "$KNOWN_PROD_BUILD"
+  printf '  Latest known uploaded production build: %s.\n' "$KNOWN_UPLOADED_BUILD"
   printf '  Next release: bash scripts/release/elix_testflight.sh --bump-build, then commit pubspec.yaml.\n'
 }
 summary
 reminder
 
 check_config() {
-if [[ "$ENV_NAME" == prod ]]; then
-python3 - "$APP_DIR/config/testflight_prod.json" <<'PY'
+python3 - "$APP_DIR/$CONFIG" <<'PY'
 import base64, hashlib, json, pathlib, re, sys
 path=pathlib.Path(sys.argv[1])
 config=json.loads(path.read_text())
 prod=json.loads(path.with_name('production.json').read_text())
-dev=json.loads(path.with_name('testflight.json').read_text())
 genesis=json.loads((path.parents[3]/'tools/trusted_chain/evidence/prod-cv-genesis.json').read_text())
 digest=hashlib.sha256(json.dumps(genesis,separators=(',',':')).encode()).digest()
 did='did:elix:z'+base64.b32encode(digest).decode().rstrip('=').lower()
@@ -219,32 +208,15 @@ if (config.get('ANSIBLE_APP_ENV')!='prod' or config['ANSIBLE_RELAY_BASE_URL']!='
     or config['ELIX_CV_PASSPORT_PILOT'] is not True
     or config['ELIX_CV_ISSUER_DID']!=did or config['ELIX_CV_VERIFY_KEY']!=genesis['genesis_key']
     or not all(re.fullmatch('[a-f0-9]{64}',config[k]) for k in ['ELIX_CV_VERIFY_KEY','ELIX_CV_TRANSPORT_PUBLIC_KEY'])
-    or any(dev[k]==config[k] for k in dev if k.startswith('ELIX_CV_'))
+    or config.get('ANSIBLE_ATPROTO_BASE_URL') != 'https://relay.elix.cool'
+    or config.get('ANSIBLE_USES_REAL_RUST_BRIDGE') is not True
+    or any(config.get(k) is not False for k in (
+        'ANSIBLE_ALLOW_INSECURE_SIGNING_FALLBACK','ANSIBLE_ALLOW_INSECURE_IDENTITY_FALLBACK',
+        'ANSIBLE_ENABLE_ANDROID_PASSPORT_NFC_READER_TEST','ANSIBLE_RESET_LOCAL_IDENTITY_ON_START'))
     or set(config)!=set(prod)|{'ELIX_CV_PASSPORT_PILOT','ELIX_CV_ORIGIN','ELIX_CV_VERIFY_KEY','ELIX_CV_TRANSPORT_PUBLIC_KEY','ELIX_CV_ISSUER_DID'}
     or any(config.get(k)!=v for k,v in prod.items())):
     raise SystemExit('Unexpected production configuration. Release stopped.')
 PY
-else
-python3 - "$APP_DIR/config/testflight.json" <<'PY'
-import json,sys,re,pathlib
-path=pathlib.Path(sys.argv[1])
-config=json.loads(path.read_text())
-prod=json.loads(path.with_name('testflight_prod.json').read_text())
-cv={'ELIX_CV_ORIGIN','ELIX_CV_ISSUER_DID','ELIX_CV_VERIFY_KEY','ELIX_CV_TRANSPORT_PUBLIC_KEY'}
-if (config.get('ANSIBLE_APP_ENV')!='staging'
-    or config.get('ANSIBLE_RELAY_BASE_URL')!='https://relay-dev.elix.cool'
-    or not (config.get('ANSIBLE_ISSUER_BASE_URL')==config.get('ELIX_CV_ORIGIN')=='https://issuer-dev.elix.cool')
-    or not re.fullmatch('did:elix:z[a-z2-7]{51}[aq]',config.get('ELIX_CV_ISSUER_DID',''))
-    or not all(re.fullmatch('[0-9a-f]{64}',config.get(k,'')) for k in ['ELIX_CV_VERIFY_KEY','ELIX_CV_TRANSPORT_PUBLIC_KEY'])
-    or {k for k in config if k.startswith('ELIX_CV_')}!=cv
-    or any(config[k]==prod.get(k) for k in cv)
-    or config.get('ANSIBLE_USES_REAL_RUST_BRIDGE') is not True
-    or any(config.get(k) is not False for k in ['ANSIBLE_ALLOW_INSECURE_SIGNING_FALLBACK',
-        'ANSIBLE_ALLOW_INSECURE_IDENTITY_FALLBACK','ANSIBLE_ENABLE_ANDROID_PASSPORT_NFC_READER_TEST',
-        'ANSIBLE_RESET_LOCAL_IDENTITY_ON_START'])):
-    raise SystemExit('Unexpected staging configuration. Release stopped.')
-PY
-fi
 }
 
 # Validate both tracked export plists. Write copies that preserve the exact
@@ -404,18 +376,10 @@ print(f'Selected IPA: {ipas[0].name}', flush=True)
 env = sys.argv[6]
 config=json.loads(pathlib.Path(sys.argv[7]).read_text())
 def verify_prod(binary):
-    if env == 'staging':
-        if '三支不同的手機'.encode('utf-16le') not in binary or not all(
-            v.encode() in binary for k,v in config.items() if k.startswith('ELIX_CV_')
-        ):
-            raise SystemExit('Missing pilot UI or incorrect issuer configuration. Upload stopped.')
-        if config['ANSIBLE_RELAY_BASE_URL'].encode() not in binary:
-            raise SystemExit('Missing staging relay endpoint.')
-        return
     if not all(config[k].encode() in binary for k in ('ANSIBLE_RELAY_BASE_URL','ANSIBLE_ISSUER_BASE_URL')):
         raise SystemExit('Missing production endpoints.')
     if any(v in binary for v in (b'https://relay-dev.elix.cool',b'https://issuer-dev.elix.cool')):
-        raise SystemExit('Staging endpoint detected.')
+        raise SystemExit('Non-production endpoint detected.')
     if '三支不同的手機'.encode('utf-16le') not in binary or not all(
         config[k].encode() in binary for k in ('ELIX_CV_ISSUER_DID','ELIX_CV_VERIFY_KEY','ELIX_CV_TRANSPORT_PUBLIC_KEY')):
         raise SystemExit('Missing pilot or incorrect issuer keys.')
@@ -484,8 +448,8 @@ with tempfile.TemporaryDirectory(prefix='elix-verify-') as tmp:
     ats = info.get('NSAppTransportSecurity')
     if not isinstance(ats, dict) or ats.get('NSAllowsLocalNetworking') is not False:
         raise SystemExit('NSAllowsLocalNetworking must be Boolean false. Upload stopped.')
-    if 'NSAllowsArbitraryLoads' in ats:
-        raise SystemExit('NSAllowsArbitraryLoads must be absent. Upload stopped.')
+    if 'NSExceptionDomains' in ats or 'NSAllowsArbitraryLoads' in ats:
+        raise SystemExit('Unexpected ATS exception. Upload stopped.')
 
     profile_path = app / 'embedded.mobileprovision'
     if not profile_path.is_file():
@@ -525,8 +489,6 @@ mkdir -p "$REPO_ROOT/deliverables/ios"
 RUN_DIR="$(mktemp -d "$REPO_ROOT/deliverables/ios/$VERSION-$BUILD_NUMBER-$ENV_NAME-XXXXXX")"
 if [[ "$REUSE" == 0 ]]; then
   RELEASE_DIR="$RUN_DIR"
-  # Remove eligibility records for both environments: they share build outputs.
-  rm -f "$REPO_ROOT/deliverables/ios/current-prod.json" "$REPO_ROOT/deliverables/ios/current-staging.json"
 fi
 step() { printf '\n==> %s\n' "$*"; }
 
@@ -544,13 +506,6 @@ step 'Full Flutter analysis'
 step "Full Flutter tests ($ENV_NAME configuration)"
 "$FLUTTER_BIN" --no-version-check --suppress-analytics \
   test --no-pub --dart-define-from-file="$CONFIG" 2>&1 | tee "$RUN_DIR/test.log"
-
-if [[ "$ENV_NAME" == staging ]]; then
-  step 'Staging passport pilot tests'
-  "$FLUTTER_BIN" --no-version-check --suppress-analytics \
-    test --no-pub --dart-define-from-file="$CONFIG" --dart-define=ELIX_CV_PASSPORT_PILOT=true \
-    test/community_verification_test.dart --plain-name 'passport pilot' 2>&1 | tee "$RUN_DIR/pilot-test.log"
-fi
 
 for package in domain store ap nostr did vc; do
   pkg="$REPO_ROOT/ansible_core/$package"
@@ -576,23 +531,14 @@ export_options "$RELEASE_DIR"
 if [[ "$REUSE" == 0 ]]; then
   # Remove only intermediate outputs so an earlier IPA cannot pass as a new one.
   # Previously verified deliverables are preserved.
+  rm -f "$POINTER"
   rm -rf "$ARCHIVE_PATH" "$IPA_DIR"
   step "Build $ENV_NAME $VERSION ($BUILD_NUMBER)"
-  if [[ "$ENV_NAME" == staging ]]; then
-    "$FLUTTER_BIN" --no-version-check --suppress-analytics \
-      build ipa --release --no-pub \
-      --dart-define-from-file="$CONFIG" \
-      --dart-define=ELIX_CV_PASSPORT_PILOT=true \
-      --export-options-plist="$RELEASE_DIR/ExportOptions-export.plist" \
-      2>&1 | tee "$RELEASE_DIR/build.log"
-  else
-    # Flutter reads the version and build number directly from pubspec.yaml.
-    "$FLUTTER_BIN" --no-version-check --suppress-analytics \
-      build ipa --release --no-pub \
-      --dart-define-from-file="$CONFIG" \
-      --export-options-plist="$RELEASE_DIR/ExportOptions-export.plist" \
-      2>&1 | tee "$RELEASE_DIR/build.log"
-  fi
+  "$FLUTTER_BIN" --no-version-check --suppress-analytics \
+    build ipa --release --no-pub \
+    --dart-define-from-file="$CONFIG" \
+    --export-options-plist="$RELEASE_DIR/ExportOptions-export.plist" \
+    2>&1 | tee "$RELEASE_DIR/build.log"
 fi
 
 step 'Verify IPA, archive, signature and entitlements'

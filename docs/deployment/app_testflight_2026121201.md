@@ -1,6 +1,6 @@
 # TestFlight 1.0.17 (2026121201)
 
-> 更新：此文件為歷史紀錄。文中舊的 TestFlight 腳本 `elix_testflight_20261212_engagement.sh` 已移除（可從 commit `59cefe03` 查閱）。目前請使用 `scripts/release/elix_testflight.sh`，預設只建置；參見 [iOS TestFlight 發布](ios-testflight.md)。
+> 此文件為歷史紀錄。文中舊的 TestFlight 腳本 `elix_testflight_20261212_engagement.sh` 已移除（可從 commit `59cefe03` 查閱）。目前請使用 `scripts/release/elix_testflight.sh`，預設只建置。參見 [iOS TestFlight 發布](ios-testflight.md)。
 
 Status: release preparation and validation complete; archive/export/upload
 blocked by the execution environment. No new IPA or Apple upload is confirmed.
@@ -23,9 +23,8 @@ this environment. No signing or package validation was disabled.
 Resume in normal macOS Terminal:
 
 ```sh
-# 目前的安全建置指令（不會上傳）
-cd /Users/hcchien/code/Ansible
-bash scripts/release/elix_testflight.sh --build-only
+# Historical command for this build (retired)
+# bash /Users/hcchien/code/Ansible/scripts/release/elix_testflight_20261212_engagement.sh
 ```
 
 The command rebuilds from the current source as 1.0.17 (2026121201), verifies

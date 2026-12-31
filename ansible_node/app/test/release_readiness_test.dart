@@ -5,9 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('production config is explicit and fail-closed', () {
-    final config =
-        jsonDecode(File('config/production.json').readAsStringSync())
-            as Map<String, dynamic>;
+    final config = jsonDecode(
+      File('config/production.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
 
     expect(config['ANSIBLE_APP_ENV'], 'prod');
     expect(config['ANSIBLE_USES_REAL_RUST_BRIDGE'], isTrue);
@@ -29,32 +29,22 @@ void main() {
     }
   });
 
-  // TODO(dev-domain-removed): config/testflight.json previously targeted the
-  // retired dev site. There is no separate staging domain in this repository.
-  // Assign a new isolated staging environment and matching issuer keys, or
-  // retire this legacy config. Do not silently redirect test data to production;
-  // production TestFlight builds use config/testflight_prod.json.
-  test('legacy TestFlight staging config is disabled until a new environment exists', () {
-    final config = jsonDecode(
-      File('config/testflight.json').readAsStringSync(),
+  test('TestFlight uses only the production configuration', () {
+    expect(File('config/testflight.json').existsSync(), isFalse);
+    final production = jsonDecode(
+      File('config/production.json').readAsStringSync(),
     ) as Map<String, dynamic>;
-
-    expect(config['ANSIBLE_APP_ENV'], 'staging');
-    expect(config['ANSIBLE_USES_REAL_RUST_BRIDGE'], isTrue);
-    expect(config['ANSIBLE_ALLOW_INSECURE_SIGNING_FALLBACK'], isFalse);
-    expect(config['ANSIBLE_ALLOW_INSECURE_IDENTITY_FALLBACK'], isFalse);
-    expect(config.keys.where((key) => key.contains('APPVIEW')), isEmpty);
-    for (final key in const [
-      'ANSIBLE_RELAY_BASE_URL',
-      'ANSIBLE_ISSUER_BASE_URL',
-      'ANSIBLE_ATPROTO_BASE_URL',
-      'ANSIBLE_FORUM_WEB_BASE_URL',
-      'ELIX_CV_ORIGIN',
-      'ELIX_CV_ISSUER_DID',
-      'ELIX_CV_VERIFY_KEY',
-      'ELIX_CV_TRANSPORT_PUBLIC_KEY',
-    ]) {
-      expect(config[key], isEmpty, reason: key);
+    final config = jsonDecode(
+      File('config/testflight_prod.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    for (final entry in production.entries) {
+      expect(config[entry.key], entry.value, reason: entry.key);
+    }
+    expect(config['ELIX_CV_PASSPORT_PILOT'], isTrue);
+    expect(config['ELIX_CV_ORIGIN'], 'https://issuer.elix.cool');
+    expect(config['ELIX_CV_ISSUER_DID'], startsWith('did:elix:'));
+    for (final key in ['ELIX_CV_VERIFY_KEY', 'ELIX_CV_TRANSPORT_PUBLIC_KEY']) {
+      expect(config[key], matches(RegExp(r'^[a-f0-9]{64}$')), reason: key);
     }
   });
 
@@ -77,9 +67,8 @@ void main() {
       contains('CODE_SIGN_ENTITLEMENTS = Runner/RunnerRelease.entitlements;'),
     );
 
-    final releaseEntitlements = File(
-      'ios/Runner/RunnerRelease.entitlements',
-    ).readAsStringSync();
+    final releaseEntitlements = File('ios/Runner/RunnerRelease.entitlements')
+        .readAsStringSync();
     expect(releaseEntitlements, contains('<string>production</string>'));
     expect(releaseEntitlements, isNot(contains('dev.elix.cool')));
     expect(releaseEntitlements, contains('applinks:elix.cool'));
@@ -106,7 +95,6 @@ void main() {
     for (final path in [
       'config/production.json',
       'config/testflight_prod.json',
-      'config/testflight.json',
     ]) {
       expect(
         retiredDomain.hasMatch(File(path).readAsStringSync()),
@@ -124,12 +112,10 @@ void main() {
   });
 
   test('desktop platforms use Elix production identity and naming', () {
-    final macos = File(
-      'macos/Runner/Configs/AppInfo.xcconfig',
-    ).readAsStringSync();
-    final macosProject = File(
-      'macos/Runner.xcodeproj/project.pbxproj',
-    ).readAsStringSync();
+    final macos = File('macos/Runner/Configs/AppInfo.xcconfig')
+        .readAsStringSync();
+    final macosProject = File('macos/Runner.xcodeproj/project.pbxproj')
+        .readAsStringSync();
     final windows = File('windows/runner/Runner.rc').readAsStringSync();
     final linux = File('linux/CMakeLists.txt').readAsStringSync();
 
@@ -143,9 +129,8 @@ void main() {
   });
 
   test('macOS release keeps secure-storage keychain access', () {
-    final entitlements = File(
-      'macos/Runner/Release.entitlements',
-    ).readAsStringSync();
+    final entitlements = File('macos/Runner/Release.entitlements')
+        .readAsStringSync();
 
     expect(entitlements, contains('<key>com.apple.security.app-sandbox</key>'));
     expect(entitlements, contains('<key>keychain-access-groups</key>'));

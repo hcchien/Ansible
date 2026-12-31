@@ -1,6 +1,6 @@
 # App notification polling — 2026-12-13
 
-> 更新：此文件為歷史紀錄。文中舊的 TestFlight 腳本 `elix_testflight_20261213_notification_polling.sh` 已移除（可從 commit `59cefe03` 查閱）。目前請使用 `scripts/release/elix_testflight.sh`，預設只建置；參見 [iOS TestFlight 發布](ios-testflight.md)。
+> 此文件為歷史紀錄。文中舊的 TestFlight 腳本 `elix_testflight_20261213_notification_polling.sh` 已移除（可從 commit `59cefe03` 查閱）。目前請使用 `scripts/release/elix_testflight.sh`，預設只建置。參見 [iOS TestFlight 發布](ios-testflight.md)。
 
 Version: 1.0.17 (2026121304), bundle com.reviz.elix.
 
