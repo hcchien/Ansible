@@ -60,8 +60,8 @@ export function registerLocalDraft(session, relayBaseUrl) {
     add(
       'p',
       copy(
-        '草稿只留在此頁，關閉或重新載入會遺失。請用同一帳號在手機掃碼驗證，再回此頁確認。若掃碼無法開啟，請從 App 的帳號頁完成驗證。只有按下「公開發布」後，Elix 才會代簽並公開內容。',
-        'This draft stays on this page and is lost on close or reload. Scan with the same account on your phone, then return here. If scanning fails, verify from the account page in the app. Elix signs and publishes only when you select Publish publicly.',
+        '這份驗證對話框的草稿目前留在此頁（若你的帳號已選擇開啟端對端加密草稿同步，一般編輯器草稿會加密後同步至帳號）。請用同一帳號在手機掃碼驗證，再回此頁確認；若掃碼無法開啟，請從 App 的帳號頁完成驗證。只有按下「公開發布」後，Elix 才會代簽並公開內容。',
+        'The draft in this verification dialog stays on this page (when you opt in to end-to-end encrypted draft sync for your account, regular composer drafts are encrypted before syncing to your account). Scan with the same account on your phone, then return here; if scanning fails, verify from the account page in the app. Elix signs and publishes only when you select Publish publicly.',
       ),
     );
     const qr = add('div', '');

@@ -858,7 +858,11 @@ export function createForumDataAdapter({
     return { ...receipt, publication: { ...receipt, operation_id: receipt.publication_id } };
   }
 
-  async function submitThreadDraft({ title, content = '', type = 'thread', boardId, poll = null, sessionViewModel }) {
+  async function submitThreadDraft({
+    title, content = '', type = 'thread', boardId, poll = null,
+    idempotencyKey = null, draftId = null, draftRevision = null, entityId = null,
+    sessionViewModel,
+  }) {
     if (!sessionViewModel?.capabilities?.canPost) {
       throw scopeError('forum:post');
     }
@@ -867,7 +871,16 @@ export function createForumDataAdapter({
       if (!['thread', 'note', 'murmur'].includes(type)) throw new Error('unsupported_content_type');
       const payload = type === 'thread' ? { boardId, title, content, ...(poll ? { poll } : {}) }
         : { content, visibility: 'public', ...(type === 'note' ? { title } : {}) };
-      return normalizeThreadSubmission(await hostedWrite({ entityType: type, payload }));
+      const key = idempotencyKey || (typeof globalThis.crypto?.randomUUID === 'function' ? globalThis.crypto.randomUUID() : null);
+      return normalizeThreadSubmission(await hostedWrite({
+        entityType: type,
+        ...(entityId ? { entityId } : {}),
+        payload,
+        expectedAuthorDid: sessionViewModel.subjectDid,
+        ...(key ? { idempotencyKey: key } : {}),
+        ...(draftId && draftRevision ? { draftId, draftRevision } : {}),
+        protocolVersion: '3',
+      }));
     }
 
     if (type !== 'thread') throw new Error('unsupported_content_type');
@@ -912,6 +925,7 @@ export function createForumDataAdapter({
         host.canonical_base_url ?? host.base_url ?? relayBaseUrl,
       boardId: String(board.board_id ?? board.hosted_board_id),
       boardPolicyVersion: board.access_policy_version ?? 1,
+      ...(entityId ? { entityId } : {}),
       title,
       content,
       poll,
@@ -947,6 +961,10 @@ export function createForumDataAdapter({
     threadId,
     mentionDids = [],
     mentions = [],
+    idempotencyKey = null,
+    draftId = null,
+    draftRevision = null,
+    entityId = null,
     sessionViewModel,
   }) {
     if (!sessionViewModel?.capabilities?.canReply) throw scopeError('forum:reply');
@@ -954,8 +972,20 @@ export function createForumDataAdapter({
     if (!content) throw notFoundError('reply_body_required');
     if (sessionViewModel?.authRail === 'v3_hosted') {
       const normalizedDids = normalizeMentionDids(mentionDids, { excludingDid: sessionViewModel.subjectDid });
-      return hostedWrite({ entityType: 'post', payload: { content, boardId, threadId,
-        mentionDids: normalizedDids, mentions: normalizeMentionReferences(mentions, { allowedDids: normalizedDids }) } });
+      const key = idempotencyKey || (typeof globalThis.crypto?.randomUUID === 'function' ? globalThis.crypto.randomUUID() : null);
+      return hostedWrite({
+        entityType: 'post',
+        ...(entityId ? { entityId } : {}),
+        payload: {
+          content, boardId, threadId,
+          mentionDids: normalizedDids,
+          mentions: normalizeMentionReferences(mentions, { allowedDids: normalizedDids }),
+        },
+        expectedAuthorDid: sessionViewModel.subjectDid,
+        ...(key ? { idempotencyKey: key } : {}),
+        ...(draftId && draftRevision ? { draftId, draftRevision } : {}),
+        protocolVersion: '3',
+      });
     }
 
 
