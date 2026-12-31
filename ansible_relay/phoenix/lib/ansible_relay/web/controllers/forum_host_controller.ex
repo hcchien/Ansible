@@ -486,17 +486,42 @@ defmodule AnsibleRelay.Web.Controllers.ForumHostController do
     if conn.halted do
       conn
     else
-      result =
-        Moderation.create_report(%{
-          reporter_did: conn.assigns.verified_did,
-          target_kind: params["target_kind"],
-          target_ref: params["target_ref"],
-          board_id: params["board_id"],
-          reason_code: params["reason_code"],
-          note: params["note"]
-        })
+      attrs = %{
+        reporter_did: conn.assigns.verified_did,
+        target_kind: params["target_kind"],
+        target_ref: params["target_ref"],
+        board_id: params["board_id"],
+        reason_code: params["reason_code"],
+        note: params["note"]
+      }
 
-      send_report_result(conn, result)
+      if AnsibleRelay.ReportRouting.destination(:board, attrs.reason_code) == :platform and
+           not board_forward_origin?(conn) do
+        send_json(conn, 403, %{error: "invalid_origin"})
+      else
+        send_report_result(conn, AnsibleRelay.ReportRouting.board(attrs))
+      end
+    end
+  end
+
+  # Existing board-only categories retain their original behavior. New reports
+  # forwarded into the platform queue require the same cookie-write protection.
+  defp board_forward_origin?(conn) do
+    case get_req_header(conn, "authorization") do
+      ["Bearer " <> token] when byte_size(token) > 0 ->
+        true
+
+      _ ->
+        origins =
+          Application.get_env(:ansible_relay, :web_allowed_origins, [
+            "http://localhost:5173",
+            "http://127.0.0.1:5173"
+          ])
+
+        case get_req_header(conn, "origin") do
+          [origin] -> origin in origins
+          _ -> false
+        end
     end
   end
 
@@ -508,7 +533,7 @@ defmodule AnsibleRelay.Web.Controllers.ForumHostController do
 
     case SignedIntent.verify_report_content(params) do
       {:ok, attrs} ->
-        send_report_result(conn, Moderation.create_report(attrs))
+        send_report_result(conn, AnsibleRelay.ReportRouting.board(attrs))
 
       {:error, :audience_mismatch} ->
         send_json(conn, 403, %{error: "audience_mismatch"})
@@ -587,8 +612,13 @@ defmodule AnsibleRelay.Web.Controllers.ForumHostController do
       conn
     else
       case Moderation.list_reports(conn.assigns.verified_did, params["status"] || "open") do
-        {:ok, reports} -> send_json(conn, 200, %{reports: reports})
-        {:error, :not_board_moderator} -> send_json(conn, 403, %{error: "not_board_moderator"})
+        {:ok, reports} ->
+          send_json(conn, 200, %{
+            reports: Enum.map(reports, &AnsibleRelay.ReportRouting.board_json/1)
+          })
+
+        {:error, :not_board_moderator} ->
+          send_json(conn, 403, %{error: "not_board_moderator"})
       end
     end
   end
@@ -650,10 +680,10 @@ defmodule AnsibleRelay.Web.Controllers.ForumHostController do
   defp send_report_result(conn, result) do
     case result do
       {:ok, :created, report} ->
-        send_json(conn, 201, %{report: report})
+        send_json(conn, 201, %{report: AnsibleRelay.ReportRouting.board_json(report)})
 
       {:ok, :duplicate, report} ->
-        send_json(conn, 200, %{report: report})
+        send_json(conn, 200, %{report: AnsibleRelay.ReportRouting.board_json(report)})
 
       {:error, :rate_limited, _detail} ->
         send_json(conn, 429, %{error: "rate_limited"})

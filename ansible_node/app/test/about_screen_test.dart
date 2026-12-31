@@ -78,7 +78,7 @@ void main() {
       MaterialApp(
         home: AboutScreen(
           urlLauncher: launcher,
-          forumWebBaseUrl: 'https://forum-dev.elix.cool/',
+          forumWebBaseUrl: 'https://custom-forum.example.com/',
         ),
       ),
     );
@@ -89,7 +89,7 @@ void main() {
 
     expect(
       launcher.opened.single.toString(),
-      'https://forum-dev.elix.cool/privacy',
+      'https://custom-forum.example.com/privacy',
     );
   });
 

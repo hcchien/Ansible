@@ -21,7 +21,7 @@ flutter run -d macos \
   --dart-define=ANSIBLE_ATPROTO_BASE_URL=http://127.0.0.1:4001
 ```
 
-For staging or production builds, set the same keys to the deployed hosts. A
+For production builds, set the same keys to the deployed hosts. A
 production build must use HTTPS, non-local endpoints, and disable insecure
 fallbacks:
 
@@ -39,43 +39,42 @@ When `ANSIBLE_APP_ENV=prod`, the app fails fast on startup if relay, issuer, or
 AT Protocol endpoints are local/insecure, or if either insecure fallback is
 enabled.
 
-## Standalone iOS Staging Install
+## iOS TestFlight
 
-Use the script below when installing a standalone release build onto a phone for
-local staging testing:
+Use `make ios-testflight-preflight` from the repository root, then
+`make ios-testflight` to build and verify a production IPA without uploading.
+TestFlight uses only [testflight_prod.json](config/testflight_prod.json).
+See [iOS TestFlight release](../../docs/deployment/ios-testflight.md).
+
+## Local iOS testing on a device
+
+The local installer uses the app's staging mode for your own test services.
+There is no hosted staging environment.
+
+Set `IOS_DEVICE_ID` from `flutter devices`. The script defaults to a wireless
+connection and the Mac’s en0 address. For local HTTP it starts an attached
+Debug session. Keep Flutter running while testing. Use test accounts only.
 
 ```bash
 cd ansible_node/app
-scripts/install_ios_staging_release.sh --watchdog-clang-probe
+export IOS_DEVICE_ID="your-device-udid"
+ANSIBLE_LOCAL_HOST_IP=10.0.0.58 scripts/install_ios_staging_release.sh --watchdog-clang-probe
 ```
 
-By default it targets the current test iPhone
-`00008101-00122CD93678001E`, uses the wireless device connection, detects the
-Mac's `en0` IP, and builds with:
-
-```text
-ANSIBLE_APP_ENV=staging
-ANSIBLE_USES_REAL_RUST_BRIDGE=true
-ANSIBLE_ISSUER_BASE_URL=http://<local-ip>:4002
-ANSIBLE_RELAY_BASE_URL=http://<local-ip>:4001
-ANSIBLE_ATPROTO_BASE_URL=http://<local-ip>:4001
-```
-
-Override the defaults when needed:
+The default Relay and AT Protocol port is 4001 and the Issuer port is 4002.
+For standalone Release, supply HTTPS URLs trusted by the device for both
+services. AT Protocol defaults to the Relay URL. Any HTTP endpoint selects
+Debug. Release and Profile keep local HTTP disabled.
 
 ```bash
-IOS_DEVICE_ID=<device-udid> \
-ANSIBLE_LOCAL_HOST_IP=10.0.0.58 \
-scripts/install_ios_staging_release.sh --watchdog-clang-probe
+ANSIBLE_RELAY_BASE_URL=https://relay.example.org \
+ANSIBLE_ISSUER_BASE_URL=https://issuer.example.org \
+scripts/install_ios_staging_release.sh --dry-run
 ```
 
-Use `--dry-run` to confirm the resolved endpoints and Flutter command without
-building or installing.
-
-This flow intentionally uses `flutter run --release` instead of
-`flutter install`: `flutter install` cannot accept dart-defines directly, and an
-iOS release bundle built without the staging dart-defines starts with the default
-`ANSIBLE_APP_ENV=dev`, which fails runtime readiness before `runApp()`.
+Replace the example hosts with your test services. Remove `--dry-run` to install.
+Use `--stay-attached` for an interactive Release session. The script passes
+staging settings through `flutter run` so the app can validate them at startup.
 
 ### Xcode clang probe hang
 

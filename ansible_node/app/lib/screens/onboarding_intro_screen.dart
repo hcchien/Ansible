@@ -148,8 +148,8 @@ class _OnboardingIntroScreenState extends State<OnboardingIntroScreen> {
                       // Benefit-led, not mechanism-led (UX review P1 + 行銷策略書:
                       // 「不要賣機制，要賣機制帶來的感受」).
                       context.uiCopy(
-                        zh: '掌握自己的身分與內容，選擇想參與的討論。部分社群會要求真人資格驗證，減少濫用。',
-                        en: 'Control your identity and content, and choose your communities. Some communities require human verification to reduce abuse.',
+                        zh: 'Elix 社群討論平台，歡迎閱讀與參與討論。',
+                        en: "Elix is a community discussion platform. You're welcome to read and join the discussion.",
                       ),
                       style: TextStyle(
                         fontFamily: AnsibleDesign.serif,

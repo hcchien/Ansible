@@ -79,7 +79,7 @@ void main() {
         'z': 1,
         'board': {
           'write': {
-            'trusted_issuers': ['did:web:issuer-dev.elix.cool'],
+            'trusted_issuers': ['did:web:issuer.elix.cool'],
             'credential_type': 'NationalityCredential',
           },
           'read': {'mode': 'public', 'enabled': true},
@@ -88,7 +88,7 @@ void main() {
       }),
       '{"a":2,"board":{"read":{"enabled":true,"mode":"public"},'
       '"write":{"credential_type":"NationalityCredential",'
-      '"trusted_issuers":["did:web:issuer-dev.elix.cool"]}},"z":1}',
+      '"trusted_issuers":["did:web:issuer.elix.cool"]}},"z":1}',
     );
   });
 

@@ -16,7 +16,7 @@
 //   dart run tool/seed_user_b.dart <handleSuffix> [boardId] [title]
 //   dart run tool/seed_user_b.dart <handleSuffix> --seed=<64hex> [boardId] [title]
 //
-// Env: RELAY_BASE (default https://relay-dev.elix.cool)
+// Env: RELAY_BASE (required; no default)
 //
 // Prints the SEED hex — pass it back via --seed to reuse the same B identity.
 
@@ -54,9 +54,15 @@ String _canonicalJson(Object? value) {
 }
 
 Future<void> main(List<String> args) async {
-  final relayBase = (Platform.environment['RELAY_BASE'] ??
-          'https://relay-dev.elix.cool')
-      .replaceAll(RegExp(r'/$'), '');
+  // TODO(dev-domain-removed): The dev relay is retired and there is no separate
+  // staging relay. Require an explicit target because this tool writes identities
+  // and content; defaulting it to production could modify real user data.
+  final configuredRelay = Platform.environment['RELAY_BASE']?.trim() ?? '';
+  if (configuredRelay.isEmpty) {
+    stderr.writeln('RELAY_BASE is required. Set it to the relay to seed.');
+    exit(64);
+  }
+  final relayBase = configuredRelay.replaceAll(RegExp(r'/$'), '');
   final positional = <String>[];
   String? seedHex;
   String? murmurText;

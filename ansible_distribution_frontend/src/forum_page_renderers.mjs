@@ -7,6 +7,7 @@ import {
   formatScope,
   moderationActionLabel,
   reasonCodeLabel,
+  publicReasonLabel,
   shortIdentity,
   targetKindLabel,
   trustTierLabel,
@@ -15,8 +16,12 @@ import { escapeHtml } from './forum_shell_renderer.mjs';
 import { icon, sealIcon } from './icons.mjs';
 import {
   REPORT_REASON_CODES,
+  PRIVATE_REPORT_REASON_CODES,
+  reportCaseKey,
   actionsForTargetKind,
 } from './moderation_model.mjs';
+import { isReportHttpUrl, REPORT_SIGNALS } from './report_client.mjs';
+import { reportSignalLabel } from './report_dialog.mjs';
 import { renderQrCodeSvg } from './qr_code.mjs';
 import {
   LOCALE_NATIVE_NAMES,
@@ -109,6 +114,10 @@ function renderProfile(viewModel) {
             <h1 id="profile-title">${escapeHtml(displayName)}</h1>
             ${handle && name && name.replace(/^@/, '') !== handle ? `<p class="public-profile-handle">@${escapeHtml(handle)}</p>` : ''}
           </div>
+          ${!status && did ? renderReportControl({
+            targetKind: 'profile', targetRef: did, session: viewModel.session,
+            name: displayName, preview: bio, profile: true,
+          }) : ''}
           ${!status && viewModel.privateAuthor !== undefined && viewModel.session?.authenticated && viewModel.session.subjectDid !== did ? `
             <div class="public-profile-bio">
               <button class="board-subscription-button${viewModel.privateAuthor === true ? ' is-subscribed' : ''}" type="button"
@@ -629,6 +638,7 @@ function renderThreadDetail(viewModel, uiState = {}) {
   const context = {
     session: viewModel.session,
     boardId: board.id ?? boardId,
+    hasCommunityNotes: Array.isArray(viewModel.communityNotes) && viewModel.communityNotes.length > 0,
     canReply: Boolean(viewModel.actions?.canReply),
     authenticated: Boolean(viewModel.session?.authenticated),
     thread,
@@ -820,13 +830,16 @@ function renderThreadOriginalPost(thread, context = {}) {
   const signed = (thread.sig_verified ?? thread.sigVerified) === true;
   const body = threadBody(thread);
   const threadId = context.threadId ?? thread?.id ?? '';
-  const report = context.authenticated
-    ? renderReportControl({
-        targetKind: 'thread',
-        targetRef: threadId,
-        boardId: context.boardId ?? '',
-      })
-    : '';
+  const report = renderReportControl({
+    targetKind: 'thread',
+    targetRef: threadId,
+    boardId: context.boardId ?? '',
+    entity: thread,
+    session: context.session,
+    name: authorLabel,
+    preview: body,
+    context: Boolean(context.hasCommunityNotes),
+  });
   const ownerActions = renderOwnerActions(thread, 'thread', context, thread.title ?? '');
 
   return `
@@ -1068,13 +1081,16 @@ function renderThreadReplyItem(post, context = {}) {
     `;
   }
 
-  const report = context.authenticated
-    ? renderReportControl({
-        targetKind: 'post',
-        targetRef: post.id ?? '',
-        boardId: context.boardId ?? '',
-      })
-    : '';
+  const report = renderReportControl({
+    targetKind: 'post',
+    targetRef: post.id ?? '',
+    boardId: context.boardId ?? '',
+    entity: post,
+    session: context.session,
+    name: authorLabel,
+    preview: post.body ?? post.content ?? '',
+    anonymous,
+  });
   const ownerActions = renderOwnerActions(
     post,
     'post',
@@ -1975,8 +1991,11 @@ function renderThreadItem(thread, context = {}) {
     : null;
   const locked = Boolean(thread.locked);
   const body = thread.body || thread.content || '';
-  const report = context.session?.authenticated
-    ? renderReportControl({ targetKind: 'thread', targetRef: threadId, boardId }) : '';
+  const report = renderReportControl({
+    targetKind: 'thread', targetRef: threadId, boardId,
+    entity: thread, session: context.session, name: authorDisplayName(thread),
+    preview: body || thread.title || thread.subject || '',
+  });
   return renderPostCard({
     tag: 'li', className: `board-thread-row${locked ? ' is-locked' : ''}`,
     attributes: `${locked ? ' data-locked="true"' : ''} data-thread-id="${escapeAttribute(threadId)}"`,
@@ -1999,7 +2018,7 @@ function renderThreadItem(thread, context = {}) {
 function renderRemovedTombstone(reasonCode) {
   return `
     <p class="post-tombstone" role="note">
-      ${escapeHtml(t('moderation.removedTombstone', { reason: reasonCodeLabel(reasonCode) }))}
+      ${escapeHtml(t('moderation.removedTombstone', { reason: publicReasonLabel(reasonCode) }))}
     </p>
   `;
 }
@@ -2072,38 +2091,61 @@ function renderLockedBadge() {
 function renderLockedBanner(lockReasonCode) {
   return `
     <p class="locked-banner" role="note">
-      ${escapeHtml(t('moderation.lockedBanner', { reason: reasonCodeLabel(lockReasonCode) }))}
+      ${escapeHtml(t('moderation.lockedBanner', { reason: publicReasonLabel(lockReasonCode) }))}
     </p>
   `;
 }
 
-// Inline report picker (signed-in sessions only). The reason enum mirrors the
-// relay contract; "other" requires a note, enforced again relay-side.
-function renderReportControl({ targetKind, targetRef, boardId }) {
-  const targetData = `data-target-kind="${escapeAttribute(targetKind)}" data-target-ref="${escapeAttribute(targetRef)}" data-board-id="${escapeAttribute(boardId)}"`;
+// Report entry: the shared modal owns category selection and submission.
+function renderReportControl({
+  targetKind, targetRef, boardId = '', entity = {}, session = null,
+  name = '', preview = '', anonymous = false, context = false, profile = false,
+}) {
+  anonymous = anonymous || Boolean(entity?.anonymous || entity?.isAnonymous || entity?.is_anonymous);
+  const author = profile ? String(targetRef ?? '') : String(threadAuthor(entity) ?? '');
+  const viewer = session?.authenticated ? (session.subjectDid ?? session.did) : null;
+  if (viewer && author && String(viewer) === author) return '';
+  const label = anonymous ? t('common.anonymous') : String(name || t('common.anonymous'));
+  const excerpt = entity?.removed ? '' : Array.from(String(preview ?? '').trim()).slice(0, 300).join('');
+  const titleKey = profile ? 'report.u3.entry.account' : targetKind === 'post' ? 'report.u3.entry.reply' : 'report.u3.entry.post';
+  const data = [
+    ['data-target-kind', targetKind],
+    ['data-target-ref', targetRef],
+    ['data-board-id', boardId],
+    ['data-report-name', label],
+    ['data-report-preview', excerpt],
+    ...(anonymous ? [['data-report-anonymous', 'true']] : []),
+    ...(!anonymous && !profile && author.startsWith('did:') ? [['data-report-author', author]] : []),
+    ...(context ? [['data-report-context', 'true']] : []),
+  ].map(([key, value]) => key + '="' + escapeAttribute(value ?? '') + '"').join(' ');
 
-  return `
-    <details class="report-control">
-      <summary class="report-trigger" title="${escapeAttribute(t('report.action'))}" aria-label="${escapeAttribute(t('report.action'))}">${renderThreadActionIcon('flag')}</summary>
-      <form class="report-form" aria-label="${escapeAttribute(t('report.formAria'))}" data-report-form ${targetData}>
-        <label class="report-field">
-          <span>${escapeHtml(t('report.reasonLabel'))}</span>
-          <select data-report-reason>
-            ${REPORT_REASON_CODES.map(
-              (code) =>
-                `<option value="${escapeAttribute(code)}">${escapeHtml(reasonCodeLabel(code))}</option>`,
-            ).join('')}
-          </select>
-        </label>
-        <label class="report-field">
-          <span>${escapeHtml(t('report.noteLabel'))}</span>
-          <textarea data-report-note rows="2"></textarea>
-        </label>
-        <p class="report-note-hint">${escapeHtml(t('report.noteRequiredHint'))}</p>
-        <button type="button" class="primary-action" data-action="submit-report" ${targetData}>${escapeHtml(t('report.submit'))}</button>
-      </form>
-    </details>
-  `;
+  if (profile) {
+    return '<details class="profile-report-menu"><summary class="report-trigger" aria-label="' +
+      escapeAttribute(t('report.u3.more')) + '"><span aria-hidden="true">⋯</span></summary>' +
+      '<button type="button" class="secondary-action" data-action="open-report" data-report-account="true" ' + data + '>' +
+      escapeHtml(t('report.u3.entry.account')) + '</button></details>';
+  }
+  return '<span class="report-control"><button type="button" class="report-trigger" data-action="open-report" aria-haspopup="dialog" aria-label="' +
+    escapeAttribute(t('report.action')) + '" title="' + escapeAttribute(t(titleKey)) + '" ' + data + '>' +
+    renderThreadActionIcon('flag') + '<span>' + escapeHtml(t('report.action')) + '</span></button></span>';
+}
+
+function renderPrivateReportDetails(report) {
+  const code = report.reasonCode ?? report.reason_code;
+  const signals = Array.isArray(report.signals) ? report.signals : [];
+  const url = report.sourceUrl ?? report.source_url;
+  let html = '';
+  if (signals.length) {
+    html += '<p>' + escapeHtml(t('report.u3.moderation.signals')) + ' · ' +
+      escapeHtml(signals.map(signal => (REPORT_SIGNALS[code] ?? []).includes(signal)
+        ? reportSignalLabel(code, signal) : t('report.u3.moderation.unknown')).join(', ')) + '</p>';
+  }
+  if (url && isReportHttpUrl(url)) {
+    html += '<p><a href="' + escapeAttribute(String(url).trim()) +
+      '" target="_blank" rel="noopener noreferrer nofollow">' +
+      escapeHtml(t('report.u3.moderation.source')) + '</a> ' + escapeHtml(String(url)) + '</p>';
+  }
+  return html;
 }
 
 function safetyCopy(zh, en) {
@@ -2117,7 +2159,7 @@ function renderSafetyQueue(queue) {
   const cards = queue.cases.map(row => {
     const title = row.event_type === 'block_user' ? s('封鎖並檢舉', 'Block and report') : s('內容檢舉', 'Content report');
     const button = (type, label) => `<button type="button" class="secondary-action" data-action="safety-decision" data-decision="${type}" data-confirm="${s('確定從看板移除內容並公開處置原因？','Remove this content from the board and publish the reason?')}">${label}</button>`;
-    const review = row.status === 'open' ? `
+    const review = row.status === 'open' && (row.reviewer ?? 'platform') === 'platform' ? `
       <label>${s('處理理由（僅管理員可見）','Decision reason (private)')}
         <textarea required maxlength="500" rows="2"></textarea></label>
       <div class="notification-actions">${button('actioned',s('結案','Resolve'))}${button('dismissed',s('駁回','Dismiss'))}</div>
@@ -2127,10 +2169,11 @@ function renderSafetyQueue(queue) {
         </select></label>${button('remove',s('從看板移除並結案','Remove from board and resolve'))}` : ''}`
       : `<p>${row.status === 'dismissed' ? s('已駁回','Dismissed') : s('已結案','Resolved')} · ${escapeHtml(row.reviewer_did ?? '—')} · ${renderThreadTime(row.reviewed_at ?? row.inserted_at)}</p>
         <p>${escapeHtml(row.decision_reason ?? '—')}</p>`;
-    return `<details class="card safety-case" data-case="${escapeAttribute(String(row.id))}">
+    return `<details class="card safety-case" data-case="${escapeAttribute(String(row.id))}" data-case-key="${escapeAttribute(reportCaseKey(row, 'platform'))}" data-reviewer="${escapeAttribute(row.reviewer ?? 'platform')}">
       <summary>#${escapeHtml(String(row.id))} · ${title} · ${escapeHtml(reasonCodeLabel(row.reason_code))} · ${renderThreadTime(row.inserted_at)}</summary>
       <p>${escapeHtml(row.target_ref)}</p>
       <blockquote>${escapeHtml(row.preview || s('無可用的文字預覽','Text preview unavailable'))}</blockquote>
+      ${renderPrivateReportDetails(row)}
       ${row.note ? `<p>${s('私密說明','Private note')} · ${escapeHtml(row.note)}</p>` : ''}
       ${review}</details>`;
   }).join('');
@@ -2151,6 +2194,10 @@ function renderModeration(viewModel, uiState = {}) {
     error: null,
   };
 
+  // P12 is visible only to platform safety administrators.
+  const visibleSafety = viewModel.session?.authenticated && viewModel.session.canReviewSafety
+    ? moderation.safety : null;
+
   return `
     ${renderNotice(uiState.notice)}
     ${renderError(viewModel.error)}
@@ -2165,8 +2212,8 @@ function renderModeration(viewModel, uiState = {}) {
           </div>
           <a class="primary-action" href="#/">${escapeHtml(t('common.backToFeed'))}</a>
         </div>
-        ${renderSafetyQueue(moderation.safety)}
-        ${moderation.safety && moderation.status === 'not_moderator' ? '' : renderModerationBody(moderation)}
+        ${renderSafetyQueue(visibleSafety)}
+        ${visibleSafety && moderation.status === 'not_moderator' ? '' : renderModerationBody(moderation)}
       </section>
       ${renderRightRail(viewModel, viewModel.boards ?? [])}
     </section>
@@ -2200,7 +2247,13 @@ function renderModerationBody(moderation) {
   `;
 }
 
-function renderModerationQueue(reportGroups) {
+function renderModerationQueue(allGroups) {
+  const reportGroups = allGroups
+    .map((group) => ({
+      ...group,
+      reports: group.reports.filter((report) => (report.reviewer ?? 'board') === 'board'),
+    }))
+    .filter((group) => group.reports.length > 0);
   const reportCount = reportGroups.reduce(
     (total, group) => total + group.reports.length,
     0,
@@ -2233,8 +2286,9 @@ function renderModerationBoardGroup(group) {
 }
 
 function renderModerationReport(report) {
+  if ((report.reviewer ?? 'board') !== 'board') return '';
   return `
-    <article class="moderation-report" data-report-id="${escapeAttribute(report.id ?? '')}">
+    <article class="moderation-report" data-report-id="${escapeAttribute(report.id ?? '')}" data-case-key="${escapeAttribute(reportCaseKey(report))}" data-reviewer="${escapeAttribute(report.reviewer ?? 'board')}">
       <div class="moderation-report-meta">
         <span class="target-kind">${escapeHtml(targetKindLabel(report.targetKind))}</span>
         <code>${escapeHtml(report.targetRef)}</code>
@@ -2242,9 +2296,18 @@ function renderModerationReport(report) {
         <span class="ago">${escapeHtml(report.insertedAt ? formatExpiry(report.insertedAt) : t('common.recent'))}</span>
       </div>
       ${report.note ? `<p class="moderation-note">${escapeHtml(t('moderation.note'))} · ${escapeHtml(report.note)}</p>` : ''}
+      ${renderPrivateReportDetails(report)}
+      ${(report.reviewer ?? 'board') !== 'board'
+        ? ''
+        : PRIVATE_REPORT_REASON_CODES.includes(report.reasonCode)
+          ? '<label class="report-moderation-reason"><span>' + escapeHtml(t('report.u3.moderation.publicReason')) +
+            '</span><select required data-public-report-reason><option value="">' + escapeHtml(t('report.u3.moderation.choose')) +
+            '</option>' + REPORT_REASON_CODES.map(code => '<option value="' + escapeAttribute(code) + '">' +
+            escapeHtml(reasonCodeLabel(code)) + '</option>').join('') + '</select></label>'
+          : ''}
       <p class="moderation-reporter">${escapeHtml(t('moderation.reporter'))} · ${escapeHtml(shortIdentity(report.reporterDid))}</p>
       <div class="moderation-actions">
-        ${actionsForTargetKind(report.targetKind)
+        ${((report.reviewer ?? 'board') === 'board' ? actionsForTargetKind(report.targetKind) : [])
           .map((action) => renderModerationActionButton(action, report))
           .join('')}
       </div>
@@ -2253,7 +2316,7 @@ function renderModerationReport(report) {
 }
 
 function renderModerationActionButton(action, report) {
-  return `<button type="button" class="moderation-action-btn${action === 'dismiss_report' ? '' : ' is-primary'}" data-action="moderation-action" data-mod-action="${escapeAttribute(action)}" data-report-id="${escapeAttribute(report.id ?? '')}" data-target-ref="${escapeAttribute(report.targetRef)}" data-board-id="${escapeAttribute(report.boardId)}" data-reason-code="${escapeAttribute(report.reasonCode ?? '')}">${escapeHtml(moderationActionLabel(action))}</button>`;
+  return `<button type="button" class="moderation-action-btn${action === 'dismiss_report' ? '' : ' is-primary'}" data-action="moderation-action" data-report-reviewer="${escapeAttribute(report.reviewer ?? 'board')}" data-mod-action="${escapeAttribute(action)}" data-report-id="${escapeAttribute(report.id ?? '')}" data-target-ref="${escapeAttribute(report.targetRef)}" data-board-id="${escapeAttribute(report.boardId)}" data-reason-code="${escapeAttribute(report.reasonCode ?? '')}">${escapeHtml(moderationActionLabel(action))}</button>`;
 }
 
 function renderModerationAudit(auditActions) {
@@ -2281,7 +2344,7 @@ function renderModerationAuditEntry(action) {
     <li class="moderation-audit-entry">
       <strong>${escapeHtml(moderationActionLabel(action.action))}</strong>
       <code>${escapeHtml(action.targetRef)}</code>
-      <span class="reason-chip">${escapeHtml(reasonCodeLabel(action.reasonCode))}</span>
+      <span class="reason-chip">${escapeHtml(publicReasonLabel(action.reasonCode))}</span>
       <span>#${escapeHtml(action.boardId)}</span>
       <span>${escapeHtml(shortIdentity(action.moderatorDid))}</span>
       <span class="ago">${escapeHtml(action.insertedAt ? formatExpiry(action.insertedAt) : t('common.recent'))}</span>

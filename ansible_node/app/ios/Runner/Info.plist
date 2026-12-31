@@ -79,19 +79,15 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Elix uses Face ID to confirm it is you before synchronizing and signing your selected account changes.</string>
 	<!-- App Transport Security.
-	     NSAllowsLocalNetworking permits plaintext HTTP to LAN/loopback hosts.
-	     It is required ONLY by the staging build (scripts/install_ios_staging_release.sh),
-	     which points the app at a LAN-IP relay over http:// for on-device QA.
-	     A production build talks to a remote HTTPS relay/issuer (see
-	     lib/config/app_environment.dart) and does NOT need this key — for a
-	     store submission, remove the NSAppTransportSecurity dict below (and the
-	     NSLocalNetworkUsageDescription string) so ATS enforces HTTPS-only, and
-	     NEVER add NSAllowsArbitraryLoads. It is left enabled here because this
-	     shared plist currently drives the staging QA build. -->
+	     The source plist defaults to the secure state. The "Configure local
+	     networking" Xcode build phase writes NSAllowsLocalNetworking into the
+	     built app according to the per-configuration ELIX_ALLOWS_LOCAL_NETWORKING
+	     build setting: true for Debug, false for Release and Profile.
+	     NEVER add NSAllowsArbitraryLoads. -->
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
-		<true/>
+		<false/>
 	</dict>
 	<!-- Shown when the app first accesses the local network. Kept
 	     App-Store-appropriate (no "development" wording) since the same plist is

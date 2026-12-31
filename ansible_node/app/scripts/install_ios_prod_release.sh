@@ -57,9 +57,9 @@ Notes:
   * This script deliberately does NOT set a bundle identifier or signing config;
     those are managed in the Xcode project / release signing setup (a separate
     concern). The app's runtime guard still rejects com.example bundle IDs.
-  * NSAllowsLocalNetworking in ios/Runner/Info.plist is only needed by the
-    staging LAN build; a store submission should remove that key (see the
-    comment in Info.plist).
+  * NSAllowsLocalNetworking is disabled for Release and Profile builds and
+    enabled only for Debug (see ios/scripts/configure_local_networking.sh).
+    Use a Debug build to reach LAN-IP http:// endpoints.
 USAGE
 }
 

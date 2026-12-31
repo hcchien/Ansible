@@ -54,11 +54,6 @@ jobs:
     needs: changes
     if: ${{ needs.changes.outputs.relay == 'true' || needs.changes.outputs.appview == 'true' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    # hex.pm's CDN intermittently serves a cert chain OTP's :ssl rejects
-    # (key_usage_mismatch; erlang/otp GHSA-qw6r-qh9v-638v). Relax the transport
-    # check for mix deps fetches — mix.lock checksums still guarantee integrity.
-    env:
-      HEX_UNSAFE_HTTPS: "1"
     strategy:
       fail-fast: false
       matrix:
@@ -97,6 +92,8 @@ jobs:
         with:
           elixir-version: '1.19'
           otp-version: '28'
+          install-hex: false
+          install-rebar: false
 
       - name: Cache mix deps and build
         if: ${{ env.skip != 'true' }}
@@ -108,6 +105,18 @@ jobs:
           key: mix-${{ matrix.app }}-${{ runner.os }}-${{ hashFiles(format('{0}/mix.lock', matrix.dir)) }}
           restore-keys: |
             mix-${{ matrix.app }}-${{ runner.os }}-
+
+      - name: Install pinned Hex and Rebar3
+        shell: bash
+        if: ${{ env.skip != 'true' }}
+        run: |
+          mix local.hex 2.8.0 --force
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 --proto '=https' --proto-redir '=https' \
+            https://github.com/erlang/rebar3/releases/download/3.28.1/rebar3 \
+            -o "$RUNNER_TEMP/rebar3"
+          echo "e4946e0906c5116dc2fabf80ea4831adab69137b43c8aa1aed719d2e91093122  $RUNNER_TEMP/rebar3" | sha256sum -c -
+          mix local.rebar rebar3 "$RUNNER_TEMP/rebar3" --force
+          rm "$RUNNER_TEMP/rebar3"
 
       - name: Install dependencies
         if: ${{ env.skip != 'true' }}

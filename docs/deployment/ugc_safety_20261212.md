@@ -1,5 +1,7 @@
 # V3 UGC safety remediation — 2026-12-12
 
+> 此文件為歷史紀錄。文中舊的 TestFlight 腳本 `elix_testflight_20261212_ugc_safety.sh` 已移除（可從 commit `59cefe03` 查閱）。目前請使用 `scripts/release/elix_testflight.sh`，預設只建置。參見 [iOS TestFlight 發布](ios-testflight.md)。
+
 Apple rejected 1.0.17 (2026121202), submission
 `de96b45e-26a6-4956-834f-716967735723`, under guideline 1.2. The V3 app
 bypassed the legacy terms checkpoint and safety actions. This is a functional
@@ -30,6 +32,10 @@ remediation, not a response asserting the old build already complied.
   forged identity fields and notes over 2,000 characters are rejected. The
   existing report rate limiter applies to new events; retries return the same
   open receipt without consuming additional report tokens.
+- Current report reason codes, including `suspected_misinformation` (疑似假資訊) and
+  `suspected_automated_or_ai_account` (疑似自動化或 AI 帳號), are listed in
+  [the report reasons API contract](../protocol/report-reasons-api.md). Since 2026-12-30 this endpoint also accepts Web cookie sessions
+  with an allowlisted Origin; see the same contract for routing and deduplication.
 - Intake persists in `safety_events`; `ELIX_SAFETY_REPORT_RECEIVED event_id=N`
   signals operator notification. Private notes are excluded from receipts and
   SQL insert logging. No content or account is automatically deleted/downgraded.
@@ -110,7 +116,8 @@ The subsequent normal-Terminal run successfully uploaded 2026121203 at
 and physical-device recording are still unverified. The command used was:
 
 ```bash
-bash /Users/hcchien/code/Ansible/scripts/release/elix_testflight_20261212_ugc_safety.sh
+# Historical command for this build (retired)
+# bash /Users/hcchien/code/Ansible/scripts/release/elix_testflight_20261212_ugc_safety.sh
 ```
 
 The script reruns analysis/tests, builds with production config, checks bundle,

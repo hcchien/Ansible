@@ -65,3 +65,11 @@ analyze: ## Static analysis (Flutter app)
 	cd ansible_node/app && flutter analyze
 
 lint: analyze ## Alias for analyze
+
+.PHONY: ios-testflight ios-testflight-preflight
+
+ios-testflight: ## Build and verify Elix iOS TestFlight production IPA without uploading
+	bash scripts/release/elix_testflight.sh --build-only --env "$${ENV-prod}"
+
+ios-testflight-preflight: ## Check Elix iOS TestFlight release preconditions
+	bash scripts/release/elix_testflight.sh --preflight --env "$${ENV-prod}"

@@ -1,13 +1,14 @@
 const DEFAULT_SESSION_TOKEN_KEY = 'trisaura.web_session_token';
 
 export class RelayApiError extends Error {
-  constructor(message, { status, code, detail, body } = {}) {
+  constructor(message, { status, code, detail, body, retryAfter } = {}) {
     super(message);
     this.name = 'RelayApiError';
     this.status = status;
     this.code = code;
     this.detail = detail;
     this.body = body;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -67,6 +68,7 @@ export function createRelayApiClient({
           code: responseBody?.error,
           detail: responseBody?.detail,
           body: responseBody,
+          retryAfter: response.headers?.get?.('retry-after') ?? undefined,
         },
       );
     }

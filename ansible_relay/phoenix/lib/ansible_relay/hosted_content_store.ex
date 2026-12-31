@@ -98,7 +98,16 @@ defmodule AnsibleRelay.HostedContentStore do
                :ok <- expected_revision(row, params["expected_revision"]),
                merged <- merge_payload(row, payload, action),
                {:ok, normalized} <- normalize_context(type, id, account.did, merged, action),
-               :ok <- HostedContentPolicy.authorize(conn, account, type, id, action, normalized),
+               :ok <-
+                 HostedContentPolicy.authorize(
+                   conn,
+                   account,
+                   type,
+                   id,
+                   action,
+                   normalized,
+                   :content
+                 ),
                :ok <- reaction_unique(type, id, account.did, normalized, action),
                {:ok, saved} <- save(row, account, type, id, action, normalized) do
             update_follow(saved)
