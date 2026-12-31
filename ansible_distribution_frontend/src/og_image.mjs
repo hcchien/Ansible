@@ -60,7 +60,7 @@ export function renderDynamicOgSvg({
   title,
   subtitle = '',
   boardLabel = 'Elix',
-  tierBadge = '真人驗證討論區',
+  tierBadge = '看板',
 }) {
   const safeBoard = escapeHtml(truncate(boardLabel, 32));
   const safeTier = escapeHtml(truncate(tierBadge, 28));
@@ -98,7 +98,7 @@ export function renderDynamicOgSvg({
   ${titleSvg}
   ${subSvg}
   <line x1="72" y1="506" x2="1128" y2="506" stroke="#ECE9F6" stroke-width="2"/>
-  <text x="72" y="552" font-family="-apple-system, BlinkMacSystemFont, 'Noto Sans TC', sans-serif" font-size="24" font-weight="700" fill="#17161B">Elix · 沒有機器人的中文討論區</text>
+  <text x="72" y="552" font-family="-apple-system, BlinkMacSystemFont, 'Noto Sans TC', sans-serif" font-size="24" font-weight="700" fill="#17161B">Elix · 閱讀與交流觀點的社群討論區</text>
   <text x="860" y="552" font-family="ui-monospace, SFMono-Regular, monospace" font-size="20" fill="#6D5BD0">did:elix · Audit Log</text>
 </svg>`;
 }

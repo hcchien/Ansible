@@ -60,4 +60,14 @@ import {
   assert.match(enriched, /\/api\/v1\/boards\/tech-engineering\/audit-log/);
 }
 
+assert.ok(renderDynamicOgSvg({ title: 'Elix' }).includes('Elix · 閱讀與交流觀點的社群討論區'));
+{
+  const defaultSvg = renderDynamicOgSvg({ title: 'Elix' });
+  assert.ok(defaultSvg.includes('>看板</text>'));
+
+  const customSvg = renderDynamicOgSvg({ title: 'Elix', tierBadge: '討論串' });
+  assert.ok(customSvg.includes('>討論串</text>'));
+  assert.ok(!customSvg.includes('>看板</text>'));
+}
+
 console.log('ok - V3 Phase 3 dynamic SVG OG cards and SSR preview injection');

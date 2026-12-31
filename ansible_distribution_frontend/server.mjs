@@ -507,7 +507,7 @@ async function serveContentLink(request, response, context, type, id, image) {
   let body;
   if (image) {
     if (!content) {response.writeHead(404,headers);response.end();return;}
-    body = renderDynamicOgSvg({title:content.title, subtitle:buildDescription(content.text), boardLabel:'Elix'});
+    body = renderDynamicOgSvg({title:content.title, subtitle:buildDescription(content.text), boardLabel:'Elix', tierBadge:type === 'thread' ? '討論串' : type === 'comment' ? '回覆' : '貼文'});
     headers['content-type']='image/svg+xml; charset=utf-8';
   } else {
     body = (await readFile(resolve(context.rootDir,'index.html'),'utf8')).replace('<head>', '<head><base href="/">');
@@ -592,6 +592,7 @@ async function serveDynamicOgImage(response, descriptor, context) {
     title,
     subtitle,
     boardLabel: boardTitle,
+    tierBadge: descriptor.kind === 'thread' ? '討論串' : '看板',
   });
   const body = Buffer.from(svg, 'utf8');
 

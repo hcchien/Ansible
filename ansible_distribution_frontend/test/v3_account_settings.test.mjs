@@ -57,14 +57,15 @@ account.verified_attributes = ['twn_citizen', 'age_18_plus', 'private_unknown_cl
 await click('refresh-account');
 assert.match(root.innerHTML, /Lv\.2 已驗證真人/);
 assert.doesNotMatch(root.innerHTML, /data-action="verify-oauth"/);
-assert.match(root.innerHTML, /台灣公民資格已驗證/);
+assert.match(root.innerHTML, /台灣國籍/);
+assert.doesNotMatch(root.innerHTML, /台灣公民資格已驗證/);
 assert.match(root.innerHTML, /年滿 18 歲已驗證/);
 assert.doesNotMatch(root.innerHTML, /private_unknown_claim/);
 account.trust_tier = 0;
 account.verified_attributes = [];
 await click('refresh-account');
 assert.match(root.innerHTML, /data-action="verify-oauth" data-provider="google"/);
-assert.doesNotMatch(root.innerHTML, /台灣公民資格已驗證/);
+assert.doesNotMatch(root.innerHTML, /台灣國籍/);
 
 failLogout = true;
 await assert.rejects(app.signOut());
