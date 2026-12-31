@@ -1,3 +1,4 @@
+import { createReportClient } from './report_client.mjs';
 import { writeV3Content } from './v3_hosted_auth_client.mjs';
 import {
   createHostedWebThread,
@@ -1231,6 +1232,11 @@ export function createForumDataAdapter({
     return { report: normalizeReport(report), duplicate: Boolean(duplicate) };
   }
 
+  const categorizedReportClient = createReportClient({ relayBaseUrl, fetchImpl });
+  async function submitCategorizedReport(request, sessionViewModel) {
+    return categorizedReportClient(request, sessionViewModel);
+  }
+
   // Loads the moderator console: open reports grouped by board + the audit
   // trail. A relay 403 not_board_moderator becomes a renderable console state
   // instead of a thrown error.
@@ -1287,7 +1293,9 @@ export function createForumDataAdapter({
         moderation: {
           status: 'moderator',
           reportGroups: groupReportsByBoard(
-            (reportsResponse?.reports ?? []).map(normalizeReport),
+            (reportsResponse?.reports ?? [])
+              .map(normalizeReport)
+              .filter((report) => report.reviewer === 'board'),
           ),
           auditActions: (actionsResponse?.actions ?? []).map(
             normalizeModerationAction,
@@ -1362,6 +1370,7 @@ export function createForumDataAdapter({
     exportDeliberation,
     submitContentMutation,
     submitReport,
+    submitCategorizedReport,
     loadModerationConsole,
     decideSafety,
     submitModerationAction,

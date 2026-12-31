@@ -626,18 +626,11 @@ const lockedItemHtml = moderatedBoardHtml.slice(
 );
 assert.doesNotMatch(lockedItemHtml, /class="thread-reply"/);
 
-// Signed-in thread report picker: reason enum + note field + required-note hint.
-assert.match(moderatedBoardHtml, /data-action="submit-report"/);
+// Signed-in thread report entry opens the shared report dialog.
+assert.match(moderatedBoardHtml, /data-action="open-report" aria-haspopup="dialog"/);
 assert.match(moderatedBoardHtml, /data-target-kind="thread" data-target-ref="thread-1"/);
 assert.doesNotMatch(moderatedBoardHtml, /data-target-kind="post" data-target-ref="post-201"/);
-assert.match(moderatedBoardHtml, /<option value="spam">垃圾訊息<\/option>/);
-assert.match(moderatedBoardHtml, /<option value="harassment">騷擾<\/option>/);
-assert.match(moderatedBoardHtml, /<option value="illegal_content">違法內容<\/option>/);
-assert.match(moderatedBoardHtml, /<option value="off_topic">離題<\/option>/);
-assert.match(moderatedBoardHtml, /<option value="impersonation">冒充他人<\/option>/);
-assert.match(moderatedBoardHtml, /<option value="other">其他<\/option>/);
-assert.match(moderatedBoardHtml, /data-report-note/);
-assert.match(moderatedBoardHtml, /選擇「其他」時，請留一段附註給板主。/);
+assert.doesNotMatch(moderatedBoardHtml, /data-report-category[^>]*checked/);
 
 // Anonymous sessions read thread lock state on the board list but get no report action.
 const anonymousModeratedHtml = renderPageBody(
@@ -656,6 +649,7 @@ const anonymousModeratedHtml = renderPageBody(
 assert.doesNotMatch(anonymousModeratedHtml, /class="post-tombstone"/);
 assert.match(anonymousModeratedHtml, /class="locked-banner"/);
 assert.doesNotMatch(anonymousModeratedHtml, /data-action="submit-report"/);
+assert.match(anonymousModeratedHtml, /data-action="open-report"/);
 assert.doesNotMatch(anonymousModeratedHtml, /class="thread-reply"/);
 
 const threadDetailVm = buildAppViewModel({
