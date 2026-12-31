@@ -1106,6 +1106,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add Board'**
   String get addBoard;
+
+  /// No description provided for @draftStatusSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving draft…'**
+  String get draftStatusSaving;
+
+  /// No description provided for @draftStatusSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft saved'**
+  String get draftStatusSaved;
+
+  /// No description provided for @draftStatusLocalOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this device only'**
+  String get draftStatusLocalOnly;
+
+  /// No description provided for @draftStatusOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · saved on this device'**
+  String get draftStatusOffline;
+
+  /// No description provided for @draftStatusSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not sync draft'**
+  String get draftStatusSaveFailed;
+
+  /// No description provided for @draftStatusLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Drafts locked · unlock to sync'**
+  String get draftStatusLocked;
+
+  /// No description provided for @draftStatusUndecryptable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to decrypt this draft'**
+  String get draftStatusUndecryptable;
+
+  /// No description provided for @draftStatusPublished.
+  ///
+  /// In en, this message translates to:
+  /// **'This draft has already been published'**
+  String get draftStatusPublished;
+
+  /// No description provided for @draftStatusNearLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft is close to the size limit'**
+  String get draftStatusNearLimit;
+
+  /// No description provided for @draftRetryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get draftRetryAction;
+
+  /// No description provided for @draftSaveAsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as new draft'**
+  String get draftSaveAsNew;
+
+  /// No description provided for @draftKeepAndClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep draft & close'**
+  String get draftKeepAndClose;
+
+  /// No description provided for @draftConflictTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Newer draft on another device'**
+  String get draftConflictTitle;
+
+  /// No description provided for @draftConflictBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This draft was updated elsewhere. Choose which version to keep.'**
+  String get draftConflictBody;
+
+  /// No description provided for @draftConflictKeepBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep both'**
+  String get draftConflictKeepBoth;
+
+  /// No description provided for @draftConflictUseServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Use server version'**
+  String get draftConflictUseServer;
+
+  /// No description provided for @draftConflictKeepLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this device\'s version'**
+  String get draftConflictKeepLocal;
+
+  /// No description provided for @draftPublishUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not confirm whether your post was published. Retry with the same request?'**
+  String get draftPublishUnknown;
+
+  /// No description provided for @draftRetryPublish.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry publish'**
+  String get draftRetryPublish;
+
+  /// No description provided for @draftSyncSettingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync encrypted drafts'**
+  String get draftSyncSettingTitle;
+
+  /// No description provided for @draftSyncSettingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypt drafts on this device before syncing across devices.'**
+  String get draftSyncSettingSubtitle;
+
+  /// No description provided for @draftResetKeyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset draft key'**
+  String get draftResetKeyTitle;
+
+  /// No description provided for @draftLogoutUnsyncedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsynced drafts on this device'**
+  String get draftLogoutUnsyncedTitle;
+
+  /// No description provided for @draftLogoutUnsyncedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Some drafts have not finished syncing. Choose what to do before signing out.'**
+  String get draftLogoutUnsyncedBody;
+
+  /// No description provided for @draftLogoutKeepEncrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep encrypted copy & sign out'**
+  String get draftLogoutKeepEncrypted;
+
+  /// No description provided for @draftLogoutDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard & sign out'**
+  String get draftLogoutDiscard;
 }
 
 class _AppLocalizationsDelegate

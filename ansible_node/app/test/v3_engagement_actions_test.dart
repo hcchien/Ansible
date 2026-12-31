@@ -1,3 +1,4 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ansible_node/services/terms_acceptance_store.dart';
 
@@ -341,6 +342,7 @@ void main() {
   testWidgets('reply draft cannot publish under a switched account', (
     tester,
   ) async {
+    FlutterSecureStorage.setMockInitialValues({});
     final h = fixture.Harness();
     await h.login();
     await tester.pumpWidget(
@@ -362,6 +364,21 @@ void main() {
       h.requests.where((r) => r.url.path.startsWith('/api/v3/content')),
       isEmpty,
     );
+    expect(find.text('Alice draft'), findsNothing);
+    expect(find.byKey(const Key('v3_publish_reply')), findsNothing);
+    expect(
+      await h.service.localDraftStore.listForAccount(fixture.bob),
+      isEmpty,
+    );
+    expect(
+      (await h.service.localDraftStore.listForAccount(fixture.alice))
+          .single
+          .body,
+      'Alice draft',
+    );
+    h.did = fixture.alice;
+    await h.login();
+    await tester.pumpAndSettle();
     expect(find.text('Alice draft'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     h.dispose();

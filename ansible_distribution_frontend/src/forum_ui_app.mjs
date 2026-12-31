@@ -7,7 +7,8 @@ import { renderPageBody } from './forum_page_renderers.mjs';
 import { renderAppShell } from './forum_shell_renderer.mjs';
 import { moderationActionLabel, publicReasonLabel } from './forum_ui_text.mjs';
 import { buildAppViewModel, initialAppState, PAGE_IDS } from './state_model.mjs';
-import { t } from './web_i18n.mjs';
+import { createComposerCache } from './v3_composer_cache.mjs';
+import { getCurrentLocale, t } from './web_i18n.mjs';
 import { buildRecaptchaProof } from './v3_client_integrity.mjs';
 import {
   activeMentionDids,
@@ -44,6 +45,9 @@ export function createForumUiApp({
   storage,
   windowLike = globalThis.window,
   notificationPollIntervalMs,
+  draftStorage,
+  draftController = null,
+  onLogoutDraftChoice = null,
 }) {
   let closeCommunity;
   let state = initialAppState();
@@ -53,6 +57,51 @@ export function createForumUiApp({
   let threadDraft = null;
   let composeBody = '';
   let composeAuthor;
+  let homeSlot;
+  const copy = (zh, en) => getCurrentLocale().startsWith('zh') ? zh : en;
+  const cache = createComposerCache(draftStorage, updateDraftStatus);
+
+  function updateDraftStatus(slot) {
+    if (!slot) return;
+    const name = slot === threadDraft?.slot ? 'thread' : slot === replyDraft?.slot ? 'reply'
+      : slot === homeSlot ? 'home' : null;
+    const label = name && root?.querySelector?.('[data-draft-status="' + name + '"]');
+    if (label) label.textContent = ({
+      saving: copy('正在儲存…', 'Saving…'),
+      saved: copy('草稿已加密儲存在此裝置', 'Draft saved encrypted on this device'),
+      restored: copy('已恢復此裝置的草稿', 'Draft restored from this device'),
+      failed: copy('無法存取本機草稿，請先複製內容', 'Local storage unavailable. Copy your text before leaving.'),
+    })[slot.status] ?? '';
+  }
+
+  function edit(draft) {
+    draft.idempotencyKey = undefined;
+    draft.slot?.save(draft);
+  }
+
+  function preparePublication(draft) {
+    draft.idempotencyKey ??= globalThis.crypto?.randomUUID?.();
+    draft.slot?.save(draft);
+    return cache.flush();
+  }
+
+  function openSlot(draft, target) {
+    if (currentSessionViewModel()?.authRail !== 'v3_hosted') return;
+    const slot = cache.open(draft.authorDid, target, ({ title, body, metadata }) => {
+      const current = target[0] === 'reply' ? replyDraft : threadDraft;
+      if (!bound || !current || current.slot !== slot || current.submitting || current.reviewing ||
+          current.authorDid !== currentSessionViewModel()?.subjectDid) return;
+      Object.assign(current, { title, body, idempotencyKey: metadata.idempotencyKey });
+      if (current.type === 'poll') {
+        current.options = metadata.options;
+        current.duration = metadata.duration;
+      }
+      if (target[0] === 'reply') current.selections = metadata.selections ?? [];
+      render();
+    });
+    draft.slot = slot;
+  }
+
   let replyDraft = null;
   let replyDraftSequence = 0;
   let mentionSearchRequest = 0;
@@ -167,6 +216,14 @@ export function createForumUiApp({
         uiError = null;
         render();
         focusDraft();
+      } else if (action === 'keep-thread-draft') {
+        const draft = threadDraft;
+        if (!draft?.slot || draft.submitting) return;
+        await cache.flush();
+        if (threadDraft === draft && draft.slot.status === 'saved') {
+          threadDraft = null;
+          render();
+        }
       } else if (action === 'cancel-thread-draft') {
         cancelThreadDraft();
       } else if (action === 'submit-thread-draft') {
@@ -343,6 +400,7 @@ export function createForumUiApp({
     if (element?.dataset?.composeBody !== undefined) {
       composeAuthor = currentSessionViewModel()?.subjectDid;
       composeBody = String(element.value ?? '');
+      homeSlot?.save({ body: composeBody });
       return;
     }
     if (threadDraft?.invalid && (element?.dataset?.threadDraftTitle !== undefined ||
@@ -352,18 +410,22 @@ export function createForumUiApp({
     }
     if (threadDraft?.type === 'poll' && element?.dataset?.threadDraftPollOption !== undefined) {
       threadDraft.options[Number(element.dataset.threadDraftPollOption)] = element.value;
+      edit(threadDraft);
       return;
     }
     if (threadDraft?.type === 'poll' && element?.dataset?.threadDraftPollDuration !== undefined) {
       threadDraft.duration = element.value;
+      edit(threadDraft);
       return;
     }
     if (threadDraft && element?.dataset?.threadDraftTitle !== undefined) {
       threadDraft = { ...threadDraft, title: String(element.value ?? '') };
+      edit(threadDraft);
       return;
     }
     if (threadDraft && element?.dataset?.threadDraftBody !== undefined) {
       threadDraft = { ...threadDraft, body: String(element.value ?? '') };
+      edit(threadDraft);
       return;
     }
     if (!replyDraft) return;
@@ -383,6 +445,7 @@ export function createForumUiApp({
           mentionError: false,
         } : {}),
       };
+      edit(replyDraft);
       if (typedMentionTrigger) {
         render();
         root?.querySelector?.('[data-reply-mention-search]')?.focus?.();
@@ -483,6 +546,10 @@ export function createForumUiApp({
   }
 
   async function navigate(hash) {
+    void cache.flush();
+    if (draftController?.flush) {
+      await draftController.flush({ keepalive: true }).catch(() => {});
+    }
     const previousHash = windowLike.location.hash;
     const relyOnHashchange = previousHash !== hash && shouldRelyOnHashchange(windowLike);
     let hashLoadPromise = null;
@@ -561,6 +628,8 @@ export function createForumUiApp({
     reportDialog.reset();
     try {
       await sessionLifecycle.revokeCurrentSession();
+      homeSlot = null;
+      composeAuthor = undefined;
       loginState = null;
       uiError = null;
       return loadCurrentRoute();
@@ -576,7 +645,30 @@ export function createForumUiApp({
     accountBusy = true;
     render();
     try {
+      const session = currentSessionViewModel();
+      if (!draftController && session?.authRail === 'v3_hosted' && (draftStorage || windowLike.confirm)) {
+        const choose = onLogoutDraftChoice ?? (() => {
+          if (windowLike.confirm?.(copy('登出後要在此裝置保留加密草稿嗎？', 'Keep encrypted drafts on this device after signing out?'))) return 'keep_encrypted';
+          return windowLike.confirm?.(copy('確定要刪除此帳號的本機草稿並登出嗎？', 'Delete local drafts for this account and sign out?')) ? 'discard' : 'cancel';
+        });
+        if (!await cache.logout(session.subjectDid, choose)) return;
+      }
+      if (draftController?.prepareLogout) {
+        const subjectDid = currentSessionViewModel()?.subjectDid ?? null;
+        const prompt = await draftController.prepareLogout(subjectDid);
+        if (prompt?.needsChoice) {
+          const choice = typeof onLogoutDraftChoice === 'function'
+            ? await onLogoutDraftChoice(prompt)
+            : 'keep_encrypted';
+          const outcome = await draftController.completeLogout(subjectDid, choice);
+          if (!outcome?.proceed) return;
+        } else if (draftController.completeLogout) {
+          await draftController.completeLogout(subjectDid, 'keep_encrypted');
+        }
+      }
       await sessionLifecycle.revokeCurrentSession();
+      homeSlot = null;
+      composeAuthor = undefined;
       loginState = null;
       threadDraft = null;
       composeBody = '';
@@ -611,17 +703,29 @@ export function createForumUiApp({
     const personal = ['note', 'murmur'].includes(type);
     const boardId = personal ? '' : currentBoardId(actionElement);
     if (threadDraft?.submitting) return;
-    if (threadDraft?.type === type && threadDraft.boardId === boardId) {
+    if (threadDraft?.type === type && threadDraft.boardId === boardId && threadDraft.authorDid === currentSessionViewModel()?.subjectDid) {
       focusDraft();
       return;
     }
     if (!canDiscardDraft()) return;
+    void threadDraft?.slot?.remove();
     threadDraft = {
       boardId, title: '', body: personal ? composeBody : '',
       authorDid: currentSessionViewModel()?.subjectDid, type,
       ...(type === 'poll' ? {options: ['', ''], duration: '3'} : {}),
     };
-    if (personal) composeBody = '';
+    openSlot(threadDraft, ['post', type, boardId]);
+    if (personal && composeBody) {
+      const source = homeSlot;
+      const destination = threadDraft.slot;
+      edit(threadDraft);
+      composeBody = '';
+      if (source && destination) {
+        void cache.flush().then(() => {
+          if (homeSlot === source && !composeBody && destination.status === 'saved') return source.remove();
+        });
+      }
+    }
     if (type === 'murmur' && threadDraft.body.trim()) threadDraft.reviewing = true;
     uiError = null;
     render();
@@ -650,6 +754,7 @@ export function createForumUiApp({
 
   function cancelThreadDraft() {
     if (!canDiscardDraft()) return;
+    void threadDraft?.slot?.remove();
     threadDraft = null;
     uiError = null;
     render();
@@ -665,6 +770,7 @@ export function createForumUiApp({
     if (threadDraft.type !== 'murmur' && !title) invalid = ['title', 'compose.needTitle'];
     else if (['note','murmur'].includes(threadDraft.type) && !body.trim()) invalid = ['body', 'compose.needBody'];
     else if (threadDraft.type === 'poll' && !poll) invalid = ['poll-option', 'compose.needOptions'];
+    if (threadDraft.title !== title || threadDraft.body !== body) threadDraft.idempotencyKey = undefined;
     threadDraft = {...threadDraft, title, body, poll, reviewing: !invalid, invalid};
     uiError = null;
     render();
@@ -687,11 +793,17 @@ export function createForumUiApp({
     render();
     try {
       if (draft.authorDid !== currentSessionViewModel()?.subjectDid) throw new Error('oauth_account_changed');
+      if (draft.slot) await preparePublication(draft);
+      if (draft !== threadDraft || draft.authorDid !== currentSessionViewModel()?.subjectDid) return;
       const result = await forumDataAdapter.submitThreadDraft({
         title: draft.title, content: draft.body, type: personal ? draft.type : 'thread',
-        boardId: draft.boardId, poll: draft.poll, sessionViewModel: currentSessionViewModel(),
+        boardId: draft.boardId, poll: draft.poll,
+        ...(draft.idempotencyKey ? { idempotencyKey: draft.idempotencyKey } : {}),
+        ...(draft.slot && draft.idempotencyKey ? { entityId: 'e_' + draft.idempotencyKey } : {}),
+        sessionViewModel: currentSessionViewModel(),
       });
       if (!result?.accepted) throw new Error('publication_not_accepted');
+      await draft.slot?.remove();
     } catch (error) {
       if (threadDraft !== draft) return;
       draft.submitting = false;
@@ -741,6 +853,7 @@ export function createForumUiApp({
       body: '', selections: [], mentionPickerOpen: false, mentionQuery: '',
       mentionResults: [], mentionLoading: false, mentionError: false, submitting: false,
     };
+    openSlot(replyDraft, ['reply', boardId, threadId, isContent ? item.entity_id : null]);
   }
 
   function openReplyDraft() {
@@ -753,6 +866,7 @@ export function createForumUiApp({
   function cancelReplyDraft() {
     if (replyDraft?.submitting) return;
     if (replyDraft?.body.trim() && windowLike.confirm && !windowLike.confirm(t('compose.discard'))) return;
+    void replyDraft?.slot?.remove();
     replyDraft = null;
     mentionSearchRequest += 1;
     render();
@@ -843,6 +957,7 @@ export function createForumUiApp({
       mentionQuery: '',
       mentionResults: [],
     };
+    edit(replyDraft);
     render();
     const nextTextarea = root?.querySelector?.('[data-reply-body]');
     nextTextarea?.focus?.();
@@ -860,7 +975,13 @@ export function createForumUiApp({
     replyDraft = { ...replyDraft, body, submitting: true };
     render();
     try {
-      await forumDataAdapter.submitReplyDraft({
+      const draft = replyDraft;
+      if (draft.slot) await preparePublication(draft);
+      if (replyDraft?.id !== draftId || currentSessionViewModel()?.subjectDid !== authorDid) return;
+      const receipt = await forumDataAdapter.submitReplyDraft({
+        ...(draft.slot && draft.idempotencyKey ? {
+          idempotencyKey: draft.idempotencyKey, entityId: 'e_' + draft.idempotencyKey,
+        } : {}),
         body,
         boardId: replyDraft.boardId,
         threadId: replyDraft.threadId,
@@ -876,6 +997,8 @@ export function createForumUiApp({
         }),
         sessionViewModel: currentSessionViewModel(),
       });
+      if (draft.slot && !receipt?.accepted) throw new Error('publication_not_accepted');
+      await draft.slot?.remove();
       if (replyDraft?.id !== draftId || currentSessionViewModel()?.subjectDid !== authorDid) return;
       replyDraft = null;
       mentionSearchRequest++;
@@ -1276,7 +1399,17 @@ export function createForumUiApp({
     const focusedReply = active && root.contains?.(active) && active?.dataset?.replyBody !== undefined
       ? { start: active.selectionStart, end: active.selectionEnd, scroll: active.scrollTop } : null;
     syncInlineReplyDraft(viewModel);
-    if (composeAuthor !== viewModel.session?.subjectDid) composeBody = '';
+    if (composeAuthor !== viewModel.session?.subjectDid) {
+      composeBody = '';
+      composeAuthor = viewModel.session?.subjectDid;
+      homeSlot = viewModel.session?.authRail === 'v3_hosted'
+        ? cache.open(composeAuthor, ['home'], ({ body }) => {
+            if (!bound || homeSlot !== captured || composeBody) return;
+            composeBody = body;
+            render();
+          }) : null;
+      const captured = homeSlot;
+    }
     if (threadDraft && threadDraft.authorDid !== viewModel.session?.subjectDid) threadDraft = null;
     const login = loginStateForRender();
     const bodyHtml = renderPageBody(viewModel, {
@@ -1292,6 +1425,7 @@ export function createForumUiApp({
     closeCommunity?.();
     closeCommunity = null;
     root.innerHTML = renderAppShell({ viewModel, bodyHtml, uiPreferences });
+    for (const slot of [homeSlot, threadDraft?.slot, replyDraft?.slot]) updateDraftStatus(slot);
     const panel = root.querySelector?.('[data-community-account]');
     if (panel && communitySession && viewModel.session?.authenticated) {
       const session = communitySession(viewModel.session.subjectDid);
@@ -1309,6 +1443,7 @@ export function createForumUiApp({
   }
 
   function stop() {
+    void cache.flush();
     reportDialog.destroy();
     closeCommunity?.();
     closeCommunity = null;
@@ -1327,6 +1462,12 @@ export function createForumUiApp({
       root?.removeEventListener?.('pointerdown', handlePointerDown);
       root?.removeEventListener?.('pointerup', handlePointerUp);
       windowLike?.removeEventListener?.('hashchange', handleHashChange);
+      windowLike?.removeEventListener?.('pagehide', handleDraftPageHide);
+      windowLike?.removeEventListener?.('pageshow', handleDraftPageShow);
+      windowLike?.removeEventListener?.('online', handleDraftOnline);
+      windowLike?.document?.removeEventListener?.('visibilitychange', handleDraftVisibilityChange);
+      root?.removeEventListener?.('compositionstart', handleCompositionStart);
+      root?.removeEventListener?.('compositionend', handleCompositionEnd);
       bound = false;
     }
   }
@@ -1335,7 +1476,12 @@ export function createForumUiApp({
     if (bound) return;
     unsubscribePage = pageController.subscribe?.((updated, change) => {
       const previousDraftId = replyDraft?.id;
+      const previousOwner = currentSessionViewModel()?.subjectDid;
       state = updated;
+      if (previousOwner !== currentSessionViewModel()?.subjectDid) {
+        render();
+        return;
+      }
       reportDialog.sync();
       if (change?.kind === 'notifications' && state?.route?.pageId !== PAGE_IDS.notifications) {
         updateNotificationBadges();
@@ -1356,7 +1502,44 @@ export function createForumUiApp({
     root?.addEventListener?.('pointerdown', handlePointerDown);
     root?.addEventListener?.('pointerup', handlePointerUp);
     windowLike?.addEventListener?.('hashchange', handleHashChange);
+    windowLike?.addEventListener?.('pagehide', handleDraftPageHide);
+    windowLike?.addEventListener?.('pageshow', handleDraftPageShow);
+    windowLike?.addEventListener?.('online', handleDraftOnline);
+    windowLike?.document?.addEventListener?.('visibilitychange', handleDraftVisibilityChange);
+    root?.addEventListener?.('compositionstart', handleCompositionStart);
+    root?.addEventListener?.('compositionend', handleCompositionEnd);
     bound = true;
+  }
+
+  function handleDraftVisibilityChange() {
+    if (windowLike?.document?.visibilityState === 'hidden') {
+      void cache.flush();
+      draftController?.flush?.({ keepalive: true })?.catch?.(() => {});
+    }
+  }
+
+  function handleDraftPageHide() {
+    void cache.flush();
+    draftController?.flush?.({ keepalive: true })?.catch?.(() => {});
+  }
+
+  function handleDraftPageShow(event) {
+    if (event?.persisted) void loadCurrentRoute().catch(() => {});
+    if (event?.persisted && draftController?.handleAccountSwitch) {
+      draftController.handleAccountSwitch(currentSessionViewModel()?.subjectDid ?? null);
+    }
+  }
+
+  function handleDraftOnline() {
+    draftController?.handleReconnect?.()?.catch?.(() => {});
+  }
+
+  function handleCompositionStart() {
+    draftController?.setComposing?.(true);
+  }
+
+  function handleCompositionEnd() {
+    draftController?.setComposing?.(false);
   }
 
   function updateNotificationBadges() {
