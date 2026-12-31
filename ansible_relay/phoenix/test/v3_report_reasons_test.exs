@@ -140,6 +140,8 @@ defmodule AnsibleRelay.V3ReportReasonsTest do
              ~w(spam harassment illegal_content off_topic impersonation
                 suspected_misinformation suspected_automated_or_ai_account other)
 
+    assert ReportReason.public_codes() == @legacy_reasons
+
     for code <- @new_reasons do
       assert ReportReason.valid?(code)
       refute ReportReason.requires_note?(code)
@@ -188,7 +190,7 @@ defmodule AnsibleRelay.V3ReportReasonsTest do
       assert Repo.aggregate(ForumHostModerationAction, :count) == 0
     end
 
-    test "#{reason} can be used as an explicit manual removal reason", ctx do
+    test "#{reason} requires a separate public reason for removal", ctx do
       admin = operator()
       created = report(ctx.token, payload(@reason))
       assert created.status == 201
@@ -205,9 +207,17 @@ defmodule AnsibleRelay.V3ReportReasonsTest do
       assert Repo.aggregate(ForumHostModerationAction, :count) == 0
 
       assert request("/api/v3/safety/decisions", %{body | "public_reason" => @reason}, admin).status ==
+               422
+
+      assert Repo.get!(SafetyEvent, id).status == "open"
+      assert Repo.aggregate(ForumHostModerationAction, :count) == 0
+
+      assert request("/api/v3/safety/decisions", %{body | "public_reason" => "spam"}, admin).status ==
                200
 
-      assert [%{target_ref: "safety-target", reason_code: @reason}] =
+      assert Repo.get!(SafetyEvent, id).reason_code == @reason
+
+      assert [%{target_ref: "safety-target", reason_code: "spam"}] =
                Moderation.moderation_state(board()).removed_posts
     end
   end
@@ -491,17 +501,24 @@ defmodule AnsibleRelay.V3ReportReasonsTest do
 
     [first, second] = Enum.sort_by(reports, & &1.id)
 
-    assert {:ok, action} =
-             Moderation.create_action(%{
-               moderator_did: moderator.did,
-               board_id: board(),
-               target_ref: first.target_ref,
-               action: "dismiss_report",
-               reason_code: first.reason_code,
-               report_id: first.id
-             })
+    attrs = %{
+      moderator_did: moderator.did,
+      board_id: board(),
+      target_ref: first.target_ref,
+      action: "dismiss_report",
+      reason_code: first.reason_code,
+      report_id: first.id
+    }
 
-    assert action.reason_code == first.reason_code
+    for private_code <- @new_reasons do
+      params = %{attrs | reason_code: private_code}
+      assert {:error, :invalid_reason_code} = Moderation.create_action(params)
+      refute ForumHostModerationAction.changeset(%ForumHostModerationAction{}, params).valid?
+    end
+
+    assert Repo.get!(ForumHostReport, first.id).status == "open"
+    assert {:ok, action} = Moderation.create_action(%{attrs | reason_code: "other"})
+    assert action.reason_code == "other"
     assert Repo.get!(ForumHostReport, second.id).status == "open"
   end
 

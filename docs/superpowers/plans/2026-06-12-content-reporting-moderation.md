@@ -62,6 +62,12 @@ Key existing code:
 
 ## Constitution Review
 
+The V3 hosted session identifies the reporter for native and Web requests.
+The two suspicion codes belong only in private intake and review. Moderators
+must select a separate public reason for any action. An intake event alone
+does not change access, trust tier, ranking or publication status.
+
+
 1. **Identity/credential involved:** reporter DID (reports are signed intents
    — accountable, not anonymous to the host) and moderator DID. No
    credentials or legal identity involved.

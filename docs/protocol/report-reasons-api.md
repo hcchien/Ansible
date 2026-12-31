@@ -16,6 +16,10 @@ Web 與 Flutter 送出 `reason_code` 時，必須使用下列代號。標籤由�
 
 兩個新類別只代表使用者提出的疑慮，不代表已確認的事實。
 
+## Constitution Review
+
+使用者主動送出檢舉，Relay 由登入工作階段辨識帳號，舊版簽章入口維持原有驗證。兩個「疑似」類別及檢舉備註只供私下審查。公開處置必須另選理由並留下紀錄。檢舉不要求額外身分證明，不改變信任等級、排序、公開閱讀權限或外部主機規則。
+
 ## POST /api/v3/safety/reports
 
 原生 App 使用 `Authorization: Bearer <hosted session>` 與 `Content-Type: application/json`。
@@ -87,18 +91,18 @@ const response = await fetch("/api/v3/safety/reports", {
 ## P12 案件
 
 - `GET /api/v3/safety/cases` 與 `GET /api/v3/safety/cases?view=history`：`cases[].reason_code` 原樣回傳代號，`cases[].reviewer` 為 `platform`。
-- `POST /api/v3/safety/decisions`：決策中的 `reason`仍是管理員填寫的內部自由文字。`decision` 為 `remove` 時，`public_reason` 可使用上述任一代號，且需要看板管理員權限。
+- `POST /api/v3/safety/decisions`：決策中的 `reason`仍是管理員填寫的內部自由文字。`decision` 為 `remove` 時，`public_reason` 僅接受 spam、harassment、illegal_content、off_topic、impersonation 或 other，且需要看板管理員權限。兩種「疑似」代號僅供私下檢舉，直接用於處置會回傳 422，案件維持開啟。
 
 ```json
 {
   "id": 123,
   "decision": "remove",
   "reason": "管理員查核後的內部說明",
-  "public_reason": "suspected_misinformation"
+  "public_reason": "spam"
 }
 ```
 
-同一組代號也適用於看板檢舉 `POST /api/v1/forum-host/reports`、`POST /api/v1/forum-host/web/reports`、簽章的 `POST /api/v1/safety/reports`，以及管理員手動建立的看板處置。審議（consensus）使用另一組原因碼，不受影響。
+完整的檢舉代號適用於看板檢舉 `POST /api/v1/forum-host/reports`、`POST /api/v1/forum-host/web/reports`、簽章的 `POST /api/v1/safety/reports`。所有看板處置都必須另選公開理由。審議（consensus）使用另一組原因碼，不受影響。
 
 ## 相容性與儲存
 

@@ -7,6 +7,7 @@ import {
   formatScope,
   moderationActionLabel,
   reasonCodeLabel,
+  publicReasonLabel,
   shortIdentity,
   targetKindLabel,
   trustTierLabel,
@@ -2017,7 +2018,7 @@ function renderThreadItem(thread, context = {}) {
 function renderRemovedTombstone(reasonCode) {
   return `
     <p class="post-tombstone" role="note">
-      ${escapeHtml(t('moderation.removedTombstone', { reason: reasonCodeLabel(reasonCode) }))}
+      ${escapeHtml(t('moderation.removedTombstone', { reason: publicReasonLabel(reasonCode) }))}
     </p>
   `;
 }
@@ -2090,7 +2091,7 @@ function renderLockedBadge() {
 function renderLockedBanner(lockReasonCode) {
   return `
     <p class="locked-banner" role="note">
-      ${escapeHtml(t('moderation.lockedBanner', { reason: reasonCodeLabel(lockReasonCode) }))}
+      ${escapeHtml(t('moderation.lockedBanner', { reason: publicReasonLabel(lockReasonCode) }))}
     </p>
   `;
 }
@@ -2343,7 +2344,7 @@ function renderModerationAuditEntry(action) {
     <li class="moderation-audit-entry">
       <strong>${escapeHtml(moderationActionLabel(action.action))}</strong>
       <code>${escapeHtml(action.targetRef)}</code>
-      <span class="reason-chip">${escapeHtml(reasonCodeLabel(action.reasonCode))}</span>
+      <span class="reason-chip">${escapeHtml(publicReasonLabel(action.reasonCode))}</span>
       <span>#${escapeHtml(action.boardId)}</span>
       <span>${escapeHtml(shortIdentity(action.moderatorDid))}</span>
       <span class="ago">${escapeHtml(action.insertedAt ? formatExpiry(action.insertedAt) : t('common.recent'))}</span>

@@ -336,7 +336,7 @@ defmodule AnsibleRelay.ForumHost.Moderation do
 
   # Actions carry no note, so only the enum membership applies here.
   defp validate_action_reason(reason_code) do
-    if ReportReason.valid?(reason_code), do: :ok, else: {:error, :invalid_reason_code}
+    if reason_code in ReportReason.public_codes(), do: :ok, else: {:error, :invalid_reason_code}
   end
 
   defp authorize_moderator(did, board) do

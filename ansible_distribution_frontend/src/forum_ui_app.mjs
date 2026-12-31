@@ -5,7 +5,7 @@ import {createNotificationPoller} from './notification_polling.mjs';
 import { normalizeFrontendError } from './error_taxonomy.mjs';
 import { renderPageBody } from './forum_page_renderers.mjs';
 import { renderAppShell } from './forum_shell_renderer.mjs';
-import { moderationActionLabel, reasonCodeLabel } from './forum_ui_text.mjs';
+import { moderationActionLabel, publicReasonLabel } from './forum_ui_text.mjs';
 import { buildAppViewModel, initialAppState, PAGE_IDS } from './state_model.mjs';
 import { t } from './web_i18n.mjs';
 import { buildRecaptchaProof } from './v3_client_integrity.mjs';
@@ -1170,7 +1170,7 @@ export function createForumUiApp({
       if (dataset.reportReviewer && dataset.reportReviewer !== 'board') return;
       let publicReason = dataset.reasonCode;
       if (PRIVATE_REPORT_REASON_CODES.includes(publicReason)) {
-        const selector = actionElement.closest?.('[data-report-id]')?.querySelector?.('[data-public-report-reason]');
+        const selector = actionElement.closest?.('article[data-report-id]')?.querySelector?.('[data-public-report-reason]');
         // Dismissing a report does not publish a moderation reason.
         if (dataset.modAction === 'dismiss_report') {
           publicReason = 'other';
@@ -1217,7 +1217,7 @@ export function createForumUiApp({
         message: t('moderation.actionDone.message', {
           action: moderationActionLabel(recorded?.action ?? dataset.modAction),
           board: recorded?.boardId ?? dataset.boardId ?? '',
-          reason: reasonCodeLabel(recorded?.reasonCode ?? dataset.reasonCode),
+          reason: publicReasonLabel(recorded?.reasonCode ?? publicReason),
         }),
       };
       const loaded = await pageController.loadCurrentRoute();

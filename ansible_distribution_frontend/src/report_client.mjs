@@ -199,7 +199,10 @@ export async function submitPlatformReport(request, { relayBaseUrl = '', fetchIm
     const event = boardEntry ? data?.report : data?.event;
     if (!event || (response.status !== 201 && response.status !== 200)) return null;
     const wireKind = target.entity_type;
-    const matches = event.target_kind === wireKind &&
+    // Relay groups personal and context content under "content" for safety events.
+    const receiptKind = !boardEntry && ['murmur', 'note', 'context_note'].includes(wireKind)
+      ? 'content' : wireKind;
+    const matches = event.target_kind === receiptKind &&
       String(event.target_ref) === (boardEntry ? target.entity_id : wireKind + ':' + target.entity_id) &&
       (event.event_type === undefined || event.event_type === 'report_content');
     return {

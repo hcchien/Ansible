@@ -3,7 +3,7 @@ import { createForumDataAdapter } from '../src/forum_data_adapter.mjs';
 import { renderPageBody } from '../src/forum_page_renderers.mjs';
 import { buildAppViewModel, PAGE_IDS } from '../src/state_model.mjs';
 import { groupReportsByBoard, normalizeReport, REPORT_REASON_CODES } from '../src/moderation_model.mjs';
-import { reasonCodeLabel } from '../src/forum_ui_text.mjs';
+import { reasonCodeLabel, publicReasonLabel } from '../src/forum_ui_text.mjs';
 import { getTranslationKeys, setCurrentLocale, t } from '../src/web_i18n.mjs';
 import {
   AUTOMATED, MISINFO, buildReportRequest, parseReportRetryAfter, reportGroups,
@@ -11,6 +11,10 @@ import {
 } from '../src/report_client.mjs';
 
 setCurrentLocale('zh-Hant');
+for (const code of [MISINFO, AUTOMATED]) {
+  assert.equal(publicReasonLabel(code), reasonCodeLabel('other'));
+  assert.notEqual(publicReasonLabel(code), reasonCodeLabel(code));
+}
 const session = { authenticated: true, subjectDid: 'did:elix:reporter', trustTier: 'basic_web', scopes: [] };
 const thread = { kind: 'thread', ref: 't-1', boardId: 'general', authorDid: 'did:elix:author' };
 const reply = { kind: 'post', ref: 'p-1', boardId: 'general' };
@@ -221,6 +225,17 @@ const legacyHtml = renderPageBody(vm('moderation', { moderation: {
   })]),
 } }));
 assert.match(legacyHtml, /data-public-report-reason/);
+
+for (const kind of ['note', 'murmur', 'context_note']) {
+  const receipt = await submitPlatformReport({
+    targetKind: kind, targetRef: 'n-1', reasonCode: MISINFO,
+  }, { fetchImpl: async () => new Response(JSON.stringify({ event: {
+    id: 42, target_kind: 'content', target_ref: kind + ':n-1',
+    event_type: 'report_content', reason_code: MISINFO, reviewer: 'platform',
+  } }), { status: 201 }) });
+  assert.equal(receipt.targetKind, kind);
+  assert.equal(receipt.targetRef, 'n-1');
+}
 
 const moderationCalls = [];
 const moderationAdapter = createForumDataAdapter({
