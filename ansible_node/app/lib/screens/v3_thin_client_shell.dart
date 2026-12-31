@@ -24,6 +24,7 @@ import '../services/v3_notifications.dart';
 import 'v3_notifications_screen.dart';
 import '../theme/ansible_design.dart';
 import 'v3_verification_widgets.dart';
+import 'v3_discard_draft.dart';
 import 'v3_public_composer.dart';
 import 'v3_editorial_widgets.dart';
 import 'v3_terms_gate.dart';
@@ -2112,9 +2113,70 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
           ],
         ),
         const SizedBox(height: 12),
+        if (widget.service.isServerDraftsFlagEnabled) ...[
+          SwitchListTile(
+            key: const Key('v3_server_drafts_opt_in'),
+            title: Text(context.l10n.draftSyncSettingTitle),
+            subtitle: Text(context.l10n.draftSyncSettingSubtitle),
+            value: widget.service.serverDraftsOptedIn,
+            onChanged: (value) async {
+              await widget.service.setServerDraftsOptIn(value);
+              if (mounted) setState(() {});
+            },
+          ),
+          ListTile(
+            key: const Key('v3_reset_draft_key_tile'),
+            leading: const Icon(Icons.key_off_outlined),
+            title: Text(context.l10n.draftResetKeyTitle),
+            onTap: () async {
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: Text(ctx.l10n.draftResetKeyTitle),
+                  content: Text(
+                    ctx.uiCopy(
+                      zh: '重設後，舊的雲端草稿將刪除且無法復原；這台裝置上的草稿會以新金鑰重新加密。',
+                      en: 'Resetting deletes old synced drafts on the server. Local drafts on this device will be re-encrypted with the new key.',
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: Text(ctx.uiCopy(zh: '取消', en: 'Cancel')),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: Text(ctx.l10n.draftResetKeyTitle),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed == true) {
+                final did = widget.service.account?.did;
+                if (did != null) {
+                  await widget.service.draftKeyStore.generateAndSave(did);
+                }
+              }
+            },
+          ),
+        ],
         OutlinedButton(
           key: const Key('v3_logout_button'),
-          onPressed: widget.service.logout,
+          onPressed: () async {
+            await widget.service.flushActiveDrafts();
+            if (!context.mounted) return;
+            final unsynced = await widget.service.hasUnsyncedLocalDrafts();
+            if (!context.mounted) return;
+            if (!unsynced) {
+              await widget.service.logout();
+              return;
+            }
+            final choice = await showV3LogoutDraftsDialog(context);
+            if (choice == null || choice == V3LogoutDraftAction.cancel) return;
+            await widget.service.logout(
+              keepEncryptedDrafts: choice == V3LogoutDraftAction.keepEncrypted,
+            );
+          },
           child: Text(context.uiCopy(zh: '登出', en: 'Sign out')),
         ),
       ],

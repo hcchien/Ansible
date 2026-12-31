@@ -10,7 +10,13 @@
   "wallet": "Wallet",
   "walletSubtitleEmpty": "No credentials",
   "walletSubtitleCount": "{count} credentials",
-  "@walletSubtitleCount": {"placeholders": {"count": {"type": "int"}}},
+  "@walletSubtitleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "empty": "Empty",
   "sync": "Sync",
   "syncSubtitle": "Elix Relay settings",
@@ -57,14 +63,38 @@
   "searchScopeCircle": "Circle",
   "searchScopePublic": "Public",
   "searchResultCount": "Found {count} mentions",
-  "@searchResultCount": {"placeholders": {"count": {"type": "int"}}},
+  "@searchResultCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "searchSortRelevant": "↓ Relevant",
   "notesSectionCount": "Notes · {count}",
-  "@notesSectionCount": {"placeholders": {"count": {"type": "int"}}},
+  "@notesSectionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "murmursSectionCount": "Ideas · {count}",
-  "@murmursSectionCount": {"placeholders": {"count": {"type": "int"}}},
+  "@murmursSectionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "threadsSectionCount": "Threads · {count}",
-  "@threadsSectionCount": {"placeholders": {"count": {"type": "int"}}},
+  "@threadsSectionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "noNotesYet": "No notes yet",
   "noMatchingNotes": "No matching notes",
   "noMurmursYet": "No ideas yet",
@@ -87,7 +117,13 @@
   "deletedMurmur": "Idea deleted",
   "unused": "Unused",
   "referenceCount": "{count} references",
-  "@referenceCount": {"placeholders": {"count": {"type": "int"}}},
+  "@referenceCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "search": "Search",
   "settingsNav": "Settings",
   "publicIdentity": "Public identity",
@@ -139,22 +175,58 @@
   "uncategorized": "Uncategorized",
   "addForumHostFirst": "Add an Elix Relay in Sync settings first. Discussion boards are created by Elix Relays.",
   "syncedPublicCount": "Synced {count} public items",
-  "@syncedPublicCount": {"placeholders": {"count": {"type": "int"}}},
+  "@syncedPublicCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "publicQueuedRelayFailed": "Public content was queued, but relay publishing failed",
   "noWritableNostrRelay": "No writable Nostr relay is configured",
   "syncFailedMessage": "Sync failed: {error}",
-  "@syncFailedMessage": {"placeholders": {"error": {"type": "String"}}},
+  "@syncFailedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "justNow": "Just now",
   "minutesAgo": "{count} minutes ago",
-  "@minutesAgo": {"placeholders": {"count": {"type": "int"}}},
+  "@minutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "hoursAgo": "{count} hours ago",
-  "@hoursAgo": {"placeholders": {"count": {"type": "int"}}},
+  "@hoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "daysAgo": "{count} days ago",
-  "@daysAgo": {"placeholders": {"count": {"type": "int"}}},
+  "@daysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "circleSection": "Circle",
   "allActivity": "All Activity",
   "boardCount": "{count} boards",
-  "@boardCount": {"placeholders": {"count": {"type": "int"}}},
+  "@boardCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "manageSubscriptions": "Manage Subscriptions",
   "newPost": "New Post",
   "addBoardTooltip": "Add Board",
@@ -171,13 +243,51 @@
   "publicOpen": "People + Boards",
   "noContentYet": "(No content yet)",
   "commentsCount": "{count} comments",
-  "@commentsCount": {"placeholders": {"count": {"type": "int"}}},
+  "@commentsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "manageBoards": "Manage Boards",
   "noBoardsYet": "No boards yet",
   "deleteBoard": "Delete Board",
   "deleteBoardConfirm": "Delete \"{title}\"? This cannot be undone.",
-  "@deleteBoardConfirm": {"placeholders": {"title": {"type": "String"}}},
+  "@deleteBoardConfirm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "delete": "Delete",
   "close": "Close",
-  "addBoard": "Add Board"
+  "addBoard": "Add Board",
+  "draftStatusSaving": "Saving draft…",
+  "draftStatusSaved": "Draft saved",
+  "draftStatusLocalOnly": "Saved on this device only",
+  "draftStatusOffline": "Offline · saved on this device",
+  "draftStatusSaveFailed": "Could not sync draft",
+  "draftStatusLocked": "Drafts locked · unlock to sync",
+  "draftStatusUndecryptable": "Unable to decrypt this draft",
+  "draftStatusPublished": "This draft has already been published",
+  "draftStatusNearLimit": "Draft is close to the size limit",
+  "draftRetryAction": "Retry",
+  "draftSaveAsNew": "Save as new draft",
+  "draftKeepAndClose": "Keep draft & close",
+  "draftConflictTitle": "Newer draft on another device",
+  "draftConflictBody": "This draft was updated elsewhere. Choose which version to keep.",
+  "draftConflictKeepBoth": "Keep both",
+  "draftConflictUseServer": "Use server version",
+  "draftConflictKeepLocal": "Keep this device's version",
+  "draftPublishUnknown": "Could not confirm whether your post was published. Retry with the same request?",
+  "draftRetryPublish": "Retry publish",
+  "draftSyncSettingTitle": "Sync encrypted drafts",
+  "draftSyncSettingSubtitle": "Encrypt drafts on this device before syncing across devices.",
+  "draftResetKeyTitle": "Reset draft key",
+  "draftLogoutUnsyncedTitle": "Unsynced drafts on this device",
+  "draftLogoutUnsyncedBody": "Some drafts have not finished syncing. Choose what to do before signing out.",
+  "draftLogoutKeepEncrypted": "Keep encrypted copy & sign out",
+  "draftLogoutDiscard": "Discard & sign out"
 }

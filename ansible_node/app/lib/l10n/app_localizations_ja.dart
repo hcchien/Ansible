@@ -536,4 +536,86 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get addBoard => 'ボードを追加';
+
+  @override
+  String get draftStatusSaving => 'Saving draft…';
+
+  @override
+  String get draftStatusSaved => 'Draft saved';
+
+  @override
+  String get draftStatusLocalOnly => 'Saved on this device only';
+
+  @override
+  String get draftStatusOffline => 'Offline · saved on this device';
+
+  @override
+  String get draftStatusSaveFailed => 'Could not sync draft';
+
+  @override
+  String get draftStatusLocked => 'Drafts locked · unlock to sync';
+
+  @override
+  String get draftStatusUndecryptable => 'Unable to decrypt this draft';
+
+  @override
+  String get draftStatusPublished => 'This draft has already been published';
+
+  @override
+  String get draftStatusNearLimit => 'Draft is close to the size limit';
+
+  @override
+  String get draftRetryAction => 'Retry';
+
+  @override
+  String get draftSaveAsNew => 'Save as new draft';
+
+  @override
+  String get draftKeepAndClose => 'Keep draft & close';
+
+  @override
+  String get draftConflictTitle => 'Newer draft on another device';
+
+  @override
+  String get draftConflictBody =>
+      'This draft was updated elsewhere. Choose which version to keep.';
+
+  @override
+  String get draftConflictKeepBoth => 'Keep both';
+
+  @override
+  String get draftConflictUseServer => 'Use server version';
+
+  @override
+  String get draftConflictKeepLocal => 'Keep this device\'s version';
+
+  @override
+  String get draftPublishUnknown =>
+      'Could not confirm whether your post was published. Retry with the same request?';
+
+  @override
+  String get draftRetryPublish => 'Retry publish';
+
+  @override
+  String get draftSyncSettingTitle => 'Sync encrypted drafts';
+
+  @override
+  String get draftSyncSettingSubtitle =>
+      'Encrypt drafts on this device before syncing across devices.';
+
+  @override
+  String get draftResetKeyTitle => 'Reset draft key';
+
+  @override
+  String get draftLogoutUnsyncedTitle => 'Unsynced drafts on this device';
+
+  @override
+  String get draftLogoutUnsyncedBody =>
+      'Some drafts have not finished syncing. Choose what to do before signing out.';
+
+  @override
+  String get draftLogoutKeepEncrypted => 'Keep encrypted copy & sign out';
+
+  @override
+  String get draftLogoutDiscard => 'Discard & sign out';
 }

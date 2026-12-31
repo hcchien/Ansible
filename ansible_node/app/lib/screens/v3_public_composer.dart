@@ -1,14 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../l10n/app_l10n.dart';
+import '../services/v3_draft_payload_codec.dart';
+import '../services/v3_draft_sync_controller.dart';
 import '../services/v3_relay_client.dart';
 import '../services/v3_session_store.dart';
 import '../services/v3_thin_client_service.dart';
 import 'v3_discard_draft.dart';
-import 'v3_verification_widgets.dart';
 import 'v3_terms_gate.dart';
+import 'v3_verification_widgets.dart';
 
-/// Memory-only public draft; verification never sends or publishes its text.
+/// V3 public post composer with encrypted local draft cache, optional opt-in
+/// E2EE server sync, and idempotent publishing.
 class V3PublicComposer extends StatefulWidget {
   const V3PublicComposer({
     super.key,
@@ -41,7 +46,10 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
   bool _reviewing = false;
   bool _closing = false;
   bool _discardDialog = false;
+  bool _restoringText = false;
   String? _authorDid;
+  late final V3DraftSyncController _draft;
+
   bool get _dirty => _title.text.isNotEmpty || _body.text.isNotEmpty;
 
   @override
@@ -53,9 +61,70 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
         (widget.boards.isEmpty
             ? null
             : widget.boards.first['hosted_board_id'] as String?);
-    _title.addListener(_changed);
-    _body.addListener(_changed);
+    _draft = V3DraftSyncController(
+      kind: V3DraftKind.post,
+      initialPostType: _type,
+      initialBoardId: _board,
+      accountDidProvider: () => widget.service.account?.did,
+      sessionTokenProvider: () => widget.service.session?.sessionToken,
+      serverSyncEnabledProvider: () => widget.service.isServerDraftsActive,
+      draftsClient: widget.service.draftsClient,
+      localStore: widget.service.localDraftStore,
+      codec: widget.service.draftPayloadCodec,
+      keyStore: widget.service.draftKeyStore,
+    );
+    widget.service.registerDraftController(_draft);
+    _draft.addListener(_onDraftChanged);
+    _title.addListener(_onTextChanged);
+    _body.addListener(_onTextChanged);
     widget.service.addListener(_changed);
+    unawaited(_restoreDraft());
+  }
+
+  Future<void> _restoreDraft() async {
+    final restored = await _draft.restore();
+    if (!mounted || restored == null || !restored.hasUserText) return;
+    if (_dirty) return;
+    _restoringText = true;
+    setState(() {
+      if (restored.postType != null &&
+          const {'murmur', 'note', 'thread'}.contains(restored.postType)) {
+        _type = restored.postType!;
+      }
+      if (restored.boardId != null &&
+          widget.boards.any((b) => b['hosted_board_id'] == restored.boardId)) {
+        _board = restored.boardId;
+      }
+      _title.text = restored.title;
+      _body.text = restored.body;
+    });
+    _restoringText = false;
+  }
+
+  void _onDraftChanged() {
+    if (!mounted) return;
+    if (_draft.state == V3DraftSyncState.conflict) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _draft.state == V3DraftSyncState.conflict) {
+          unawaited(_openConflictDialog());
+        }
+      });
+    }
+    setState(() {});
+  }
+
+  void _onTextChanged() {
+    if (_restoringText) return;
+    final composing =
+        _title.value.composing.isValid || _body.value.composing.isValid;
+    _draft.setComposing(composing);
+    _draft.update(
+      title: _title.text,
+      body: _body.text,
+      postType: _type,
+      boardId: _board,
+    );
+    if (mounted) setState(() {});
   }
 
   void _changed() {
@@ -64,20 +133,63 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
 
   @override
   void dispose() {
+    widget.service.unregisterDraftController(_draft);
+    _draft.removeListener(_onDraftChanged);
+    _draft.dispose();
     widget.service.removeListener(_changed);
     _title.dispose();
     _body.dispose();
     super.dispose();
   }
 
+  Future<void> _openConflictDialog() async {
+    final serverText = _draft.conflictServerPlaintext;
+    final choice = await showV3DraftConflictDialog(
+      context,
+      localPreview: [_title.text, _body.text]
+          .where((s) => s.trim().isNotEmpty)
+          .join('\n'),
+      serverPreview: [serverText?.title ?? '', serverText?.body ?? '']
+          .where((s) => s.trim().isNotEmpty)
+          .join('\n'),
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case V3DraftConflictChoice.keepBoth:
+        await _draft.resolveConflictKeepBoth();
+      case V3DraftConflictChoice.useServer:
+        await _draft.resolveConflictUseServer();
+        if (mounted) {
+          _restoringText = true;
+          setState(() {
+            _title.text = _draft.plaintext.title;
+            _body.text = _draft.plaintext.body;
+          });
+          _restoringText = false;
+        }
+      case V3DraftConflictChoice.keepLocal:
+        await _draft.resolveConflictKeepLocal();
+    }
+  }
+
   Future<void> _close() async {
     if (_busy || _discardDialog) return;
     if (_dirty) {
       _discardDialog = true;
-      final discard = await confirmDiscardDraft(context);
+      final action = await confirmCloseDraft(context);
       _discardDialog = false;
-      if (discard != true || !mounted) return;
+      if (!mounted ||
+          action == null ||
+          action == V3DraftCloseAction.keepWriting) {
+        return;
+      }
+      if (action == V3DraftCloseAction.keepDraftAndClose) {
+        await _draft.flush();
+      } else if (action == V3DraftCloseAction.discard) {
+        await _draft.discard();
+      }
     }
+    if (!mounted) return;
     setState(() => _closing = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) Navigator.pop(context, false);
@@ -133,26 +245,107 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
                 en: 'Verification complete. Review your post before publishing.',
               )
             : context.uiCopy(
-                zh: '草稿仍在這裡，可以稍後繼續驗證。',
-                en: 'Your draft is here. You can resume verification later.',
+                zh: '尚未完成 Lv.$tier 驗證，草稿已保留。',
+                en: 'Lv.$tier verification is not complete yet. Your draft is retained.',
               ),
       );
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _error = context.uiCopy(
-            zh: '驗證暫時無法完成，草稿已保留。',
-            en: 'Verification is unavailable. Your draft is retained.',
-          ),
-        );
-      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  Future<void> _submitPublish() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final receipt = await _draft.publish(
+        entityType: _type == 'thread' ? 'thread' : _type,
+        payload: _type == 'thread'
+            ? {
+                'boardId': _board!,
+                'title': _title.text.trim(),
+                'content': _body.text.trim(),
+              }
+            : {
+                'content': _body.text.trim(),
+                if (_type == 'note') 'title': _title.text.trim(),
+                'visibility': 'public',
+              },
+        submit: ({
+          required entityType,
+          required payload,
+          required idempotencyKey,
+          draftId,
+          draftRevision,
+        }) {
+          if (_type == 'thread') {
+            return widget.service.createThread(
+              boardId: _board!,
+              title: _title.text.trim(),
+              content: _body.text.trim(),
+              idempotencyKey: idempotencyKey,
+              draftId: draftId,
+              draftRevision: draftRevision,
+            );
+          }
+          return widget.service.createPersonalPost(
+            type: _type,
+            title: _title.text.trim(),
+            content: _body.text.trim(),
+            idempotencyKey: idempotencyKey,
+            draftId: draftId,
+            draftRevision: draftRevision,
+          );
+        },
+      );
+      if (!mounted) return;
+      if (receipt == null) {
+        // publishUnknown: keep editor locked and offer Retry Publish with same key.
+        setState(() {
+          _busy = false;
+          _error = context.l10n.draftPublishUnknown;
+        });
+        return;
+      }
+      setState(() => _closing = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.pop(context, true);
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _reviewing = false;
+        if (error is V3RelayException && error.isPostingTierBlocked) {
+          _requiredTier = error.requiredTrustTier ?? 1;
+          _error = context.uiCopy(
+            zh: '此發表需要 Lv.$_requiredTier 驗證，草稿已保留。',
+            en: 'This post requires Lv.$_requiredTier verification. Your draft is retained.',
+          );
+        } else if (error is V3RelayException &&
+            error.error == 'idempotency_key_reused') {
+          _error = context.uiCopy(
+            zh: '此請求識別碼已被使用，請重新整理確認文章是否已發布。',
+            en: 'This publish request was already used. Refresh to check if your post was published.',
+          );
+        } else {
+          _error = context.uiCopy(
+            zh: '未能發佈，草稿已保留，請重試。',
+            en: 'Could not publish. Your draft is retained; please retry.',
+          );
+        }
+      });
+    }
+  }
+
   Future<void> _continue() async {
     if (_busy) return;
+    if (_draft.state == V3DraftSyncState.publishUnknown) {
+      await _submitPublish();
+      return;
+    }
     if (_body.text.trim().isEmpty ||
         (_type != 'murmur' && _title.text.trim().isEmpty)) {
       setState(
@@ -220,53 +413,13 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
       });
       return;
     }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      if (_type == 'thread') {
-        await widget.service.createThread(
-          boardId: _board!,
-          title: _title.text.trim(),
-          content: _body.text.trim(),
-        );
-      } else {
-        await widget.service.createPersonalPost(
-          type: _type,
-          title: _title.text.trim(),
-          content: _body.text.trim(),
-        );
-      }
-      if (!mounted) return;
-      setState(() => _closing = true);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) Navigator.pop(context, true);
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _reviewing = false;
-        if (error is V3RelayException && error.isPostingTierBlocked) {
-          _requiredTier = error.requiredTrustTier ?? 1;
-          _error = context.uiCopy(
-            zh: '此發表需要 Lv.$_requiredTier 驗證，草稿已保留。',
-            en: 'This post requires Lv.$_requiredTier verification. Your draft is retained.',
-          );
-        } else {
-          _error = context.uiCopy(
-            zh: '未能發佈，草稿已保留，請重試。',
-            en: 'Could not publish. Your draft is retained; please retry.',
-          );
-        }
-      });
-    }
+    await _submitPublish();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final locked = _busy || _draft.isLockedForPublish;
     final needsVerification =
         widget.service.isAuthenticated &&
         widget.service.trustTier.level < (_requiredTier ?? _boardTier);
@@ -334,17 +487,20 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
                                   : context.uiCopy(zh: '看板', en: 'Board'),
                             ),
                             selected: _type == type,
-                            onSelected: _busy
+                            onSelected: locked
                                 ? null
-                                : (_) => setState(() {
-                                    _type = type;
-                                    _error = null;
-                                    _requiredTier = null;
-                                  }),
+                                : (_) {
+                                    setState(() {
+                                      _type = type;
+                                      _error = null;
+                                      _requiredTier = null;
+                                    });
+                                    _draft.update(postType: type);
+                                  },
                           ),
                       ],
                     ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   Text(
                     _reviewing
                         ? context.uiCopy(
@@ -352,12 +508,20 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
                             en: '$label · Public',
                           )
                         : context.uiCopy(
-                            zh: '尚未公開。草稿只保留在此畫面；關閉 App 後不保留。',
-                            en: 'Not published. This draft stays in this screen and is lost if the app closes.',
+                            zh: '尚未公開。草稿會加密保存在本機；開啟同步時會端對端加密備份。',
+                            en: 'Not published. Drafts are encrypted on this device and end-to-end encrypted when sync is enabled.',
                           ),
                     style: theme.textTheme.bodySmall,
                   ),
-                  const SizedBox(height: 20),
+                  V3DraftStatusStrip(
+                    controller: _draft,
+                    onRetrySync: () => unawaited(_draft.retrySync()),
+                    onResolveConflict: () => unawaited(_openConflictDialog()),
+                    onRetryPublish: _busy ? null : _submitPublish,
+                    onSaveAsNew: () => unawaited(_draft.saveAsNewDraft()),
+                    onDiscardUndecryptable: () => unawaited(_draft.discard()),
+                  ),
+                  const SizedBox(height: 14),
                   if (_type == 'thread') ...[
                     if (_reviewing)
                       Text(
@@ -391,12 +555,15 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
                               ),
                             )
                             .toList(),
-                        onChanged: _busy
+                        onChanged: locked
                             ? null
-                            : (value) => setState(() {
-                                _board = value;
-                                _requiredTier = null;
-                              }),
+                            : (value) {
+                                setState(() {
+                                  _board = value;
+                                  _requiredTier = null;
+                                });
+                                _draft.update(boardId: value);
+                              },
                       ),
                     const SizedBox(height: 18),
                   ],
@@ -407,7 +574,7 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
                       TextField(
                         key: const Key('v3_compose_title'),
                         controller: _title,
-                        enabled: !_busy,
+                        enabled: !locked,
                         style: theme.textTheme.titleLarge,
                         decoration: InputDecoration(
                           labelText: context.uiCopy(zh: '標題', en: 'Title'),
@@ -424,7 +591,7 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
                     TextField(
                       key: const Key('v3_compose_content'),
                       controller: _body,
-                      enabled: !_busy,
+                      enabled: !locked,
                       minLines: 5,
                       maxLines: 14,
                       style: theme.textTheme.bodyLarge?.copyWith(height: 1.8),
@@ -459,6 +626,8 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
                     child: Text(
                       _busy
                           ? context.uiCopy(zh: '處理中…', en: 'Working…')
+                          : _draft.state == V3DraftSyncState.publishUnknown
+                          ? context.l10n.draftRetryPublish
                           : !widget.service.isAuthenticated
                           ? context.uiCopy(
                               zh: '登入後繼續',
@@ -479,7 +648,7 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
                   ),
                   if (_reviewing)
                     TextButton(
-                      onPressed: _busy
+                      onPressed: locked
                           ? null
                           : () => setState(() => _reviewing = false),
                       child: Text(
