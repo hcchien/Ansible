@@ -9,37 +9,39 @@ enum V3DraftConflictChoice { keepBoth, useServer, keepLocal }
 
 enum V3LogoutDraftAction { cancel, keepEncrypted, discard }
 
-Future<V3DraftCloseAction?> confirmCloseDraft(BuildContext context) =>
-    showDialog<V3DraftCloseAction>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.uiCopy(zh: '離開這份草稿？', en: 'Leave this draft?')),
-        content: Text(
-          context.uiCopy(
-            zh: '草稿已加密保存在這台裝置（開啟同步時會加密備份）。選擇「捨棄草稿」將永久刪除。',
-            en: 'This draft is saved in encrypted local storage (and synced when enabled). Choosing Discard permanently deletes it.',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () =>
-                Navigator.pop(context, V3DraftCloseAction.keepWriting),
-            child: Text(context.uiCopy(zh: '繼續撰寫', en: 'Keep writing')),
-          ),
-          TextButton(
-            key: const Key('v3_keep_draft_close'),
-            onPressed: () =>
-                Navigator.pop(context, V3DraftCloseAction.keepDraftAndClose),
-            child: Text(context.l10n.draftKeepAndClose),
-          ),
-          TextButton(
-            key: const Key('v3_discard_draft'),
-            onPressed: () => Navigator.pop(context, V3DraftCloseAction.discard),
-            child: Text(context.uiCopy(zh: '捨棄草稿', en: 'Discard')),
-          ),
-        ],
+Future<V3DraftCloseAction?> confirmCloseDraft(
+  BuildContext context, {
+  bool guest = false,
+}) => showDialog<V3DraftCloseAction>(
+  context: context,
+  builder: (context) => AlertDialog(
+    title: Text(context.uiCopy(zh: '離開這份草稿？', en: 'Leave this draft?')),
+    content: Text(
+      context.uiCopy(
+        zh: guest ? '登入後才能保留草稿。離開會捨棄目前內容。' : '保留的草稿會加密儲存在這台裝置。捨棄後無法復原。',
+        en: guest ? 'Sign in to save drafts. Leaving discards your text.' : 'Kept drafts are encrypted on this device. Discarding a draft permanently deletes it.',
       ),
-    );
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context, V3DraftCloseAction.keepWriting),
+        child: Text(context.uiCopy(zh: '繼續撰寫', en: 'Keep writing')),
+      ),
+      if (!guest)
+        TextButton(
+          key: const Key('v3_keep_draft_close'),
+          onPressed: () =>
+              Navigator.pop(context, V3DraftCloseAction.keepDraftAndClose),
+          child: Text(context.l10n.draftKeepAndClose),
+        ),
+      TextButton(
+        key: const Key('v3_discard_draft'),
+        onPressed: () => Navigator.pop(context, V3DraftCloseAction.discard),
+        child: Text(context.uiCopy(zh: '捨棄草稿', en: 'Discard')),
+      ),
+    ],
+  ),
+);
 
 /// Backward-compatible helper for callers expecting a bool discard result.
 Future<bool?> confirmDiscardDraft(BuildContext context) async {
@@ -317,6 +319,16 @@ class V3DraftStatusStrip extends StatelessWidget {
         }
     }
 
+    if (controller.isGuest) {
+      label = context.uiCopy(zh: '登入後才能保留草稿', en: 'Sign in to save drafts');
+    } else if (!controller.localPersisted && !controller.isLockedForPublish) {
+      icon = Icons.warning_amber_outlined;
+      color = theme.colorScheme.error;
+      label = context.uiCopy(
+        zh: '無法儲存草稿，請勿關閉此頁。',
+        en: 'Draft could not be saved. Keep this page open.',
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(top: 6, bottom: 6),
       child: Row(

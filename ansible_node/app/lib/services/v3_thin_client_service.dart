@@ -14,7 +14,6 @@ import 'community_ios.dart';
 import 'forum_host_client.dart';
 import 'webauthn_platform.dart';
 import 'zkpassport_srs_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_environment.dart';
 import 'composer_draft_store.dart';
@@ -63,7 +62,8 @@ class V3ThinClientService extends ChangeNotifier {
            V3VerificationClient(baseUrl: relayClient.baseUrl),
        _webAuthnPlatform = webAuthnPlatform ?? NativeWebAuthnPlatform(),
        silentWalletStore = silentWalletStore ?? V3SilentWalletStore(),
-       draftsClient = draftsClient ?? V3DraftsClient(baseUrl: relayClient.baseUrl),
+       draftsClient =
+           draftsClient ?? V3DraftsClient(baseUrl: relayClient.baseUrl),
        localDraftStore = localDraftStore ?? V3LocalDraftStore.shared,
        draftKeyStore = draftKeyStore ?? V3DraftKeyStore.shared,
        draftPayloadCodec =
@@ -114,22 +114,22 @@ class V3ThinClientService extends ChangeNotifier {
     _activeDraftControllers.remove(controller);
   }
 
-  static String _optInPrefKey(String did) => 'elix.v3.server_drafts_opt_in.$did';
-
   Future<bool> loadServerDraftsOptIn() async {
+    final token = _session?.sessionToken;
     final did = account?.did;
-    if (did == null || !isServerDraftsFlagEnabled) {
-      _serverDraftsOptedIn = false;
+    _serverDraftsOptedIn = false;
+    if (token == null || did == null || !isServerDraftsFlagEnabled) {
       return false;
     }
     try {
-      final prefs = await SharedPreferences.getInstance();
-      _serverDraftsOptedIn = prefs.getBool(_optInPrefKey(did)) ?? false;
+      final settings = await draftsClient.getDraftSync(sessionToken: token);
+      if (_disposed || _session?.sessionToken != token) return false;
+      _serverDraftsOptedIn = settings.enabled;
+      _notify();
+      return settings.enabled;
     } catch (_) {
-      _serverDraftsOptedIn = false;
+      return false;
     }
-    notifyListeners();
-    return _serverDraftsOptedIn;
   }
 
   Future<void> setServerDraftsOptIn(
@@ -138,23 +138,23 @@ class V3ThinClientService extends ChangeNotifier {
   }) async {
     final did = account?.did;
     final token = _session?.sessionToken;
-    if (did == null) return;
-    if (token != null && isServerDraftsFlagEnabled) {
-      try {
-        await draftsClient.putDraftSync(
-          sessionToken: token,
-          enabled: enabled,
-          expectedAuthorDid: did,
-          deleteEnvelopes: deleteEnvelopes,
-        );
-      } catch (_) {}
+    if (did == null || token == null || !isServerDraftsFlagEnabled) return;
+    if (!enabled) {
+      _serverDraftsOptedIn = false;
+      _notify();
+    }
+    final settings = await draftsClient.putDraftSync(
+      sessionToken: token,
+      enabled: enabled,
+      expectedAuthorDid: did,
+      deleteEnvelopes: deleteEnvelopes,
+    );
+    _assertCurrent(token);
+    if (settings.enabled != enabled) {
+      throw StateError('draft_consent_not_confirmed');
     }
     _serverDraftsOptedIn = enabled;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_optInPrefKey(did), enabled);
-    } catch (_) {}
-    notifyListeners();
+    _notify();
   }
 
   /// Flushes active draft controllers up to [timeout] before logout.
@@ -163,42 +163,56 @@ class V3ThinClientService extends ChangeNotifier {
   }) async {
     if (_activeDraftControllers.isEmpty) return;
     try {
-      await Future.wait(
-        _activeDraftControllers.toList().map((c) => c.flush()),
-      ).timeout(timeout);
+      await Future.wait(_activeDraftControllers.toList().map((c) => c.flush()))
+          .timeout(timeout);
     } catch (_) {}
   }
 
   Future<bool> hasUnsyncedLocalDrafts() async {
     final did = account?.did;
     if (did == null) return false;
-    return localDraftStore.hasUnsynced(did);
+    try {
+      return await localDraftStore.hasUnsynced(did);
+    } catch (_) {
+      // An unavailable keystore cannot establish that there is nothing to keep.
+      return true;
+    }
   }
+
   final AppViewTimelineClient appViewClient;
   final ClientIntegrityService integrityService;
   final V3SessionStore sessionStore;
   final CommunityClient? Function(String did)? communitySession;
 
-  bool get communityAvailable => communitySession != null ||
-      (_clientType == 'ios' && CommunityIOS.configured && account?.custodyClass == 'hosted_custody');
+  bool get communityAvailable =>
+      communitySession != null ||
+      (_clientType == 'ios' &&
+          CommunityIOS.configured &&
+          account?.custodyClass == 'hosted_custody');
 
   Future<CommunityClient?> openCommunity(String did) async {
     if (!communityAvailable || account?.did != did) return null;
     if (communitySession != null) return communitySession!(did);
     final current = communityAccountGuard();
-    return CommunityIOS.open(did, (commitment) => _authenticated((token) async {
-      if (!current()) throw StateError('session_changed');
-      final proof = await _proof('community_exchange', token: token);
-      if (!current()) throw StateError('session_changed');
-      return relayClient.communityAuthorization(token, commitment, proof);
-    }), current);
+    return CommunityIOS.open(
+      did,
+      (commitment) => _authenticated((token) async {
+        if (!current()) throw StateError('session_changed');
+        final proof = await _proof('community_exchange', token: token);
+        if (!current()) throw StateError('session_changed');
+        return relayClient.communityAuthorization(token, commitment, proof);
+      }),
+      current,
+    );
   }
 
   bool Function() communityAccountGuard() {
     final epoch = _epoch;
     final did = account?.did;
-    return () => !_disposed && did != null && epoch == _epoch && did == account?.did;
+    return () =>
+        !_disposed && did != null && epoch == _epoch && did == account?.did;
   }
+
   late final V3SafetyState safety;
   bool isAuthorBlocked(String did) =>
       account != null &&
@@ -223,7 +237,9 @@ class V3ThinClientService extends ChangeNotifier {
     subscriptionSaving = false;
   }
 
-  Future<bool> hasLegacyClaim(String owner, String did) => _authenticated((token) async {
+  Future<bool> hasLegacyClaim(String owner, String did) => _authenticated((
+    token,
+  ) async {
     final response = await relayClient.legacyClaim(token, null);
     if (account?.did != owner || response['target_did'] != owner) {
       throw StateError('account_changed');
@@ -232,13 +248,16 @@ class V3ThinClientService extends ChangeNotifier {
   });
 
   Future<Map<String, dynamic>> claimRequest(
-    String owner, Map<String, dynamic> request,
+    String owner,
+    Map<String, dynamic> request,
   ) async {
     final result = await _authenticated((token) async {
       if (account?.did != owner || request['target_did'] != owner) {
         throw StateError('account_changed');
       }
-      final proof = request['step'] == 'start' ? null : await _proof('legacy_claim', token: token);
+      final proof = request['step'] == 'start'
+          ? null
+          : await _proof('legacy_claim', token: token);
       return relayClient.legacyClaim(token, {
         ...request,
         if (proof != null) 'client_integrity': proof.toJson(),
@@ -448,6 +467,7 @@ class V3ThinClientService extends ChangeNotifier {
   Future<void> _clearSession() async {
     _epoch++;
     _session = null;
+    _serverDraftsOptedIn = false;
     _resetSubscriptions();
     lastSafetyReceipt = null;
     await safety.activate(null, null);
@@ -530,6 +550,12 @@ class V3ThinClientService extends ChangeNotifier {
   }
 
   Future<V3SessionState> _acceptSession(V3SessionState next, int epoch) async {
+    if (!_disposed &&
+        epoch == _epoch &&
+        account != null &&
+        account?.did != next.account.did) {
+      await flushActiveDrafts();
+    }
     if (_disposed || epoch != _epoch) {
       // Do not leave an orphan login active after a cancelled/switched login.
       try {
@@ -550,6 +576,7 @@ class V3ThinClientService extends ChangeNotifier {
     }
     _accountVersion++;
     _session = next;
+    _serverDraftsOptedIn = false;
     qualificationsCurrent = true;
     walletStorageWarning = null;
     try {
@@ -577,6 +604,7 @@ class V3ThinClientService extends ChangeNotifier {
     await reloadSafety();
     _checkEpoch(epoch);
     _scheduleExpiry();
+    unawaited(loadServerDraftsOptIn());
     _notify();
     return next;
   }
@@ -597,6 +625,7 @@ class V3ThinClientService extends ChangeNotifier {
     }
     if (_disposed || epoch != _epoch) return _session;
     _session = stored;
+    unawaited(loadServerDraftsOptIn());
     _resetSubscriptions();
     unawaited(reloadSubscriptions());
     await reloadSafety();
@@ -908,8 +937,9 @@ class V3ThinClientService extends ChangeNotifier {
         entityType: type,
         action: 'insert',
         idempotencyKey: idempotencyKey,
-        expectedAuthorDid:
-            (idempotencyKey != null || draftId != null) ? account?.did : null,
+        expectedAuthorDid: (idempotencyKey != null || draftId != null)
+            ? account?.did
+            : null,
         draftId: draftId,
         draftRevision: draftRevision,
         payload: {
@@ -938,8 +968,9 @@ class V3ThinClientService extends ChangeNotifier {
         entityId: threadId,
         action: 'insert',
         idempotencyKey: idempotencyKey,
-        expectedAuthorDid:
-            (idempotencyKey != null || draftId != null) ? account?.did : null,
+        expectedAuthorDid: (idempotencyKey != null || draftId != null)
+            ? account?.did
+            : null,
         draftId: draftId,
         draftRevision: draftRevision,
         payload: {
@@ -968,8 +999,9 @@ class V3ThinClientService extends ChangeNotifier {
         entityId: postId,
         action: 'insert',
         idempotencyKey: idempotencyKey,
-        expectedAuthorDid:
-            (idempotencyKey != null || draftId != null) ? account?.did : null,
+        expectedAuthorDid: (idempotencyKey != null || draftId != null)
+            ? account?.did
+            : null,
         draftId: draftId,
         draftRevision: draftRevision,
         payload: {
@@ -1022,8 +1054,9 @@ class V3ThinClientService extends ChangeNotifier {
       entityId: entityId,
       action: 'insert',
       idempotencyKey: idempotencyKey,
-      expectedAuthorDid:
-          (idempotencyKey != null || draftId != null) ? account?.did : null,
+      expectedAuthorDid: (idempotencyKey != null || draftId != null)
+          ? account?.did
+          : null,
       draftId: draftId,
       draftRevision: draftRevision,
       payload: payload,

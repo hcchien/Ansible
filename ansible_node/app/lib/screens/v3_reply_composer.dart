@@ -54,6 +54,7 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
   void initState() {
     super.initState();
     _author = widget.service.account?.did;
+    widget.service.addListener(_checkAuthor);
     _draft = V3DraftSyncController(
       kind: V3DraftKind.reply,
       initialBoardId: widget.target.boardId,
@@ -70,6 +71,10 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
     widget.service.registerDraftController(_draft);
     _draft.addListener(_onDraftChanged);
     unawaited(_restoreDraft());
+  }
+
+  void _checkAuthor() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _restoreDraft() async {
@@ -136,6 +141,7 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
       }
       if (action == V3DraftCloseAction.keepDraftAndClose) {
         await _draft.flush();
+        if (!_draft.localPersisted) return;
       } else if (action == V3DraftCloseAction.discard) {
         await _draft.discard();
       }
@@ -147,6 +153,7 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
 
   @override
   void dispose() {
+    widget.service.removeListener(_checkAuthor);
     widget.service.unregisterDraftController(_draft);
     _draft.removeListener(_onDraftChanged);
     _draft.dispose();
@@ -191,19 +198,20 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
       final result = await _draft.publish(
         entityType: 'post',
         payload: payload,
-        submit: ({
-          required entityType,
-          required payload,
-          required idempotencyKey,
-          draftId,
-          draftRevision,
-        }) => widget.service.publishContent(
-          entityType: entityType,
-          payload: payload,
-          idempotencyKey: idempotencyKey,
-          draftId: draftId,
-          draftRevision: draftRevision,
-        ),
+        submit:
+            ({
+              required entityType,
+              required payload,
+              required idempotencyKey,
+              draftId,
+              draftRevision,
+            }) => widget.service.publishContent(
+              entityType: entityType,
+              payload: payload,
+              idempotencyKey: idempotencyKey,
+              draftId: draftId,
+              draftRevision: draftRevision,
+            ),
       );
       if (!mounted) return;
       if (result == null) {
@@ -250,6 +258,18 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    if (widget.service.account?.did != _author) {
+      if (widget.inline) return const SizedBox.shrink();
+      return AlertDialog(
+        content: Text(context.uiCopy(zh: '登入帳號已變更', en: 'Account changed')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(context.uiCopy(zh: '關閉', en: 'Close')),
+          ),
+        ],
+      );
+    }
     final locked = _busy || _draft.isLockedForPublish;
     final editor = Column(
       mainAxisSize: MainAxisSize.min,

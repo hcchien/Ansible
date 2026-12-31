@@ -3,7 +3,6 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:uuid/uuid.dart';
 
@@ -119,9 +118,7 @@ class V3DraftPlaintext {
       parentPostId: json['parent_post_id'] as String?,
       title: json['title'] as String? ?? '',
       body: json['body'] as String? ?? '',
-      metadata: rawMeta is Map
-          ? Map<String, dynamic>.from(rawMeta)
-          : const {},
+      metadata: rawMeta is Map ? Map<String, dynamic>.from(rawMeta) : const {},
       clientUpdatedAt: json['client_updated_at'] is String
           ? DateTime.tryParse(json['client_updated_at'] as String)
           : null,
@@ -177,13 +174,7 @@ class V3DraftEnvelope {
         'missing_envelope_fields',
       );
     }
-    return V3DraftEnvelope(
-      v: v,
-      alg: alg,
-      keyId: keyId,
-      nonce: nonce,
-      ct: ct,
-    );
+    return V3DraftEnvelope(v: v, alg: alg, keyId: keyId, nonce: nonce, ct: ct);
   }
 }
 
@@ -237,19 +228,16 @@ class V3DraftKeyMaterial {
 
 /// Per-account Draft Key (DK) storage in Keychain (ThisDeviceOnly) / Keystore.
 class V3DraftKeyStore {
-  V3DraftKeyStore({
-    FlutterSecureStorage? storage,
-    Random? random,
-    Uuid? uuid,
-  }) : _storage =
-           storage ??
-           const FlutterSecureStorage(
-             iOptions: IOSOptions(
-               accessibility: KeychainAccessibility.first_unlock_this_device,
-             ),
-           ),
-       _random = random ?? Random.secure(),
-       _uuid = uuid ?? const Uuid();
+  V3DraftKeyStore({FlutterSecureStorage? storage, Random? random, Uuid? uuid})
+    : _storage =
+          storage ??
+          const FlutterSecureStorage(
+            iOptions: IOSOptions(
+              accessibility: KeychainAccessibility.first_unlock_this_device,
+            ),
+          ),
+      _random = random ?? Random.secure(),
+      _uuid = uuid ?? const Uuid();
 
   static final shared = V3DraftKeyStore();
 
@@ -257,35 +245,13 @@ class V3DraftKeyStore {
   final Random _random;
   final Uuid _uuid;
 
-  // Fallback for widget tests that do not register FlutterSecureStorage mocks.
-  final Map<String, String> _testMemoryFallback = {};
-
   static String _storageKey(String accountDid) =>
       'elix.v3.draft_dk.v1.${base64Url.encode(utf8.encode(accountDid))}';
 
-  Future<String?> _readRaw(String key) async {
-    try {
-      return await _storage.read(key: key);
-    } on MissingPluginException {
-      return _testMemoryFallback[key];
-    }
-  }
-
-  Future<void> _writeRaw(String key, String value) async {
-    try {
-      await _storage.write(key: key, value: value);
-    } on MissingPluginException {
-      _testMemoryFallback[key] = value;
-    }
-  }
-
-  Future<void> _deleteRaw(String key) async {
-    try {
-      await _storage.delete(key: key);
-    } on MissingPluginException {
-      _testMemoryFallback.remove(key);
-    }
-  }
+  Future<String?> _readRaw(String key) => _storage.read(key: key);
+  Future<void> _writeRaw(String key, String value) =>
+      _storage.write(key: key, value: value);
+  Future<void> _deleteRaw(String key) => _storage.delete(key: key);
 
   Future<V3DraftKeyMaterial?> load(String accountDid) async {
     final raw = await _readRaw(_storageKey(accountDid));
@@ -307,16 +273,20 @@ class V3DraftKeyStore {
     String accountDid, {
     int generation = 1,
   }) async {
+    final mat = generate(generation: generation);
+    await save(accountDid, mat);
+    return mat;
+  }
+
+  V3DraftKeyMaterial generate({required int generation}) {
     final bytes = Uint8List.fromList(
       List<int>.generate(32, (_) => _random.nextInt(256)),
     );
-    final mat = V3DraftKeyMaterial(
+    return V3DraftKeyMaterial(
       keyId: 'dk_${_uuid.v4().toLowerCase()}',
       generation: generation,
       keyBytes: bytes,
     );
-    await save(accountDid, mat);
-    return mat;
   }
 
   Future<void> delete(String accountDid) => _deleteRaw(_storageKey(accountDid));
@@ -358,13 +328,7 @@ class E2eDraftPayloadCodec implements DraftPayloadCodec {
        _nonceGenerator = nonceGenerator ?? _randomNonce;
 
   /// Fixed padding buckets in bytes (spec v0.3 §2.3).
-  static const List<int> paddingBuckets = [
-    1024,
-    4096,
-    16384,
-    65536,
-    188416,
-  ];
+  static const List<int> paddingBuckets = [1024, 4096, 16384, 65536, 188416];
 
   /// 184 KiB bucket minus 4-byte uint32 BE length prefix = 188,412 bytes.
   static const int maxPlaintextBytes = 188416 - 4;

@@ -2100,42 +2100,13 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
             subtitle: Text(context.l10n.draftSyncSettingSubtitle),
             value: widget.service.serverDraftsOptedIn,
             onChanged: (value) async {
-              await widget.service.setServerDraftsOptIn(value);
-              if (mounted) setState(() {});
-            },
-          ),
-          ListTile(
-            key: const Key('v3_reset_draft_key_tile'),
-            leading: const Icon(Icons.key_off_outlined),
-            title: Text(context.l10n.draftResetKeyTitle),
-            onTap: () async {
-              final confirmed = await showDialog<bool>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: Text(ctx.l10n.draftResetKeyTitle),
-                  content: Text(
-                    ctx.uiCopy(
-                      zh: '重設後，舊的雲端草稿將刪除且無法復原；這台裝置上的草稿會以新金鑰重新加密。',
-                      en: 'Resetting deletes old synced drafts on the server. Local drafts on this device will be re-encrypted with the new key.',
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      child: Text(ctx.uiCopy(zh: '取消', en: 'Cancel')),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(ctx, true),
-                      child: Text(ctx.l10n.draftResetKeyTitle),
-                    ),
-                  ],
-                ),
-              );
-              if (confirmed == true) {
-                final did = widget.service.account?.did;
-                if (did != null) {
-                  await widget.service.draftKeyStore.generateAndSave(did);
-                }
+              try {
+                await widget.service.setServerDraftsOptIn(value);
+              } catch (_) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(context.l10n.draftStatusSaveFailed)),
+                );
               }
             },
           ),

@@ -975,6 +975,7 @@ function renderThreadReplyComposer({ locked, context = {}, draft = null } = {}) 
         <div class="thread-reply-avatar">${escapeHtml(threadInitial(shortIdentity(sessionIdentity), sessionIdentity))}</div>
         <div class="thread-reply-editor">
           <textarea class="thread-reply-textarea" aria-label="${escapeAttribute(t('common.reply'))}" data-reply-body maxlength="5000" ${activeDraft.submitting ? 'disabled' : ''} placeholder="${escapeAttribute(t('thread.composerPlaceholder'))}">${escapeHtml(activeDraft.body ?? '')}</textarea>
+          <small role="status" data-draft-status="reply"></small>
           <div class="thread-reply-toolbar">
             <button class="reply-mention-toggle" type="button" data-action="toggle-reply-mention-picker" ${activeDraft.submitting ? 'disabled' : ''}>@ ${escapeHtml(t('thread.mentionAction'))}</button>
             <span>${escapeHtml(t('thread.mentionPrivacy'))}</span>
@@ -1637,7 +1638,9 @@ function renderThreadDraftForm(draft, hosted) {
       </div>
       ${review}
       ${draft.invalid ? `<p class="draft-validation" role="alert">${escapeHtml(t(draft.invalid[1]))}</p>` : ''}
+      <small role="status" data-draft-status="thread"></small>
       <div class="thread-draft-actions">
+        ${draft.slot && !draft.submitting ? `<button type="button" class="secondary-action" data-action="keep-thread-draft">${getCurrentLocale().startsWith('zh') ? '保留草稿並關閉' : 'Save draft and close'}</button>` : ''}
         ${draft.reviewing
           ? `<button class="secondary-action" type="button" data-action="edit-thread-draft" ${draft.submitting ? 'disabled' : ''}>${escapeHtml(t('compose.edit'))}</button>`
           : `<button class="secondary-action" type="button" data-action="cancel-thread-draft">${escapeHtml(t('common.cancel'))}</button>`}
@@ -1698,6 +1701,7 @@ function renderComposeCard(viewModel, uiState) {
           : `<a class="compose-input" href="#/login">${escapeHtml(t('home.composePrompt'))}</a>`}
         ${action}
       </div>
+      <small role="status" data-draft-status="home"></small>
       <div class="compose-actions">
         <button type="button" data-action="new-personal-post" data-post-type="note">${escapeHtml(t('common.note'))}</button>
         <button type="button" data-action="new-personal-post" data-post-type="murmur">${escapeHtml(t('common.murmur'))}</button>

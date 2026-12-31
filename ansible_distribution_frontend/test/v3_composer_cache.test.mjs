@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import { createComposerCache } from '../src/v3_composer_cache.mjs';
+import { createMemoryDraftStorage } from '../src/v3_draft_storage.mjs';
+
+const store = createMemoryDraftStorage();
+const cache = createComposerCache(store);
+const owner = 'did:test:owner';
+const other = 'did:test:other';
+const target = ['post', 'poll', 'BoardA'];
+const poll = cache.open(owner, target, assert.fail);
+const reply = cache.open(owner, ['reply', 'thread'], assert.fail);
+poll.save({ title: 'Question', options: ['A', 'B'], duration: '3' });
+reply.save({ body: 'Hello @name', selections: [{did: other}] });
+await cache.flush();
+assert.equal(poll.status, 'saved');
+assert.equal(reply.status, 'saved');
+const restored = [];
+cache.open(owner, target, draft => restored.push(draft));
+cache.open(other, target, draft => restored.push(draft));
+cache.open(owner, ['post', 'poll', 'boarda'], draft => restored.push(draft));
+await cache.flush();
+assert.equal(restored.length, 1);
+assert.deepEqual(restored[0].metadata.options, ['A', 'B']);
+assert.equal(restored[0].metadata.duration, '3');
+
+const replacement = cache.open(owner, target, assert.fail);
+replacement.save({ title: 'Typed before restore' });
+await cache.flush();
+assert.equal((await store.listDrafts(owner)).find(draft => draft.kind === 'post').title, 'Typed before restore');
+reply.save({body:'Discard before debounce'});
+await reply.remove();
+await cache.flush();
+assert.equal((await store.listDrafts(owner)).length, 1);
+
+store._setFailWrites(true);
+replacement.save({title: 'Storage unavailable'});
+await cache.flush();
+assert.equal(replacement.status, 'failed');
+store._setFailWrites(false);
+replacement.save({title: 'Recovered'});
+assert.equal(await cache.logout(owner, () => 'cancel'), false);
+assert.equal(await cache.logout(owner, () => 'keep_encrypted'), true);
+assert.equal((await store.listDrafts(owner))[0].title, 'Recovered');
+assert.equal(await cache.logout(owner, () => 'discard'), true);
+assert.deepEqual(await store.listDrafts(owner), []);
+console.log('ok - encrypted composer cache, target isolation, pending edits, failure and logout');

@@ -90,27 +90,25 @@ class V3ServerDraft {
   final DateTime? expiresAt;
   final String? etag;
 
-  factory V3ServerDraft.fromJson(
-    Map<String, dynamic> json, {
-    String? etag,
-  }) => V3ServerDraft(
-    id: (json['id'] as String).toLowerCase(),
-    kind: V3DraftKind.parse(json['kind'] as String? ?? 'post'),
-    revision: (json['revision'] as num?)?.toInt() ?? 1,
-    envelope: V3DraftEnvelope.fromJson(
-      Map<String, dynamic>.from(json['envelope'] as Map),
-    ),
-    createdAt: json['created_at'] is String
-        ? DateTime.tryParse(json['created_at'] as String)
-        : null,
-    updatedAt: json['updated_at'] is String
-        ? DateTime.tryParse(json['updated_at'] as String)
-        : null,
-    expiresAt: json['expires_at'] is String
-        ? DateTime.tryParse(json['expires_at'] as String)
-        : null,
-    etag: etag,
-  );
+  factory V3ServerDraft.fromJson(Map<String, dynamic> json, {String? etag}) =>
+      V3ServerDraft(
+        id: (json['id'] as String).toLowerCase(),
+        kind: V3DraftKind.parse(json['kind'] as String? ?? 'post'),
+        revision: (json['revision'] as num?)?.toInt() ?? 1,
+        envelope: V3DraftEnvelope.fromJson(
+          Map<String, dynamic>.from(json['envelope'] as Map),
+        ),
+        createdAt: json['created_at'] is String
+            ? DateTime.tryParse(json['created_at'] as String)
+            : null,
+        updatedAt: json['updated_at'] is String
+            ? DateTime.tryParse(json['updated_at'] as String)
+            : null,
+        expiresAt: json['expires_at'] is String
+            ? DateTime.tryParse(json['expires_at'] as String)
+            : null,
+        etag: etag,
+      );
 }
 
 class V3DraftListPage {
@@ -245,9 +243,8 @@ class V3DraftsClient {
       if (limit != null) 'limit': '$limit',
       if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
     };
-    final uri = Uri.parse(
-      '$_normalizedBase/api/v3/drafts',
-    ).replace(queryParameters: query.isEmpty ? null : query);
+    final uri = Uri.parse('$_normalizedBase/api/v3/drafts')
+        .replace(queryParameters: query.isEmpty ? null : query);
     final response = await _client
         .get(uri, headers: _headers(sessionToken: sessionToken))
         .timeout(timeout);
@@ -257,9 +254,8 @@ class V3DraftsClient {
         ? raw
               .whereType<Map>()
               .map(
-                (item) => V3ServerDraft.fromJson(
-                  Map<String, dynamic>.from(item),
-                ),
+                (item) =>
+                    V3ServerDraft.fromJson(Map<String, dynamic>.from(item)),
               )
               .toList()
         : const <V3ServerDraft>[];

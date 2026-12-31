@@ -63,16 +63,16 @@ class AppEnvironment {
     ),
   );
 
-  /// V3 Pragmatic Low-Friction Thin Client mode (ARCHITECTURE_AND_ROADMAP_V3):
-  /// reads public timelines/boards/threads directly from Elix Core Read Plane
-  /// REST API and writes session-authenticated current content (`hosted_custody`),
-  /// freezing Drift/SQLite Delta Sync and client-side Rust FFI signing.
   /// Gates V3 E2EE server-side draft sync (must also be opted in by user).
   static const enableServerDrafts = bool.fromEnvironment(
     'ELIX_SERVER_DRAFTS',
     defaultValue: false,
   );
 
+  /// V3 Pragmatic Low-Friction Thin Client mode (ARCHITECTURE_AND_ROADMAP_V3):
+  /// reads public timelines/boards/threads directly from Elix Core Read Plane
+  /// REST API and writes session-authenticated current content (`hosted_custody`),
+  /// freezing Drift/SQLite Delta Sync and client-side Rust FFI signing.
   static const useV3ThinClient = bool.fromEnvironment(
     'ANSIBLE_V3_THIN_CLIENT',
     defaultValue: true,

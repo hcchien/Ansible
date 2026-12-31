@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:ansible_domain/ansible_domain.dart';
 import 'package:ansible_node/screens/v3_discard_draft.dart';
 import 'package:ansible_node/screens/v3_public_composer.dart';
@@ -83,133 +85,150 @@ void main() {
       expect(posts.first.headers['idempotency-key'], isNotNull);
       expect(posts.first.headers['idempotency-key']!.length, greaterThan(10));
 
+      final sent = jsonDecode(posts.first.body);
+      expect(sent['entity_id'], 'e_${posts.first.headers["idempotency-key"]}');
+      expect(sent['expected_author_did'], fixture.alice);
       // After publish, local draft is cleared.
-      expect(await h.service.localDraftStore.listForAccount(fixture.alice), isEmpty);
+      expect(
+        await h.service.localDraftStore.listForAccount(fixture.alice),
+        isEmpty,
+      );
       await tester.pumpWidget(const SizedBox());
       h.dispose();
     },
   );
 
-  testWidgets('reply composer restores draft for thread and clears on discard', (
-    tester,
-  ) async {
-    final h = fixture.Harness();
-    h.tier = 2;
-    await h.login();
-    const target = AppViewTimelineItem(
-      entityType: 'thread',
-      entityId: 'thread-42',
-      authorDid: fixture.alice,
-      payload: {'content': 'Root'},
-    );
+  testWidgets(
+    'reply composer restores draft for thread and clears on discard',
+    (tester) async {
+      final h = fixture.Harness();
+      h.tier = 2;
+      await h.login();
+      const target = AppViewTimelineItem(
+        entityType: 'thread',
+        entityId: 'thread-42',
+        authorDid: fixture.alice,
+        payload: {'content': 'Root'},
+      );
 
-    await h.service.localDraftStore.write(
-      const V3LocalDraftRecord(
-        id: '11111111-2222-4333-8444-555555555555',
-        ownerDid: fixture.alice,
-        kind: 'reply',
-        threadId: 'thread-42',
-        body: '已還原的回覆草稿',
-        dirty: true,
-      ),
-    );
+      await h.service.localDraftStore.write(
+        const V3LocalDraftRecord(
+          id: '11111111-2222-4333-8444-555555555555',
+          ownerDid: fixture.alice,
+          kind: 'reply',
+          threadId: 'thread-42',
+          body: '已還原的回覆草稿',
+          dirty: true,
+        ),
+      );
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (_) =>
-                    V3ReplyComposer(service: h.service, target: target),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) =>
+                      V3ReplyComposer(service: h.service, target: target),
+                ),
+                child: const Text('Reply'),
               ),
-              child: const Text('Reply'),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.text('Reply'));
-    await tester.pumpAndSettle();
-    expect(find.text('已還原的回覆草稿'), findsOneWidget);
+      await tester.tap(find.text('Reply'));
+      await tester.pumpAndSettle();
+      expect(find.text('已還原的回覆草稿'), findsOneWidget);
 
-    await tester.tap(find.text('取消'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('v3_discard_draft')));
-    await tester.pumpAndSettle();
-    expect(await h.service.localDraftStore.listForAccount(fixture.alice), isEmpty);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('v3_discard_draft')));
+      await tester.pumpAndSettle();
+      expect(
+        await h.service.localDraftStore.listForAccount(fixture.alice),
+        isEmpty,
+      );
 
-    await tester.pumpWidget(const SizedBox());
-    h.dispose();
-  });
+      await tester.pumpWidget(const SizedBox());
+      h.dispose();
+    },
+  );
 
-  testWidgets('logout keeps encrypted draft + DK when user selects keepEncrypted, clears on discard', (
-    tester,
-  ) async {
-    final h = fixture.Harness();
-    await h.login();
-    await h.service.draftKeyStore.generateAndSave(fixture.alice);
-    await h.service.localDraftStore.write(
-      const V3LocalDraftRecord(
-        id: '22222222-2222-4333-8444-555555555555',
-        ownerDid: fixture.alice,
-        kind: 'post',
-        postType: 'murmur',
-        body: '未同步草稿',
-        dirty: true,
-      ),
-    );
+  testWidgets(
+    'logout keeps encrypted draft + DK when user selects keepEncrypted, clears on discard',
+    (tester) async {
+      final h = fixture.Harness();
+      await h.login();
+      await h.service.draftKeyStore.generateAndSave(fixture.alice);
+      await h.service.localDraftStore.write(
+        const V3LocalDraftRecord(
+          id: '22222222-2222-4333-8444-555555555555',
+          ownerDid: fixture.alice,
+          kind: 'post',
+          postType: 'murmur',
+          body: '未同步草稿',
+          dirty: true,
+        ),
+      );
 
-    expect(await h.service.hasUnsyncedLocalDrafts(), isTrue);
-    await h.service.logout(keepEncryptedDrafts: true);
-    expect(await h.service.draftKeyStore.load(fixture.alice), isNotNull);
-    expect(
-      (await h.service.localDraftStore.listForAccount(fixture.alice)).length,
-      1,
-    );
+      expect(await h.service.hasUnsyncedLocalDrafts(), isTrue);
+      await h.service.logout(keepEncryptedDrafts: true);
+      expect(await h.service.draftKeyStore.load(fixture.alice), isNotNull);
+      expect(
+        (await h.service.localDraftStore.listForAccount(fixture.alice)).length,
+        1,
+      );
 
-    await h.login();
-    await h.service.logout(keepEncryptedDrafts: false);
-    expect(await h.service.draftKeyStore.load(fixture.alice), isNull);
-    expect(await h.service.localDraftStore.listForAccount(fixture.alice), isEmpty);
+      await h.login();
+      await h.service.logout(keepEncryptedDrafts: false);
+      expect(await h.service.draftKeyStore.load(fixture.alice), isNull);
+      expect(
+        await h.service.localDraftStore.listForAccount(fixture.alice),
+        isEmpty,
+      );
 
-    // Also verify conflict & logout dialogs render with expected default buttons.
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Column(
-            children: [
-              TextButton(
-                onPressed: () => showV3DraftConflictDialog(
-                  context,
-                  localPreview: 'L',
-                  serverPreview: 'S',
+      // Also verify conflict & logout dialogs render with expected default buttons.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Column(
+              children: [
+                TextButton(
+                  onPressed: () => showV3DraftConflictDialog(
+                    context,
+                    localPreview: 'L',
+                    serverPreview: 'S',
+                  ),
+                  child: const Text('Conflict'),
                 ),
-                child: const Text('Conflict'),
-              ),
-              TextButton(
-                onPressed: () => showV3LogoutDraftsDialog(context),
-                child: const Text('LogoutDlg'),
-              ),
-            ],
+                TextButton(
+                  onPressed: () => showV3LogoutDraftsDialog(context),
+                  child: const Text('LogoutDlg'),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('Conflict'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('v3_draft_conflict_keep_both')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('v3_draft_conflict_keep_both')));
-    await tester.pumpAndSettle();
+      );
+      await tester.tap(find.text('Conflict'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('v3_draft_conflict_keep_both')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('v3_draft_conflict_keep_both')));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('LogoutDlg'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('v3_logout_draft_keep')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('v3_logout_draft_cancel')));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('LogoutDlg'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('v3_logout_draft_keep')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('v3_logout_draft_cancel')));
+      await tester.pumpAndSettle();
 
-    h.dispose();
-  });
+      h.dispose();
+    },
+  );
 }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Device-local drafts. Keys include identity, composer kind and destination;
@@ -47,7 +48,6 @@ class ComposerDraftStore {
     return future;
   }
 }
-
 
 /// Encrypted local record for a V3 composer draft (Keychain / Keystore).
 class V3LocalDraftRecord {
@@ -195,8 +195,9 @@ class V3LocalDraftRecord {
     if (pendingPublishEntityType != null)
       'pending_publish_entity_type': pendingPublishEntityType,
     if (pendingPublishCreatedAt != null)
-      'pending_publish_created_at':
-          pendingPublishCreatedAt!.toUtc().toIso8601String(),
+      'pending_publish_created_at': pendingPublishCreatedAt!
+          .toUtc()
+          .toIso8601String(),
     'publish_unknown': publishUnknown,
     if (updatedAt != null) 'updated_at': updatedAt!.toUtc().toIso8601String(),
     if (expiresAt != null) 'expires_at': expiresAt!.toUtc().toIso8601String(),
@@ -215,9 +216,7 @@ class V3LocalDraftRecord {
       parentPostId: json['parent_post_id'] as String?,
       title: json['title'] as String? ?? '',
       body: json['body'] as String? ?? '',
-      metadata: rawMeta is Map
-          ? Map<String, dynamic>.from(rawMeta)
-          : const {},
+      metadata: rawMeta is Map ? Map<String, dynamic>.from(rawMeta) : const {},
       deviceId: json['device_id'] as String?,
       baseRevision: (json['base_revision'] as num?)?.toInt() ?? 0,
       etag: json['etag'] as String?,
@@ -251,50 +250,20 @@ class V3LocalDraftStore {
   static final shared = V3LocalDraftStore();
   final ComposerDraftStore _backing;
 
-  // Test fallback when FlutterSecureStorage plugin is not mocked in widget tests.
-  final Map<String, Map<String, dynamic>> _testFallback = {};
-
   static String draftKey(String ownerDid, String draftId) =>
       'elix.v3.draft.${base64Url.encode(utf8.encode(ownerDid))}.${draftId.toLowerCase()}';
 
   static String _indexKey(String ownerDid) =>
       'elix.v3.draft_index.${base64Url.encode(utf8.encode(ownerDid))}';
 
-  Future<Map<String, dynamic>?> _read(String key) async {
-    try {
-      return await _backing.read(key);
-    } catch (e) {
-      if (e.toString().contains('MissingPluginException')) {
-        final v = _testFallback[key];
-        return v == null ? null : Map<String, dynamic>.from(v);
-      }
-      rethrow;
-    }
-  }
+  Future<Map<String, dynamic>?> _read(String key) => _backing.read(key);
+  Future<void> _write(String key, Map<String, dynamic> value) =>
+      _backing.write(key, value);
+  Future<void> _clear(String key) => _backing.clear(key);
 
-  Future<void> _write(String key, Map<String, dynamic> value) async {
-    try {
-      await _backing.write(key, value);
-    } catch (e) {
-      if (e.toString().contains('MissingPluginException')) {
-        _testFallback[key] = Map<String, dynamic>.from(value);
-        return;
-      }
-      rethrow;
-    }
-  }
-
-  Future<void> _clear(String key) async {
-    try {
-      await _backing.clear(key);
-    } catch (e) {
-      if (e.toString().contains('MissingPluginException')) {
-        _testFallback.remove(key);
-        return;
-      }
-      rethrow;
-    }
-  }
+  // Serialize the entire read-modify-write of the per-account index.
+  Future<void> _mutate(String owner, Future<void> Function() action) =>
+      _backing._enqueue('index-lock.${_indexKey(owner)}', action);
 
   Future<List<String>> _readIndex(String ownerDid) async {
     final map = await _read(_indexKey(ownerDid));
@@ -318,26 +287,30 @@ class V3LocalDraftStore {
     return V3LocalDraftRecord.fromJson(map);
   }
 
-  Future<void> write(V3LocalDraftRecord record) async {
-    final id = record.id.toLowerCase();
-    await _write(draftKey(record.ownerDid, id), record.toJson());
-    final ids = await _readIndex(record.ownerDid);
-    if (!ids.contains(id)) {
-      ids.add(id);
-      await _writeIndex(record.ownerDid, ids);
-    }
-  }
+  Future<void> write(V3LocalDraftRecord record) =>
+      _mutate(record.ownerDid, () async {
+        final id = record.id.toLowerCase();
+        final ids = await _readIndex(record.ownerDid);
+        if (!ids.contains(id)) {
+          ids.add(id);
+          // Index first so logout can still erase the record after interruption.
+          await _writeIndex(record.ownerDid, ids);
+        }
+        await _write(draftKey(record.ownerDid, id), record.toJson());
+      });
 
-  Future<void> delete(String ownerDid, String draftId) async {
-    final id = draftId.toLowerCase();
-    await _clear(draftKey(ownerDid, id));
-    final ids = await _readIndex(ownerDid);
-    if (ids.remove(id)) {
-      await _writeIndex(ownerDid, ids);
-    }
-  }
+  Future<void> delete(String ownerDid, String draftId) =>
+      _mutate(ownerDid, () async {
+        final id = draftId.toLowerCase();
+        await _clear(draftKey(ownerDid, id));
+        final ids = await _readIndex(ownerDid);
+        if (ids.remove(id)) {
+          await _writeIndex(ownerDid, ids);
+        }
+      });
 
   Future<List<V3LocalDraftRecord>> listForAccount(String ownerDid) async {
+    await ComposerDraftStore._writes['index-lock.${_indexKey(ownerDid)}'];
     final ids = await _readIndex(ownerDid);
     final results = <V3LocalDraftRecord>[];
     for (final id in ids) {
@@ -354,15 +327,26 @@ class V3LocalDraftStore {
   Future<List<V3LocalDraftRecord>> findForTarget(
     String ownerDid, {
     required String kind,
+    String? postType,
+    String? boardId,
     String? threadId,
     String? parentPostId,
   }) async {
     final all = await listForAccount(ownerDid);
     return all.where((r) {
-      if (r.pendingDelete || r.kind != kind) return false;
+      if (r.ownerDid != ownerDid || r.pendingDelete || r.kind != kind) {
+        return false;
+      }
+      if (kind == 'post' && postType != null) {
+        if (postType == 'thread') {
+          if (r.postType != 'thread' || r.boardId != boardId) return false;
+        } else if (r.postType == 'thread') {
+          return false;
+        }
+      }
       if (kind == 'reply') {
         if (r.threadId != threadId) return false;
-        if (parentPostId != null && r.parentPostId != parentPostId) {
+        if (r.parentPostId != parentPostId) {
           return false;
         }
       }
@@ -372,7 +356,11 @@ class V3LocalDraftStore {
 
   Future<bool> hasUnsynced(String ownerDid) async {
     final all = await listForAccount(ownerDid);
-    return all.any((r) => r.hasUnsyncedWork && (r.hasUserText || r.pendingDelete || r.publishUnknown));
+    return all.any(
+      (r) =>
+          r.hasUnsyncedWork &&
+          (r.hasUserText || r.pendingDelete || r.publishUnknown),
+    );
   }
 
   Future<void> clearSyncedForAccount(String ownerDid) async {
@@ -384,11 +372,12 @@ class V3LocalDraftStore {
     }
   }
 
-  Future<void> clearAllForAccount(String ownerDid) async {
-    final ids = await _readIndex(ownerDid);
-    for (final id in ids) {
-      await _clear(draftKey(ownerDid, id));
-    }
-    await _clear(_indexKey(ownerDid));
-  }
+  Future<void> clearAllForAccount(String ownerDid) =>
+      _mutate(ownerDid, () async {
+        final ids = await _readIndex(ownerDid);
+        for (final id in ids) {
+          await _clear(draftKey(ownerDid, id));
+        }
+        await _clear(_indexKey(ownerDid));
+      });
 }

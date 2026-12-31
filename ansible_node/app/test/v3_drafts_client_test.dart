@@ -68,30 +68,32 @@ void main() {
     expect(body2.containsKey('base_revision'), isFalse);
   });
 
-  test('DELETE sends expected_author_did in JSON body (not query) with If-Match', () async {
-    late http.Request captured;
-    final client = V3DraftsClient(
-      baseUrl: 'https://relay.elix.cool',
-      client: MockClient((request) async {
-        captured = request;
-        return http.Response('', 204);
-      }),
-    );
+  test(
+    'DELETE sends expected_author_did in JSON body (not query) with If-Match',
+    () async {
+      late http.Request captured;
+      final client = V3DraftsClient(
+        baseUrl: 'https://relay.elix.cool',
+        client: MockClient((request) async {
+          captured = request;
+          return http.Response('', 204);
+        }),
+      );
 
-    await client.deleteDraft(
-      sessionToken: 'tok-1',
-      draftId: '6f1c2a9e-3b7d-4c55-9a0e-2d8f4b1c7e10',
-      expectedAuthorDid: 'did:elix:zalice',
-      ifMatchRevision: 3,
-    );
-    expect(captured.method, 'DELETE');
-    expect(captured.url.queryParameters, isEmpty);
-    expect(captured.headers['if-match'], '"3"');
-    expect(
-      jsonDecode(captured.body),
-      {'expected_author_did': 'did:elix:zalice'},
-    );
-  });
+      await client.deleteDraft(
+        sessionToken: 'tok-1',
+        draftId: '6f1c2a9e-3b7d-4c55-9a0e-2d8f4b1c7e10',
+        expectedAuthorDid: 'did:elix:zalice',
+        ifMatchRevision: 3,
+      );
+      expect(captured.method, 'DELETE');
+      expect(captured.url.queryParameters, isEmpty);
+      expect(captured.headers['if-match'], '"3"');
+      expect(jsonDecode(captured.body), {
+        'expected_author_did': 'did:elix:zalice',
+      });
+    },
+  );
 
   test('maps 409 conflict, 403 invalid_origin, 403 missing_required_scope, 403 draft_sync_not_enabled, 410 published, and 429 Retry-After', () async {
     Future<V3DraftsException> captureError(
@@ -183,7 +185,10 @@ void main() {
             200,
           );
         }
-        return http.Response(jsonEncode({'drafts': [], 'next_cursor': null}), 200);
+        return http.Response(
+          jsonEncode({'drafts': [], 'next_cursor': null}),
+          200,
+        );
       }),
     );
 

@@ -146,12 +146,14 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
     final serverText = _draft.conflictServerPlaintext;
     final choice = await showV3DraftConflictDialog(
       context,
-      localPreview: [_title.text, _body.text]
-          .where((s) => s.trim().isNotEmpty)
-          .join('\n'),
-      serverPreview: [serverText?.title ?? '', serverText?.body ?? '']
-          .where((s) => s.trim().isNotEmpty)
-          .join('\n'),
+      localPreview: [
+        _title.text,
+        _body.text,
+      ].where((s) => s.trim().isNotEmpty).join('\n'),
+      serverPreview: [
+        serverText?.title ?? '',
+        serverText?.body ?? '',
+      ].where((s) => s.trim().isNotEmpty).join('\n'),
     );
     if (!mounted || choice == null) return;
     switch (choice) {
@@ -174,9 +176,11 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
 
   Future<void> _close() async {
     if (_busy || _discardDialog) return;
+    if (!_dirty && _draft.isDirty) await _draft.flush();
+    if (!mounted) return;
     if (_dirty) {
       _discardDialog = true;
-      final action = await confirmCloseDraft(context);
+      final action = await confirmCloseDraft(context, guest: _draft.isGuest);
       _discardDialog = false;
       if (!mounted ||
           action == null ||
@@ -185,6 +189,7 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
       }
       if (action == V3DraftCloseAction.keepDraftAndClose) {
         await _draft.flush();
+        if (!_draft.localPersisted) return;
       } else if (action == V3DraftCloseAction.discard) {
         await _draft.discard();
       }
@@ -273,32 +278,20 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
                 if (_type == 'note') 'title': _title.text.trim(),
                 'visibility': 'public',
               },
-        submit: ({
-          required entityType,
-          required payload,
-          required idempotencyKey,
-          draftId,
-          draftRevision,
-        }) {
-          if (_type == 'thread') {
-            return widget.service.createThread(
-              boardId: _board!,
-              title: _title.text.trim(),
-              content: _body.text.trim(),
+        submit:
+            ({
+              required entityType,
+              required payload,
+              required idempotencyKey,
+              draftId,
+              draftRevision,
+            }) => widget.service.publishContent(
+              entityType: entityType,
+              payload: payload,
               idempotencyKey: idempotencyKey,
               draftId: draftId,
               draftRevision: draftRevision,
-            );
-          }
-          return widget.service.createPersonalPost(
-            type: _type,
-            title: _title.text.trim(),
-            content: _body.text.trim(),
-            idempotencyKey: idempotencyKey,
-            draftId: draftId,
-            draftRevision: draftRevision,
-          );
-        },
+            ),
       );
       if (!mounted) return;
       if (receipt == null) {
@@ -382,6 +375,7 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
       }
       if (!mounted || !widget.service.isAuthenticated) return;
       _authorDid ??= widget.service.account?.did;
+      _draft.claimGuestDraft();
       setState(
         () => _notice = context.uiCopy(
           zh: '已登入，草稿已保留。請繼續預覽。',
@@ -392,6 +386,7 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
     }
     if (!await ensureV3Terms(context) || !mounted) return;
     _authorDid ??= widget.service.account?.did;
+    _draft.claimGuestDraft();
     if (_authorDid != widget.service.account?.did) {
       setState(
         () => _error = context.uiCopy(
@@ -418,6 +413,19 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
 
   @override
   Widget build(BuildContext context) {
+    if (_authorDid != null && _authorDid != widget.service.account?.did) {
+      return Center(
+        child: TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(
+            context.uiCopy(
+              zh: '登入帳號已變更，關閉編輯器',
+              en: 'Account changed. Close editor',
+            ),
+          ),
+        ),
+      );
+    }
     final theme = Theme.of(context);
     final locked = _busy || _draft.isLockedForPublish;
     final needsVerification =
@@ -508,8 +516,12 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
                             en: '$label · Public',
                           )
                         : context.uiCopy(
-                            zh: '尚未公開。草稿會加密保存在本機；開啟同步時會端對端加密備份。',
-                            en: 'Not published. Drafts are encrypted on this device and end-to-end encrypted when sync is enabled.',
+                            zh: _draft.isGuest
+                                ? '尚未公開。登入後才能保留草稿。'
+                                : '尚未公開。草稿會加密保存在這台裝置。',
+                            en: _draft.isGuest
+                                ? 'Sign in to save this unpublished draft.'
+                                : 'Unpublished drafts are encrypted on this device.',
                           ),
                     style: theme.textTheme.bodySmall,
                   ),

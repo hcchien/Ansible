@@ -223,8 +223,9 @@ class V3DraftSyncController extends ChangeNotifier {
   /// Returns the restored plaintext if a non-empty draft was found.
   Future<V3DraftPlaintext?> restore() async {
     if (_disposed) return null;
-    final capturedOwner = accountDidProvider() ?? _ownerDid;
-    _ownerDid = capturedOwner;
+    final capturedOwner = _ownerDid;
+    if (capturedOwner.startsWith('guest:')) return null;
+    final version = _localVersion;
     _setState(V3DraftSyncState.restoring, clearError: true);
 
     V3LocalDraftRecord? local;
@@ -232,6 +233,8 @@ class V3DraftSyncController extends ChangeNotifier {
       final matches = await _localStore.findForTarget(
         capturedOwner,
         kind: kind.wire,
+        postType: initialPostType,
+        boardId: initialBoardId,
         threadId: initialThreadId,
         parentPostId: initialParentPostId,
       );
@@ -242,7 +245,12 @@ class V3DraftSyncController extends ChangeNotifier {
       _localPersisted = false;
     }
 
-    if (_disposed || !_isCurrentAccount(capturedOwner)) return null;
+    if (_disposed ||
+        !_isCurrentAccount(capturedOwner) ||
+        version != _localVersion ||
+        _state != V3DraftSyncState.restoring) {
+      return null;
+    }
 
     if (local != null) {
       _applyLocalRecord(local);
@@ -253,7 +261,16 @@ class V3DraftSyncController extends ChangeNotifier {
     }
 
     if (isServerSyncActive) {
-      await _reconcileWithServer(capturedOwner, local);
+      try {
+        await _reconcileWithServer(capturedOwner, local);
+      } catch (_) {
+        if (!_disposed && _isCurrentAccount(capturedOwner)) {
+          _setState(
+            V3DraftSyncState.saveFailed,
+            errorCode: 'draft_restore_failed',
+          );
+        }
+      }
     } else if (local != null) {
       _setState(V3DraftSyncState.saved, clearError: true);
     } else {
@@ -337,11 +354,19 @@ class V3DraftSyncController extends ChangeNotifier {
             kind: srv.kind,
             envelope: srv.envelope,
           );
+          if (_disposed ||
+              !_isCurrentAccount(capturedOwner) ||
+              _state != V3DraftSyncState.restoring) {
+            return;
+          }
+          if (local != null && srv.id != local.id) continue;
           final targetMatch = kind == V3DraftKind.post
-              ? (local == null || srv.id == local.id)
-              : (plain.threadId == initialThreadId &&
-                    (initialParentPostId == null ||
-                        plain.parentPostId == initialParentPostId));
+              ? (initialPostType == 'thread'
+                    ? plain.postType == 'thread' &&
+                          plain.boardId == initialBoardId
+                    : plain.postType != 'thread')
+              : plain.threadId == initialThreadId &&
+                    plain.parentPostId == initialParentPostId;
           if (targetMatch) {
             matchedServer = srv;
             matchedPlain = plain;
@@ -434,9 +459,7 @@ class V3DraftSyncController extends ChangeNotifier {
   }) {
     if (_disposed || isLockedForPublish) return;
     final currentDid = accountDidProvider();
-    if (currentDid != null &&
-        !_ownerDid.startsWith('guest:') &&
-        currentDid != _ownerDid) {
+    if (!isGuest && currentDid != _ownerDid) {
       // Account switched mid-session: refuse to mutate or sync.
       _cancelTimers();
       _setState(V3DraftSyncState.authRequired, errorCode: 'account_changed');
@@ -463,7 +486,7 @@ class V3DraftSyncController extends ChangeNotifier {
 
     // If a previous publish failed deterministically and user edited content,
     // rotate Idempotency-Key for the next publish attempt.
-    if (_state == V3DraftSyncState.publishFailed) {
+    if (_idempotencyKey != null) {
       _idempotencyKey = null;
       _pendingPublishPayload = null;
       _pendingPublishEntityType = null;
@@ -513,7 +536,8 @@ class V3DraftSyncController extends ChangeNotifier {
 
   void _checkPlaintextSize() {
     final jsonBytes = utf8.encode(jsonEncode(_plaintext.toJson())).length;
-    _isNearSizeLimit = jsonBytes >= (E2eDraftPayloadCodec.maxPlaintextBytes * 0.9);
+    _isNearSizeLimit =
+        jsonBytes >= (E2eDraftPayloadCodec.maxPlaintextBytes * 0.9);
     if (_plaintext.title.runes.length > maxTitleCodePoints ||
         _plaintext.body.runes.length > maxBodyCodePoints ||
         jsonBytes > E2eDraftPayloadCodec.maxPlaintextBytes) {
@@ -538,8 +562,24 @@ class V3DraftSyncController extends ChangeNotifier {
     });
   }
 
+  bool get isGuest => _ownerDid.startsWith('guest:');
+
+  void claimGuestDraft() {
+    final did = accountDidProvider();
+    if (!isGuest || did == null) return;
+    _ownerDid = did;
+    if (_dirty) unawaited(_persistLocal());
+  }
+
   Future<bool> _persistLocal() async {
-    if (_disposed) return false;
+    if (_disposed ||
+        isGuest ||
+        !_isCurrentAccount(_ownerDid) ||
+        _state == V3DraftSyncState.published ||
+        _state == V3DraftSyncState.discarded ||
+        _state == V3DraftSyncState.discarding) {
+      return false;
+    }
     try {
       if (!_plaintext.hasUserText &&
           _baseRevision == 0 &&
@@ -548,7 +588,9 @@ class V3DraftSyncController extends ChangeNotifier {
       } else {
         await _localStore.write(_toLocalRecord());
       }
+      final recovered = !_localPersisted;
       _localPersisted = true;
+      if (recovered && !_disposed) notifyListeners();
       return true;
     } catch (_) {
       _localPersisted = false;
@@ -577,14 +619,18 @@ class V3DraftSyncController extends ChangeNotifier {
     pendingPublishPayload: _pendingPublishPayload,
     pendingPublishEntityType: _pendingPublishEntityType,
     pendingPublishCreatedAt: _pendingPublishCreatedAt,
-    publishUnknown: _state == V3DraftSyncState.publishUnknown,
+    publishUnknown: isLockedForPublish,
     updatedAt: _plaintext.clientUpdatedAt ?? _now(),
   );
 
   /// Immediately flushes local cache and (if active) triggers a server PUT.
   /// Never publishes the post.
   Future<void> flush() async {
-    if (_disposed) return;
+    if (_disposed ||
+        _state == V3DraftSyncState.restoring ||
+        _state == V3DraftSyncState.idle) {
+      return;
+    }
     _localTimer?.cancel();
     _serverTimer?.cancel();
     _maxWaitTimer?.cancel();
@@ -755,10 +801,7 @@ class V3DraftSyncController extends ChangeNotifier {
     }
     if (e.isSyncNotEnabled) {
       _cancelTimers();
-      _setState(
-        V3DraftSyncState.editing,
-        errorCode: 'draft_sync_not_enabled',
-      );
+      _setState(V3DraftSyncState.editing, errorCode: 'draft_sync_not_enabled');
       return;
     }
     if (e.isRevisionConflict || e.isBaseRevisionRequired) {
@@ -938,41 +981,33 @@ class V3DraftSyncController extends ChangeNotifier {
     _setState(V3DraftSyncState.editing, clearError: true);
   }
 
-  /// Resets the account's Draft Key: generates a new DK, calls POST /api/v3/draft-keys/reset
-  /// (deleting old server drafts atomically), and re-encrypts local draft.
-  Future<void> resetDraftKey({int expectedGeneration = 1}) async {
-    final token = sessionTokenProvider();
-    final did = accountDidProvider();
-    if (token == null || did == null) {
-      _setState(
-        V3DraftSyncState.authRequired,
-        errorCode: 'invalid_hosted_session',
-      );
-      return;
+  // Keep the previous key until the server acknowledges this exact replacement.
+  Future<void> resetDraftKey({required int expectedGeneration}) async {
+    if (!isServerSyncActive || _disposed) {
+      throw StateError('draft_sync_inactive');
     }
-    final newKey = await _keyStore.generateAndSave(
-      did,
-      generation: expectedGeneration + 1,
+    final owner = _ownerDid;
+    final next = _keyStore.generate(generation: expectedGeneration + 1);
+    final confirmed = await _draftsClient.resetDraftKeys(
+      sessionToken: sessionTokenProvider()!,
+      expectedAuthorDid: owner,
+      expectedGeneration: expectedGeneration,
+      newKeyId: next.keyId,
+      envelopes: const [],
     );
-    if (isServerSyncActive) {
-      await _draftsClient.resetDraftKeys(
-        sessionToken: token,
-        expectedAuthorDid: did,
-        expectedGeneration: expectedGeneration,
-        newKeyId: newKey.keyId,
-        envelopes: const [],
-      );
+    if (confirmed.keyId != next.keyId ||
+        confirmed.generation != next.generation) {
+      throw StateError('draft_key_reset_not_confirmed');
     }
+    await _keyStore.save(owner, next);
+    if (_disposed || !_isCurrentAccount(owner)) return;
     _baseRevision = 0;
     _etag = null;
     _frozenEnvelope = null;
     _frozenEnvelopeVersion = null;
     _dirty = _plaintext.hasUserText;
-    await _persistLocal();
     _setState(V3DraftSyncState.editing, clearError: true);
-    if (_dirty && isServerSyncActive) {
-      await _syncToServer();
-    }
+    await flush();
   }
 
   /// Publishes with a persistent Idempotency-Key + optional draft_id/draft_revision.
@@ -982,7 +1017,15 @@ class V3DraftSyncController extends ChangeNotifier {
     required Map<String, dynamic> payload,
     required V3PublishCallback submit,
   }) async {
-    if (_disposed) return null;
+    if (_disposed || _state == V3DraftSyncState.publishing) return null;
+    final owner = _ownerDid;
+    void checkOwner() {
+      if (_disposed || isGuest || accountDidProvider() != owner) {
+        throw const V3RelayException(statusCode: 409, error: 'account_changed');
+      }
+    }
+
+    checkOwner();
     _cancelTimers();
     if (_inFlightPut) {
       await _putCompleter?.future;
@@ -1015,12 +1058,12 @@ class V3DraftSyncController extends ChangeNotifier {
     _pendingPublishPayload = effectivePayload;
     _pendingPublishEntityType = effectiveEntityType;
     _pendingPublishCreatedAt ??= _now();
-    await _persistLocal();
-
     _setState(V3DraftSyncState.publishing, clearError: true);
+    await _persistLocal();
 
     final includeDraft = isServerSyncActive && _baseRevision > 0;
     for (var attempt = 0; attempt <= maxPublishAutoRetries; attempt++) {
+      checkOwner();
       try {
         final receipt = await submit(
           entityType: effectiveEntityType,
@@ -1029,15 +1072,34 @@ class V3DraftSyncController extends ChangeNotifier {
           draftId: includeDraft ? _draftId : null,
           draftRevision: includeDraft ? _baseRevision : null,
         );
-        if (_disposed) return receipt;
+        if (!receipt.accepted) {
+          throw const V3RelayException(
+            statusCode: 422,
+            error: 'publication_not_accepted',
+          );
+        }
         _publishHadDraftConflict = receipt.draftConflict == true;
         _dirty = false;
         _idempotencyKey = null;
         _pendingPublishPayload = null;
         _pendingPublishEntityType = null;
         _pendingPublishCreatedAt = null;
-        await _localStore.delete(_ownerDid, _draftId);
         _setState(V3DraftSyncState.published, clearError: true);
+        // A local cleanup error must never replay an accepted publication.
+        try {
+          await _localStore.delete(_ownerDid, _draftId);
+        } catch (_) {
+          _localPersisted = false;
+        }
+        _plaintext = V3DraftPlaintext(
+          postType: _plaintext.postType,
+          boardId: _plaintext.boardId,
+          threadId: _plaintext.threadId,
+          parentPostId: _plaintext.parentPostId,
+        );
+        _draftId = _uuid.v4().toLowerCase();
+        _baseRevision = 0;
+        _etag = null;
         return receipt;
       } on V3RelayException catch (e) {
         if (_disposed) return null;
@@ -1048,6 +1110,7 @@ class V3DraftSyncController extends ChangeNotifier {
             errorCode: 'idempotency_key_reused',
             errorDetail: e.detail,
           );
+          await _persistLocal();
           rethrow;
         }
         if (e.error == 'idempotency_in_progress' || e.statusCode >= 500) {
@@ -1066,6 +1129,7 @@ class V3DraftSyncController extends ChangeNotifier {
           errorCode: e.error,
           errorDetail: e.detail,
         );
+        await _persistLocal();
         rethrow;
       } catch (_) {
         if (_disposed) return null;
@@ -1089,6 +1153,7 @@ class V3DraftSyncController extends ChangeNotifier {
       await _putCompleter?.future;
     }
     _setState(V3DraftSyncState.discarding, clearError: true);
+    var pendingDelete = false;
     final token = sessionTokenProvider();
     if (isServerSyncActive && _baseRevision > 0 && token != null) {
       try {
@@ -1101,13 +1166,17 @@ class V3DraftSyncController extends ChangeNotifier {
       } on V3DraftsException catch (e) {
         if (e.statusCode != 404 && !e.isDeleted && !e.isPublished) {
           // Record pending delete locally if server rejected/failed.
-          await _localStore.write(_toLocalRecord().copyWith(pendingDelete: true));
+          pendingDelete = true;
         }
       } catch (_) {
-        await _localStore.write(_toLocalRecord().copyWith(pendingDelete: true));
+        pendingDelete = true;
       }
     }
-    await _localStore.delete(_ownerDid, _draftId);
+    if (pendingDelete) {
+      await _localStore.write(_toLocalRecord().copyWith(pendingDelete: true));
+    } else if (!isGuest) {
+      await _localStore.delete(_ownerDid, _draftId);
+    }
     _dirty = false;
     _baseRevision = 0;
     _etag = null;
@@ -1133,6 +1202,7 @@ class V3DraftSyncController extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (_localTimer?.isActive == true) unawaited(_persistLocal());
     _disposed = true;
     _cancelTimers();
     _lifecycleListener?.dispose();

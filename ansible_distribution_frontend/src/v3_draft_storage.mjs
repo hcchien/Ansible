@@ -315,14 +315,9 @@ export function createIndexedDbDraftStorage({
         reject(error);
         return;
       }
-      if (result && typeof result.onsuccess !== 'undefined') {
-        result.onsuccess = () => resolve(result.result);
-        result.onerror = () => reject(result.error);
-      } else {
-        tx.oncomplete = () => resolve(result);
-        tx.onerror = () => reject(tx.error);
-        tx.onabort = () => reject(tx.error ?? new Error('indexeddb_tx_aborted'));
-      }
+      // A successful request can still be rolled back at commit (e.g. quota).
+      tx.oncomplete = () => resolve(result?.result);
+      tx.onabort = () => reject(tx.error ?? new Error('indexeddb_tx_aborted'));
     });
   }
 
@@ -342,7 +337,15 @@ export function createIndexedDbDraftStorage({
       key,
       saved_at: new Date().toISOString(),
     };
-    await withStore('keys', 'readwrite', (store) => store.put(record));
+    // Concurrent first edits in two tabs must never overwrite the winning key.
+    try {
+      await withStore('keys', 'readwrite', store => store.add(record));
+    } catch (error) {
+      if (error?.name !== 'ConstraintError') throw error;
+      const winner = await getKeyRecord(ownerDid);
+      if (!winner?.key) throw error;
+      return winner;
+    }
     return record;
   }
 
