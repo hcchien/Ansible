@@ -78,6 +78,7 @@ try {
   assert.doesNotMatch(html, /<script>unsafe/);
   const image = await fetch(base + '/og/content/comment/ok.svg');
   assert.match(image.headers.get('content-type'), /image\/svg/);
+  assert.ok((await image.text()).includes('>回覆</text>'));
   for (const id of ['hidden', 'unsigned']) {
     assert.doesNotMatch(
       await (await fetch(base + '/content/comment/' + id)).text(),
