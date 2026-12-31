@@ -77,9 +77,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
-                <data android:host="relay-dev.elix.cool" />
                 <data android:host="relay.elix.cool" />
-                <data android:host="dev.elix.cool" />
                 <data android:host="elix.cool" />
                 <data android:pathPrefix="/boards" />
             </intent-filter>

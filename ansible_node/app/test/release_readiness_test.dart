@@ -29,10 +29,15 @@ void main() {
     }
   });
 
-  test('TestFlight config is staging with remote HTTPS services', () {
-    final config =
-        jsonDecode(File('config/testflight.json').readAsStringSync())
-            as Map<String, dynamic>;
+  // TODO(dev-domain-removed): config/testflight.json previously targeted the
+  // retired dev site. There is no separate staging domain in this repository.
+  // Assign a new isolated staging environment and matching issuer keys, or
+  // retire this legacy config. Do not silently redirect test data to production;
+  // production TestFlight builds use config/testflight_prod.json.
+  test('legacy TestFlight staging config is disabled until a new environment exists', () {
+    final config = jsonDecode(
+      File('config/testflight.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
 
     expect(config['ANSIBLE_APP_ENV'], 'staging');
     expect(config['ANSIBLE_USES_REAL_RUST_BRIDGE'], isTrue);
@@ -44,14 +49,12 @@ void main() {
       'ANSIBLE_ISSUER_BASE_URL',
       'ANSIBLE_ATPROTO_BASE_URL',
       'ANSIBLE_FORUM_WEB_BASE_URL',
+      'ELIX_CV_ORIGIN',
+      'ELIX_CV_ISSUER_DID',
+      'ELIX_CV_VERIFY_KEY',
+      'ELIX_CV_TRANSPORT_PUBLIC_KEY',
     ]) {
-      final uri = Uri.parse(config[key]! as String);
-      expect(uri.scheme, 'https', reason: key);
-      expect(
-        uri.host,
-        anyOf('dev.elix.cool', endsWith('-dev.elix.cool')),
-        reason: key,
-      );
+      expect(config[key], isEmpty, reason: key);
     }
   });
 
@@ -78,8 +81,39 @@ void main() {
       'ios/Runner/RunnerRelease.entitlements',
     ).readAsStringSync();
     expect(releaseEntitlements, contains('<string>production</string>'));
-    expect(releaseEntitlements, contains('webcredentials:dev.elix.cool'));
+    expect(releaseEntitlements, isNot(contains('dev.elix.cool')));
+    expect(releaseEntitlements, contains('applinks:elix.cool'));
     expect(releaseEntitlements, contains('webcredentials:elix.cool'));
+
+    final retiredDomain = RegExp(
+      r'(?:^|[^a-z0-9])(?:dev|[a-z0-9]+-dev)\.elix\.cool',
+      caseSensitive: false,
+    );
+    for (final path in [
+      'ios/Runner/Runner.entitlements',
+      'ios/Runner/RunnerRelease.entitlements',
+      'android/app/src/main/AndroidManifest.xml',
+      'macos/Runner/DebugProfile.entitlements',
+      'macos/Runner/Release.entitlements',
+      'macos/Runner/RunnerDebug.entitlements',
+    ]) {
+      expect(
+        retiredDomain.hasMatch(File(path).readAsStringSync()),
+        isFalse,
+        reason: path,
+      );
+    }
+    for (final path in [
+      'config/production.json',
+      'config/testflight_prod.json',
+      'config/testflight.json',
+    ]) {
+      expect(
+        retiredDomain.hasMatch(File(path).readAsStringSync()),
+        isFalse,
+        reason: path,
+      );
+    }
 
     final iosInfo = File('ios/Runner/Info.plist').readAsStringSync();
     expect(iosInfo, contains('<key>ITSAppUsesNonExemptEncryption</key>'));
