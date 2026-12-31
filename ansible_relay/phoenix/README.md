@@ -45,6 +45,27 @@ Migrations on a release image (no `mix`): `bin/ansible_relay eval "AnsibleRelay.
 Full deploy: [`../../docs/deployment/cloud_run_deploy.md`](../../docs/deployment/cloud_run_deploy.md);
 scaling flags: [`../../docs/deployment/scaling_operations.md`](../../docs/deployment/scaling_operations.md).
 
+### V3 content rate limits
+
+With REDIS_URL unset, each Relay instance uses a local ETS token bucket per
+DID for thread, post and comment creation and edits across both V3 write
+routes. Default burst capacity and tokens refilled per second are 3 for Lv.0,
+5 for Lv.1 and 8 for Lv.2. Lv.1 shares the ordinary DID bucket. Deletions
+and reactions keep the ordinary DID limit. Exhausting a bucket and attempting
+another write triggers a 60-second suspension for that bucket. HTTP 429
+includes Retry-After in seconds and retry_after_ms in the error detail.
+
+ETS state is lost on restart and is independent per instance. Configuring
+REDIS_URL retains the existing shared DID limiter at every tier.
+
+#### Constitution Review
+
+The Relay uses the current server-held qualifications of the hosted account
+at write time. Unknown tiers receive Lv.0 limits. The aggregate counter
+elix_content_rate_limit_checks_total includes only tier, entity type and
+outcome. No new proof, identity field or public moderation action is needed.
+Browsing, custody, external hosts and exit paths are unchanged.
+
 ### V3 account qualification lifecycle
 
 Apply migration `20261209000006_add_hosted_verification_grants` before running
