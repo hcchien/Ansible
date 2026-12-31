@@ -33,6 +33,11 @@ class MainActivity : FlutterFragmentActivity() {
         passportMrzScanner = AndroidPassportMrzScanner(this)
     }
 
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        if (::passportMrzScanner.isInitialized) passportMrzScanner.dispose()
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         // TODO(dev-domain-removed): The Dart demo that used this channel was removed with the dev site.

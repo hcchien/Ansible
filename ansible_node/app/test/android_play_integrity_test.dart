@@ -58,10 +58,13 @@ void main() {
   });
 
   test('empty android token is an explicit failure', () async {
-    messenger.setMockMethodCallHandler(channel, (call) async => {
-          'platform': 'android_play_integrity',
-          'integrity_token': '',
-        });
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => {
+        'platform': 'android_play_integrity',
+        'integrity_token': '',
+      },
+    );
     await expectLater(
       android().attest(challenge: challenge),
       throwsA(
@@ -74,30 +77,33 @@ void main() {
     );
   });
 
-  test('isSupported failure is surfaced, not reported as unsupported', () async {
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      throw PlatformException(code: 'play_integrity_internal_error');
-    });
-    final service = ClientIntegrityService(adapter: android());
-    var fetched = false;
-    await expectLater(
-      service.obtainProof(
-        action: 'auth_login',
-        fetchChallenge: (platform, action) async {
-          fetched = true;
-          return challenge;
-        },
-      ),
-      throwsA(
-        isA<ClientIntegrityException>().having(
-          (e) => e.reasonCode,
-          'reasonCode',
-          'play_integrity_internal_error',
+  test(
+    'isSupported failure is surfaced, not reported as unsupported',
+    () async {
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        throw PlatformException(code: 'play_integrity_internal_error');
+      });
+      final service = ClientIntegrityService(adapter: android());
+      var fetched = false;
+      await expectLater(
+        service.obtainProof(
+          action: 'auth_login',
+          fetchChallenge: (platform, action) async {
+            fetched = true;
+            return challenge;
+          },
         ),
-      ),
-    );
-    expect(fetched, isFalse);
-  });
+        throwsA(
+          isA<ClientIntegrityException>().having(
+            (e) => e.reasonCode,
+            'reasonCode',
+            'play_integrity_internal_error',
+          ),
+        ),
+      );
+      expect(fetched, isFalse);
+    },
+  );
 
   test('missing native channel is surfaced as plugin unavailable', () async {
     final service = ClientIntegrityService(adapter: android());
@@ -126,10 +132,14 @@ void main() {
 
     test('native client uses the typed classic API without reflection', () {
       final main = File('$kotlinDir/MainActivity.kt').readAsStringSync();
-      final client = File('$kotlinDir/AndroidPlayIntegrity.kt').readAsStringSync();
+      final client = File('$kotlinDir/AndroidPlayIntegrity.kt')
+          .readAsStringSync();
       expect(main, isNot(contains('com.google.android.play.core.integrity')));
       expect(main, contains('playIntegrity.requestToken(nonce, result)'));
-      expect(client, contains('IntegrityTokenRequest.builder().setNonce(nonce)'));
+      expect(
+        client,
+        contains('IntegrityTokenRequest.builder().setNonce(nonce)'),
+      );
       expect(client, isNot(contains('Class.forName')));
       expect(client, isNot(contains('StandardIntegrity')));
     });

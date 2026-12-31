@@ -1,154 +1,186 @@
 package io.trisaura.ansible_node
 
 import android.Manifest
-import android.content.Intent
+import android.app.Dialog
 import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.MediaStore
-import androidx.activity.result.ActivityResultLauncher
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.LinearLayout
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.Observer
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import io.flutter.plugin.common.MethodChannel
-import java.io.File
 
-/**
- * One-shot, on-device passport MRZ capture for the `elix/passport_mrz` channel,
- * mirroring ios/Runner/PassportMRZScanner.swift:
- *
- *   * `scan` opens the system camera, runs on-device text recognition (ML Kit,
- *     bundled Latin model, no network) and returns the recognized lines joined
- *     by "\n". Dart performs TD3 normalization and ICAO check-digit validation.
- *   * Errors use the same codes as iOS: mrz_scan_busy, camera_unavailable,
- *     mrz_scan_cancelled, mrz_image_invalid, mrz_ocr_failed, plus
- *     camera_permission_denied when the user refuses the CAMERA permission.
- *
- * The captured photo is written to the app cache and deleted as soon as
- * recognition finishes (success or failure); raw MRZ text is never logged.
- */
-class AndroidPassportMrzScanner(private val activity: FragmentActivity) {
-    private var pending: MethodChannel.Result? = null
-    private var photoFile: File? = null
-    private var photoUri: Uri? = null
+/** CameraX preview only. The selected frame stays in memory until local OCR completes. */
+internal class AndroidPassportMrzScanner(private val activity: FragmentActivity) :
+    DefaultLifecycleObserver {
+    private var active: Scan? = null
+    private val permission = activity.registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val scan = active ?: return@registerForActivityResult
+        if (granted) scan.open() else scan.finish(error = "camera_permission_denied")
+    }
 
-    private val permissionLauncher: ActivityResultLauncher<String> =
-        activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) {
-                launchCamera()
-            } else {
-                finish(error = "camera_permission_denied" to "Camera permission was denied.")
-            }
-        }
-
-    private val cameraLauncher: ActivityResultLauncher<Uri> =
-        activity.registerForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
-            onPhotoTaken(saved)
-        }
+    init {
+        activity.lifecycle.addObserver(this)
+    }
 
     fun scan(result: MethodChannel.Result) {
-        if (pending != null) {
+        if (active != null) {
             result.error("mrz_scan_busy", "An MRZ scan is already active.", null)
             return
         }
-        val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-        if (cameraIntent.resolveActivity(activity.packageManager) == null) {
-            result.error("camera_unavailable", "Camera is unavailable.", null)
-            return
-        }
-        pending = result
-        if (ContextCompat.checkSelfPermission(activity, Manifest.permission.CAMERA) ==
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            launchCamera()
-        } else {
-            try {
-                permissionLauncher.launch(Manifest.permission.CAMERA)
-            } catch (_: Exception) {
-                finish(error = "camera_unavailable" to "Camera permission could not be requested.")
-            }
-        }
-    }
-
-    private fun launchCamera() {
+        val scan = Scan(result)
+        active = scan
         try {
-            val dir = File(activity.cacheDir, CACHE_DIR).apply { mkdirs() }
-            // Remove leftovers from a previous scan interrupted by process death.
-            dir.listFiles()?.forEach { it.delete() }
-            val file = File.createTempFile("mrz_", ".jpg", dir)
-            val uri = FileProvider.getUriForFile(activity, activity.packageName + AUTHORITY_SUFFIX, file)
-            photoFile = file
-            photoUri = uri
-            cameraLauncher.launch(uri)
-        } catch (_: Exception) {
-            finish(error = "camera_unavailable" to "Camera could not be opened.")
-        }
-    }
-
-    private fun onPhotoTaken(saved: Boolean) {
-        if (pending == null) {
-            deletePhoto()
-            return
-        }
-        val file = photoFile
-        val uri = photoUri
-        if (!saved) {
-            finish(error = "mrz_scan_cancelled" to "MRZ scan cancelled.")
-            return
-        }
-        if (file == null || uri == null || !file.exists() || file.length() == 0L) {
-            finish(error = "mrz_image_invalid" to "Camera image is unavailable.")
-            return
-        }
-        val image = try {
-            InputImage.fromFilePath(activity, uri)
-        } catch (_: Exception) {
-            finish(error = "mrz_image_invalid" to "Camera image is unavailable.")
-            return
-        }
-        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        recognizer.process(image)
-            .addOnSuccessListener { text ->
-                val lines = text.textBlocks
-                    .flatMap { block -> block.lines }
-                    .sortedWith(compareBy({ it.boundingBox?.top ?: 0 }, { it.boundingBox?.left ?: 0 }))
-                    .map { it.text }
-                finish(value = lines.joinToString("\n"))
+            if (ContextCompat.checkSelfPermission(activity, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                scan.open()
+            } else {
+                permission.launch(Manifest.permission.CAMERA)
             }
-            .addOnFailureListener {
-                finish(error = "mrz_ocr_failed" to "MRZ text recognition failed.")
-            }
-            .addOnCompleteListener { recognizer.close() }
-    }
-
-    private fun finish(value: String? = null, error: Pair<String, String>? = null) {
-        val result = pending
-        pending = null
-        deletePhoto()
-        if (result == null) return
-        if (error != null) {
-            result.error(error.first, error.second, null)
-        } else {
-            result.success(value ?: "")
+        } catch (_: Exception) {
+            scan.finish(error = "camera_unavailable")
         }
     }
 
-    private fun deletePhoto() {
-        photoFile?.delete()
-        photoFile = null
-        photoUri = null
+    override fun onPause(owner: LifecycleOwner) {
+        // The permission prompt can pause the host before a preview exists.
+        active?.takeIf { it.opened }?.finish(error = "mrz_scan_cancelled")
     }
 
-    /** Called when the Flutter engine detaches; releases any waiting Dart call. */
+    override fun onStop(owner: LifecycleOwner) = dispose()
+
     fun dispose() {
-        finish(error = "mrz_scan_cancelled" to "MRZ scan cancelled.")
+        active?.finish(error = "mrz_scan_cancelled")
     }
 
-    companion object {
-        const val CACHE_DIR = "passport_mrz"
-        const val AUTHORITY_SUFFIX = ".mrz_fileprovider"
+    // All callbacks run on the main thread. A completed scan cannot reply to a later call.
+    private inner class Scan(private val result: MethodChannel.Result) {
+        private var dialog: Dialog? = null
+        private var releasePreview: (() -> Unit)? = null
+        val opened get() = dialog != null
+
+        fun open() {
+            try {
+                val sheet = Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen)
+                dialog = sheet
+                sheet.window!!.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                sheet.setOnCancelListener { finish(error = "mrz_scan_cancelled") }
+                val view = PreviewView(activity).apply {
+                    implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                    isSaveEnabled = false
+                }
+                val capture = Button(activity).apply {
+                    setText(R.string.scan_passport_mrz)
+                    isEnabled = false
+                    setOnClickListener {
+                        isEnabled = false
+                        recognize(view)
+                    }
+                }
+                sheet.setContentView(LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
+                    addView(capture)
+                    addView(Button(activity).apply {
+                        setText(android.R.string.cancel)
+                        setOnClickListener { sheet.cancel() }
+                    })
+                })
+                sheet.show()
+                val future = ProcessCameraProvider.getInstance(activity)
+                future.addListener({
+                    if (active !== this) return@addListener
+                    try {
+                        val provider = future.get()
+                        val preview = Preview.Builder().build()
+                        preview.setSurfaceProvider(view.surfaceProvider)
+                        val camera = provider.bindToLifecycle(
+                            activity, CameraSelector.DEFAULT_BACK_CAMERA, preview
+                        )
+                        val states = camera.cameraInfo.cameraState
+                        val errors = Observer<CameraState> {
+                            if (it.error != null) finish(error = "camera_unavailable")
+                        }
+                        val stream = Observer<PreviewView.StreamState> {
+                            capture.isEnabled = it == PreviewView.StreamState.STREAMING
+                        }
+                        releasePreview = {
+                            states.removeObserver(errors)
+                            view.previewStreamState.removeObserver(stream)
+                            provider.unbind(preview)
+                        }
+                        view.previewStreamState.observe(activity, stream)
+                        states.observe(activity, errors)
+                    } catch (_: Exception) {
+                        finish(error = "camera_unavailable")
+                    }
+                }, ContextCompat.getMainExecutor(activity))
+            } catch (_: Exception) {
+                finish(error = "camera_unavailable")
+            }
+        }
+
+        private fun recognize(view: PreviewView) {
+            if (active !== this || releasePreview == null) return
+            // PreviewView supplies a display-oriented snapshot, independent of CameraX buffers.
+            val frame = runCatching { view.bitmap }.getOrNull()
+                ?: return finish(error = "mrz_image_invalid")
+            stopPreview()
+            val recognizer = try {
+                TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            } catch (_: Exception) {
+                frame.recycle()
+                return finish(error = "mrz_ocr_failed")
+            }
+            fun releaseFrame() {
+                frame.recycle()
+                recognizer.close()
+            }
+            try {
+                recognizer.process(InputImage.fromBitmap(frame, 0)).addOnCompleteListener { task ->
+                    releaseFrame()
+                    if (active !== this) return@addOnCompleteListener
+                    if (!task.isSuccessful) return@addOnCompleteListener finish(error = "mrz_ocr_failed")
+                    val lines = task.result.textBlocks.flatMap { it.lines }
+                        .sortedWith(compareBy({ it.boundingBox?.top }, { it.boundingBox?.left }))
+                        .map { it.text }
+                        .filter { it.count { c -> !c.isWhitespace() } >= 40 }
+                    finish(value = lines.joinToString("\n"))
+                }
+            } catch (_: Exception) {
+                releaseFrame()
+                finish(error = "mrz_ocr_failed")
+            }
+        }
+
+        private fun stopPreview() {
+            releasePreview?.invoke()
+            releasePreview = null
+        }
+
+        fun finish(value: String? = null, error: String? = null) {
+            if (active !== this) return
+            active = null
+            stopPreview()
+            dialog?.dismiss()
+            dialog = null
+            if (error == null) result.success(value)
+            else result.error(error, "Passport scan did not complete.", null)
+        }
     }
 }

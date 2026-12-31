@@ -101,6 +101,9 @@ dependencies {
     // On-device Latin text recognition for the Android passport MRZ camera
     // channel (elix/passport_mrz). Bundled model: no network, no image upload.
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("androidx.camera:camera-camera2:1.6.1")
+    implementation("androidx.camera:camera-lifecycle:1.6.1")
+    implementation("androidx.camera:camera-view:1.6.1")
     // ICAO 9303 eMRTD protocol stack.  The reader uses only BAC/PACE plus
     // DG1/SOD; it never requests DG2 or other biometric data groups.
     implementation("org.jmrtd:jmrtd:0.8.6")
