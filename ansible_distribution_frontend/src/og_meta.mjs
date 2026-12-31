@@ -161,7 +161,7 @@ export function buildPageMetadata(
 }
 
 function defaultBoardDescription(title) {
-  return `${title} on ${SITE_NAME} — 沒有機器人、沒有真名、內容永遠是你的討論區。`;
+  return `${title} on ${SITE_NAME} — Elix 社群討論平台，歡迎閱讀與參與討論。`;
 }
 
 function findBoard(boards, boardId) {

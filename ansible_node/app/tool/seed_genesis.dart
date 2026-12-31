@@ -15,13 +15,13 @@
 //   dart run tool/seed_genesis.dart <founderHandleSuffix> [--seed=<64hex>]
 //       [--boards=<path/to/genesis_boards.json>]
 //
-// Env: RELAY_BASE (default https://relay-dev.elix.cool)
+// Env: RELAY_BASE (required; no default)
 //
 // Board config JSON: [{"title": ..., "description": ...,
 //   "min_post_tier": null|"verified_human", "opening_thread": ...}, ...]
 // Without --boards, the built-in genesis set below is used (行銷策略書:
-// 獲客主訴求「沒有網軍的真人討論區」 — the genesis boards make that promise
-// visitable on day one).
+// 「Elix 社群討論平台」 — the genesis boards offer places to read and join
+// discussions on day one).
 
 import 'dart:convert';
 import 'dart:io';
@@ -44,9 +44,9 @@ const _defaultBoards = [
   },
   {
     'title': '公共討論（真人版）',
-    'description': '公共議題的長對話。這個板要求真人驗證才能發文 — 沒有機器人，沒有網軍。',
+    'description': '公共議題的長對話。這個板要求真人驗證才能發文。歡迎閱讀與參與討論。',
     'min_post_tier': 'verified_human',
-    'opening_thread': '如果一個討論區保證每個發言的都是真人，你最想聊什麼？',
+    'opening_thread': '歡迎來到公共討論板，最近有哪些公共議題是你最想聊的？',
   },
   {
     'title': '工具與工作流',
@@ -84,9 +84,15 @@ String _canonicalJson(Object? value) {
 }
 
 Future<void> main(List<String> args) async {
-  final relayBase = (Platform.environment['RELAY_BASE'] ??
-          'https://relay-dev.elix.cool')
-      .replaceAll(RegExp(r'/$'), '');
+  // TODO(dev-domain-removed): The dev relay is retired and there is no separate
+  // staging relay. Require an explicit target because this tool writes identities
+  // and content; defaulting it to production could modify real user data.
+  final configuredRelay = Platform.environment['RELAY_BASE']?.trim() ?? '';
+  if (configuredRelay.isEmpty) {
+    stderr.writeln('RELAY_BASE is required. Set it to the relay to seed.');
+    exit(64);
+  }
+  final relayBase = configuredRelay.replaceAll(RegExp(r'/$'), '');
   final positional = <String>[];
   String? seedHex;
   String? boardsPath;

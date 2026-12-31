@@ -22,6 +22,7 @@ var (
 	ErrSMSCodeMismatch     = errors.New("sms_code_mismatch")
 	ErrSMSTooManyAttempts  = errors.New("sms_too_many_attempts")
 	ErrSMSProviderFailed   = errors.New("sms_provider_unavailable")
+	ErrSMSUnavailable      = errors.New("sms_unavailable")
 )
 
 var e164Regex = regexp.MustCompile(`^\+[1-9][0-9]{7,14}$`)
@@ -138,7 +139,16 @@ func NewSMSService(engine *Engine, lookup CarrierLookup, sender SMSSender, expos
 	}
 }
 
+// Available reports whether SMS verification can run. MOCK_MODE development
+// keeps returning debug codes without a sender.
+func (s *SMSService) Available() bool {
+	return s != nil && (s.sender != nil || s.exposeDebug)
+}
+
 func (s *SMSService) Start(ctx context.Context, accountID, rawPhone string) (SMSStartResult, error) {
+	if !s.Available() {
+		return SMSStartResult{}, ErrSMSUnavailable
+	}
 	accountID = strings.TrimSpace(accountID)
 	if accountID == "" {
 		return SMSStartResult{}, ErrInvalidInput
@@ -195,6 +205,9 @@ func (s *SMSService) Start(ctx context.Context, accountID, rawPhone string) (SMS
 }
 
 func (s *SMSService) Complete(ctx context.Context, challengeID, accountID, code string, allowTransfer bool) (BindResult, error) {
+	if !s.Available() {
+		return BindResult{}, ErrSMSUnavailable
+	}
 	s.mu.Lock()
 	ch, ok := s.challenges[strings.TrimSpace(challengeID)]
 	if !ok || ch.consumed || ch.accountID != strings.TrimSpace(accountID) {

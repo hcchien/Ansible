@@ -85,7 +85,8 @@ defmodule AnsibleRelay.Web.Controllers.V3VerificationController do
     else
       account = conn.assigns.hosted_account
 
-      with {:ok, _integrity} <-
+      with :ok <- sms_enabled(),
+           {:ok, _integrity} <-
              ClientIntegrity.verify(
                params["client_integrity"],
                "bind_phone",
@@ -95,7 +96,7 @@ defmodule AnsibleRelay.Web.Controllers.V3VerificationController do
         send_json(conn, 201, result)
       else
         {:error, status, payload} when is_integer(status) and is_map(payload) ->
-          send_json(conn, status, payload)
+          send_sms_error(conn, status, payload)
       end
     end
   end
@@ -110,20 +111,38 @@ defmodule AnsibleRelay.Web.Controllers.V3VerificationController do
       account = conn.assigns.hosted_account
       allow_transfer = params["allow_transfer"] == true
 
-      case VerificationClient.sms_complete(
-             params["challenge_id"],
-             account.did,
-             params["code"],
-             allow_transfer
-           ) do
-        {:ok, result} ->
-          finalize_verification(conn, account, 1, result)
-
+      with :ok <- sms_enabled(),
+           {:ok, result} <-
+             VerificationClient.sms_complete(
+               params["challenge_id"],
+               account.did,
+               params["code"],
+               allow_transfer
+             ) do
+        finalize_verification(conn, account, 1, result)
+      else
         {:error, status, payload} ->
-          send_json(conn, status, payload)
+          send_sms_error(conn, status, payload)
       end
     end
   end
+
+  # The Issuer is the source of truth unless Relay is explicitly configured to
+  # reject SMS verification before consuming a client integrity proof.
+  defp sms_enabled do
+    cfg = Application.get_env(:ansible_relay, :verification_service, [])
+
+    if Keyword.get(cfg, :sms_enabled, true) == false do
+      {:error, 503, %{"error" => "sms_unavailable"}}
+    else
+      :ok
+    end
+  end
+
+  defp send_sms_error(conn, _status, %{"error" => "sms_unavailable"}),
+    do: send_json(conn, 503, %{error: "sms_unavailable"})
+
+  defp send_sms_error(conn, status, payload), do: send_json(conn, status, payload)
 
   # POST /api/v3/verify/passport/challenge
   def passport_challenge(conn, _params) do

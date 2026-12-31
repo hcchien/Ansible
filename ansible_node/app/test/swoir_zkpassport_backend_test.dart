@@ -137,7 +137,7 @@ void main() {
             challengeId: 'challenge-id',
             nonce: 'single-use-nonce',
             did: 'did:key:test',
-            issuer: 'https://issuer-dev.elix.cool',
+            issuer: 'https://issuer.elix.cool',
             scope: 'elix-passport-personhood-v1',
           ),
         );
@@ -193,7 +193,7 @@ void main() {
       planArguments!['request']! as Map<Object?, Object?>,
     );
     expect(request['challenge_binding'], matches(RegExp(r'^[0-9a-f]{64}$')));
-    expect(request['issuer_host'], 'issuer-dev.elix.cool');
+    expect(request['issuer_host'], 'issuer.elix.cool');
     expect(request['scope'], 'elix-passport-personhood-v1');
     expect(request['dg1'], [0x61, 0x01]);
     expect(request['sod'], [0x77, 0x01]);

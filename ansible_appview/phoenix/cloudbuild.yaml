@@ -7,7 +7,7 @@ substitutions:
   _REPOSITORY: ansible
   _IMAGE_NAME: ansible-appview
   _SERVICE_NAME: ansible-appview-dev
-  _ELIXIR_IMAGE: hexpm/elixir:1.19.0-erlang-27.2-debian-bookworm-20260202-slim
+  _ELIXIR_IMAGE: hexpm/elixir:1.19.5-erlang-28.5.0.2-debian-bookworm-20260610-slim
   _VPC_CONNECTOR: ansible-conn
   _MIGRATE_JOB_NAME: __AUTO__
   _DATABASE_URL_SECRET: __AUTO__
@@ -60,16 +60,15 @@ steps:
       - |
         apt-get update
         apt-get install -y --no-install-recommends ca-certificates curl git
-        # OTP rejects the intermittent Hex CDN certificate chain in Cloud
-        # Build. Install Hex/Rebar from their pinned upstream release paths;
-        # dependency checksums remain enforced by mix.lock.
-        mix archive.install github hexpm/hex branch latest --force
-        curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
-          https://github.com/erlang/rebar3/releases/latest/download/rebar3 \
+        # Match the production Dockerfile: pinned Hex and Rebar3 over verified HTTPS.
+        mix local.hex 2.8.0 --force
+        curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 --proto '=https' --proto-redir '=https' \
+          https://github.com/erlang/rebar3/releases/download/3.28.1/rebar3 \
           -o /usr/local/bin/rebar3
+        echo 'e4946e0906c5116dc2fabf80ea4831adab69137b43c8aa1aed719d2e91093122  /usr/local/bin/rebar3' | sha256sum -c -
         chmod +x /usr/local/bin/rebar3
         mix local.rebar rebar3 /usr/local/bin/rebar3 --force
-        HEX_UNSAFE_HTTPS=1 mix deps.get
+        mix deps.get
         mix ecto.migrate
         mix test
     waitFor: ["wait-for-postgres", "verify-identity-contract"]

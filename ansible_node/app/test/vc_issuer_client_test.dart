@@ -457,7 +457,7 @@ void main() {
   group('VcIssuerClient passport challenge', () {
     test('requests a DID-bound, short-lived ZKPassport challenge', () async {
       final client = VcIssuerClient(
-        baseUrl: 'https://issuer-dev.elix.cool',
+        baseUrl: 'https://issuer.elix.cool',
         client: MockClient((request) async {
           expect(request.method, 'POST');
           expect(request.url.path, '/api/v1/vc/passport/challenges');
@@ -466,7 +466,7 @@ void main() {
             jsonEncode({
               'challenge_id': 'challenge-1',
               'nonce': 'nonce-1',
-              'issuer': 'https://issuer-dev.elix.cool',
+              'issuer': 'https://issuer.elix.cool',
               'scope': 'elix-passport-personhood-v1',
               'circuit_manifest_version': '0.20.0',
               'expires_at': '2026-07-23T04:05:00Z',
@@ -481,7 +481,7 @@ void main() {
       );
       expect(challenge.challengeId, 'challenge-1');
       expect(challenge.nonce, 'nonce-1');
-      expect(challenge.issuer.host, 'issuer-dev.elix.cool');
+      expect(challenge.issuer.host, 'issuer.elix.cool');
       expect(challenge.scope, 'elix-passport-personhood-v1');
       expect(challenge.circuitManifestVersion, '0.20.0');
     });
