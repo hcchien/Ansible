@@ -8,7 +8,8 @@ defmodule AnsibleRelay.ForumHost.ReportReason do
   free-text note (visible to moderators only — never on a public surface).
   """
 
-  @codes ~w(spam harassment illegal_content off_topic impersonation other)
+  @codes ~w(spam harassment illegal_content off_topic impersonation
+            suspected_misinformation suspected_automated_or_ai_account other)
 
   @doc "All valid reason codes, in canonical order."
   def codes, do: @codes
@@ -31,6 +32,12 @@ defmodule AnsibleRelay.ForumHost.ReportReason do
       true -> :ok
     end
   end
+
+  @doc "Misinformation can only be reported on content, not on a profile or user."
+  def validate_target("suspected_misinformation", kind) when kind in ["profile", "user"],
+    do: {:error, :invalid_reason_code}
+
+  def validate_target(_code, _kind), do: :ok
 
   defp blank?(value) when is_binary(value), do: String.trim(value) == ""
   defp blank?(_value), do: true

@@ -136,6 +136,10 @@ scoped Forum Host web writes; bearer tokens remain a compatibility path for
 server/API callers. App-originated create-board writes use DID signed intents
 instead of web-session auth.
 
+## Report reasons
+
+See [the report reasons API contract](../../docs/protocol/report-reasons-api.md).
+
 ## Metrics
 
 Prometheus metrics are exposed at `GET /metrics` (plain text, outside `/api/*`

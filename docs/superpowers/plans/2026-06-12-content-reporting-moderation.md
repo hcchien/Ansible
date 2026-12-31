@@ -104,6 +104,9 @@ elements.
 - **Reason codes (fixed enum, v1):** `spam`, `harassment`, `illegal_content`,
   `off_topic`, `impersonation`, `other` (requires note). Enum lives in one
   relay module; UI labels localized app/frontend-side.
+  Update 2026-12-30: added `suspected_misinformation` and
+  `suspected_automated_or_ai_account`; see
+  [the current API contract](../../protocol/report-reasons-api.md).
 - **Reports ride the signed-intent rail** (app) and the web-session write
   rail (frontend) — the same two authenticated chokepoints as posting; no
   new auth surface.

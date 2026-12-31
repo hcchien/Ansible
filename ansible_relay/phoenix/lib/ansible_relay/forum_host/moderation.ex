@@ -62,7 +62,7 @@ defmodule AnsibleRelay.ForumHost.Moderation do
         status: "open"
       }
 
-      case open_report(attrs.reporter_did, attrs.target_kind, attrs.target_ref) do
+      case open_report(attrs.reporter_did, attrs.target_kind, attrs.target_ref, attrs.reason_code) do
         %ForumHostReport{} = existing -> {:ok, :duplicate, existing}
         nil -> rate_limited_insert(attrs)
       end
@@ -272,7 +272,12 @@ defmodule AnsibleRelay.ForumHost.Moderation do
 
         {:error, changeset} ->
           # Concurrent duplicate hit the partial unique index — collapse.
-          case open_report(attrs.reporter_did, attrs.target_kind, attrs.target_ref) do
+          case open_report(
+                 attrs.reporter_did,
+                 attrs.target_kind,
+                 attrs.target_ref,
+                 attrs.reason_code
+               ) do
             %ForumHostReport{} = existing -> {:ok, :duplicate, existing}
             nil -> {:error, changeset_error(changeset)}
           end
@@ -280,12 +285,13 @@ defmodule AnsibleRelay.ForumHost.Moderation do
     end
   end
 
-  defp open_report(reporter_did, target_kind, target_ref) do
+  defp open_report(reporter_did, target_kind, target_ref, reason_code) do
     Repo.one(
       from(r in ForumHostReport,
         where:
           r.reporter_did == ^reporter_did and r.target_kind == ^target_kind and
-            r.target_ref == ^target_ref and r.status == "open",
+            r.target_ref == ^target_ref and r.reason_code == ^reason_code and
+            r.status == "open",
         limit: 1
       )
     )
