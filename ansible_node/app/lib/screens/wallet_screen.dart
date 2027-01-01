@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../l10n/subpage_l10n.dart';
 import '../l10n/app_l10n.dart';
+import '../l10n/trust_copy.dart';
 import '../services/external_url_launcher.dart';
 import '../services/mydata_vault.dart';
 import '../services/credential_payload_codec.dart';
@@ -1085,6 +1086,14 @@ String _credentialDisplayName(
   BuildContext context,
   WalletCredential credential,
 ) {
+  if (credential.credentialType == 'TrisAuraHumanityCredential') {
+    final names = trustCopyTable['credential.citizenCard.name']!;
+    if (credential.displayName == '自然人憑證隱私真人驗證' ||
+        credential.displayName == names.$1 ||
+        credential.displayName == names.$2) {
+      return trustCopy(context, 'credential.citizenCard.name');
+    }
+  }
   final canonicalName = switch (credential.credentialType) {
     'NationalityCredential' => 'Verified Nationality',
     'TaiwanCitizenshipCredential' => 'Taiwan Citizenship',

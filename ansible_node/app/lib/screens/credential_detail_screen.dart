@@ -4,6 +4,7 @@ import 'package:ansible_store/ansible_store.dart';
 import 'package:ansible_vc/ansible_vc.dart';
 import 'package:flutter/material.dart';
 
+import '../l10n/trust_copy.dart';
 import '../l10n/app_l10n.dart';
 import '../services/credential_payload_codec.dart';
 import '../theme/ansible_design.dart';
@@ -466,6 +467,14 @@ String _localizedCredentialName(
   BuildContext context,
   WalletCredential credential,
 ) {
+  if (credential.credentialType == 'TrisAuraHumanityCredential') {
+    final names = trustCopyTable['credential.citizenCard.name']!;
+    if (credential.displayName == '自然人憑證隱私真人驗證' ||
+        credential.displayName == names.$1 ||
+        credential.displayName == names.$2) {
+      return trustCopy(context, 'credential.citizenCard.name');
+    }
+  }
   return switch (credential.credentialType) {
     'NationalityCredential' => context.uiCopy(
       zh: '國籍驗證',

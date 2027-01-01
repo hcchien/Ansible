@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../l10n/app_localizations.dart';
 import '../l10n/app_l10n.dart';
+import '../l10n/trust_copy.dart';
 import '../l10n/user_facing_error.dart';
 import '../services/app_locale_controller.dart';
 import '../services/blocked_author_store.dart';
