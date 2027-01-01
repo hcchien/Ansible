@@ -1031,8 +1031,9 @@ defmodule AnsibleRelay.Web.Router do
         |> Plug.Conn.put_resp_header("access-control-allow-methods", "GET, POST, OPTIONS")
         |> Plug.Conn.put_resp_header(
           "access-control-allow-headers",
-          "authorization, content-type"
+          "authorization, content-type, idempotency-key"
         )
+        |> Plug.Conn.put_resp_header("access-control-expose-headers", "idempotency-replayed")
         |> Plug.Conn.put_resp_header("access-control-allow-credentials", "true")
         |> Plug.Conn.put_resp_header("access-control-max-age", "600")
         |> Plug.Conn.put_resp_header("vary", "origin")

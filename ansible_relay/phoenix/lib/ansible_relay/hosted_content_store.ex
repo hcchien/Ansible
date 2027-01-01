@@ -11,6 +11,7 @@ defmodule AnsibleRelay.HostedContentStore do
   }
 
   alias AnsibleRelay.Db.{HostedAccount, HostedContent}
+  alias AnsibleRelay.ContentIdempotency
   alias AnsibleRelay.LegacyFollowTargets
 
   @types ~w(thread post comment murmur note context_note reaction follow profile)
@@ -69,9 +70,17 @@ defmodule AnsibleRelay.HostedContentStore do
   defp query(type, id, _),
     do: from(c in HostedContent, where: c.entity_type == ^type and c.entity_id == ^id)
 
-  def write(conn, account, params) do
+  # idempotency is nil (unchanged behaviour) or
+  # %{key: key, status: success_status, body: receipt_fun} for POST /api/v3/content
+  # requests carrying an Idempotency-Key. A replay returns
+  # {:ok, {:idempotency_replay, status, body}}.
+  def write(conn, account, params, idempotency \\ nil) do
     type = params["entity_type"]
     action = params["action"] || "insert"
+    # Fingerprint first: it must see the client entity_id, before a random one is assigned.
+    idempotency =
+      if idempotency, do: Map.put(idempotency, :hash, ContentIdempotency.fingerprint(params))
+
     id = params["entity_id"] || if(action == "insert", do: "e_" <> Ecto.UUID.generate())
 
     with :ok <- enum(type, @types, "entity_type"),
@@ -90,53 +99,90 @@ defmodule AnsibleRelay.HostedContentStore do
 
           if is_nil(current), do: Repo.rollback(:not_found)
           account = HostedQualifications.effective(current)
-          lock_key = if type == "follow", do: "follow:#{account.did}:#{id}", else: "#{type}:#{id}"
-          lock(lock_key)
-          row = query(type, id, account.did) |> lock("FOR UPDATE") |> Repo.one()
 
-          with :ok <- ownership(row, account.did, action),
-               :ok <- expected_revision(row, params["expected_revision"]),
-               merged <- merge_payload(row, payload, action),
-               {:ok, normalized} <- normalize_context(type, id, account.did, merged, action),
-               :ok <-
-                 HostedContentPolicy.authorize(
-                   conn,
-                   account,
-                   type,
-                   id,
-                   action,
-                   normalized,
-                   :content
-                 ),
-               :ok <- reaction_unique(type, id, account.did, normalized, action),
-               {:ok, saved} <- save(row, account, type, id, action, normalized) do
-            update_follow(saved)
-            saved
-          else
-            {:error, reason} -> Repo.rollback(reason)
-            {:error, a, b} -> Repo.rollback({a, b})
-            {:error, a, b, c} -> Repo.rollback({a, b, c})
+          case idempotency &&
+                 ContentIdempotency.begin(account.id, idempotency.key, idempotency.hash) do
+            {:replay, status, body} ->
+              {:idempotency_replay, status, body}
+
+            {:error, reason} ->
+              Repo.rollback(reason)
+
+            _new_or_disabled ->
+              write_locked(account, type, id, action, payload, params, conn, idempotency)
           end
         end)
 
-      case result do
-        {:ok, row} ->
-          AnsibleRelay.Metrics.inc("elix_hosted_content_writes_total", %{
-            entity_type: type,
-            action: action
-          })
-
-          {:ok, row}
-
-        {:error, reason} when is_tuple(reason) ->
-          List.to_tuple([:error | Tuple.to_list(reason)])
-
-        error ->
-          error
-      end
+      idempotency_result(result, type, action)
     else
       false -> {:error, :invalid_entity_id}
       error -> error
+    end
+  end
+
+  defp idempotency_result({:ok, {:idempotency_replay, _, _} = replay}, _type, _action),
+    do: {:ok, replay}
+
+  defp idempotency_result(result, type, action) do
+    case result do
+      {:ok, row} ->
+        AnsibleRelay.Metrics.inc("elix_hosted_content_writes_total", %{
+          entity_type: type,
+          action: action
+        })
+
+        {:ok, row}
+
+      {:error, reason} when is_tuple(reason) ->
+        List.to_tuple([:error | Tuple.to_list(reason)])
+
+      error ->
+        error
+    end
+  end
+
+  defp write_locked(account, type, id, action, payload, params, conn, idempotency) do
+    lock_key = if type == "follow", do: "follow:#{account.did}:#{id}", else: "#{type}:#{id}"
+    lock(lock_key)
+    row = query(type, id, account.did) |> lock("FOR UPDATE") |> Repo.one()
+
+    with :ok <- ownership(row, account.did, action),
+         :ok <- expected_revision(row, params["expected_revision"]),
+         merged <- merge_payload(row, payload, action),
+         {:ok, normalized} <- normalize_context(type, id, account.did, merged, action),
+         :ok <-
+           HostedContentPolicy.authorize(
+             conn,
+             account,
+             type,
+             id,
+             action,
+             normalized,
+             :content
+           ),
+         :ok <- reaction_unique(type, id, account.did, normalized, action),
+         {:ok, saved} <- save(row, account, type, id, action, normalized) do
+      update_follow(saved)
+
+      if action == "delete",
+        do: ContentIdempotency.purge_deleted(saved.entity_type, saved.entity_id)
+
+      if idempotency && action == "insert" do
+        ContentIdempotency.record(
+          account.id,
+          idempotency.key,
+          idempotency.hash,
+          idempotency.status,
+          idempotency.body.(saved),
+          saved
+        )
+      end
+
+      saved
+    else
+      {:error, reason} -> Repo.rollback(reason)
+      {:error, a, b} -> Repo.rollback({a, b})
+      {:error, a, b, c} -> Repo.rollback({a, b, c})
     end
   end
 

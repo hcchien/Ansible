@@ -64,6 +64,8 @@ defmodule AnsibleRelay.Application do
           # back up the WakeScheduler mailbox.
           {Task.Supervisor, name: AnsibleRelay.Push.WakeTaskSupervisor},
           AnsibleRelay.Push.WakeScheduler,
+          # Deletes expired POST /api/v3/content Idempotency-Key records (72h TTL).
+          AnsibleRelay.ContentIdempotencyCleanupWorker,
           # Drives outbound ActivityPub delivery. No-op unless
           # :activity_pub_delivery_enabled is true (default off); see the module.
           AnsibleRelay.ActivityPub.DeliveryPoller,

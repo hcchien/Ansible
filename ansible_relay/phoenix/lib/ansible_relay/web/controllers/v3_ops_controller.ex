@@ -12,14 +12,143 @@ defmodule AnsibleRelay.Web.Controllers.V3OpsController do
 
   alias AnsibleRelay.ForumHost.Store
   alias AnsibleRelay.Web.Plugs.VerifyHostedSession
+  alias AnsibleRelay.ContentIdempotency
 
   def create_op(conn, params) do
-    mutate(conn, Map.put(params, "action", params["op_type"]), true)
+    if idempotency_fields?(conn, params) do
+      send_json(conn, 422, %{error: "idempotency_not_supported"})
+    else
+      mutate(conn, Map.put(params, "action", params["op_type"]), true)
+    end
   end
 
-  def create_content(conn, params), do: mutate(conn, Map.put(params, "action", "insert"))
-  def update_content(conn, params), do: mutate(conn, Map.put(params, "action", "update"))
-  def delete_content(conn, params), do: mutate(conn, Map.put(params, "action", "delete"))
+  def create_content(conn, params) do
+    # No Idempotency-Key: unchanged legacy path.
+    if get_req_header(conn, "idempotency-key") == [] do
+      mutate(conn, Map.put(params, "action", "insert"))
+    else
+      keyed_create_content(conn, params)
+    end
+  end
+
+  defp keyed_create_content(conn, params) do
+    # Session and scope are checked before reporting key format errors.
+    authed = VerifyHostedSession.call(conn, ["forum:post"])
+
+    if authed.halted do
+      authed
+    else
+      keyed_create_content_after_auth(conn, params)
+    end
+  end
+
+  defp keyed_create_content_after_auth(conn, params) do
+    case ContentIdempotency.fetch_key(conn) do
+      :none -> mutate(conn, Map.put(params, "action", "insert"))
+      {:ok, key} -> create_content_idempotent(conn, Map.put(params, "action", "insert"), key)
+      {:error, reason} -> send_json(conn, 422, %{error: to_string(reason)})
+    end
+  end
+
+  def update_content(conn, params), do: mutate_without_idempotency(conn, params, "update")
+  def delete_content(conn, params), do: mutate_without_idempotency(conn, params, "delete")
+
+  defp mutate_without_idempotency(conn, params, action) do
+    if idempotency_fields?(conn, params) do
+      send_json(conn, 422, %{error: "idempotency_not_supported"})
+    else
+      mutate(conn, Map.put(params, "action", action))
+    end
+  end
+
+  defp idempotency_fields?(conn, params) do
+    get_req_header(conn, "idempotency-key") != [] or Map.has_key?(params, "draft_id") or
+      Map.has_key?(params, "draft_revision")
+  end
+
+  # POST /api/v3/content with Idempotency-Key. Order: session + scope ->
+  # cookie Origin (when an Origin header is sent) -> expected_author_did ->
+  # key lookup/replay inside HostedContentStore.write/4.
+  defp create_content_idempotent(conn, params, key) do
+    conn = VerifyHostedSession.call(conn, ["forum:post"])
+
+    cond do
+      conn.halted ->
+        conn
+
+      cookie_origin_rejected?(conn) ->
+        send_json(conn, 403, %{error: "invalid_origin"})
+
+      not Map.has_key?(params, "expected_author_did") ->
+        send_json(conn, 422, %{error: "expected_author_did_required"})
+
+      params["expected_author_did"] != conn.assigns.hosted_account.did ->
+        send_json(conn, 409, %{error: "account_changed"})
+
+      true ->
+        account = conn.assigns.hosted_account
+
+        idempotency = %{
+          key: key,
+          status: 201,
+          body: fn row -> HostedContentStore.receipt(row) end
+        }
+
+        case HostedContentStore.write(conn, account, params, idempotency) do
+          {:ok, {:idempotency_replay, status, {:raw_json, raw}}} ->
+            # Stored as the exact JSON text of the original response.
+            conn
+            |> put_resp_header("idempotency-replayed", "true")
+            |> put_resp_content_type("application/json")
+            |> send_resp(status, raw)
+
+          {:ok, {:idempotency_replay, status, body}} ->
+            conn
+            |> put_resp_header("idempotency-replayed", "true")
+            |> send_json(status, body)
+
+          {:ok, row} ->
+            # Only a newly committed publication schedules pushes/notifications.
+            AnsibleRelay.Push.WakeScheduler.publication_accepted(row, "insert")
+            send_json(conn, 201, HostedContentStore.receipt(row))
+
+          {:error, :idempotency_in_progress} ->
+            conn
+            |> put_resp_header("retry-after", "1")
+            |> send_json(409, %{error: "idempotency_in_progress"})
+
+          {:error, :idempotency_key_reused} ->
+            send_json(conn, 422, %{error: "idempotency_key_reused"})
+
+          error ->
+            write_error(conn, account, error)
+        end
+    end
+  end
+
+  # Cookie-authenticated keyed writes: a browser always sends Origin on POST,
+  # so a present Origin must be allowlisted. Requests without Origin (native
+  # clients, same-origin proxy hops that drop it) rely on SameSite=Lax.
+  defp cookie_origin_rejected?(conn) do
+    bearer? = match?(["Bearer " <> _], get_req_header(conn, "authorization"))
+
+    case get_req_header(conn, "origin") do
+      _ when bearer? ->
+        false
+
+      [] ->
+        false
+
+      [origin] ->
+        origin not in Application.get_env(:ansible_relay, :web_allowed_origins, [
+          "http://localhost:5173",
+          "http://127.0.0.1:5173"
+        ])
+
+      _ ->
+        true
+    end
+  end
 
   def show_content(conn, params) do
     case AnsibleRelay.ReadModel.Queries.content(params["entity_type"], params["entity_id"]) do
