@@ -509,3 +509,11 @@
   font-weight:600; cursor:pointer; min-height:44px; padding-block:10px;
 }
 #blind-question, #answer-consent { scroll-margin-block:96px; }
+
+/* W6 minimal comparison styles; final visuals wait for I4. */
+.compare-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:6px 0; }
+.compare-row .cohort-name { min-width:9em; }
+.compare-bar { flex:1 1 160px; }
+.response-progress { display:block; width:100%; max-width:320px; height:6px; }
+.cohort-progress { margin:4px 0 8px; }
+.progress-value { font-variant-numeric: tabular-nums; }

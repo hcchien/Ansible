@@ -1,3 +1,4 @@
+import { hasReports, compareMode, compareSummary, compareResults, compareTopicInfo, listSampleStatus } from './consensus_compare.mjs';
 export const esc = (x) =>
   String(x ?? '').replace(
     /[&<>"']/g,
@@ -69,13 +70,20 @@ function sources(t) {
   }).join('');
 }
 
-export function topicInfo(t) {
+export function topicInfo(t, locale = 'zh') {
+  if (hasReports(t)) return topicInfoShell(t, compareTopicInfo(t, locale));
   const report = t.report.status === 'under_review' && t.last_safe ? t.last_safe : t.report;
   return `<div class="side-panel"><h2>話題資訊</h2>
     <strong>${stages[t.status]}</strong><p>截止 ${displayTime(t.closes_at)}</p>
-    <div class="sample-status"><p>${t.report.cohort === 'verified_human' ? '高信任性意見' : '全體意見'} · ${status[t.report.status]}</p>
+    <div class="sample-status"><p>${t.report.cohort === 'verified_human' ? '已驗證參與者' : '全體意見'} · ${status[t.report.status]}</p>
     ${report.participant_count == null ? '' : `<p>${report !== t.report ? '上次安全結果 · ' : ''}${esc(report.participant_count)} 個帳號</p>`}
     </div>
+    ${t.source_urls.length && !t.source_references?.length ? '<h2>新聞來源</h2>' + sources(t) : ''}</div>`;
+}
+function topicInfoShell(t, statusHtml) {
+  return `<div class="side-panel"><h2>話題資訊</h2>
+    <strong>${stages[t.status]}</strong><p>截止 ${displayTime(t.closes_at)}</p>
+    ${statusHtml}
     ${t.source_urls.length && !t.source_references?.length ? '<h2>新聞來源</h2>' + sources(t) : ''}</div>`;
 }
 
@@ -127,12 +135,12 @@ export function topicConsent(t, accepted, witnessConsent) {
     <summary>這個話題的作答設定</summary>
     <p>主機知道參與帳號，選項在裝置加密，僅供統計彙總。小樣本仍有推論風險。截止後 90 天內可撤回，期滿銷毀個別回應。</p>
     <label><input type="checkbox" id="answer-consent" ${accepted ? 'checked' : ''}> 我了解並同意上述作答方式</label>
-    ${t.witness_available === true ? '<label><input type="checkbox" id="witness-consent" ' + (witnessConsent ? 'checked' : '') + '> （選填）若我有有效社群見證，同意將本話題的回答納入高信任性意見的匿名彙總。</label>' : ''}
+    ${t.witness_available === true ? '<label><input type="checkbox" id="witness-consent" ' + (witnessConsent ? 'checked' : '') + '> （選填）若我有有效社群見證，同意將本話題的回答納入「已驗證參與者」的匿名彙總。</label>' : ''}
     <small>設定適用於這次在本話題送出的回答與改答，不影響先前的回答。</small>
   </details>`;
 }
 
-export function summary(t, complete = false) {
+export function summary(t, complete = false, options = {}) {
   const r = t.report,
     v = r.cohort === 'verified_human',
     path = base(t.board) + '/' + encodeURIComponent(t.id);
@@ -147,9 +155,9 @@ export function summary(t, complete = false) {
     );
   const text = (i) => esc(t.statements.find((s) => s.id === i.statement_id)?.text);
   const qualification = shown.algorithm_version === '1.0'
-    ? '這份報告的高信任性意見僅納入作答與統計時均具有效 Lv.2 資格的帳號。'
-    : '高信任性意見納入作答與統計時均具有效 Lv.2 資格，或已同意且兩個時間點均有有效社群見證的帳號。';
-  const sample = v ? '高信任性意見' : '全體意見';
+    ? '這份報告的已驗證參與者只包含作答和統計時都具有效 Lv.2 的帳號。這不代表這些意見較正確。'
+    : '這裡的「已驗證」指作答和統計時都有效的 Lv.2 證件驗證，或兩個時間點都有效、且本人同意納入統計的社群見證。';
+  const sample = v ? '已驗證參與者' : '全體意見';
   const example = (test, empty) => {
     const i = items.find(test);
     return i
@@ -176,15 +184,45 @@ export function summary(t, complete = false) {
  <small>${t.board === 'elix:public' ? '' : '所屬看板 · ' + esc(t.board_title ?? t.board) + '<br>'}${t.ai_assisted ? "AI 協作 · 由 "+esc(t.host)+" 審定發布" : "由 "+esc(t.host)+" 發起"}</small>
  <details><summary>查看背景與計算方式</summary><p>${rules(t)}</p><p>${esc(t.context)}</p>
  <p>立場題同意者為甲，不同意者為乙。未答或跳過者只計整體。兩樣本重疊，不能相加。每個帳號每句只算一次，不加權。${qualification}這反映參與來源的驗證，不代表意見較正確或較具代表性。同意率排除跳過。統計每 15 分鐘更新，可能因隱私門檻隱藏。</p></details></div></header>
- <section class="snapshot" id="outcome" aria-label="回應進度"><h2>目前的回應</h2>
- <nav class="segments" aria-label="比較參與帳號"><a aria-current="${v}" href="${path}#results">高信任性意見</a><a aria-current="${!v}" href="${path}?cohort=all_accounts">全體意見</a></nav>
- <p role="status">${v && r.status === 'insufficient' ? '高信任性意見樣本不足 · ' : ''}${status[r.status]} · ${sample}${shown.participant_count ? ' ' + shown.participant_count + ' 個帳號' : ''}</p>
+ ${outcomeSection(t, options)}
+ <aside class="result-note">結果來自主動參與這場討論的帳號。驗證可減少重複參與，無法排除集體動員。結果不代表全體民意。</aside>`;
+}
+function outcomeSection(t, options = {}) {
+  if (hasReports(t)) return compareSummary(t, compareMode(options.cohort), options.locale ?? 'zh');
+  const r = t.report,
+    v = r.cohort === 'verified_human',
+    path = base(t.board) + '/' + encodeURIComponent(t.id);
+  const shown = r.status === 'under_review' && t.last_safe ? t.last_safe : r;
+  const items = shown.items
+    .filter((i) => i.classification)
+    .sort(
+      (a, b) =>
+        score(b) - score(a) ||
+        b.agree + b.disagree - (a.agree + a.disagree) ||
+        a.statement_id.localeCompare(b.statement_id),
+    );
+  const text = (i) => esc(t.statements.find((s) => s.id === i.statement_id)?.text);
+  const sample = v ? '已驗證參與者' : '全體意見';
+  const example = (test, empty) => {
+    const i = items.find(test);
+    return i
+      ? '<a href="#s-' +
+          esc(i.statement_id) +
+          '"><strong>' +
+          labels[i.classification] +
+          '</strong>　' +
+          text(i) +
+          '</a>'
+      : empty;
+  };
+  return `<section class="snapshot" id="outcome" aria-label="回應進度"><h2>目前的回應</h2>
+ <nav class="segments" aria-label="比較參與帳號"><a aria-current="${v}" href="${path}#results">已驗證參與者</a><a aria-current="${!v}" href="${path}?cohort=all_accounts">全體意見</a></nav>
+ <p role="status">${v && r.status === 'insufficient' ? '已驗證參與者樣本不足 · ' : ''}${status[r.status]} · ${sample}${shown.participant_count ? ' ' + shown.participant_count + ' 個帳號' : ''}</p>
  <small>${shown !== r ? '上次安全結果' : '統計時間'} ${displayTime(shown.as_of)} · 方法 v${esc(shown.algorithm_version)}${shown.reason_codes.includes('pending_changes') ? ' · 未含最後一批變動' : ''}</small>
  ${items.length ? ` <div class="pair"><section class="agreement"><b>不同立場的共識</b>${example((i) => i.classification.startsWith('cross_group'), '目前沒有符合條件的共識')}</section>
  <section class="division"><b>看法最不同</b>${example((i) => i.classification === 'polarized', '還沒有可公開的分歧')}</section></div>
 ` : r.status === 'insufficient' ? '<p class="waiting">為了保護參與者，達到公開門檻後才會顯示比例。現在可以先閱讀下方觀點。</p>' : ''}
- </section>
- <aside class="result-note">結果來自主動參與這場討論的帳號。驗證可減少重複參與，無法排除集體動員。結果不代表全體民意。</aside>`;
+ </section>`;
 }
 export function voteChoices() {
   const choices = [
@@ -198,7 +236,8 @@ export function voteChoices() {
     </button>`).join('') + '</div>';
 }
 
-export function results(t, mine = {}) {
+export function results(t, mine = {}, options = {}) {
+  if (hasReports(t)) return compareResults(t, mine, compareMode(options.cohort), options.locale ?? 'zh');
   const r = t.report.status === 'under_review' && t.last_safe ? t.last_safe : t.report;
   const groups = [
     ['不同立場的共識', 'cross_group_agree', 'cross_group_disagree'],
@@ -220,7 +259,7 @@ export function results(t, mine = {}) {
        ? `${e > 0 ? '<progress class="opinion-bar" aria-hidden="true" value="' + Number(i.agree) + '" max="' + Number(e) + '"></progress>' : ''}
    <p class="opinion-key"><span>同意 ${num(i.agree, e)}（${i.agree}/${e}）</span><span>不同意 ${num(i.disagree, e)}（${i.disagree}/${e}）</span><span>跳過 ${i.pass}（不計入比例）</span></p>
    ${i.classification.startsWith('cross_group') || i.classification === 'polarized' ? i.groups.map((g, n) => `<span class="tag">${n ? '乙' : '甲'} ${num(g.agree, g.decisive)}（${g.agree}/${g.decisive}）</span>`).join(' ') : ''}
-   ${i.different ? '<p>兩組樣本結果不同，相差至少 15 個百分點。高信任性及全體有效回答數 ' + esc((i.denominators ?? []).join(' / ')) + '。</p>' : ''}${i.reason_codes.length ? '<p>跨立場比較未涵蓋所有人。</p>' : ''}`
+   ${i.different ? '<p>兩組樣本結果不同，相差至少 15 個百分點。已驗證參與者及全體有效回答數 ' + esc((i.denominators ?? []).join(' / ')) + '。</p>' : ''}${i.reason_codes.length ? '<p>跨立場比較未涵蓋所有人。</p>' : ''}`
        : ''
    }
    ${mine[s.id] != null ? '<p>我的回應 · ' + ['同意', '不同意', '跳過'][mine[s.id]] + '</p>' : ''}
@@ -297,13 +336,18 @@ function threadDirectory(data, board, source) {
         (topics.map(t => row(b,t)).join('') || '<p>目前沒有其他話題</p>') + '</section>';
     }).join('') || '<p>目前沒有開放的試辦看板。</p>');
 }
+function directoryStatus(t) {
+  const dual = listSampleStatus(t);
+  if (!dual) return status[t.report.status];
+  return [dual.text ?? status[t.report?.status], ...dual.lines].filter(Boolean).map(esc).join(' · ');
+}
 export function directory(data, board, source) {
   if (source && board && board !== 'elix:public') return threadDirectory(data, board, source);
   const scopes = data.boards.filter(b => !board || b.id === board);
   const card = (b,t) => `<article class="topic-row"><a href="${base(b.id)}/${esc(t.id)}">
     <div class="meta"><span class="tag">${stages[t.status]}</span>${t.closes_at ? '<small>截止 ' + displayTime(t.closes_at) + '</small>' : ''}</div>
     <h3>${esc(t.title)}</h3><p>${esc(t.prompt)}</p>
-    <div class="meta"><small>${t.ai_assisted ? 'AI 協作 · ' : ''}${status[t.report.status]}</small>
+    <div class="meta"><small>${t.ai_assisted ? 'AI 協作 · ' : ''}${directoryStatus(t)}</small>
     <strong>${t.status === 'collecting' ? '看看話題' : '查看結果'} →</strong></div>
   </a></article>`;
   return `<header class="guide">
@@ -323,6 +367,8 @@ export function directory(data, board, source) {
     }).join('') || '<p>目前沒有開放的話題。</p>');
 }
 export async function renderConsensus(url, origin) {
+  const locale = url.searchParams.get('lang') === 'en' ? 'en' : 'zh';
+  const cohortParam = url.searchParams.get('cohort');
   let mode = 'results';
   const match = /^\/boards\/([A-Za-z0-9_-]+)\/deliberations(?:\/([a-f0-9-]{36}))?$/.exec(
     url.pathname,
@@ -360,8 +406,9 @@ export async function renderConsensus(url, origin) {
       if (match?.[2] || publicTopic) {
         mode = data.status === 'collecting' && !url.searchParams.has('cohort') ? 'participate' : 'results';
         title = data.title;
-        info = topicInfo(data);
-        body = summary(data) + '<div id="results">' + results(data) + '</div>';
+        const options = { cohort: cohortParam, locale };
+        info = topicInfo(data, locale);
+        body = summary(data, false, options) + '<div id="results">' + results(data, {}, options) + '</div>';
       } else {
         body = directory(data, match?.[1], url.searchParams.has('create') ? null : url.searchParams.get('source'));
         info = '<div class="side-panel"><h2>如何參與</h2><ol><li>選擇進行中的話題，閱讀背景與新聞。</li><li>逐句選擇同意、不同意或跳過。</li><li>達到公開門檻後，比較共識與歧異。</li></ol></div>';
