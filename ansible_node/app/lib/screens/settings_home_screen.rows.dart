@@ -1217,11 +1217,9 @@ class _ExternalContentSettingsRowState
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      context.uiCopy(
-                        zh: '在開放引入的看板顯示站外（未驗證）內容；預設關閉',
-                        en:
-                            'Show unverified fediverse content on boards that '
-                            'opt in; off by default',
+                      trustCopy(
+                        context,
+                        'settings.externalContent.description',
                       ),
                       style: const TextStyle(
                         fontFamily: AnsibleDesign.serif,

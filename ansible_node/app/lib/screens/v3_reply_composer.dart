@@ -392,8 +392,8 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
                 child: Text(
                   trustCopy(
                     context,
-                    credentialBlocked
-                        ? 'reply.blocked.lv2.action'
+                    credentialBlocked || blockedTier == 2
+                        ? 'reply.blocked.lv2.action.app'
                         : 'reply.blocked.lv' +
                               blockedTier!.toString() +
                               '.action',

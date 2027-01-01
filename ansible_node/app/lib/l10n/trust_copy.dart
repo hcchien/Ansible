@@ -4,6 +4,48 @@ import 'app_l10n.dart';
 import '../services/v3_session_store.dart';
 
 const trustCopyTable = <String, (String, String)>{
+  'passkey.registration.explanation': (
+    "Passkey 只是登入方式，不會提供任何驗證等級。這個畫面會在你的裝置上建立並保存自管帳號的金鑰。Elix 代管的帳號則用 Passkey 登入，公開內容由 Elix 伺服器代為簽署。",
+    "A Passkey is only a way to sign in and does not grant any verification level. This screen creates and stores a key on your device for a self-managed account. Accounts managed by Elix use a Passkey to sign in, and the Elix server signs their public content.",
+  ),
+  'passkey.registration.title': (
+    "用 Passkey 建立帳號",
+    "Create an account with a Passkey",
+  ),
+  'passkey.registration.footer': (
+    "自管帳號的金鑰保存在此裝置上",
+    "Your self-managed account's key is stored on this device",
+  ),
+  'community.vouching.paused': (
+    "社群見證暫停使用：目前無法確認這項見證是否有效。暫停期間，你無法憑這項見證被列入審議的「已驗證參與者」，社群見證也不會公開。若見證人的證件驗證到期，見證人可在到期後 7 天內重新驗證。期限內確認有效即會恢復，否則社群見證會失效。",
+    "We can't currently confirm that your community vouching is valid, so it is paused. While it is paused, deliberations won't use it to count your responses under “Verified participants,” and it won't be shown publicly. If the ID verification of someone who vouched for you has expired, they have 7 days after it expires to verify again. If everything is confirmed in time, community vouching resumes; otherwise, it ends.",
+  ),
+  'credential.citizenCard.name': (
+    "自然人憑證 NFC 驗證",
+    "Citizen Digital Certificate NFC check",
+  ),
+  'credential.citizenCard.added': (
+    "已將自然人憑證的驗證結果加密存入你的卡包。驗證服務只收到驗證證明、帳號識別碼及相關驗證資料，並會保留防止重複驗證的代碼；你的姓名、身分證字號和卡片密碼不會送出。這項驗證不證明年齡或國籍，也不會改變你的驗證等級。",
+    "Your Citizen Digital Certificate check has been saved, encrypted, in your Wallet. The verification service receives only verification proof, your account identifier, and related verification data, and keeps a code to prevent duplicate verification. Your name, national ID number, and card PIN are not sent. This check does not prove your age or nationality and does not change your verification level.",
+  ),
+  'credential.citizenCard.disclosure': (
+    "手機會讀取你的自然人憑證，並在手機上產生證明。驗證服務會收到證明、你的帳號識別碼及相關驗證資料，並保留防止重複驗證的代碼。姓名、身分證字號、卡片密碼和卡片上的原始資料不會送出。這項驗證不證明年齡或國籍，也不會改變你的驗證等級。",
+    "Your phone reads your Citizen Digital Certificate and creates a proof on your phone. The verification service receives the proof, your account identifier, and related verification data, and keeps a code to prevent duplicate verification. Your name, national ID number, card PIN, and raw card data are not sent. This check does not prove your age or nationality and does not change your verification level.",
+  ),
+  'credential.citizenCard.consent': (
+    "我同意依上述方式進行這次驗證",
+    "I agree to this check as described above",
+  ),
+  'settings.externalContent.description': (
+    "在允許引入外部內容的看板顯示這些內容；預設關閉。這些內容來自外部來源，Elix 未提供完整性檢查。",
+    "Show external content on boards that allow it; off by default. This content is from an external source; Elix does not provide an integrity check.",
+  ),
+  'reply.blocked.lv2.action.app': ("開始證件驗證", "Start ID check"),
+  'feed.humansOnly': ("只看 Lv.2", "Lv.2 only"),
+  'error.postingRequiresTier.fallback': (
+    "此看板需要較高的驗證等級才能發文。請到「驗證等級」完成驗證後再試一次。",
+    "This board requires a higher verification level to post. Go to “Verification level” to complete verification, then try again.",
+  ),
   'deliberation.legacy': (
     '這份報告的已驗證參與者只包含作答和統計時都具有效 Lv.2 的帳號。這不代表這些意見較正確。',
     'In this report, verified participants include only accounts with Lv.2 valid both when answering and when counting. This does not mean these opinions are more correct.',
@@ -78,7 +120,6 @@ const trustCopyTable = <String, (String, String)>{
     '用 Google 或 GitHub 驗證',
     'Verify with Google or GitHub',
   ),
-  'reply.blocked.lv2.action': ('開始證件驗證', 'Start ID check'),
   'reply.blocked.lv1.credential': (
     '此看板需 Lv.1 帳號驗證並持有 {credential} 才能回覆',
     'Replying on this board requires Lv.1 Account check and {credential}',

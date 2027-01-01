@@ -330,7 +330,7 @@ class _VerificationState extends State<CommunityVerification>
               ),
             ],
             if (phase == 'review')
-              const Text('複核中，暫停採計。見證人的真人憑證到期後有 7 天可續驗，逾期社群見證即失效。'),
+              Text(trustCopy(context, 'community.vouching.paused')),
             if (phase == 'active' || phase == 'review')
               button(
                 '撤銷資格',

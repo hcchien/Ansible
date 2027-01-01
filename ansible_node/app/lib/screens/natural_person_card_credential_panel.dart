@@ -6,6 +6,7 @@ import 'package:ansible_vc/ansible_vc.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_l10n.dart';
+import '../l10n/trust_copy.dart';
 import '../services/credential_payload_codec.dart';
 import '../services/natural_person_card_issuance_service.dart';
 import '../services/vc_issuer_client.dart';
@@ -81,7 +82,7 @@ class _NaturalPersonCardCredentialPanelState
           status: WalletCredentialStatus.active,
           validFrom: credential.validFrom,
           validUntil: credential.validUntil,
-          displayName: '自然人憑證隱私真人驗證',
+          displayName: trustCopyTable['credential.citizenCard.name']!.$1,
           createdAt: now,
           updatedAt: now,
         ),
@@ -117,10 +118,7 @@ class _NaturalPersonCardCredentialPanelState
     if (_done) {
       return _message(
         icon: Icons.verified_outlined,
-        text: _copy(
-          zh: '已加入最小揭露的真人憑證。',
-          en: 'The minimum-disclosure humanity credential was added.',
-        ),
+        text: trustCopy(context, 'credential.citizenCard.added'),
       );
     }
     return Column(
@@ -135,16 +133,12 @@ class _NaturalPersonCardCredentialPanelState
             en: 'Natural-person-card NFC privacy proof',
           ),
           textAlign: TextAlign.center,
-          style: Theme.of(
-            context,
-          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.titleLarge
+              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 12),
         Text(
-          _copy(
-            zh: '手機會直接讀取 TP07 卡片、由卡片簽署一次性挑戰，並在本機產生 ZK proof。Issuer 只收到 proof 與硬體綁定的 holder 簽章，不會收到身分證字號、姓名、憑證、卡片簽章、PIN 或 APDU。這張卡本身不證明年齡或國籍。',
-            en: 'The phone reads the TP07 card, asks it to sign a one-time challenge, and creates the ZK proof locally. The Issuer receives only the proof and hardware-bound holder signature—not national ID, name, certificate, card signature, PIN, or APDU data. The card alone does not prove age or nationality.',
-          ),
+          trustCopy(context, 'credential.citizenCard.disclosure'),
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: 12),
@@ -154,12 +148,7 @@ class _NaturalPersonCardCredentialPanelState
           onChanged: _busy
               ? null
               : (value) => setState(() => _accepted = value ?? false),
-          title: Text(
-            _copy(
-              zh: '我同意建立這次最小揭露證明',
-              en: 'I agree to create this minimum-disclosure proof',
-            ),
-          ),
+          title: Text(trustCopy(context, 'credential.citizenCard.consent')),
           controlAffinity: ListTileControlAffinity.leading,
         ),
         if (_error != null) ...[

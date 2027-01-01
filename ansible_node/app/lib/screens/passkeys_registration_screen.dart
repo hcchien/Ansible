@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../config/app_environment.dart';
 import '../l10n/app_l10n.dart';
+import '../l10n/trust_copy.dart';
 import '../l10n/user_facing_error.dart';
 import '../services/atproto_client.dart';
 import '../services/canonical_identity_store.dart';
@@ -494,14 +495,14 @@ class _PasskeysRegistrationScreenState
                             children: [
                               _PromiseRow(
                                 dot: _spore,
-                                label: _copy(
-                                  zh: '身分在你這裡',
-                                  en: 'Identity stays with you',
+                                label: trustCopy(
+                                  context,
+                                  'passkey.registration.title',
                                 ),
                                 meta: 'IDENTITY',
-                                body: _copy(
-                                  zh: 'Elix 不會替你保管你的身分。每一次公開發文都由你的裝置簽出。',
-                                  en: 'Elix does not custody your identity. Every public post is signed by your device.',
+                                body: trustCopy(
+                                  context,
+                                  'passkey.registration.explanation',
                                 ),
                               ),
                               const Divider(height: 1),
@@ -642,10 +643,7 @@ class _PasskeysRegistrationScreenState
                       ],
                       const SizedBox(height: 10),
                       Text(
-                        _copy(
-                          zh: '帳號與內容由你掌控 · 裝置金鑰保護',
-                          en: 'You control your account and content · protected by device keys',
-                        ),
+                        trustCopy(context, 'passkey.registration.footer'),
                         style: TextStyle(
                           fontFamily: AnsibleDesign.mono,
                           fontSize: 9,

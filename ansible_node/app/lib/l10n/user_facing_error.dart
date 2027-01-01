@@ -126,12 +126,7 @@ String userFacingError(BuildContext context, Object error) {
         return requiredLabel;
       }
     }
-    return context.uiCopy(
-      zh: '此看板需要較高的驗證等級才能發文。請到「驗證等級」完成驗證後再試一次。',
-      en:
-          'This board requires a higher verification level to post. Complete '
-          'verification in Verification level, then try again.',
-    );
+    return trustCopy(context, 'error.postingRequiresTier.fallback');
   }
   if (error is SocketException || error is HttpException) {
     return context.uiCopy(
