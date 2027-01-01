@@ -34,13 +34,33 @@ defmodule AnsibleRelay.HostedContentPolicy do
   defp rate_limit(_conn, account, entity_type, action, :content)
        when entity_type in @rate_limited_content_types and action != "delete" do
     tier = AbuseDetector.content_tier(Map.get(account, :trust_tier))
-    decision = AbuseDetector.check_content(account.did, tier)
+
+    # B2b: long-window (minute/hour) caps apply to inserts only, and are
+    # inspected before the burst bucket so a refused insert is not counted.
+    window_decision =
+      if action == "insert",
+        do: AnsibleRelay.ContentWindowLimiter.check(account.did, tier),
+        else: :ok
+
+    {decision, window} =
+      case window_decision do
+        :ok ->
+          burst = AbuseDetector.check_content(account.did, tier)
+
+          if burst == :ok and action == "insert",
+            do: AnsibleRelay.ContentWindowLimiter.record(account.did)
+
+          {burst, "burst"}
+
+        {:error, :rate_limited, %{window: w}} = refused ->
+          {refused, w}
+      end
 
     AnsibleRelay.Metrics.inc("elix_content_rate_limit_checks_total", %{
       trust_tier: Integer.to_string(tier),
       entity_type: entity_type,
       result: if(decision == :ok, do: "allowed", else: "throttled"),
-      window: if(decision == :ok, do: "none", else: "burst")
+      window: if(decision == :ok, do: "none", else: window)
     })
 
     decision

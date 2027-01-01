@@ -71,12 +71,28 @@ local Redis and run the full suite, including those tests:
 
 Use --only redis to run only the Redis tests.
 
+B2b long-window caps: thread, post and comment INSERTS (not updates or
+deletes) are also capped per account over sliding windows of the last 60 s
+and the last 3600 s. Defaults: Lv.0 5/min and 30/h, Lv.1 10/min and 120/h,
+Lv.2 20/min and 300/h, configurable with
+`config :ansible_relay, :content_window_limits, %{tier => %{per_minute: n, per_hour: n}}`.
+A sliding-window log is used, so at most the cap can be admitted in any
+60 s / 3600 s span (no fixed-window boundary burst). Over a cap the response
+is HTTP 429 `{"error":"rate_limited","detail":{"reason":"content_minute_limit" | "content_hour_limit","window":"minute" | "hour","retry_after_ms":...}}`
+with Retry-After equal to the seconds until the window frees up. These caps
+apply on both backends: local ETS (per instance, lost on restart, idle
+entries dropped by the periodic sweep) and Redis when REDIS_URL is set
+(shared sorted set per DID, 1 h TTL). The Redis path fails open like the
+existing Redis limiter. `elix_content_rate_limit_checks_total` adds a
+`window` label: `none` when allowed, `burst`, `minute` or `hour` when
+throttled.
+
 #### Constitution Review
 
 The Relay uses the current server-held qualifications of the hosted account
 at write time. Unknown tiers receive Lv.0 limits. The aggregate counter
 elix_content_rate_limit_checks_total includes only tier, entity type, outcome
-and window (none when allowed, burst when throttled). No new proof, identity field or public moderation action is needed.
+and window (none when allowed; burst, minute or hour when throttled). No new proof, identity field or public moderation action is needed.
 Browsing, custody, external hosts and exit paths are unchanged.
 
 ### V3 account qualification lifecycle

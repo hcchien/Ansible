@@ -137,4 +137,72 @@ defmodule AnsibleRelay.AbuseDetector.Redis do
   catch
     :exit, _ -> :ok
   end
+
+  # --- B2b long-window caps (sliding-window log in a sorted set) ---
+
+  @window_check_script """
+  local key = KEYS[1]
+  local now = tonumber(ARGV[1])
+  local minute_ms = 60000
+  local hour_ms = 3600000
+  local minute_cap = tonumber(ARGV[2])
+  local hour_cap = tonumber(ARGV[3])
+  redis.call('ZREMRANGEBYSCORE', key, '-inf', now - hour_ms)
+  local hour_count = redis.call('ZCARD', key)
+  local minute_count = redis.call('ZCOUNT', key, '(' .. (now - minute_ms), '+inf')
+  local function oldest_retry(after, span)
+    local r = redis.call('ZRANGEBYSCORE', key, '(' .. after, '+inf', 'WITHSCORES', 'LIMIT', 0, 1)
+    if r[2] then return tonumber(r[2]) + span - now else return span end
+  end
+  if hour_count >= hour_cap then
+    local retry = oldest_retry(now - hour_ms, hour_ms)
+    if minute_count >= minute_cap then
+      retry = math.max(retry, oldest_retry(now - minute_ms, minute_ms))
+    end
+    return {'hour', tostring(math.ceil(retry))}
+  elseif minute_count >= minute_cap then
+    return {'minute', tostring(math.ceil(oldest_retry(now - minute_ms, minute_ms)))}
+  end
+  return {'ok', '0'}
+  """
+
+  @doc "B2b: inspect minute/hour windows. :ok | {:minute | :hour, retry_ms}. Fails open."
+  def window_check(did, now, minute_cap, hour_cap) do
+    case Redix.command(@conn, [
+           "EVAL",
+           @window_check_script,
+           "1",
+           window_key(did),
+           Integer.to_string(now),
+           Integer.to_string(minute_cap),
+           Integer.to_string(hour_cap)
+         ]) do
+      {:ok, ["hour", retry]} -> {:hour, String.to_integer(retry)}
+      {:ok, ["minute", retry]} -> {:minute, String.to_integer(retry)}
+      _ -> :ok
+    end
+  rescue
+    _ -> :ok
+  end
+
+  @doc "B2b: record an admitted insert. Fails open."
+  def window_record(did, now) do
+    key = window_key(did)
+
+    member =
+      Integer.to_string(now) <>
+        "-" <> Integer.to_string(:erlang.unique_integer([:positive, :monotonic]))
+
+    _ =
+      Redix.pipeline(@conn, [
+        ["ZADD", key, Integer.to_string(now), member],
+        ["PEXPIRE", key, "3600000"]
+      ])
+
+    :ok
+  rescue
+    _ -> :ok
+  end
+
+  defp window_key(did), do: "rl:contentwin:" <> did
 end

@@ -206,6 +206,7 @@ defmodule AnsibleRelay.AbuseDetector do
   def reset do
     ensure_table()
     :ets.delete_all_objects(@table)
+    AnsibleRelay.ContentWindowLimiter.reset()
     :ok
   end
 
@@ -227,6 +228,7 @@ defmodule AnsibleRelay.AbuseDetector do
   @impl true
   def handle_info(:sweep, state) do
     sweep_idle()
+    AnsibleRelay.ContentWindowLimiter.sweep()
     schedule_sweep()
     {:noreply, state}
   end
@@ -234,6 +236,7 @@ defmodule AnsibleRelay.AbuseDetector do
   @doc false
   def sweep_now do
     sweep_idle()
+    AnsibleRelay.ContentWindowLimiter.sweep()
   end
 
   defp schedule_sweep do
