@@ -26,6 +26,9 @@ import 'user_profile_screen.dart';
 import '../services/composer_draft_store.dart';
 import '../widgets/composer_draft_boundary.dart';
 
+import 'v3_content_info.dart';
+import '../services/content_signature_source.dart';
+
 typedef ContentThreadFetcher = Future<AppViewTimelinePage> Function({
   required String threadId,
 });
@@ -91,6 +94,47 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
   final MentionDraft _mentions = MentionDraft();
   late final DriftPostRepository _postRepo;
   List<AppViewTimelineItem> _remoteReactionItems = const [];
+  List<AppViewTimelineItem> _remoteContentItems = const [];
+
+  void _showContentInfo({
+    required String id,
+    required String authorDid,
+    required String body,
+  }) {
+    AppViewTimelineItem? remote;
+    for (final item in _remoteContentItems) {
+      if (item.entityId != id ||
+          item.entityType == 'reaction' ||
+          item.authorDid != authorDid) {
+        continue;
+      }
+      final content = item.entityType == 'murmur' || item.entityType == 'note'
+          ? item.payload['body'] ?? item.payload['content']
+          : item.payload['content'] ?? item.payload['body'];
+      if (content == body) remote = item;
+    }
+    if (remote != null) {
+      showV3ContentInfo(
+        context,
+        contentId: id,
+        sigVerified: remote.signatureVerified,
+        isExternal: isExternalTimelineItem(remote),
+      );
+      return;
+    }
+    final cached = ServerContentSignatures.lookup(
+      id: id,
+      authorDid: authorDid,
+      content: body,
+    );
+    showV3ContentInfo(
+      context,
+      contentId: id,
+      sigVerified: cached?.verified,
+      isExternal: cached?.external ?? false,
+    );
+  }
+
   final _deletedCommentIds = <String>{};
   List<_Comment> _comments = const [];
   bool _loading = true;
@@ -205,6 +249,9 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
         setState(() {
           byId.removeWhere((id, _) => _deletedCommentIds.contains(id));
           _comments = _sorted(byId.values);
+          _remoteContentItems = page.items
+              .where((i) => i.entityType != 'reaction')
+              .toList();
           _remoteReactionItems = page.items
               .where((i) => i.entityType == 'reaction')
               .toList();
@@ -624,10 +671,7 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      [
-                        if (widget.timeAgo != null) widget.timeAgo!,
-                        context.uiCopy(zh: '已簽署', en: 'signed'),
-                      ].join(' · '),
+                      widget.timeAgo ?? '',
                       style: TextStyle(
                         fontFamily: AnsibleDesign.sans,
                         fontSize: 12,
@@ -637,16 +681,24 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
                   ],
                 ),
               ),
-              if (widget.authorDid != widget.localDid)
-                PopupMenuButton<String>(
-                  key: const Key('content_safety_menu'),
-                  tooltip: context.uiCopy(zh: '安全選項', en: 'Safety options'),
-                  icon: Icon(Icons.more_horiz, color: _muted),
-                  onSelected: (value) {
-                    if (value == 'report') _reportSafety();
-                    if (value == 'block') _blockAndReport();
-                  },
-                  itemBuilder: (context) => [
+              PopupMenuButton<String>(
+                key: const Key('content_safety_menu'),
+                tooltip: context.uiCopy(zh: '更多選項', en: 'More options'),
+                icon: Icon(Icons.more_horiz, color: _muted),
+                onSelected: (value) {
+                  if (value == 'content_info') {
+                    _showContentInfo(
+                      id: widget.contentId,
+                      authorDid: widget.authorDid,
+                      body: widget.body,
+                    );
+                  }
+                  if (value == 'report') _reportSafety();
+                  if (value == 'block') _blockAndReport();
+                },
+                itemBuilder: (context) => [
+                  v3ContentInfoMenuItem<String>(context, 'content_info'),
+                  if (widget.authorDid != widget.localDid) ...[
                     PopupMenuItem(
                       value: 'report',
                       child: Text(context.uiCopy(zh: '檢舉', en: 'Report')),
@@ -661,7 +713,8 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
                       ),
                     ),
                   ],
-                ),
+                ],
+              ),
             ],
           ),
           if (title.isNotEmpty) ...[
@@ -823,49 +876,65 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
               ),
               // Authors can edit/delete their own comment; other users expose
               // the same report/block safety menu as top-level content.
-              if (c.authorDid.isNotEmpty)
+              if (c.authorDid.isEmpty)
+                V3ContentInfoMenu(contentId: c.id, sigVerified: null)
+              else
                 SizedBox(
-                  height: 22,
+                  height: 44,
+                  width: 44,
                   child: PopupMenuButton<String>(
+                    tooltip: context.uiCopy(zh: '更多選項', en: 'More options'),
                     padding: EdgeInsets.zero,
                     icon: Icon(Icons.more_horiz, size: 18, color: _faint),
                     onSelected: (v) {
+                      if (v == 'content_info') {
+                        _showContentInfo(
+                          id: c.id,
+                          authorDid: c.authorDid,
+                          body: c.body,
+                        );
+                      }
                       if (v == 'edit') _editComment(c);
                       if (v == 'delete') _deleteComment(c);
                       if (v == 'report') _reportSafety(comment: c);
                       if (v == 'block') _blockAndReport(comment: c);
                     },
-                    itemBuilder: (context) => c.authorDid == widget.localDid
-                        ? [
-                            PopupMenuItem(
-                              value: 'edit',
-                              child: Text(context.uiCopy(zh: '編輯', en: 'Edit')),
-                            ),
-                            PopupMenuItem(
-                              value: 'delete',
-                              child: Text(
-                                context.uiCopy(zh: '刪除', en: 'Delete'),
-                                style: TextStyle(color: _danger),
-                              ),
-                            ),
-                          ]
-                        : [
-                            PopupMenuItem(
-                              value: 'report',
-                              child: Text(
-                                context.uiCopy(zh: '檢舉', en: 'Report'),
-                              ),
-                            ),
-                            PopupMenuItem(
-                              value: 'block',
-                              child: Text(
-                                context.uiCopy(
-                                  zh: '封鎖並檢舉使用者',
-                                  en: 'Block and report user',
+                    itemBuilder: (context) => <PopupMenuEntry<String>>[
+                      v3ContentInfoMenuItem<String>(context, 'content_info'),
+                      ...(c.authorDid == widget.localDid
+                          ? [
+                              PopupMenuItem(
+                                value: 'edit',
+                                child: Text(
+                                  context.uiCopy(zh: '編輯', en: 'Edit'),
                                 ),
                               ),
-                            ),
-                          ],
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Text(
+                                  context.uiCopy(zh: '刪除', en: 'Delete'),
+                                  style: TextStyle(color: _danger),
+                                ),
+                              ),
+                            ]
+                          : [
+                              PopupMenuItem(
+                                value: 'report',
+                                child: Text(
+                                  context.uiCopy(zh: '檢舉', en: 'Report'),
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'block',
+                                child: Text(
+                                  context.uiCopy(
+                                    zh: '封鎖並檢舉使用者',
+                                    en: 'Block and report user',
+                                  ),
+                                ),
+                              ),
+                            ]),
+                    ],
                   ),
                 ),
             ],

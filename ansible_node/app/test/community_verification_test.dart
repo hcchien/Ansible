@@ -77,7 +77,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.textContaining('三支不同的手機'), findsOneWidget);
-      expect(find.textContaining('簽章已驗證'), findsOneWidget);
+      expect(find.text('社群見證有效'), findsOneWidget);
       expect(find.byType(SwitchListTile), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       account.dispose();
@@ -103,7 +103,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('服務尚未開放'), findsOneWidget);
     expect(find.byType(Switch), findsNothing);
-    expect(find.textContaining('簽章已驗證'), findsNothing);
+    expect(find.text('社群見證有效'), findsNothing);
     client.unavailable = false;
     await tester.tap(find.text('重新整理'));
     await tester.pumpAndSettle();
@@ -134,7 +134,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('簽章已驗證'), findsOneWidget);
+      expect(find.text('社群見證有效'), findsOneWidget);
       expect(find.textContaining('private'), findsNothing);
       expect(await store.read(key), contains('private'));
       if (const bool.fromEnvironment('ELIX_CV_PASSPORT_PILOT')) {
@@ -147,7 +147,7 @@ void main() {
       }
       network.add([ConnectivityResult.none]);
       await tester.pumpAndSettle();
-      expect(find.textContaining('簽章已驗證'), findsNothing);
+      expect(find.text('社群見證有效'), findsNothing);
       network.add([ConnectivityResult.wifi]);
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('撤銷資格'));

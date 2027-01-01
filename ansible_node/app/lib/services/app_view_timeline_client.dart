@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 
 import '../config/protocol.dart';
 
+import 'content_signature_source.dart';
+
 /// Compatibility DTO client for the selected Relay public query API. Native
 /// V3 callers supply only the Core origin and read current server content.
 /// Legacy clients may still use this DTO against the legacy read service.
@@ -356,6 +358,7 @@ class AppViewTimelineClient {
             .whereType<Map>()
             .map((raw) {
               final m = Map<String, dynamic>.from(raw);
+              ServerContentSignatures.record(m);
               return AppViewTimelineItem(
                 publicationId: m['publication_id'] as String?,
                 sequence: (m['sequence'] as num?)?.toInt(),
@@ -368,6 +371,7 @@ class AppViewTimelineClient {
                     ? Map<String, dynamic>.from(m['signed_document'] as Map)
                     : null,
                 signatureVerified: m['sig_verified'] == true,
+                isExternal: isExternalServerRow(m),
                 entityType: m['entity_type'] as String? ?? '',
                 entityId: m['entity_id'] as String? ?? '',
                 authorDid: m['author_did'] as String? ?? '',

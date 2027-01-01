@@ -144,9 +144,9 @@ class _CommunityNotesPanelState extends State<CommunityNotesPanel> {
       await widget.onFlushPendingOps();
       if (!mounted) return;
       _notice(
-        zh: existing == null ? '社群脈絡已簽署送出' : '社群脈絡已更新',
+        zh: existing == null ? '社群脈絡已送出' : '社群脈絡已更新',
         en: existing == null
-            ? 'Community Note signed and sent'
+            ? 'Community context submitted'
             : 'Community Note updated',
       );
       await _load();
@@ -368,9 +368,8 @@ class _CommunityNotesPanelState extends State<CommunityNotesPanel> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: highlighted
-            ? Theme.of(
-                context,
-              ).colorScheme.tertiaryContainer.withValues(alpha: 0.28)
+            ? Theme.of(context).colorScheme.tertiaryContainer
+                  .withValues(alpha: 0.28)
             : null,
         border: Border.all(color: Theme.of(context).dividerColor),
         borderRadius: BorderRadius.circular(8),

@@ -21,6 +21,8 @@ import '../services/consensus_source_references.dart';
 import '../services/v3_thin_client_service.dart';
 import '../services/v3_relay_client.dart';
 
+import '../l10n/trust_copy.dart';
+
 typedef Json = Map<String, dynamic>;
 const _choices = ['同意', '不同意', '跳過'];
 const _types = {
@@ -47,7 +49,7 @@ const _errors = {
   'board_restricted': '權限不足或已禁言',
   'relation_limit': '此話題的關聯數已達上限',
   'not_found': '議題或來源討論已不存在或不可公開瀏覽',
-  'tier_required': '未達看板驗證門檻',
+  'tier_required': '回答需 Lv.1 帳號驗證。你仍可繼續閱讀。',
   'duplicate_statement': '已有相同陳述',
   'deliberation_closed': '已停止收件',
   'pilot_paused': '試辦暫停此操作，仍可撤回',
@@ -211,7 +213,13 @@ class _ConsensusState extends State<ConsensusScreen> {
     try {
       await fn();
     } on V3RelayException catch (e) {
-      error = _errors[e.error] ?? '操作失敗，請確認登入與權限後重試。';
+      if (!mounted) return;
+      error = e.error == 'tier_required'
+          ? (topic != null
+                    ? answerRequirement(topic!)
+                    : trustCopy(context, 'u1.DA1.label')) +
+                context.uiCopy(zh: '。你仍可繼續閱讀。', en: '. You can keep reading.')
+          : _errors[e.error] ?? '操作失敗，請確認登入與權限後重試。';
       if (e.error == 'duplicate_statement' && e.detail != null) {
         if (items.any((s) => s['id'] == e.detail)) {
           duplicate = e.detail;
@@ -440,12 +448,7 @@ class _ConsensusState extends State<ConsensusScreen> {
     final respond = await openConsensusViewpoints(
       context,
       b,
-      requirement: t['min_post_tier'] == null
-          ? null
-          : context.uiCopy(
-              zh: 'Lv.${t['min_post_tier']} 可參與',
-              en: 'Lv.${t['min_post_tier']} can participate',
-            ),
+      requirement: t['min_post_tier'] == null ? null : answerRequirement(t),
       onThread: openThread,
     );
     if (!mounted) return;
@@ -464,6 +467,46 @@ class _ConsensusState extends State<ConsensusScreen> {
     });
   }
 
+  String _cohortStatus(dynamic r, dynamic shown) {
+    final insufficient = !all && r["status"] == "insufficient";
+    final status = insufficient
+        ? context.uiCopy(
+            zh: '已驗證參與者樣本不足',
+            en: 'Not enough verified participants',
+          )
+        : '${_states[r["status"]]}';
+    final count = shown["participant_count"];
+    if (count == null) return status;
+    // Only use a threshold supplied by the server; never invent one.
+    final threshold = shown["threshold"];
+    if (r["status"] == "insufficient" && threshold is num && count is num) {
+      return status + ' · ' + cohortName(all) + ' ${count}/${threshold}';
+    }
+    return status +
+        ' · ' +
+        context.uiCopy(zh: '${count} 個帳號', en: '${count} accounts');
+  }
+
+  String answerRequirement(dynamic b) {
+    final isPublic =
+        b['scope'] == 'public' ||
+        b['id'] == publicScope ||
+        b['board'] == publicScope ||
+        (topic != null && identical(b, topic) && widget.board == publicScope);
+    final level = isPublic ? 1 : knownTrustTier(b['min_post_tier'])?.level;
+    if (level == null) {
+      return context.uiCopy(
+        zh: '暫時無法確認發言條件',
+        en: "Can't confirm participation requirements right now",
+      );
+    }
+    return trustCopy(context, 'u1.DA' + level.toString() + '.label');
+  }
+
+  String cohortName(bool everyone) => everyone
+      ? context.uiCopy(zh: '全體意見', en: 'All opinions')
+      : context.uiCopy(zh: '已驗證參與者', en: 'Verified participants');
+
   String ruleText(dynamic b) {
     final r = b['rules'];
     final role =
@@ -475,7 +518,15 @@ class _ConsensusState extends State<ConsensusScreen> {
           'owners': '看板擁有者',
         }[r?['creation']] ??
         '可發文者';
-    return 'Lv.${b["min_post_tier"]} 可參與 · $role 可發起 · 最低 ${r?["min_participants"] ?? 30} 人，兩方各 ${r?["min_group"] ?? 10} 人。${(r?["attributes"] ?? []).join("、")}';
+    return answerRequirement(b) +
+        ' · ' +
+        role +
+        ' 可發起 · 最低 ' +
+        (r?["min_participants"] ?? 30).toString() +
+        ' 人，兩方各 ' +
+        (r?["min_group"] ?? 10).toString() +
+        ' 人。' +
+        (r?["attributes"] ?? []).join("、");
   }
 
   bool related(dynamic t) =>
@@ -549,7 +600,7 @@ class _ConsensusState extends State<ConsensusScreen> {
     for (final b in boards)
       group([
         title(
-          '${b["scope"] == "public" ? "大家怎麼看" : b["title"]} · Lv.${b["min_post_tier"]}',
+          '${b["scope"] == "public" ? "大家怎麼看" : b["title"]} · ${answerRequirement(b)}',
         ),
         if (widget.source == null || widget.board == b['id'])
           action(widget.source == null ? '發起話題' : '由此討論發起話題', () async {
@@ -583,7 +634,7 @@ class _ConsensusState extends State<ConsensusScreen> {
           if (boards.isEmpty && !busy) const Text('目前沒有開放的話題。'),
           for (final b in boards) ...[
             if (b['id'] != publicScope) ...[
-              title('${b["title"]} · Lv.${b["min_post_tier"]}'),
+              title('${b["title"]} · ${answerRequirement(b)}'),
               action('發起話題', () async {
                 creating = b['id'];
                 top();
@@ -1081,7 +1132,12 @@ class _ConsensusState extends State<ConsensusScreen> {
           value: witnessConsent,
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
-          title: const Text('（選填）若我有有效社群見證，同意將本話題的回答納入「已驗證參與者」的匿名彙總。'),
+          title: Text(
+            context.uiCopy(
+              zh: '（選填）若我有有效社群見證，同意將本話題的回答納入「已驗證參與者」的匿名彙總。',
+              en: '(Optional) If I have valid community vouching, I agree to include my answers in this deliberation in the anonymous “Verified participants” summary.',
+            ),
+          ),
           onChanged: busy
               ? null
               : (value) => setState(() => witnessConsent = value == true),
@@ -1134,6 +1190,20 @@ class _ConsensusState extends State<ConsensusScreen> {
         ),
         if (viewer == null) const Text('點選選項後登入，再確認要回答的觀點。預覽不會送出回答。'),
         if (viewer != null) const Text('點選後立即送出，跳過也會記錄，稍後可改答。'),
+        if (topic != null) ...[
+          Text(
+            answerRequirement(topic!),
+            key: const Key('consensus_answer_requirement'),
+          ),
+          if ((widget.board == publicScope || topic!['scope'] == 'public') &&
+              service.account?.displayTrustTier?.level == 0)
+            Text(
+              context.uiCopy(
+                zh: '你目前是 Lv.0 基本帳號，可以繼續閱讀。完成 Lv.1 帳號驗證後才能回答。',
+                en: 'You currently have a Lv.0 basic account and can keep reading. Complete Lv.1 account verification to answer.',
+              ),
+            ),
+        ],
         const SizedBox(height: 16),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -1348,7 +1418,7 @@ class _ConsensusState extends State<ConsensusScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           title('話題資訊'),
-          Text('${_stage[t["status"]]} · Lv.${t["min_post_tier"]} 可參與'),
+          Text('${_stage[t["status"]]}'),
           Text('截止 ${deliberationTime(t["closes_at"])}'),
           if (pane == 1 || (pane == 0 && t['status'] != 'collecting')) ...[
             const Divider(height: 32),
@@ -1360,9 +1430,7 @@ class _ConsensusState extends State<ConsensusScreen> {
                   compact: true,
                 )
             else
-              Text(
-                '${all ? "全體意見" : "已驗證參與者"} · ${_states[t["report"]["status"]]}',
-              ),
+            Text('${cohortName(all)} · ${_states[t["report"]["status"]]}'),
             if (dual == null && report['participant_count'] != null)
               Text(
                 '${t["last_safe"] == null ? "" : "上次安全結果 · "}${report["participant_count"]} 個帳號',
@@ -1439,7 +1507,11 @@ class _ConsensusState extends State<ConsensusScreen> {
                 ),
             if (legacyConsensusDiffers(t, shown, i))
               Text(
-                '兩組樣本結果不同　同意率相差至少 15 個百分點。已驗證參與者及全體意見有效回答數 ${(i["denominators"] ?? []).join(" / ")}',
+                context.uiCopy(
+                  zh: '≠ 兩組樣本結果不同　同意率相差至少 15 個百分點',
+                  en:
+                      '≠ The two samples differ　Agreement differs by at least 15 percentage points',
+                ),
               ),
             if (i['reason_codes'].isNotEmpty) const Text('跨立場比較未涵蓋所有人。'),
           ],
@@ -1480,8 +1552,8 @@ class _ConsensusState extends State<ConsensusScreen> {
       ],
     };
     final qualification = shown['algorithm_version'] == '1.0'
-        ? '這份報告的已驗證參與者僅納入作答與統計時均具有效 Lv.2 資格的帳號。'
-        : '已驗證參與者納入作答與統計時均具有效 Lv.2 資格，或已同意且兩個時間點均有有效社群見證的帳號。';
+        ? trustCopy(context, 'deliberation.legacy')
+        : trustCopy(context, 'deliberation.current');
     final examples = <Widget>[];
     for (final kind in ['cross_group_', 'polarized']) {
       final found = ranked.where(
@@ -1508,7 +1580,7 @@ class _ConsensusState extends State<ConsensusScreen> {
     }
     return [
       Text(
-        '${_stage[t["status"]]} · Lv.${t["min_post_tier"]} 可參與',
+        '${_stage[t["status"]]}',
         style: Theme.of(context).textTheme.titleSmall
             ?.copyWith(color: Theme.of(context).colorScheme.primary),
       ),
@@ -1582,7 +1654,7 @@ class _ConsensusState extends State<ConsensusScreen> {
           Text(t['context']),
 
           Text(
-            '立場題同意為甲、不同意為乙，跳過或未答不分組。每句每帳號一次，同意率不含跳過。$qualification不加權，不代表意見較正確或較具代表性。兩樣本重疊，不能相加。每 15 分鐘更新。',
+            '立場題同意為甲、不同意為乙，跳過或未答不分組。每句每帳號一次，同意率不含跳過。$qualification兩樣本重疊，不能相加。每 15 分鐘更新。',
           ),
         ],
       ),
@@ -1621,7 +1693,7 @@ class _ConsensusState extends State<ConsensusScreen> {
               for (final v in [false, true])
                 ChoiceChip(
                   selected: all == v,
-                  label: Text(v ? '全體意見' : '已驗證參與者'),
+                  label: Text(cohortName(v)),
                   onSelected: busy
                       ? null
                       : (_) => run(() async {
@@ -1631,10 +1703,7 @@ class _ConsensusState extends State<ConsensusScreen> {
                 ),
             ],
           ),
-          Text(
-            '${!all && r["status"] == "insufficient" ? "已驗證參與者樣本不足" : _states[r["status"]]}'
-            '${shown["participant_count"] == null ? "" : " · ${shown["participant_count"]} 個帳號"}',
-          ),
+          Text(_cohortStatus(r, shown)),
           Text(
             '${t["last_safe"] != null ? "上次安全結果" : "統計時間"} ${deliberationTime(shown["as_of"])} · v${shown["algorithm_version"]}',
           ),
@@ -1752,12 +1821,27 @@ class _ConsensusState extends State<ConsensusScreen> {
           onChanged: (v) => setState(() => sort = v!),
           items: [
             for (final k in ['最新優先', '強驗證作者優先', '只看強驗證作者'])
-              DropdownMenuItem(value: k, child: Text(k)),
+              DropdownMenuItem(
+                value: k,
+                child: Text(switch (k) {
+                  '強驗證作者優先' => context.uiCopy(
+                    zh: 'Lv.2 作者優先',
+                    en: 'Lv.2 authors first',
+                  ),
+                  '只看強驗證作者' => context.uiCopy(zh: '只看 Lv.2', en: 'Lv.2 only'),
+                  _ => context.uiCopy(zh: '最新優先', en: 'Newest first'),
+                }),
+              ),
           ],
         ),
         for (final c in comments)
           ListTile(
-            title: Text('${c["handle"]} ${c["verified"] ? "Lv.2" : ""}'),
+            title: Text(
+              c["handle"].toString() +
+                  (c["verified"] == true && !isAnonymousPayload(c as Map)
+                      ? ' ' + trustCopy(context, 'trust.badge.lv2')
+                      : ''),
+            ),
             subtitle: Text(c['text']),
           ),
         if (t['locked'] == true) const Text('討論已鎖定'),

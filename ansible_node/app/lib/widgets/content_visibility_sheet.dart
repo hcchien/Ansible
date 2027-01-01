@@ -113,9 +113,8 @@ Future<ContentDistributionChoice?> showContentDistributionSheet({
                   // when the app follows a dark system theme. Keep controls
                   // on the same palette so their labels and selected states
                   // remain visible.
-                  data: Theme.of(
-                    context,
-                  ).copyWith(switchTheme: AnsibleDesign.paperSwitchTheme()),
+                  data: Theme.of(context)
+                      .copyWith(switchTheme: AnsibleDesign.paperSwitchTheme()),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -463,8 +462,8 @@ class _DistributionSettings extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               context.uiCopy(
-                zh: '需先在設定完成真人驗證並啟用 Fediverse 發布。',
-                en: 'Verify your humanity and enable Fediverse publishing in Settings first.',
+                zh: '需先在設定完成 Lv.2 證件驗證並啟用 Fediverse 發布。',
+                en: 'First complete Lv.2 ID verification and enable Fediverse publishing in Settings.',
               ),
               style: const TextStyle(
                 fontFamily: AnsibleDesign.serif,
@@ -668,8 +667,7 @@ const _visibilityOptions = [
     en: 'followers',
     enLabel: 'Approved followers',
     description: '只有你核准的追蹤者能讀；託管 Host 可讀取內容，取消追蹤不會刪除已下載副本。',
-    descriptionEn:
-        'Approved followers can read it. The hosting service can read it, and downloaded copies cannot be revoked.',
+    descriptionEn: 'Approved followers can read it. The hosting service can read it, and downloaded copies cannot be revoked.',
     dot: AnsibleDesign.lavender,
   ),
   _VisibilityOption(

@@ -296,6 +296,7 @@ void main() {
     h.override = (r) async => fixture.jsonResponse(t);
     await tester.pumpWidget(screen());
     await tester.pumpAndSettle();
+    expect(find.textContaining('高信任性意見樣本不足'), findsNothing);
     expect(find.textContaining('已驗證參與者樣本不足'), findsNothing);
     expect(find.text('所有觀點'), findsNothing);
     expect(find.text('公布時段'), findsOneWidget);
@@ -305,6 +306,7 @@ void main() {
     await tester.tap(find.text('先看看目前結果'));
     await tester.pumpAndSettle();
     expect(find.textContaining('已驗證參與者樣本不足'), findsOneWidget);
+    expect(find.textContaining('高信任性意見樣本不足'), findsNothing);
     await tester.tap(find.text('全體意見'));
     await tester.pumpAndSettle();
     expect(h.requests.last.url.queryParameters['cohort'], 'all_accounts');

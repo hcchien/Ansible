@@ -176,7 +176,10 @@ class _WalletScreenState extends State<WalletScreen> {
     WalletCredential credential,
     bool selected,
   ) async {
-    final badge = publicProfileCredentialLabel(credential.credentialType);
+    final badge = publicProfileCredentialLabel(
+      credential.credentialType,
+      zh: context.usesChineseUi,
+    );
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -1100,16 +1103,16 @@ String _credentialDisplayName(
       en: 'Verified Nationality',
     ),
     'TaiwanCitizenshipCredential' => context.uiCopy(
-      zh: '台灣公民',
-      en: 'Taiwan Citizenship',
+      zh: '台灣國籍',
+      en: 'Taiwanese nationality',
     ),
     'AgeOver18Credential' => context.uiCopy(
       zh: '年滿 18 歲',
       en: 'Age 18 or Older',
     ),
     'TrisAuraHumanityCredential' => context.uiCopy(
-      zh: '真人驗證',
-      en: 'Verified Human',
+      zh: 'Lv.2 證件驗證',
+      en: 'Lv.2 ID check',
     ),
     _ => credential.displayName,
   };

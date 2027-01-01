@@ -13,6 +13,8 @@ import '../services/relay_identity_client.dart';
 import '../services/relay_ops_client.dart';
 import 'app_l10n.dart';
 
+import 'trust_copy.dart';
+
 /// Maps low-level exceptions to short, localized copy that is safe to show
 /// directly in UI surfaces (snackbars, error panes).
 ///
@@ -95,11 +97,40 @@ String userFacingError(BuildContext context, Object error) {
     }
   }
   if (_isPostingRequiresTier(error)) {
+    if (error is ForumHostException) {
+      final current = knownTrustTier(
+        error.body['current_tier'] ?? error.body['current_trust_tier'],
+      );
+      final required = knownTrustTier(
+        error.body['required_tier'] ?? error.body['required_trust_tier'],
+      );
+      if (current != null && required != null) {
+        final currentLabel = trustCopy(
+          context,
+          'trust.badge.lv' + current.level.toString(),
+        );
+        final requiredLabel = trustCopy(
+          context,
+          'trust.badge.lv' + required.level.toString(),
+        );
+        return context.uiCopy(
+          zh: '你目前是 $currentLabel。這裡需要：$requiredLabel。',
+          en: 'You currently have $currentLabel. This board requires: $requiredLabel.',
+        );
+      }
+      if (required != null && required.level > 0) {
+        final requiredLabel = trustCopy(
+          context,
+          'trust.board.lv' + required.level.toString() + '.summary',
+        );
+        return requiredLabel;
+      }
+    }
     return context.uiCopy(
-      zh: '此看板僅限通過真人驗證的成員發文。請先完成真人驗證（升級驗證），再試一次。',
+      zh: '此看板需要較高的驗證等級才能發文。請到「驗證等級」完成驗證後再試一次。',
       en:
-          'Only verified humans can post in this board. Complete identity '
-          'verification first, then try again.',
+          'This board requires a higher verification level to post. Complete '
+          'verification in Verification level, then try again.',
     );
   }
   if (error is SocketException || error is HttpException) {

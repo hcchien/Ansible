@@ -111,7 +111,7 @@ class BoardPolicyDraft {
       BoardAudienceMode.verifiedHumanPost =>
         'Posting requires the verified-human tier.',
       BoardAudienceMode.taiwanCitizenPost =>
-        'Posting requires a valid Taiwan citizenship credential.',
+        'Posting also requires valid proof of Taiwanese nationality.',
       BoardAudienceMode.adultPost =>
         'Posting requires a valid age-over-18 credential.',
       BoardAudienceMode.memberPost || BoardAudienceMode.memberRead =>

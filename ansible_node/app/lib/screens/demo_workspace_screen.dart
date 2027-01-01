@@ -234,13 +234,7 @@ class _DemoWorkspaceScreenState extends State<DemoWorkspaceScreen> {
               title: Text(discussion.title),
               subtitle: Text(discussion.body),
               trailing: discussion.signed
-                  ? Tooltip(
-                      message: context.uiCopy(
-                        zh: '已用測試身分驗證簽章',
-                        en: 'Verified sample signature',
-                      ),
-                      child: const Icon(Icons.verified_outlined),
-                    )
+                  ? Text(context.uiCopy(zh: '測試資料', en: 'Test data'))
                   : null,
             ),
           if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[

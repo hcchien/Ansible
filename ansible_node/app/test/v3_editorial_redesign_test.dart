@@ -268,14 +268,16 @@ void main() {
     );
     expect(find.byIcon(Icons.verified_outlined), findsOneWidget);
     expect(find.byIcon(Icons.verified), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('帳號驗證 · Lv.1')), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('進階驗證 · Lv.2')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Lv.1 帳號驗證')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Lv.2 證件驗證')), findsOneWidget);
     await tester.tap(find.byKey(const Key('v3_badge_lv1')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('不保證一人一號'), findsOneWidget);
+    expect(find.textContaining('不保證每個帳號背後都是不同的真人'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('v3_badge_lv2')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('已完成證件驗證'), findsOneWidget);
+    expect(find.text('此帳號已完成證件驗證，目前主要使用護照 NFC。'), findsOneWidget);
     expect(tester.takeException(), isNull);
     semantics.dispose();
   });
@@ -303,7 +305,7 @@ void main() {
             .join('|'),
       );
       expect(find.text('驗證優先'), findsOneWidget);
-      expect(find.text('僅看已驗證'), findsOneWidget);
+      expect(find.text('只看 Lv.2'), findsOneWidget);
       expect(find.textContaining('真人'), findsNothing);
       expect(find.byKey(const Key('v3_nav_2')), findsOneWidget);
       expect(tester.takeException(), isNull);

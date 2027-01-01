@@ -92,11 +92,11 @@ bool isPublicProfileCredentialType(String credentialType) =>
       _ => false,
     };
 
-String publicProfileCredentialLabel(String credentialType) =>
+String publicProfileCredentialLabel(String credentialType, {bool zh = true}) =>
     switch (credentialType) {
-      'TrisAuraHumanityCredential' => '已驗證真人',
+      'TrisAuraHumanityCredential' => zh ? 'Lv.2 證件驗證' : 'Lv.2 ID check',
       'AgeOver18Credential' => '已滿 18 歲',
       'NationalityCredential' => '已驗證國籍',
-      'TaiwanCitizenshipCredential' => '台灣公民',
+      'TaiwanCitizenshipCredential' => zh ? '台灣國籍' : 'Taiwanese nationality',
       _ => credentialType,
     };

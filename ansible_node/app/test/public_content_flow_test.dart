@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:ansible_node/screens/public_content_screen.dart';
 import 'package:ansible_node/screens/public_browse_screen.dart';
 import 'package:ansible_node/services/discovery_client.dart';
@@ -77,10 +78,13 @@ void main() {
       await tester.tap(find.text('重試'));
       await tester.pumpAndSettle();
       expect(find.text('完整留言'), findsOneWidget);
-      await tester.tap(find.byTooltip('已驗證作者簽章'));
+      expect(find.text('內容自發布後未被更改（由 Elix 伺服器驗證）'), findsNothing);
+      await tester.tap(find.byKey(const Key('v3_content_menu_m1')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('不代表內容為真'), findsOneWidget);
-      await tester.tap(find.text('知道了'));
+      await tester.tap(find.text('內容資訊'));
+      await tester.pumpAndSettle();
+      expect(find.text('內容自發布後未被更改（由 Elix 伺服器驗證）'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.close));
       await tester.pumpAndSettle();
       await tester.tap(find.text('參與討論'));
       expect(interactions, 1);

@@ -18,6 +18,7 @@ class AppViewTimelineItem {
   final int? keyVersion;
   final Map<String, dynamic>? signedDocument;
   final bool signatureVerified;
+  final bool isExternal;
   final String entityType;
   final String entityId;
   final String authorDid;
@@ -45,6 +46,7 @@ class AppViewTimelineItem {
     this.keyVersion,
     this.signedDocument,
     this.signatureVerified = false,
+    this.isExternal = false,
     required this.entityType,
     required this.entityId,
     required this.authorDid,
@@ -73,6 +75,7 @@ class AppViewTimelineItem {
         keyVersion: keyVersion,
         signedDocument: signedDocument,
         signatureVerified: signatureVerified,
+        isExternal: isExternal,
         entityType: entityType,
         entityId: entityId,
         authorDid: authorDid,
@@ -109,22 +112,20 @@ class AppViewTimelinePage {
 /// Transport supplied by the app for Relay public reads. Verification status
 /// is explicit per item; callers must not infer it from an author DID.
 /// Keeping it injected lets the domain layer stay free of HTTP and crypto deps.
-typedef AppViewTimelineFetcher =
-    Future<AppViewTimelinePage> Function({
-      required List<String> dids,
-      int? cursor,
-      int limit,
-    });
+typedef AppViewTimelineFetcher = Future<AppViewTimelinePage> Function({
+  required List<String> dids,
+  int? cursor,
+  int limit,
+});
 
 /// Server-materialized home timeline fetch (fan-out-on-write). The AppView
 /// assembles the page from the reader's pre-built home timeline, so the app only
 /// sends its own DID instead of the full follow set.
-typedef AppViewHomeFetcher =
-    Future<AppViewTimelinePage> Function({
-      required String readerDid,
-      int? cursor,
-      int limit,
-    });
+typedef AppViewHomeFetcher = Future<AppViewTimelinePage> Function({
+  required String readerDid,
+  int? cursor,
+  int limit,
+});
 
 /// [FollowFeedSource] backed by the AppView timeline API (the scalable read
 /// path). Queries all accepted user-follow DIDs (federated + native localOnly) —
@@ -273,7 +274,7 @@ class AppViewTimelineSource implements FollowFeedSource {
           createdAt: created,
           updatedAt: created,
         );
-        return PostTimelineItem(
+        final timeline = PostTimelineItem(
           FollowFeedEntry(
             post: post,
             thread: thread,
@@ -285,6 +286,13 @@ class AppViewTimelineSource implements FollowFeedSource {
           reactionCount: raw.reactionCount,
           commentCount: raw.commentCount,
         );
+        timeline.recordServerSignature(
+          raw.signatureVerified,
+          external:
+              raw.isExternal ||
+              raw.authorReputationTier == 'external_unverified',
+        );
+        return timeline;
       case 'murmur':
       case 'note':
         final mode = raw.entityType == 'note'
@@ -303,7 +311,7 @@ class AppViewTimelineSource implements FollowFeedSource {
           publishedAt: created,
           localOnly: false,
         );
-        return ContentTimelineItem(
+        final timeline = ContentTimelineItem(
           ContentFeedEntry(
             item: item,
             reasons: const {FollowFeedReason.followedUser},
@@ -314,6 +322,13 @@ class AppViewTimelineSource implements FollowFeedSource {
           reactionCount: raw.reactionCount,
           commentCount: raw.commentCount,
         );
+        timeline.recordServerSignature(
+          raw.signatureVerified,
+          external:
+              raw.isExternal ||
+              raw.authorReputationTier == 'external_unverified',
+        );
+        return timeline;
       default:
         return null;
     }

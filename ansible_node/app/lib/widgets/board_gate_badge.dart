@@ -28,13 +28,19 @@ class BoardGateBadge extends StatelessWidget {
         children: [
           const Icon(Icons.verified, size: 11, color: AnsibleDesign.highlight),
           const SizedBox(width: 3),
-          Text(
-            label ?? context.uiCopy(zh: '真人版', en: 'Verified only'),
-            style: const TextStyle(
-              fontFamily: AnsibleDesign.mono,
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: AnsibleDesign.highlight,
+          Flexible(
+            child: Text(
+              label ??
+                  context.uiCopy(
+                    zh: '回覆與發文需 Lv.2 證件驗證',
+                    en: 'Reply & post: Lv.2 ID check required',
+                  ),
+              style: const TextStyle(
+                fontFamily: AnsibleDesign.mono,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: AnsibleDesign.highlight,
+              ),
             ),
           ),
         ],

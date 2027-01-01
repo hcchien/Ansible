@@ -59,8 +59,8 @@ class PostingGateNotice extends StatelessWidget {
               Expanded(
                 child: Text(
                   context.uiCopy(
-                    zh: '此看板僅限通過真人驗證的成員發文',
-                    en: 'Only verified humans can post in this board',
+                    zh: '回覆與發文需 Lv.2 證件驗證',
+                    en: 'Reply & post: Lv.2 ID check required',
                   ),
                   style: const TextStyle(
                     fontSize: 13,
@@ -74,10 +74,8 @@ class PostingGateNotice extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             context.uiCopy(
-              zh: '完成匿名真人驗證後即可在此發文（不儲存真實姓名與證件號碼），閱讀不受影響。',
-              en:
-                  'Complete anonymous human verification to post here (no personal IDs stored). '
-                  'Reading is not affected.',
+              zh: '完成 Lv.2 證件驗證後即可在此發文。閱讀公開內容不受影響。',
+              en: 'Complete Lv.2 ID verification to post here. You can still read public content.',
             ),
             style: const TextStyle(
               fontSize: 12,
@@ -101,8 +99,8 @@ class PostingGateNotice extends StatelessWidget {
                       icon: const Icon(Icons.schedule, size: 16),
                       label: Text(
                         context.uiCopy(
-                          zh: '真人驗證即將開放',
-                          en: 'Verification coming soon',
+                          zh: 'Lv.2 證件驗證即將開放',
+                          en: 'Lv.2 ID verification is coming soon',
                         ),
                       ),
                     ),

@@ -6,6 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../l10n/trust_copy.dart';
+
+import '../l10n/app_l10n.dart';
+
 // Isolated walkthrough. No account, network, analytics or persistent storage.
 class CommunityWitnessPreview extends StatefulWidget {
   const CommunityWitnessPreview({super.key, this.clock = DateTime.now});
@@ -199,8 +203,12 @@ class _WitnessPreviewState extends State<CommunityWitnessPreview>
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  '需要兩位不同的有效 Lv.2 見證人。見證人互不可見，也不保證唯一真人。社群見證不會提升等級、權限或排序。',
+                Text(
+                  trustCopy(context, 'u1.C.explain') +
+                      context.uiCopy(
+                        zh: '兩位見證人看不到彼此。',
+                        en: ' The two witnesses cannot see each other.',
+                      ),
                 ),
                 const Text(
                   '一台手機只能有一筆申請或資格。申請限 24 小時，資格限 180 天。可隨時取消或撤回，成案後撤銷將冷卻 30 天。',

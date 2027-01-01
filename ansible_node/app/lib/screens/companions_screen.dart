@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../services/v3_thin_client_service.dart';
 
 const _domains = {'food': '美食聚餐', 'film': '電影同好會'};
-const _notice = '看板公開顯示帳號和參加意願。只有主辦人確認後才成行。請勿留下聯絡方式或精確位置。品味與見證都不保證見面安全。';
+const _notice = '看板公開顯示帳號和參加意願。只有主辦人確認後才成行。請勿留下聯絡方式或精確位置。品味與社群見證都不保證見面安全。';
 
 class CompanionsScreen extends StatefulWidget {
   const CompanionsScreen({

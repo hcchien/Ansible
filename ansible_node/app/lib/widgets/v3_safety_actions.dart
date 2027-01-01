@@ -2,6 +2,7 @@ import 'package:ansible_domain/ansible_domain.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_l10n.dart';
+import '../screens/v3_content_info.dart';
 import '../screens/v3_safety_screen.dart';
 import '../services/v3_thin_client_service.dart';
 import 'v3_report_sheet.dart';
@@ -46,44 +47,71 @@ class V3SafetyActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (item.authorDid.isEmpty || item.authorDid == service.account?.did) {
-      return const SizedBox.shrink();
-    }
+    final canReport =
+        item.authorDid.isNotEmpty && item.authorDid != service.account?.did;
     final l = context.l10n;
     final profile = item.entityType == 'profile';
+    if (profile && !canReport) return const SizedBox.shrink();
     final reply = item.entityType == 'post' || item.entityType == 'comment';
-    return PopupMenuButton<_SafetyAction>(
-      key: Key(['v3_safety_menu', item.entityType, item.entityId].join('_')),
+    final contentId = [item.entityType, item.entityId].join('_');
+    return PopupMenuButton<String>(
+      key: Key(
+        (canReport ? 'v3_safety_menu_' : 'v3_content_menu_') + contentId,
+      ),
       tooltip: l.v3rMenu,
       icon: const Icon(Icons.more_horiz),
-      onSelected: (action) => _choose(context, action),
+      style: IconButton.styleFrom(
+        minimumSize: Size.square(
+          Theme.of(context).platform == TargetPlatform.android ? 48 : 44,
+        ),
+      ),
+      onSelected: (action) {
+        switch (action) {
+          case 'info':
+            showV3ContentInfo(
+              context,
+              contentId: contentId,
+              sigVerified: item.signatureVerified,
+              isExternal: isExternalTimelineItem(item),
+            );
+          case 'report':
+            _choose(context, _SafetyAction.content);
+          case 'account':
+            _choose(context, _SafetyAction.account);
+          case 'block':
+            _choose(context, _SafetyAction.block);
+        }
+      },
       itemBuilder: (context) => [
-        if (!profile)
+        if (!profile) v3ContentInfoMenuItem(context, 'info'),
+        if (canReport) ...[
+          if (!profile)
+            PopupMenuItem(
+              key: const Key('v3_report_content'),
+              value: 'report',
+              child: ListTile(
+                leading: const Icon(Icons.flag_outlined),
+                title: Text(reply ? l.v3rEntryReply : l.v3rEntryPost),
+              ),
+            ),
           PopupMenuItem(
-            key: const Key('v3_report_content'),
-            value: _SafetyAction.content,
+            key: const Key('v3_report_account'),
+            value: 'account',
             child: ListTile(
-              leading: const Icon(Icons.flag_outlined),
-              title: Text(reply ? l.v3rEntryReply : l.v3rEntryPost),
+              leading: const Icon(Icons.person_outline),
+              title: Text(l.v3rEntryAccount),
             ),
           ),
-        PopupMenuItem(
-          key: const Key('v3_report_account'),
-          value: _SafetyAction.account,
-          child: ListTile(
-            leading: const Icon(Icons.person_outline),
-            title: Text(l.v3rEntryAccount),
+          PopupMenuItem(
+            key: const Key('v3_block_user'),
+            value: 'block',
+            child: ListTile(
+              leading: const Icon(Icons.block),
+              title: Text(l.v3rEntryBlock),
+              subtitle: Text(l.v3rEntryBlockHint),
+            ),
           ),
-        ),
-        PopupMenuItem(
-          key: const Key('v3_block_user'),
-          value: _SafetyAction.block,
-          child: ListTile(
-            leading: const Icon(Icons.block),
-            title: Text(l.v3rEntryBlock),
-            subtitle: Text(l.v3rEntryBlockHint),
-          ),
-        ),
+        ],
       ],
     );
   }

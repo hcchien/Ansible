@@ -8,6 +8,7 @@ import 'package:ansible_store/ansible_store.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+
 import '../config/app_environment.dart';
 import '../l10n/app_l10n.dart';
 import '../services/composer_draft_store.dart';
@@ -70,7 +71,9 @@ import '../widgets/feed_filter_tabs.dart';
 import '../widgets/global_sync_shortcut.dart';
 import 'notifications_screen.dart';
 import 'sync_settings_screen.dart';
+
 import 'package:ansible_store/ansible_store.dart' as store;
+
 import '../theme/ansible_design.dart';
 import '../theme/elix_screen_style.dart';
 import 'discover_screen.dart';
@@ -530,9 +533,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final userReacted = <String, bool>{};
     for (final t in threads) {
       if (!firstPosts.containsKey(t.id)) {
-        final posts = (await _postRepo.list(
-          threadId: t.id,
-        )).where((post) => !post.isDeleted).toList();
+        final posts = (await _postRepo.list(threadId: t.id))
+            .where((post) => !post.isDeleted)
+            .toList();
         firstPosts[t.id] = posts.isNotEmpty ? posts.first : null;
         // The first row is the opening post; the comment badge counts replies
         // only, matching the thread detail header.
@@ -1350,6 +1353,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             stored ?? item.entry.item,
             signatureVerified:
                 stored?.signatureVerified ?? item.signatureVerified,
+            serverSigVerified:
+                stored == null || stored.body == item.entry.item.body
+                ? item.serverSigVerified
+                : null,
+            serverExternal: item.serverExternal,
             authorDisplayName: item.authorDisplayName,
             authorHandle: item.authorHandle,
             appViewReactionCount: item.reactionCount,
@@ -1426,6 +1434,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               authorDisplayName: metadata?.authorDisplayName,
               authorHandle: metadata?.authorHandle,
               signatureVerified: post.signatureVerified,
+              serverSigVerified:
+                  metadata != null &&
+                      metadata.entry.post.content == post.content &&
+                      metadata.entry.post.authorId == post.authorId
+                  ? metadata.serverSigVerified
+                  : null,
             );
           })
           .toList(growable: false);
@@ -1475,6 +1489,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           reacted: localReactionUsers.any(_localDids.contains),
           openingPost: openingPost,
           signatureVerified: openingPost.signatureVerified,
+          serverSigVerified:
+              openingTimelineItem != null &&
+                  openingTimelineItem.entry.post.content ==
+                      openingPost.content &&
+                  openingTimelineItem.entry.post.authorId ==
+                      openingPost.authorId
+              ? openingTimelineItem.serverSigVerified
+              : null,
+          serverExternal:
+              openingTimelineItem != null &&
+              openingTimelineItem.entry.post.content == openingPost.content &&
+              openingTimelineItem.serverExternal,
           authorDisplayName: openingTimelineItem?.authorDisplayName,
           authorHandle: openingTimelineItem?.authorHandle,
           replyPreviews: replyPreviews,
@@ -1489,6 +1515,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Future<PostCardData> _contentFollowCard(
     ContentItem item, {
     bool? signatureVerified,
+    bool? serverSigVerified,
+    bool serverExternal = false,
     String? authorDisplayName,
     String? authorHandle,
     int appViewReactionCount = 0,
@@ -1501,9 +1529,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final localReactionUsers = localReactions
         .map((reaction) => reaction.userId)
         .toSet();
-    final localComments = (await _postRepo.list(
-      threadId: item.id,
-    )).where((post) => !post.isDeleted).length;
+    final localComments = (await _postRepo.list(threadId: item.id))
+        .where((post) => !post.isDeleted)
+        .length;
     final reactionCount = appViewReactionCount > localReactionUsers.length
         ? appViewReactionCount
         : localReactionUsers.length;
@@ -1535,6 +1563,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       comments: commentCount,
       reacted: localReactionUsers.any(_localDids.contains),
       signatureVerified: signatureVerified ?? item.signatureVerified,
+      serverSigVerified: serverSigVerified,
+      serverExternal: serverExternal,
       authorDisplayName: authorDisplayName,
       authorHandle: authorHandle,
       // Murmur/note have no thread — tapping must not open an empty thread view.
@@ -2812,9 +2842,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                               TextButton(
                                 onPressed: () => Navigator.pop(ctx, true),
                                 style: TextButton.styleFrom(
-                                  foregroundColor: Theme.of(
-                                    context,
-                                  ).colorScheme.error,
+                                  foregroundColor: Theme.of(context)
+                                      .colorScheme
+                                      .error,
                                 ),
                                 child: Text(l10n.delete),
                               ),

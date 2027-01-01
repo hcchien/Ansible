@@ -466,7 +466,7 @@ void main() {
   );
 
   testWidgets(
-    'V3ThinClientShell maps legacy NationalityCredential boards to Lv.2 human copy without VC jargon',
+    'V3ThinClientShell shows the credential requirement of legacy NationalityCredential boards without VC jargon',
     (tester) async {
       final mockHttp = MockClient((request) async {
         if (request.url.path == '/api/v1/explore') {
@@ -530,7 +530,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('2026九合一大選'), findsOneWidget);
-      expect(find.byKey(const Key('v3_badge_lv2')), findsOneWidget);
+      final badge = find.byKey(const Key('v3_board_requirements'));
+      expect(badge, findsOneWidget);
+      expect(find.byKey(const Key('v3_badge_lv2')), findsNothing);
+      final requirement = tester.widget<Text>(badge).data!;
+      expect(
+        requirement,
+        contains('Posting requires the credential specified by this board'),
+      );
+      expect(requirement, isNot(contains('Lv.2')));
+      expect(requirement, isNot(contains('Public reading')));
       expect(find.textContaining('NationalityCredential'), findsNothing);
     },
   );

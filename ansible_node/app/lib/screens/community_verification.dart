@@ -10,6 +10,9 @@ import '../config/app_environment.dart';
 import '../services/community_client.dart';
 import '../services/v3_session_store.dart';
 
+import '../l10n/app_l10n.dart';
+import '../l10n/trust_copy.dart';
+
 /// Always query the isolated issuer. A local copy is never evidence of validity.
 class CommunityVerification extends StatefulWidget {
   const CommunityVerification({
@@ -155,7 +158,7 @@ class _VerificationState extends State<CommunityVerification>
         setState(
           () => message =
               error is StateError && error.message == 'community_unavailable'
-              ? '社群見證服務尚未開放或暫時停用，目前無法確認憑證狀態。'
+              ? '社群見證服務尚未開放或暫時停用，目前無法確認狀態。你的帳號等級不受影響。'
               : switch (error is StateError ? error.message : '') {
                   'challenge_expired' => 'QR 已失效，請申請人重新產生後再掃描。',
                   'device_unavailable' => '這支手機已占用或無法驗證。申請人和兩位見證人須各用一支手機。',
@@ -251,17 +254,35 @@ class _VerificationState extends State<CommunityVerification>
           children: [
             if (AppEnvironment.name == AppEnvironmentName.staging)
               const Text('開發環境 · 此處的操作與憑證只在開發站有效。'),
-            Text('社群見證', style: Theme.of(context).textTheme.titleLarge),
-            const Text('兩位有效 Lv.2 使用者確認後自動簽發。社群見證不保證唯一真人，不改變等級、權限或排序。'),
+            Text(
+              context.uiCopy(zh: '社群見證', en: 'Community vouching'),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            Text(trustCopy(context, 'u1.C.summary')),
+            Text(trustCopy(context, 'u1.C.explain')),
             if (pilot)
               Text(
                 widget.witness
-                    ? '限有效的 NFC 護照驗證。若舊驗證無法確認真人憑證，請返回個人頁點「重新驗證護照 NFC」。請用另一支手機掃描申請人的 QR，雙方核對後各自確認。三人須使用三支不同的手機，換帳號也不能重複見證。'
-                    : '請在 24 小時內邀請兩位已通過 NFC 護照驗證的朋友，各自用不同手機掃描不同的 QR。憑證最長有效 180 天，任一人撤回即失效。',
+                    ? context.uiCopy(
+                        zh: '限具有效護照 NFC 證件驗證的人見證。若舊驗證無法確認，請回個人頁選擇「重新進行 Lv.2 證件驗證」。請用另一支手機掃描申請人的 QR，雙方核對後各自確認。三人須使用三支不同的手機，換帳號也不能重複見證。',
+                        en: 'Only people with valid passport NFC verification can vouch. If an earlier verification can\'t be confirmed, return to your profile and choose “Repeat Lv.2 ID verification.” Scan the applicant\'s QR code with another phone, and both people confirm after checking. All three people must use different phones; switching accounts does not allow repeated vouching.',
+                      )
+                    : context.uiCopy(
+                        zh: '請在 24 小時內邀請兩位完成 Lv.2 證件驗證（護照 NFC）的朋友，各自用不同手機掃描不同的 QR。社群見證最長有效 180 天，任一人撤回即失效。',
+                        en: 'Within 24 hours, invite two friends who completed Lv.2 ID verification (passport NFC). Each uses a different phone to scan a different QR code. Community vouching lasts up to 180 days and ends if either person withdraws.',
+                      ),
               ),
             if (!current) const Text('無法確認目前的帳號或連線。'),
             if (busy) const LinearProgressIndicator(),
-            if (message != null) Text(message!),
+            if (message != null)
+              Text(
+                message == '社群見證服務尚未開放或暫時停用，目前無法確認狀態。你的帳號等級不受影響。'
+                    ? context.uiCopy(
+                        zh: '社群見證服務尚未開放或暫時停用，目前無法確認狀態。你的帳號等級不受影響。',
+                        en: 'Community vouching is not open or is temporarily disabled, so its status can\'t be checked. Your account level is unchanged.',
+                      )
+                    : message!,
+              ),
             if (phase == 'active') ...[
               Card(
                 child: Padding(
@@ -270,21 +291,34 @@ class _VerificationState extends State<CommunityVerification>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '社群見證憑證 · 簽章已驗證',
+                        context.uiCopy(
+                          zh: '社群見證有效',
+                          en: 'Community vouching active',
+                        ),
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       Text('簽發者\n${vc['issuer']}'),
                       Text('簽發時間\n${date(vc['valid_from'])}'),
                       Text('最晚到期日\n${date(vc['valid_until'])}'),
                       Text('上次線上確認\n${date(checkedAt!)}'),
-                      const Text('任一人撤回見證或真人憑證遭撤銷，社群見證立即失效。社群見證到期後須重新申請。'),
+                      Text(
+                        context.uiCopy(
+                          zh: '任一人撤回見證，或見證人的證件驗證遭撤銷，社群見證立即失效。到期後須重新申請。',
+                          en: 'If either person withdraws or a vouching participant\'s ID verification is revoked, community vouching ends immediately. You must apply again after it expires.',
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
               if (!pilot)
                 SwitchListTile(
-                  title: const Text('公開社群見證徽章'),
+                  title: Text(
+                    context.uiCopy(
+                      zh: '公開社群見證',
+                      en: 'Show community vouching publicly',
+                    ),
+                  ),
                   subtitle: const Text('只展示徽章，不公開憑證或見證關係。'),
                   value: r!['public'] == true,
                   onChanged: (value) =>
@@ -295,7 +329,8 @@ class _VerificationState extends State<CommunityVerification>
                 () => ask('停用憑證？', warning, () => client.lost(version)),
               ),
             ],
-            if (phase == 'review') const Text('複核中，暫停採計。見證人的真人憑證到期後有 7 天可續驗，逾期社群見證即失效。'),
+            if (phase == 'review')
+              const Text('複核中，暫停採計。見證人的真人憑證到期後有 7 天可續驗，逾期社群見證即失效。'),
             if (phase == 'active' || phase == 'review')
               button(
                 '撤銷資格',

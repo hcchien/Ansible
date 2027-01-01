@@ -8,6 +8,8 @@ import 'v3_discard_draft.dart';
 import 'v3_verification_widgets.dart';
 import 'v3_terms_gate.dart';
 
+import 'v3_board_requirements.dart';
+
 /// Memory-only public draft; verification never sends or publishes its text.
 class V3PublicComposer extends StatefulWidget {
   const V3PublicComposer({
@@ -89,24 +91,9 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
     final board = widget.boards
         .where((b) => b['hosted_board_id'] == _board)
         .firstOrNull;
-    final policy = board?['posting_policy'] as Map?;
-    final raw = policy?['min_post_tier'];
-    if (raw is num) return raw.toInt().clamp(0, 2);
-    if (raw is String && raw.isNotEmpty) {
-      return int.tryParse(raw)?.clamp(0, 2) ??
-          V3TrustTier.fromReputationTier(raw).level;
-    }
-    final access = board?['access_policy'] as Map?;
-    final requirement = (access?['post'] as Map?)?['requirement'];
-    return requirement != null &&
-            ![
-              'public',
-              'posting_policy',
-              'board_moderator',
-              '',
-            ].contains(requirement)
-        ? 2
-        : 0;
+    if (board == null) return 0;
+    // Credential-only boards are enforced by the server; never infer Lv.2.
+    return V3BoardRequirements(board).level ?? 0;
   }
 
   Future<void> _verify() async {
@@ -248,11 +235,66 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
       setState(() {
         _busy = false;
         _reviewing = false;
-        if (error is V3RelayException && error.isPostingTierBlocked) {
+        if (error is V3RelayException &&
+            (error.error == 'posting_requires_attributes' ||
+                error.error == 'board_capability_required' ||
+                error.error == 'credential_required')) {
+          final board = widget.boards
+              .where((b) => b['hosted_board_id'] == _board)
+              .firstOrNull;
+          final requirements = board == null
+              ? null
+              : V3BoardRequirements(board);
+          if (requirements != null &&
+              requirements.moderatorsOnly &&
+              error.error == 'board_capability_required') {
+            _error =
+                context.uiCopy(zh: '僅板務可發文與回覆', en: 'Moderators only') +
+                context.uiCopy(
+                  zh: '。你已寫的內容會保留。',
+                  en: '. What you wrote will be kept.',
+                );
+          } else {
+            final names = <String>[];
+            if (error.error == 'posting_requires_attributes') {
+              for (final attr in error.missingAttributes) {
+                if (attr == 'twn_citizen') {
+                  names.add(
+                    context.uiCopy(zh: '台灣國籍', en: 'Taiwanese nationality'),
+                  );
+                } else if (attr == 'age_18_plus') {
+                  names.add(context.uiCopy(zh: '年滿 18 歲', en: '18 or older'));
+                }
+              }
+              if (names.length != error.missingAttributes.length) names.clear();
+            } else {
+              final name = boardCredentialName(
+                context,
+                requirements?.postCredential,
+              );
+              if (name != null) names.add(name);
+            }
+            final zhName = names.isEmpty ? '此看板指定的憑證' : names.join('、');
+            final enName = names.isEmpty
+                ? 'the credential specified by this board'
+                : names.join(' and ');
+            _error = context.uiCopy(
+              zh: '發文需持有 ' + zhName + '。你已寫的內容會保留。',
+              en:
+                  'Posting requires ' +
+                  enName +
+                  '. What you wrote will be kept.',
+            );
+          }
+        } else if (error is V3RelayException && error.isPostingTierBlocked) {
           _requiredTier = error.requiredTrustTier ?? 1;
+          final tier = V3TrustTier.fromLevel(_requiredTier);
           _error = context.uiCopy(
-            zh: '此發表需要 Lv.$_requiredTier 驗證，草稿已保留。',
-            en: 'This post requires Lv.$_requiredTier verification. Your draft is retained.',
+            zh: '這裡需要 ' + tier.label() + '，草稿已保留。',
+            en:
+                'This requires ' +
+                tier.label(zh: false) +
+                '. Your draft has been kept.',
           );
         } else {
           _error = context.uiCopy(
@@ -397,6 +439,18 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
                                 _board = value;
                                 _requiredTier = null;
                               }),
+                      ),
+                    for (final b
+                        in widget.boards
+                            .where((b) => b['hosted_board_id'] == _board)
+                            .take(1))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          V3BoardRequirements(b).summary(context),
+                          key: const Key('v3_compose_board_requirements'),
+                          style: theme.textTheme.bodySmall,
+                        ),
                       ),
                     const SizedBox(height: 18),
                   ],

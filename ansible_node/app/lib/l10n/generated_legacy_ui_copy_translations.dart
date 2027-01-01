@@ -6,11 +6,15 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "0 mutual circles": "0 gegenseitige Kreise",
     "2d ago": "Vor 2 Tagen",
     "A community where everyone is a real person. No bots, no troll armies — and your account and words stay yours, always.": "Eine Gemeinschaft, in der jeder eine echte Person ist. Keine Bots, keine Trollarmeen – und Ihr Konto und Ihre Worte bleiben immer Ihr Eigentum.",
-    "A decentralized, self-sovereign discussion community": "Eine dezentrale, selbstverwaltete Diskussionsgemeinschaft",
-    "A note is required for \"Other\"": "Bei „Sonstiges“ ist ein Hinweis erforderlich.",
-    "A place that grows\nold alongside you.": "Ein Ort, der wächst\nalt neben dir.",
+    "A decentralized, self-sovereign discussion community":
+        "Eine dezentrale, selbstverwaltete Diskussionsgemeinschaft",
+    "A note is required for \"Other\"":
+        "Bei „Sonstiges“ ist ein Hinweis erforderlich.",
+    "A place that grows\nold alongside you.":
+        "Ein Ort, der wächst\nalt neben dir.",
     "A surviving device re-wraps keys after approval; revocation requires epoch rotation": "Ein überlebendes Gerät verpackt die Schlüssel nach der Genehmigung neu; Der Widerruf erfordert eine Epochenrotation",
-    "A website is asking to use your app identity.": "Eine Website fordert Sie auf, Ihre App-Identität zu verwenden.",
+    "A website is asking to use your app identity.":
+        "Eine Website fordert Sie auf, Ihre App-Identität zu verwenden.",
     "ABOUT": "UM",
     "ACTIVE": "AKTIV",
     "AI ACCESS": "KI-ZUGANG",
@@ -36,19 +40,22 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Add anyway": "Trotzdem hinzufügen",
     "Additional personhood gate": "Zusätzliches Persönlichkeitstor",
     "Administrator added. They can now enroll their passkey.": "Administrator hinzugefügt. Sie können jetzt ihren Hauptschlüssel registrieren.",
-    "Administrator passkey registered.": "Administrator-Passschlüssel registriert.",
+    "Administrator passkey registered.":
+        "Administrator-Passschlüssel registriert.",
     "Administrators": "Administratoren",
     "Age 18 or Older": "Alter 18 oder älter",
     "Age 18 or older": "Alter 18 oder älter",
     "Alerts": "Warnungen",
     "All": "Alle",
     "All boards": "Alle Bretter",
-    "Already reported; the moderators are on it": "Bereits gemeldet; Die Moderatoren sind dabei",
+    "Already reported; the moderators are on it":
+        "Bereits gemeldet; Die Moderatoren sind dabei",
     "Anyone": "Irgendjemand",
     "Application denied.": "Antrag abgelehnt.",
     "Applications expose only hashes, membership class, and the policy snapshot. Legal identity evidence is not shown here.": "Anwendungen stellen nur Hashes, Mitgliedschaftsklassen und den Richtlinien-Snapshot bereit. Ein rechtlicher Identitätsnachweis wird hier nicht angezeigt.",
     "Apply Suggestion": "Vorschlag anwenden",
-    "Apply for a membership credential": "Beantragen Sie einen Mitgliedsausweis",
+    "Apply for a membership credential":
+        "Beantragen Sie einen Mitgliedsausweis",
     "Apply with hardware key": "Bewerben Sie sich mit einem Hardwareschlüssel",
     "Approval failed — check the network and retry": "Die Genehmigung ist fehlgeschlagen. Überprüfen Sie das Netzwerk und versuchen Sie es erneut",
     "Approval submitted. The new device activates after the grace window; other devices can veto until then.": "Genehmigung eingereicht. Das neue Gerät wird nach Ablauf des Kulanzfensters aktiviert. Andere Geräte können bis dahin ihr Veto einlegen.",
@@ -62,16 +69,20 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Approve web session": "Websitzung genehmigen",
     "Approve with an old device; legacy backup is reduced trust only": "Mit einem alten Gerät genehmigen; Bei der Legacy-Sicherung handelt es sich nur um eine reduzierte Vertrauenswürdigkeit",
     "Approve with passkey and root key": "Mit Passkey und Root-Key genehmigen",
-    "Approve, revoke, recovery codes, and audit": "Genehmigen, widerrufen, Wiederherstellungscodes und Prüfung",
+    "Approve, revoke, recovery codes, and audit":
+        "Genehmigen, widerrufen, Wiederherstellungscodes und Prüfung",
     "Approved": "Genehmigt",
     "Approved device": "Zugelassenes Gerät",
     "Approved devices changed": "Zugelassene Geräte geändert",
     "Approved — enroll passkey": "Genehmigt – Registrierungsschlüssel",
-    "Approved; waiting for other administrators.": "Genehmigt; Warten auf andere Administratoren.",
-    "Are you sure you want to delete this post?": "Sind Sie sicher, dass Sie diesen Beitrag löschen möchten?",
+    "Approved; waiting for other administrators.":
+        "Genehmigt; Warten auf andere Administratoren.",
+    "Are you sure you want to delete this post?":
+        "Sind Sie sicher, dass Sie diesen Beitrag löschen möchten?",
     "Ask AI to organize this →": "Bitten Sie die KI, dies zu organisieren →",
     "Authenticate to sync and sign pending uploads.": "Authentifizieren Sie sich, um ausstehende Uploads zu synchronisieren und zu signieren.",
-    "Available only after external cryptographic review.": "Nur nach externer kryptografischer Überprüfung verfügbar.",
+    "Available only after external cryptographic review.":
+        "Nur nach externer kryptografischer Überprüfung verfügbar.",
     "BACK UP IDENTITY": "SICHERN SIE DIE IDENTITÄT",
     "BOARD MOTION": "BOARD-BEWEGUNG",
     "BOARD THEME": "BOARD-THEMA",
@@ -90,16 +101,20 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Boards I host": "Foren, die ich hoste",
     "Boards turn like left and right pages with light perspective.": "Die Tafeln drehen sich wie linke und rechte Seiten mit heller Perspektive.",
     "Book": "Buch",
-    "Browse the public people directory.": "Durchsuchen Sie das öffentliche Personenverzeichnis.",
+    "Browse the public people directory.":
+        "Durchsuchen Sie das öffentliche Personenverzeichnis.",
     "CATEGORIES": "KATEGORIEN",
     "COMPATIBLE": "KOMPATIBEL",
     "CONNECT A CLIENT": "VERBINDEN SIE EINEN KUNDEN",
     "CREDENTIAL": "AUSWEIS",
-    "Can't use the camera? Paste the request": "Sie können die Kamera nicht verwenden? Fügen Sie die Anfrage ein",
+    "Can't use the camera? Paste the request":
+        "Sie können die Kamera nicht verwenden? Fügen Sie die Anfrage ein",
     "Cancel": "Stornieren",
     "Challenge": "Herausforderung",
-    "Choose murmurs to draft automatically.": "Wählen Sie Murmeln aus, die automatisch erstellt werden sollen.",
-    "Choose the verification method to use": "Wählen Sie die zu verwendende Verifizierungsmethode",
+    "Choose murmurs to draft automatically.":
+        "Wählen Sie Murmeln aus, die automatisch erstellt werden sollen.",
+    "Choose the verification method to use":
+        "Wählen Sie die zu verwendende Verifizierungsmethode",
     "Claims": "Ansprüche",
     "Claude Desktop / other MCP clients": "Claude Desktop / andere MCP-Clients",
     "Clear": "Klar",
@@ -121,7 +136,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Could not load the boards you host. Check your network and try again.": "Die von Ihnen gehosteten Boards konnten nicht geladen werden. Überprüfen Sie Ihr Netzwerk und versuchen Sie es erneut.",
     "Could not open the share sheet. Please try again.": "Das Freigabeblatt konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.",
     "Could not parse the pasted content — make sure the full request was copied.": "Der eingefügte Inhalt konnte nicht analysiert werden. Stellen Sie sicher, dass die vollständige Anfrage kopiert wurde.",
-    "Could not parse this QR request.": "Diese QR-Anfrage konnte nicht analysiert werden.",
+    "Could not parse this QR request.":
+        "Diese QR-Anfrage konnte nicht analysiert werden.",
     "Could not reach the identity service. Your key was not changed; check your connection and try again.": "Der Identitätsdienst konnte nicht erreicht werden. Ihr Schlüssel wurde nicht geändert; Überprüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     "Could not reach the server. Check your connection and which relay this app is pointed at.": "Der Server konnte nicht erreicht werden. Überprüfen Sie Ihre Verbindung und auf welches Relay diese App verweist.",
     "Could not reach the server. Check your network or sync settings and try again.": "Der Server konnte nicht erreicht werden. Überprüfen Sie Ihre Netzwerk- oder Synchronisierungseinstellungen und versuchen Sie es erneut.",
@@ -130,20 +146,23 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Create and register passkey": "Erstellen und registrieren Sie den Passkey",
     "Create board": "Board erstellen",
     "Create encrypted backup": "Erstellen Sie ein verschlüsseltes Backup",
-    "Create hardware-signed enrollment": "Erstellen Sie eine hardwaresignierte Registrierung",
+    "Create hardware-signed enrollment":
+        "Erstellen Sie eine hardwaresignierte Registrierung",
     "Create hosted board": "Erstellen Sie ein gehostetes Board",
     "Create thread": "Thread erstellen",
     "Creating…": "Erstellen…",
     "Credential": "Ausweis",
     "Credential ID": "Anmeldeinformations-ID",
     "Credential configuration": "Anmeldeinformationskonfiguration",
-    "Credential issuer tools": "Tools für Aussteller von Berechtigungsnachweisen",
+    "Credential issuer tools":
+        "Tools für Aussteller von Berechtigungsnachweisen",
     "Credential status": "Anmeldestatus",
     "Credential summary only": "Nur Zusammenfassung der Anmeldeinformationen",
     "Credential unavailable": "Anmeldedaten nicht verfügbar",
     "Cube": "Würfel",
     "Custom colors are not available. Your writing stays in the same brand, with a different light.": "Benutzerdefinierte Farben sind nicht verfügbar. Ihr Schreiben bleibt in der gleichen Marke, mit einem anderen Licht.",
-    "Custom credential (advanced)": "Benutzerdefinierte Anmeldeinformationen (erweitert)",
+    "Custom credential (advanced)":
+        "Benutzerdefinierte Anmeldeinformationen (erweitert)",
     "DELETE": "LÖSCHEN",
     "DEVICES & RECOVERY": "GERÄTE & WIEDERHERSTELLUNG",
     "DISCOVER": "ENTDECKEN",
@@ -184,7 +203,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Edit board": "Board bearbeiten",
     "Edit comment": "Kommentar bearbeiten",
     "Edit hosted board": "Gehostetes Board bearbeiten",
-    "Edit the hosted boards you created": "Bearbeiten Sie die von Ihnen erstellten gehosteten Boards",
+    "Edit the hosted boards you created":
+        "Bearbeiten Sie die von Ihnen erstellten gehosteten Boards",
     "Elix Relay": "Elix-Relais",
     "Elix hosts the operational key while the organization root authority remains on administrator devices.": "Elix hostet den Betriebsschlüssel, während die Root-Berechtigung der Organisation auf Administratorgeräten verbleibt.",
     "Enable Local AI Access": "Aktivieren Sie den lokalen KI-Zugriff",
@@ -193,11 +213,14 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "End-to-end encrypted": "Ende-zu-Ende verschlüsselt",
     "End-to-end encrypted board": "Ende-zu-Ende-verschlüsseltes Board",
     "Enrollment request copied. Send it securely to an existing administrator.": "Anmeldeantrag kopiert. Senden Sie es sicher an einen bestehenden Administrator.",
-    "Enrollment, passkeys, and multi-admin approval": "Registrierung, Passkeys und Multi-Administrator-Genehmigung",
+    "Enrollment, passkeys, and multi-admin approval":
+        "Registrierung, Passkeys und Multi-Administrator-Genehmigung",
     "Enter": "Eingeben",
-    "Enter a backup passphrase first.": "Geben Sie zunächst eine Backup-Passphrase ein.",
+    "Enter a backup passphrase first.":
+        "Geben Sie zunächst eine Backup-Passphrase ein.",
     "Enter a valid issuer DID": "Geben Sie eine gültige Aussteller-DID ein",
-    "Enter a valid organization DID": "Geben Sie eine gültige Organisations-DID ein",
+    "Enter a valid organization DID":
+        "Geben Sie eine gültige Organisations-DID ein",
     "Enter board description": "Geben Sie die Beschreibung des Boards ein",
     "Enter hosted board title": "Geben Sie den Titel des gehosteten Boards ein",
     "Enter recovery code 3": "Geben Sie den Wiederherstellungscode 3 ein",
@@ -207,9 +230,12 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "External content": "Externer Inhalt",
     "Find boards to follow": "Finden Sie Boards, denen Sie folgen können",
     "Find boards to follow in Discover — their posts will appear here.": "Finden Sie in Discover Foren, denen Sie folgen können – ihre Beiträge werden hier angezeigt.",
-    "Find earlier murmurs to extend this note?": "Finden Sie frühere Geräusche, um diese Anmerkung zu erweitern?",
-    "Find local murmurs and extend the next paragraph.": "Finden Sie lokale Geräusche und erweitern Sie den nächsten Absatz.",
-    "Find people, boards, and public posts": "Finden Sie Personen, Foren und öffentliche Beiträge",
+    "Find earlier murmurs to extend this note?":
+        "Finden Sie frühere Geräusche, um diese Anmerkung zu erweitern?",
+    "Find local murmurs and extend the next paragraph.":
+        "Finden Sie lokale Geräusche und erweitern Sie den nächsten Absatz.",
+    "Find people, boards, and public posts":
+        "Finden Sie Personen, Foren und öffentliche Beiträge",
     "Find people, boards, and public posts to follow.": "Finden Sie Personen, Foren und öffentliche Beiträge, denen Sie folgen können.",
     "Find public discussions.": "Finden Sie öffentliche Diskussionen.",
     "Follow Public Posts": "Folgen Sie öffentlichen Beiträgen",
@@ -223,8 +249,10 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Forum · boards": "Forum · Foren",
     "From backup": "Aus Backup",
     "From the fediverse · 站外內容": "Aus dem Fediversum · 站外內容",
-    "Full payload is unavailable in secure storage": "Im sicheren Speicher ist nicht die volle Nutzlast verfügbar",
-    "Fuller rotateY motion with a stronger switch feel.": "Vollere Drehbewegung mit stärkerem Schaltgefühl.",
+    "Full payload is unavailable in secure storage":
+        "Im sicheren Speicher ist nicht die volle Nutzlast verfügbar",
+    "Fuller rotateY motion with a stronger switch feel.":
+        "Vollere Drehbewegung mit stärkerem Schaltgefühl.",
     "Generate approval QR": "Genehmigungs-QR generieren",
     "Got it": "Habe es",
     "Got it · Continue": "Verstanden · Weiter",
@@ -236,11 +264,13 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Here": "Hier",
     "Hide": "Verstecken",
     "Holder": "Halter",
-    "Host constitution compliance": "Einhaltung der Verfassung des Gastgeberlandes",
+    "Host constitution compliance":
+        "Einhaltung der Verfassung des Gastgeberlandes",
     "Hosted Issuer": "Gehosteter Emittent",
     "Hosted Issuer created": "Gehosteter Emittent erstellt",
     "Hosted Issuer manifest URL": "Manifest-URL des gehosteten Ausstellers",
-    "How to delete, and what happens to your data": "So löschen Sie Ihre Daten und was passiert mit ihnen",
+    "How to delete, and what happens to your data":
+        "So löschen Sie Ihre Daten und was passiert mit ihnen",
     "I will check privacy boundaries first; remote AI will not automatically receive private content.": "Ich werde zuerst die Datenschutzgrenzen überprüfen. Remote-KI empfängt nicht automatisch private Inhalte.",
     "Identity key custody": "Aufbewahrung des Identitätsschlüssels",
     "Identity key rotated": "Identitätsschlüssel gedreht",
@@ -256,7 +286,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Interface and motion": "Schnittstelle und Bewegung",
     "Invite": "Einladen",
     "Issuer": "Emittent",
-    "Issuer DID must match the manifest": "Die Aussteller-DID muss mit dem Manifest übereinstimmen",
+    "Issuer DID must match the manifest":
+        "Die Aussteller-DID muss mit dem Manifest übereinstimmen",
     "Issuer administrators": "Emittentenadministratoren",
     "Join an organization": "Treten Sie einer Organisation bei",
     "Just now": "Soeben",
@@ -269,8 +300,10 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "LOCAL ONLY": "NUR LOKAL",
     "Last 2 weeks": "Letzte 2 Wochen",
     "Latest from people you follow": "Das Neueste von Leuten, denen Sie folgen",
-    "Let local AI clients read content you choose": "Lassen Sie lokale KI-Clients von Ihnen ausgewählte Inhalte lesen",
-    "Load credential configurations": "Anmeldeinformationskonfigurationen laden",
+    "Let local AI clients read content you choose":
+        "Lassen Sie lokale KI-Clients von Ihnen ausgewählte Inhalte lesen",
+    "Load credential configurations":
+        "Anmeldeinformationskonfigurationen laden",
     "Local": "Lokal",
     "Local AI Access": "Lokaler KI-Zugriff",
     "Local HTTP": "Lokales HTTP",
@@ -295,7 +328,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Messages": "Nachrichten",
     "Messenger": "Bote",
     "Minimum disclosure": "Minimale Offenlegung",
-    "MobileMoica identity verification": "Überprüfung der MobileMoica-Identität",
+    "MobileMoica identity verification":
+        "Überprüfung der MobileMoica-Identität",
     "Moderator": "Moderator",
     "More": "Mehr",
     "Murmur": "Murmeln",
@@ -312,19 +346,24 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "New post": "Neuer Beitrag",
     "Newest first": "Das Neueste zuerst",
     "No access recorded yet": "Noch kein Zugriff verzeichnet",
-    "No account · No cloud · Never collected": "Kein Konto · Keine Cloud · Nie gesammelt",
+    "No account · No cloud · Never collected":
+        "Kein Konto · Keine Cloud · Nie gesammelt",
     "No active web sessions.": "Keine aktiven Websitzungen.",
     "No anchor record was found for this identity on the server.": "Für diese Identität wurde auf dem Server kein Ankerdatensatz gefunden.",
     "No backup needed — as long as your old device survives. Enter your handle, then scan the QR on the next step with the old device to approve this one.": "Kein Backup erforderlich – solange Ihr altes Gerät überlebt. Geben Sie Ihren Benutzernamen ein und scannen Sie im nächsten Schritt den QR mit dem alten Gerät, um dieses zu genehmigen.",
-    "No backup? Approve from another device": "Kein Backup? Von einem anderen Gerät aus genehmigen",
+    "No backup? Approve from another device":
+        "Kein Backup? Von einem anderen Gerät aus genehmigen",
     "No boards found": "Keine Boards gefunden",
     "No boards yet": "Noch keine Boards",
-    "No camera on the old device? Copy request": "Keine Kamera auf dem alten Gerät? Kopieranfrage",
-    "No comments yet — be the first.": "Noch keine Kommentare – seien Sie der Erste.",
+    "No camera on the old device? Copy request":
+        "Keine Kamera auf dem alten Gerät? Kopieranfrage",
+    "No comments yet — be the first.":
+        "Noch keine Kommentare – seien Sie der Erste.",
     "No entries yet": "Noch keine Einträge",
     "No events yet": "Noch keine Veranstaltungen",
     "No manageable device anchor yet.": "Noch kein verwaltbarer Geräteanker.",
-    "No murmur sources linked yet.": "Es sind noch keine Murmel-Quellen verlinkt.",
+    "No murmur sources linked yet.":
+        "Es sind noch keine Murmel-Quellen verlinkt.",
     "No notes reference it yet. Deleting it leaves no trace.": "Es gibt noch keine Hinweise darauf. Das Löschen hinterlässt keine Spuren.",
     "No notifications yet": "Noch keine Benachrichtigungen",
     "No pending applications": "Keine ausstehenden Bewerbungen",
@@ -342,7 +381,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Not disclosed": "Nicht bekannt gegeben",
     "Not me — veto now": "Nicht ich – jetzt Veto",
     "Not provided": "Nicht bereitgestellt",
-    "Not used for training. Does not leave this phone.": "Wird nicht für Schulungen verwendet. Verlässt dieses Telefon nicht.",
+    "Not used for training. Does not leave this phone.":
+        "Wird nicht für Schulungen verwendet. Verlässt dieses Telefon nicht.",
     "Note": "Notiz",
     "Note title": "Titel der Notiz",
     "Nothing here yet": "Hier ist noch nichts",
@@ -353,20 +393,25 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "OP": "OP",
     "OPEN · POST FREELY": "ÖFFNEN · KOSTENLOS POSTEN",
     "Off topic": "Off-Topic",
-    "Old device lost? Use a recovery code": "Altes Gerät verloren? Verwenden Sie einen Wiederherstellungscode",
+    "Old device lost? Use a recovery code":
+        "Altes Gerät verloren? Verwenden Sie einen Wiederherstellungscode",
     "Oldest first": "Älteste zuerst",
     "On the new device tap \"Copy request\" below the QR, transfer it to this device, and paste it here.": "Tippen Sie auf dem neuen Gerät unter dem QR auf „Anfrage kopieren“, übertragen Sie ihn auf dieses Gerät und fügen Sie ihn hier ein.",
     "On the old device open Settings → Approve a device recovery and scan this QR.": "Öffnen Sie auf dem alten Gerät Einstellungen → Gerätewiederherstellung genehmigen und scannen Sie diesen QR.",
     "Once sent, it cannot be treated as if it never happened. Turn off anything you do not want to send.": "Sobald es gesendet wurde, kann es nicht so behandelt werden, als ob es nie passiert wäre. Deaktivieren Sie alles, was Sie nicht senden möchten.",
     "One-time recovery codes": "Einmalige Wiederherstellungscodes",
-    "Only Wallet metadata and validity were checked": "Es wurden nur Wallet-Metadaten und Gültigkeit überprüft",
+    "Only Wallet metadata and validity were checked":
+        "Es wurden nur Wallet-Metadaten und Gültigkeit überprüft",
     "Only manifest-authorized equals predicates are supported.": "Es werden nur vom Manifest autorisierte Gleichheitsprädikate unterstützt.",
-    "Only the board creator can edit this board.": "Nur der Board-Ersteller kann dieses Board bearbeiten.",
-    "Only verified humans can post in this board": "Nur verifizierte Personen können in diesem Forum Beiträge posten",
+    "Only the board creator can edit this board.":
+        "Nur der Board-Ersteller kann dieses Board bearbeiten.",
+    "Only verified humans can post in this board":
+        "Nur verifizierte Personen können in diesem Forum Beiträge posten",
     "Only verified humans can post in this board. Complete identity verification first, then try again.": "Nur verifizierte Personen können in diesem Forum Beiträge posten. Führen Sie zuerst die Identitätsüberprüfung durch und versuchen Sie es dann erneut.",
     "Organization DID": "Organisation DID",
     "Organization credentials and signing governance": "Anmeldeinformationen der Organisation und Unterzeichnung der Governance",
-    "Original murmurs will not be deleted.": "Ursprüngliche Geräusche werden nicht gelöscht.",
+    "Original murmurs will not be deleted.":
+        "Ursprüngliche Geräusche werden nicht gelöscht.",
     "Other (explain)": "Andere (erklären)",
     "Other authors' private or local-only items are never included": "Private oder nur lokal verfügbare Elemente anderer Autoren werden niemals einbezogen",
     "Output": "Ausgabe",
@@ -376,28 +421,36 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "PUBLIC POSTS · 0": "ÖFFENTLICHE BEITRÄGE · 0",
     "PUSH WAKE-UPS": "PUSH-WECKER",
     "Paste the encrypted backup you created earlier and enter its passphrase. We unlock your identity key on this device, generate a fresh device key for it, and re-anchor your account.": "Fügen Sie das zuvor erstellte verschlüsselte Backup ein und geben Sie dessen Passphrase ein. Wir entsperren Ihren Identitätsschlüssel auf diesem Gerät, generieren einen neuen Geräteschlüssel dafür und verankern Ihr Konto erneut.",
-    "Paste the enrollment request JSON": "Fügen Sie den JSON-Code der Registrierungsanfrage ein",
+    "Paste the enrollment request JSON":
+        "Fügen Sie den JSON-Code der Registrierungsanfrage ein",
     "Paste the request": "Fügen Sie die Anfrage ein",
-    "Paste the single-use OID4VCI offer JSON": "Fügen Sie den OID4VCI-Angebots-JSON für den einmaligen Gebrauch ein",
-    "Paste your encrypted backup first.": "Fügen Sie zuerst Ihr verschlüsseltes Backup ein.",
+    "Paste the single-use OID4VCI offer JSON":
+        "Fügen Sie den OID4VCI-Angebots-JSON für den einmaligen Gebrauch ein",
+    "Paste your encrypted backup first.":
+        "Fügen Sie zuerst Ihr verschlüsseltes Backup ein.",
     "Personal": "Persönlich",
     "Personal · note": "Persönliche · Notiz",
-    "Personal · your Notes and Murmurs": "Persönlich · Ihre Notizen und Murmeln",
-    "Platform push (FCM/APNS) is not configured in this build yet": "Plattform-Push (FCM/APNS) ist in diesem Build noch nicht konfiguriert",
-    "Policy change scheduled to take effect in 24 hours": "Die Richtlinienänderung soll in 24 Stunden in Kraft treten",
+    "Personal · your Notes and Murmurs":
+        "Persönlich · Ihre Notizen und Murmeln",
+    "Platform push (FCM/APNS) is not configured in this build yet":
+        "Plattform-Push (FCM/APNS) ist in diesem Build noch nicht konfiguriert",
+    "Policy change scheduled to take effect in 24 hours":
+        "Die Richtlinienänderung soll in 24 Stunden in Kraft treten",
     "Post": "Post",
     "Preparing…": "Vorbereiten…",
     "Presentations": "Präsentationen",
     "Privacy Policy": "Datenschutzrichtlinie",
     "Private board keys": "Private Bordschlüssel",
-    "Processes local content only; does not leave device": "Verarbeitet nur lokale Inhalte; verlässt das Gerät nicht",
+    "Processes local content only; does not leave device":
+        "Verarbeitet nur lokale Inhalte; verlässt das Gerät nicht",
     "Proof": "Nachweisen",
     "Provider": "Anbieter",
     "Public": "Öffentlich",
     "Public bio is not set.": "Öffentliche Biografie ist nicht festgelegt.",
     "Public board": "Öffentlicher Vorstand",
     "Public identity is not set, so there is no public profile data to show yet.": "Die öffentliche Identität ist nicht festgelegt, daher können noch keine öffentlichen Profildaten angezeigt werden.",
-    "Public identity not published": "Öffentliche Identität nicht veröffentlicht",
+    "Public identity not published":
+        "Öffentliche Identität nicht veröffentlicht",
     "Public identity not set": "Öffentliche Identität nicht festgelegt",
     "READ SCOPE": "LESEN SIE DEN UMFANG",
     "RECENT ACCESS": "LETZTER ZUGRIFF",
@@ -416,7 +469,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Recovery vetoed": "Wiederherstellung abgelehnt",
     "Redraft": "Neuentwurf",
     "Reduced trust": "Reduziertes Vertrauen",
-    "Referenced murmurs require one extra confirmation.": "Referenzierte Murmeln erfordern eine zusätzliche Bestätigung.",
+    "Referenced murmurs require one extra confirmation.":
+        "Referenzierte Murmeln erfordern eine zusätzliche Bestätigung.",
     "Reject": "Ablehnen",
     "Relay": "Relais",
     "Renew for 90 days": "Für 90 Tage verlängern",
@@ -424,7 +478,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Reply to this thread…": "Auf diesen Thread antworten…",
     "Report": "Bericht",
     "Report content": "Inhalte melden",
-    "Report submitted to the board moderators": "Bericht an die Vorstandsmoderatoren übermittelt",
+    "Report submitted to the board moderators":
+        "Bericht an die Vorstandsmoderatoren übermittelt",
     "Report thread": "Thread melden",
     "Reports are signed with your identity and handled by the board moderators under the board rules.": "Berichte werden mit Ihrer Identität unterzeichnet und von den Vorstandsmoderatoren gemäß den Vorstandsregeln bearbeitet.",
     "Request expires": "Die Anfrage läuft ab",
@@ -434,10 +489,12 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Required value": "Erforderlicher Wert",
     "Response": "Antwort",
     "Restore": "Wiederherstellen",
-    "Restore identity from an encrypted backup": "Stellen Sie die Identität aus einem verschlüsselten Backup wieder her",
+    "Restore identity from an encrypted backup":
+        "Stellen Sie die Identität aus einem verschlüsselten Backup wieder her",
     "Retry": "Wiederholen",
     "Review Summary": "Zusammenfassung der Rezension",
-    "Review and issue membership credentials": "Überprüfen Sie die Anmeldedaten und stellen Sie diese aus",
+    "Review and issue membership credentials":
+        "Überprüfen Sie die Anmeldedaten und stellen Sie diese aus",
     "Revocation is written to the identity anchor immediately. Private boards will require an epoch rotation so this device cannot read future content.": "Der Widerruf wird sofort in den Identitätsanker geschrieben. Private Boards erfordern eine Epochenrotation, sodass dieses Gerät zukünftige Inhalte nicht lesen kann.",
     "Revoke": "Widerrufen",
     "Revoke this device?": "Dieses Gerät widerrufen?",
@@ -446,21 +503,26 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "SOURCE": "QUELLE",
     "STATUS": "STATUS",
     "SYSTEM MESSAGE": "SYSTEMMELDUNG",
-    "Safely rotate the legacy software key into device hardware": "Rotieren Sie den alten Softwareschlüssel sicher in die Gerätehardware",
+    "Safely rotate the legacy software key into device hardware":
+        "Rotieren Sie den alten Softwareschlüssel sicher in die Gerätehardware",
     "Save": "Speichern",
     "Save and Continue": "Speichern und fortfahren",
     "Save as private note": "Als private Notiz speichern",
     "Save this backup somewhere safe (a password manager, an offline file). Remember your passphrase — if you lose it the backup cannot be recovered.": "Speichern Sie dieses Backup an einem sicheren Ort (einem Passwort-Manager, einer Offline-Datei). Merken Sie sich Ihr Passwort – wenn Sie es verlieren, kann das Backup nicht wiederhergestellt werden.",
-    "Saved — will be published on next sync": "Gespeichert – wird bei der nächsten Synchronisierung veröffentlicht",
+    "Saved — will be published on next sync":
+        "Gespeichert – wird bei der nächsten Synchronisierung veröffentlicht",
     "Saving…": "Sparen…",
     "Say something unfinished": "Sagen Sie etwas Unvollendetes",
     "Scan Verification Request": "Scan-Verifizierungsanfrage",
-    "Scan a device recovery QR or web login QR": "Scannen Sie einen Gerätewiederherstellungs-QR oder einen Web-Login-QR",
-    "Scan the OID4VP QR shown by the Verifier": "Scannen Sie den vom Verifizierer angezeigten OID4VP-QR",
+    "Scan a device recovery QR or web login QR":
+        "Scannen Sie einen Gerätewiederherstellungs-QR oder einen Web-Login-QR",
+    "Scan the OID4VP QR shown by the Verifier":
+        "Scannen Sie den vom Verifizierer angezeigten OID4VP-QR",
     "Schedule change": "Fahrplanänderung",
     "Scopes": "Bereiche",
     "Search": "Suchen",
-    "Search people, boards, posts": "Durchsuchen Sie Personen, Foren und Beiträge",
+    "Search people, boards, posts":
+        "Durchsuchen Sie Personen, Foren und Beiträge",
     "Search →": "Suchen →",
     "Searching this device…": "Dieses Gerät wird durchsucht…",
     "Select an Elix Relay": "Wählen Sie ein Elix-Relais aus",
@@ -479,37 +541,45 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Skip": "Überspringen",
     "Slide": "Gleiten",
     "Someone is recovering this identity from a backup. If you started this on another device, you can ignore it; if not, veto now — the account freezes and the recovery cannot complete.": "Jemand stellt diese Identität aus einem Backup wieder her. Wenn Sie dies auf einem anderen Gerät gestartet haben, können Sie es ignorieren; Wenn nicht, legen Sie jetzt Ihr Veto ein – das Konto wird eingefroren und die Wiederherstellung kann nicht abgeschlossen werden.",
-    "Someone replies to your thread or post": "Jemand antwortet auf Ihren Thread oder Beitrag",
+    "Someone replies to your thread or post":
+        "Jemand antwortet auf Ihren Thread oder Beitrag",
     "Someone sends you a message": "Jemand sendet Ihnen eine Nachricht",
     "Someone starts following you": "Jemand fängt an, dir zu folgen",
-    "Something went wrong. Please try again.": "Etwas ist schief gelaufen. Bitte versuchen Sie es erneut.",
+    "Something went wrong. Please try again.":
+        "Etwas ist schief gelaufen. Bitte versuchen Sie es erneut.",
     "Source Boundary": "Quellgrenze",
     "Source content stays local by default and needs explicit confirmation before sending.": "Der Quellinhalt bleibt standardmäßig lokal und muss vor dem Senden ausdrücklich bestätigt werden.",
     "Spam": "Spam",
     "Start recovery": "Starten Sie die Wiederherstellung",
     "Stored only on this device; not synced with a Relay": "Nur auf diesem Gerät gespeichert; nicht mit einem Relay synchronisiert",
-    "Structure, validity, and privacy-field checks passed": "Struktur-, Gültigkeits- und Datenschutzfeldprüfungen bestanden",
+    "Structure, validity, and privacy-field checks passed":
+        "Struktur-, Gültigkeits- und Datenschutzfeldprüfungen bestanden",
     "Submit report": "Bericht absenden",
     "Subscribe to a board": "Abonnieren Sie ein Forum",
     "Summary": "Zusammenfassung",
     "Suspend": "Aussetzen",
     "Switch to": "Wechseln Sie zu",
     "Sync": "Synchronisieren",
-    "Sync paused · Local data is preserved": "Synchronisierung angehalten · Lokale Daten bleiben erhalten",
+    "Sync paused · Local data is preserved":
+        "Synchronisierung angehalten · Lokale Daten bleiben erhalten",
     "Syncing · Turn off to keep a local-only copy": "Synchronisierung · Deaktivieren Sie die Option, um eine nur lokale Kopie zu behalten",
     "THREE PROMISES": "DREI VERSPRECHEN",
     "TW Identity Verification": "TW-Identitätsprüfung",
-    "Taiwan Citizenship": "Taiwan-Staatsbürgerschaft",
-    "Taiwan citizenship": "Taiwan-Staatsbürgerschaft",
-    "Tap + to start a discussion": "Tippen Sie auf +, um eine Diskussion zu starten",
+    "Taiwan Citizenship": "Taiwanische Staatsangehörigkeit",
+    "Taiwan citizenship": "Taiwanische Staatsangehörigkeit",
+    "Taiwanese nationality": "Taiwanische Staatsangehörigkeit",
+    "Tap + to start a discussion":
+        "Tippen Sie auf +, um eine Diskussion zu starten",
     "Terms of Service": "Nutzungsbedingungen",
     "Test Connection": "Testverbindung",
     "That link points to content not yet on this device": "Dieser Link verweist auf Inhalte, die noch nicht auf diesem Gerät vorhanden sind",
     "The Forum Host can read content; it is excluded from public search and federation.": "Der Forum-Host kann Inhalte lesen; Es ist von der öffentlichen Suche und der Föderation ausgeschlossen.",
-    "The Verifier did not accept this VP.": "Der Prüfer hat diesen VP nicht akzeptiert.",
+    "The Verifier did not accept this VP.":
+        "Der Prüfer hat diesen VP nicht akzeptiert.",
     "The anchor chain does not line up. Refresh and try again.": "Die Ankerkette passt nicht. Aktualisieren Sie und versuchen Sie es erneut.",
     "The app selects the trusted issuer and minimum-disclosure claim.": "Die App wählt den vertrauenswürdigen Emittenten und den Mindestoffenlegungsanspruch aus.",
-    "The backup is missing identity information.": "Im Backup fehlen Identitätsinformationen.",
+    "The backup is missing identity information.":
+        "Im Backup fehlen Identitätsinformationen.",
     "The connection timed out. Please try again later.": "Die Verbindung ist abgelaufen. Bitte versuchen Sie es später noch einmal.",
     "The following content will leave your device and be sent to a remote AI for processing.": "Der folgende Inhalt verlässt Ihr Gerät und wird zur Verarbeitung an eine Remote-KI gesendet.",
     "The local encrypted payload could not be unlocked. Nothing was sent to another service.": "Die lokal verschlüsselte Nutzlast konnte nicht entsperrt werden. Es wurde nichts an einen anderen Dienst gesendet.",
@@ -519,60 +589,75 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "The server did not accept the recovery yet. Please try again.": "Der Server hat die Wiederherstellung noch nicht akzeptiert. Bitte versuchen Sie es erneut.",
     "The server only pushes an empty \"go sync\" signal; notification content is composed on-device and never passes through Apple/Google.": "Der Server sendet nur ein leeres „Go sync“-Signal; Der Benachrichtigungsinhalt wird auf dem Gerät erstellt und geht nie über Apple/Google weiter.",
     "The server returned an unexpected response. Please try again later.": "Der Server hat eine unerwartete Antwort zurückgegeben. Bitte versuchen Sie es später noch einmal.",
-    "The submitted anchor data was not valid.": "Die übermittelten Ankerdaten waren ungültig.",
-    "The two passphrases do not match.": "Die beiden Passphrasen stimmen nicht überein.",
+    "The submitted anchor data was not valid.":
+        "Die übermittelten Ankerdaten waren ungültig.",
+    "The two passphrases do not match.":
+        "Die beiden Passphrasen stimmen nicht überein.",
     "The verification service is not live yet. You can upgrade here once it opens.": "Der Verifizierungsdienst ist noch nicht live. Sobald es geöffnet ist, können Sie hier ein Upgrade durchführen.",
-    "This QR request format is not supported yet.": "Dieses QR-Anfrageformat wird noch nicht unterstützt.",
-    "This QR request source is not accepted.": "Diese QR-Anfragequelle wird nicht akzeptiert.",
+    "This QR request format is not supported yet.":
+        "Dieses QR-Anfrageformat wird noch nicht unterstützt.",
+    "This QR request source is not accepted.":
+        "Diese QR-Anfragequelle wird nicht akzeptiert.",
     "This account has no identity anchor on this relay (it may be a legacy account), so it cannot be added via device approval.": "Dieses Konto verfügt über keinen Identitätsanker auf diesem Relay (es kann sich um ein Legacy-Konto handeln) und kann daher nicht über die Gerätegenehmigung hinzugefügt werden.",
     "This account is frozen and needs manual help to recover.": "Dieses Konto ist gesperrt und erfordert manuelle Hilfe zur Wiederherstellung.",
     "This action is not available yet": "Diese Aktion ist noch nicht verfügbar",
     "This conflicts with the current anchor state. Refresh and try again.": "Dies steht im Konflikt mit dem aktuellen Ankerstatus. Aktualisieren Sie und versuchen Sie es erneut.",
     "This credential belongs to an earlier installation and its complete payload is no longer in secure storage. You can still inspect the summary; verify again before presenting the full credential.": "Diese Anmeldeinformationen gehören zu einer früheren Installation und ihre gesamte Nutzlast befindet sich nicht mehr im sicheren Speicher. Sie können die Zusammenfassung weiterhin einsehen. Überprüfen Sie dies noch einmal, bevor Sie den vollständigen Ausweis vorlegen.",
-    "This credential has no additional public claims": "Dieser Ausweis hat keine weiteren öffentlichen Ansprüche",
+    "This credential has no additional public claims":
+        "Dieser Ausweis hat keine weiteren öffentlichen Ansprüche",
     "This device": "Dieses Gerät",
     "This host declares itself non-compliant with the constitution. You can still add and browse it, but it may not follow this app's content and identity protections. The label is informational only.": "Dieser Gastgeber erklärt sich als verfassungswidrig. Sie können es weiterhin hinzufügen und durchsuchen, es folgt jedoch möglicherweise nicht den Inhalts- und Identitätsschutz dieser App. Das Etikett dient nur zur Information.",
     "This host has not declared constitution compliance. You can still add and browse it, but its behavior has not been evaluated. The label is informational only.": "Dieser Gastgeber hat keine Verfassungskonformität erklärt. Sie können es weiterhin hinzufügen und durchsuchen, sein Verhalten wurde jedoch nicht bewertet. Das Etikett dient nur zur Information.",
     "This identity still uses a legacy software key. Open Settings → Identity key custody and upgrade to a device hardware key before syncing.": "Diese Identität verwendet immer noch einen alten Softwareschlüssel. Öffnen Sie Einstellungen → Identitätsschlüsselverwahrung und aktualisieren Sie vor der Synchronisierung auf einen Geräte-Hardwareschlüssel.",
-    "This is not a valid Elix identity backup.": "Dies ist kein gültiges Elix-Identitäts-Backup.",
+    "This is not a valid Elix identity backup.":
+        "Dies ist kein gültiges Elix-Identitäts-Backup.",
     "This is public — it is published so others can find and follow you.": "Dies ist öffentlich – es wird veröffentlicht, damit andere Sie finden und Ihnen folgen können.",
     "This is your personal board.": "Dies ist Ihr persönliches Board.",
-    "This removes the murmur from the local list.": "Dadurch wird das Murmeln aus der lokalen Liste entfernt.",
+    "This removes the murmur from the local list.":
+        "Dadurch wird das Murmeln aus der lokalen Liste entfernt.",
     "This request has expired.": "Diese Anfrage ist abgelaufen.",
     "This request is stale — regenerate the QR on the new device": "Diese Anfrage ist veraltet – generieren Sie den QR auf dem neuen Gerät neu",
     "This screen reads only the local Wallet. Passport numbers, national IDs, legal names, and birth dates are neither shown nor included in presentable credentials.": "Dieser Bildschirm liest nur das lokale Wallet. Passnummern, Personalausweise, offizielle Namen und Geburtsdaten werden weder angezeigt noch in den vorzulegenden Zeugnissen enthalten.",
-    "This thread has been locked by the moderators.": "Dieser Thread wurde von den Moderatoren gesperrt.",
+    "This thread has been locked by the moderators.":
+        "Dieser Thread wurde von den Moderatoren gesperrt.",
     "This verifier requested a credential Wallet does not support.": "Dieser Verifizierer hat eine Anmeldeinformation angefordert, die Wallet nicht unterstützt.",
     "This was me": "Das war ich",
     "This week": "Diese Woche",
-    "Thread not found; it may have been deleted": "Thread nicht gefunden; Möglicherweise wurde es gelöscht",
+    "Thread not found; it may have been deleted":
+        "Thread nicht gefunden; Möglicherweise wurde es gelöscht",
     "Timeline": "Zeitleiste",
-    "Timeline · posts from people you follow": "Zeitleiste · Beiträge von Personen, denen Sie folgen",
+    "Timeline · posts from people you follow":
+        "Zeitleiste · Beiträge von Personen, denen Sie folgen",
     "Title": "Titel",
     "Title is required": "Titel ist erforderlich",
     "To resist hijacking, recovery waits out a 72-hour grace window during which your other devices can veto. After that, this device posts as you.": "Um einer Entführung vorzubeugen, wartet die Wiederherstellung ein 72-Stunden-Kulanzfenster ab, in dem Ihre anderen Geräte ihr Veto einlegen können. Danach postet dieses Gerät als Sie.",
-    "Too many requests; please try again later.": "Zu viele Anfragen; Bitte versuchen Sie es später noch einmal.",
+    "Too many requests; please try again later.":
+        "Zu viele Anfragen; Bitte versuchen Sie es später noch einmal.",
     "Trusted issuer DID": "Vertrauenswürdiger Emittent DID",
     "Try swiping": "Versuchen Sie es mit Wischen",
-    "Two pages slide side to side with no 3D effect.": "Zwei Seiten gleiten nebeneinander, ohne dass ein 3D-Effekt entsteht.",
+    "Two pages slide side to side with no 3D effect.":
+        "Zwei Seiten gleiten nebeneinander, ohne dass ein 3D-Effekt entsteht.",
     "Type": "Typ",
     "UNKNOWN": "UNBEKANNT",
     "USE EXISTING ACCOUNT": "BESTEHENDES KONTO VERWENDEN",
     "Untitled note": "Unbenannte Notiz",
-    "Update the app to keep syncing.": "Aktualisieren Sie die App, um die Synchronisierung fortzusetzen.",
+    "Update the app to keep syncing.":
+        "Aktualisieren Sie die App, um die Synchronisierung fortzusetzen.",
     "Upgrade": "Upgrade",
     "Upgrade available": "Upgrade verfügbar",
     "Upgrade identity key": "Identitätsschlüssel aktualisieren",
     "Upgrade verification": "Upgrade-Überprüfung",
     "Upgrading…": "Upgrade…",
-    "Use 3–48 lowercase letters, digits, or hyphens": "Verwenden Sie 3–48 Kleinbuchstaben, Ziffern oder Bindestriche",
+    "Use 3–48 lowercase letters, digits, or hyphens":
+        "Verwenden Sie 3–48 Kleinbuchstaben, Ziffern oder Bindestriche",
     "Use recovery code": "Verwenden Sie den Wiederherstellungscode",
     "Usually leave this as Anyone; use board access below for a specific VC.": "Normalerweise belassen Sie dies als „Jeder“. Verwenden Sie unten den Board-Zugriff für einen bestimmten VC.",
     "VERIFIED ONLY · LOCKED": "NUR VERIFIZIERT · GESPERRT",
     "VERIFIED · CAN POST": "VERIFIZIERT · KANN POSTEN",
     "VISIBILITY": "SICHTWEITE",
     "VP Submitted": "VP eingereicht",
-    "VP submission failed. Scan again.": "VP-Einreichung fehlgeschlagen. Noch einmal scannen.",
+    "VP submission failed. Scan again.":
+        "VP-Einreichung fehlgeschlagen. Noch einmal scannen.",
     "Validity": "Gültigkeit",
     "Verification": "Überprüfung",
     "Verification coming soon": "Die Bestätigung folgt bald",
@@ -584,12 +669,15 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Verifier Request": "Verifiziereranfrage",
     "Verify and save to Wallet": "Überprüfen und im Wallet speichern",
     "Veto failed — check the network and retry": "Veto fehlgeschlagen – überprüfen Sie das Netzwerk und versuchen Sie es erneut",
-    "Vetoed. The account is frozen pending manual resolution.": "Veto eingelegt. Das Konto ist bis zur manuellen Lösung gesperrt.",
+    "Vetoed. The account is frozen pending manual resolution.":
+        "Veto eingelegt. Das Konto ist bis zur manuellen Lösung gesperrt.",
     "Vetoing…": "Veto einlegen…",
     "Visibility": "Sichtweite",
     "Wallet": "Geldbörse",
-    "Wallet has no available human credential.": "Für Wallet sind keine menschlichen Anmeldedaten verfügbar.",
-    "Wallet signing key is not ready.": "Der Wallet-Signaturschlüssel ist nicht bereit.",
+    "Wallet has no available human credential.":
+        "Für Wallet sind keine menschlichen Anmeldedaten verfügbar.",
+    "Wallet signing key is not ready.":
+        "Der Wallet-Signaturschlüssel ist nicht bereit.",
     "Want to see others? Swipe left or tap Forum above.": "Möchten Sie andere sehen? Wischen Sie nach links oder tippen Sie oben auf Forum.",
     "Web session approved.": "Websitzung genehmigt.",
     "Web session rejected.": "Websitzung abgelehnt.",
@@ -603,10 +691,12 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Write a comment…": "Schreibe einen Kommentar…",
     "Write note content": "Schreiben Sie Notizinhalte",
     "Write your reply": "Schreiben Sie Ihre Antwort",
-    "Wrong passphrase or corrupted backup.": "Falsche Passphrase oder beschädigtes Backup.",
+    "Wrong passphrase or corrupted backup.":
+        "Falsche Passphrase oder beschädigtes Backup.",
     "YOUR ENCRYPTED BACKUP": "IHR VERSCHLÜSSELTES BACKUP",
     "You are not hosting any boards yet": "Sie hosten noch keine Boards",
-    "You can change this later. The default stays local.": "Sie können dies später ändern. Die Standardeinstellung bleibt lokal.",
+    "You can change this later. The default stays local.":
+        "Sie können dies später ändern. Die Standardeinstellung bleibt lokal.",
     "You haven't followed any boards yet": "Sie sind noch keinem Forum gefolgt",
     "Your content was moderated": "Ihr Inhalt wurde moderiert",
     "Your feed is empty": "Ihr Feed ist leer",
@@ -614,7 +704,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Your identity key has been reinstalled on this device and a new device key has been enrolled. The old device key is not recovered (it is never backed up).": "Ihr Identitätsschlüssel wurde auf diesem Gerät neu installiert und ein neuer Geräteschlüssel wurde registriert. Der alte Geräteschlüssel wird nicht wiederhergestellt (er wird nie gesichert).",
     "Your name": "Ihr Name",
     "Your own posts and notes": "Ihre eigenen Beiträge und Notizen",
-    "Your words, your circle,\nyour keys.": "Deine Worte, dein Kreis,\nIhre Schlüssel.",
+    "Your words, your circle,\nyour keys.":
+        "Deine Worte, dein Kreis,\nIhre Schlüssel.",
     "all boards": "alle Bretter",
     "by time": "nach Zeit",
     "harassment": "Belästigung",
@@ -652,11 +743,14 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "0 mutual circles": "0 círculos mutuos",
     "2d ago": "hace 2d",
     "A community where everyone is a real person. No bots, no troll armies — and your account and words stay yours, always.": "Una comunidad donde todos son personas reales. Sin bots ni ejércitos de trolls, y tu cuenta y tus palabras seguirán siendo tuyas, siempre.",
-    "A decentralized, self-sovereign discussion community": "Una comunidad de debate descentralizada y autónoma",
+    "A decentralized, self-sovereign discussion community":
+        "Una comunidad de debate descentralizada y autónoma",
     "A note is required for \"Other\"": "Se requiere una nota para \"Otro\"",
-    "A place that grows\nold alongside you.": "Un lugar que crece\nviejo junto a ti.",
+    "A place that grows\nold alongside you.":
+        "Un lugar que crece\nviejo junto a ti.",
     "A surviving device re-wraps keys after approval; revocation requires epoch rotation": "Un dispositivo superviviente vuelve a empaquetar las claves después de la aprobación; la revocación requiere rotación de época",
-    "A website is asking to use your app identity.": "Un sitio web solicita utilizar la identidad de su aplicación.",
+    "A website is asking to use your app identity.":
+        "Un sitio web solicita utilizar la identidad de su aplicación.",
     "ABOUT": "ACERCA DE",
     "ACTIVE": "ACTIVO",
     "AI ACCESS": "ACCESO A LA IA",
@@ -678,25 +772,30 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "ActivityPub relay": "ActividadPub relevo",
     "Add Credential": "Agregar credencial",
     "Add a forum host first": "Agregue primero un anfitrión del foro",
-    "Add a relay in sync settings first": "Primero agregue un relé en la configuración de sincronización",
+    "Add a relay in sync settings first":
+        "Primero agregue un relé en la configuración de sincronización",
     "Add anyway": "Agregar de todos modos",
     "Additional personhood gate": "Puerta de personalidad adicional",
-    "Administrator added. They can now enroll their passkey.": "Agregó el administrador. Ahora pueden registrar su clave de acceso.",
-    "Administrator passkey registered.": "Clave de acceso del administrador registrada.",
+    "Administrator added. They can now enroll their passkey.":
+        "Agregó el administrador. Ahora pueden registrar su clave de acceso.",
+    "Administrator passkey registered.":
+        "Clave de acceso del administrador registrada.",
     "Administrators": "Administradores",
     "Age 18 or Older": "18 años o más",
     "Age 18 or older": "18 años o más",
     "Alerts": "Alertas",
     "All": "Todo",
     "All boards": "Todos los tableros",
-    "Already reported; the moderators are on it": "Ya informado; los moderadores están en ello",
+    "Already reported; the moderators are on it":
+        "Ya informado; los moderadores están en ello",
     "Anyone": "Alguien",
     "Application denied.": "Solicitud denegada.",
     "Applications expose only hashes, membership class, and the policy snapshot. Legal identity evidence is not shown here.": "Las aplicaciones solo exponen hashes, clases de membresía y la instantánea de la política. Aquí no se muestra evidencia de identidad legal.",
     "Apply Suggestion": "Aplicar sugerencia",
     "Apply for a membership credential": "Solicite una credencial de membresía",
     "Apply with hardware key": "Aplicar con llave de hardware",
-    "Approval failed — check the network and retry": "Error de aprobación: verifique la red y vuelva a intentarlo",
+    "Approval failed — check the network and retry":
+        "Error de aprobación: verifique la red y vuelva a intentarlo",
     "Approval submitted. The new device activates after the grace window; other devices can veto until then.": "Aprobación enviada. El nuevo dispositivo se activa después de la ventana de gracia; otros dispositivos pueden vetar hasta entonces.",
     "Approval threshold": "Umbral de aprobación",
     "Approval threshold reached. The single-use OID4VCI offer was copied.": "Umbral de aprobación alcanzado. Se copió la oferta OID4VCI de un solo uso.",
@@ -707,17 +806,23 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Approve this new device?": "¿Aprobar este nuevo dispositivo?",
     "Approve web session": "Aprobar sesión web",
     "Approve with an old device; legacy backup is reduced trust only": "Aprobar con un dispositivo antiguo; la copia de seguridad heredada solo reduce la confianza",
-    "Approve with passkey and root key": "Aprobar con clave de acceso y clave raíz",
-    "Approve, revoke, recovery codes, and audit": "Aprobar, revocar, recuperar códigos y auditar",
+    "Approve with passkey and root key":
+        "Aprobar con clave de acceso y clave raíz",
+    "Approve, revoke, recovery codes, and audit":
+        "Aprobar, revocar, recuperar códigos y auditar",
     "Approved": "Aprobado",
     "Approved device": "Dispositivo aprobado",
     "Approved devices changed": "Los dispositivos aprobados cambiaron",
     "Approved — enroll passkey": "Aprobado: registrar clave de acceso",
-    "Approved; waiting for other administrators.": "Aprobado; esperando a otros administradores.",
-    "Are you sure you want to delete this post?": "¿Estás seguro de que deseas eliminar esta publicación?",
+    "Approved; waiting for other administrators.":
+        "Aprobado; esperando a otros administradores.",
+    "Are you sure you want to delete this post?":
+        "¿Estás seguro de que deseas eliminar esta publicación?",
     "Ask AI to organize this →": "Pídele a AI que organice esto →",
-    "Authenticate to sync and sign pending uploads.": "Autentíquese para sincronizar y firmar cargas pendientes.",
-    "Available only after external cryptographic review.": "Disponible sólo después de una revisión criptográfica externa.",
+    "Authenticate to sync and sign pending uploads.":
+        "Autentíquese para sincronizar y firmar cargas pendientes.",
+    "Available only after external cryptographic review.":
+        "Disponible sólo después de una revisión criptográfica externa.",
     "BACK UP IDENTITY": "RESPALDO DE IDENTIDAD",
     "BOARD MOTION": "MOVIMIENTO DE LA JUNTA",
     "BOARD THEME": "TEMA DEL TABLERO",
@@ -736,16 +841,20 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Boards I host": "Foros que organizo",
     "Boards turn like left and right pages with light perspective.": "Los tableros giran como páginas de izquierda a derecha con una perspectiva clara.",
     "Book": "Libro",
-    "Browse the public people directory.": "Explore el directorio público de personas.",
+    "Browse the public people directory.":
+        "Explore el directorio público de personas.",
     "CATEGORIES": "CATEGORÍAS",
     "COMPATIBLE": "COMPATIBLE",
     "CONNECT A CLIENT": "CONECTAR UN CLIENTE",
     "CREDENTIAL": "CREDENCIAL",
-    "Can't use the camera? Paste the request": "¿No puedes usar la cámara? Pega la solicitud",
+    "Can't use the camera? Paste the request":
+        "¿No puedes usar la cámara? Pega la solicitud",
     "Cancel": "Cancelar",
     "Challenge": "Desafío",
-    "Choose murmurs to draft automatically.": "Elija murmullos para redactar automáticamente.",
-    "Choose the verification method to use": "Elija el método de verificación a utilizar",
+    "Choose murmurs to draft automatically.":
+        "Elija murmullos para redactar automáticamente.",
+    "Choose the verification method to use":
+        "Elija el método de verificación a utilizar",
     "Claims": "Reclamos",
     "Claude Desktop / other MCP clients": "Claude Desktop/otros clientes MCP",
     "Clear": "Claro",
@@ -763,11 +872,13 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Copy": "Copiar",
     "Copy all": "Copiar todo",
     "Copy backup": "Copiar copia de seguridad",
-    "Could not create the backup. Please try again.": "No se pudo crear la copia de seguridad. Por favor inténtalo de nuevo.",
+    "Could not create the backup. Please try again.":
+        "No se pudo crear la copia de seguridad. Por favor inténtalo de nuevo.",
     "Could not load the boards you host. Check your network and try again.": "No se pudieron cargar los tableros que alojas. Verifique su red e inténtelo nuevamente.",
     "Could not open the share sheet. Please try again.": "No se pudo abrir la hoja para compartir. Por favor inténtalo de nuevo.",
     "Could not parse the pasted content — make sure the full request was copied.": "No se pudo analizar el contenido pegado; asegúrese de que se haya copiado la solicitud completa.",
-    "Could not parse this QR request.": "No se pudo analizar esta solicitud QR.",
+    "Could not parse this QR request.":
+        "No se pudo analizar esta solicitud QR.",
     "Could not reach the identity service. Your key was not changed; check your connection and try again.": "No se pudo comunicar con el servicio de identidad. Su clave no fue cambiada; comprueba tu conexión y vuelve a intentarlo.",
     "Could not reach the server. Check your connection and which relay this app is pointed at.": "No se pudo llegar al servidor. Verifique su conexión y a qué relé apunta esta aplicación.",
     "Could not reach the server. Check your network or sync settings and try again.": "No se pudo llegar al servidor. Verifique su red o configuración de sincronización e inténtelo nuevamente.",
@@ -776,7 +887,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Create and register passkey": "Crear y registrar clave de acceso",
     "Create board": "Crear tablero",
     "Create encrypted backup": "Crear copia de seguridad cifrada",
-    "Create hardware-signed enrollment": "Crear inscripción firmada por hardware",
+    "Create hardware-signed enrollment":
+        "Crear inscripción firmada por hardware",
     "Create hosted board": "Crear tablero alojado",
     "Create thread": "Crear hilo",
     "Creating…": "Creando…",
@@ -830,7 +942,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Edit board": "Editar tablero",
     "Edit comment": "Editar comentario",
     "Edit hosted board": "Editar tablero alojado",
-    "Edit the hosted boards you created": "Edita los tableros alojados que creaste",
+    "Edit the hosted boards you created":
+        "Edita los tableros alojados que creaste",
     "Elix Relay": "Relevo Elix",
     "Elix hosts the operational key while the organization root authority remains on administrator devices.": "Elix aloja la clave operativa mientras que la autoridad raíz de la organización permanece en los dispositivos del administrador.",
     "Enable Local AI Access": "Habilitar el acceso local a la IA",
@@ -841,7 +954,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Enrollment request copied. Send it securely to an existing administrator.": "Solicitud de inscripción copiada. Envíelo de forma segura a un administrador existente.",
     "Enrollment, passkeys, and multi-admin approval": "Inscripción, claves de acceso y aprobación de múltiples administradores",
     "Enter": "Ingresar",
-    "Enter a backup passphrase first.": "Primero ingrese una frase de contraseña de respaldo.",
+    "Enter a backup passphrase first.":
+        "Primero ingrese una frase de contraseña de respaldo.",
     "Enter a valid issuer DID": "Ingrese un DID emisor válido",
     "Enter a valid organization DID": "Ingrese un DID de organización válido",
     "Enter board description": "Ingrese la descripción del tablero",
@@ -853,15 +967,20 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "External content": "Contenido externo",
     "Find boards to follow": "Encuentra tableros para seguir",
     "Find boards to follow in Discover — their posts will appear here.": "Encuentre foros para seguir en Discover: sus publicaciones aparecerán aquí.",
-    "Find earlier murmurs to extend this note?": "¿Encontrar murmullos anteriores para ampliar esta nota?",
-    "Find local murmurs and extend the next paragraph.": "Encuentre murmullos locales y extienda el siguiente párrafo.",
-    "Find people, boards, and public posts": "Encuentra personas, foros y publicaciones públicas",
-    "Find people, boards, and public posts to follow.": "Encuentra personas, foros y publicaciones públicas para seguir.",
+    "Find earlier murmurs to extend this note?":
+        "¿Encontrar murmullos anteriores para ampliar esta nota?",
+    "Find local murmurs and extend the next paragraph.":
+        "Encuentre murmullos locales y extienda el siguiente párrafo.",
+    "Find people, boards, and public posts":
+        "Encuentra personas, foros y publicaciones públicas",
+    "Find people, boards, and public posts to follow.":
+        "Encuentra personas, foros y publicaciones públicas para seguir.",
     "Find public discussions.": "Encuentre debates públicos.",
     "Follow Public Posts": "Seguir publicaciones públicas",
     "Follow people or boards and their new public posts appear here.": "Siga personas o foros y sus nuevas publicaciones públicas aparecerán aquí.",
     "Follow someone": "seguir a alguien",
-    "Follow this board (Boards tab) to read this post": "Sigue este tablero (pestaña Tableros) para leer esta publicación",
+    "Follow this board (Boards tab) to read this post":
+        "Sigue este tablero (pestaña Tableros) para leer esta publicación",
     "Followed by people you follow": "Seguido por personas a las que sigues",
     "For yourself": "Para ti",
     "Forum": "Foro",
@@ -869,7 +988,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Forum · boards": "Foro · tableros",
     "From backup": "Desde la copia de seguridad",
     "From the fediverse · 站外內容": "Del fediverso · 站外內容",
-    "Full payload is unavailable in secure storage": "La carga útil completa no está disponible en el almacenamiento seguro",
+    "Full payload is unavailable in secure storage":
+        "La carga útil completa no está disponible en el almacenamiento seguro",
     "Fuller rotateY motion with a stronger switch feel.": "Movimiento de rotación más completo con una sensación de interruptor más fuerte.",
     "Generate approval QR": "Generar QR de aprobación",
     "Got it": "Entiendo",
@@ -877,16 +997,19 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "HANDLE": "MANEJAR",
     "Handle not set": "Manija no configurada",
     "Harassment": "Acoso",
-    "Hardware key upgrade complete": "Actualización de clave de hardware completa",
+    "Hardware key upgrade complete":
+        "Actualización de clave de hardware completa",
     "Hardware-backed": "Respaldado por hardware",
     "Here": "Aquí",
     "Hide": "Esconder",
     "Holder": "Titular",
-    "Host constitution compliance": "Cumplimiento de la constitución del anfitrión",
+    "Host constitution compliance":
+        "Cumplimiento de la constitución del anfitrión",
     "Hosted Issuer": "Emisor alojado",
     "Hosted Issuer created": "Emisor alojado creado",
     "Hosted Issuer manifest URL": "URL del manifiesto del emisor alojado",
-    "How to delete, and what happens to your data": "Cómo eliminar y qué pasa con tus datos",
+    "How to delete, and what happens to your data":
+        "Cómo eliminar y qué pasa con tus datos",
     "I will check privacy boundaries first; remote AI will not automatically receive private content.": "Primero comprobaré los límites de privacidad; La IA remota no recibirá automáticamente contenido privado.",
     "Identity key custody": "Custodia de clave de identidad",
     "Identity key rotated": "Clave de identidad rotada",
@@ -902,7 +1025,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Interface and motion": "Interfaz y movimiento",
     "Invite": "Invitar",
     "Issuer": "Editor",
-    "Issuer DID must match the manifest": "El DID del emisor debe coincidir con el manifiesto",
+    "Issuer DID must match the manifest":
+        "El DID del emisor debe coincidir con el manifiesto",
     "Issuer administrators": "Administradores de emisores",
     "Join an organization": "Únase a una organización",
     "Just now": "En este momento",
@@ -915,7 +1039,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "LOCAL ONLY": "SOLO LOCALES",
     "Last 2 weeks": "Últimas 2 semanas",
     "Latest from people you follow": "Lo último de las personas que sigues",
-    "Let local AI clients read content you choose": "Permita que los clientes locales de IA lean el contenido que elija",
+    "Let local AI clients read content you choose":
+        "Permita que los clientes locales de IA lean el contenido que elija",
     "Load credential configurations": "Cargar configuraciones de credenciales",
     "Local": "Local",
     "Local AI Access": "Acceso a la IA local",
@@ -936,12 +1061,14 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Membership applies only to this board and never changes global reputation.": "La membresía se aplica únicamente a esta junta y nunca cambia la reputación global.",
     "Membership class": "clase de membresía",
     "Membership credential": "credencial de membresía",
-    "Membership credential verified and encrypted in the local Wallet.": "Credencial de membresía verificada y encriptada en el Wallet local.",
+    "Membership credential verified and encrypted in the local Wallet.":
+        "Credencial de membresía verificada y encriptada en el Wallet local.",
     "Membership issuance": "Emisión de membresía",
     "Messages": "Mensajes",
     "Messenger": "Mensajero",
     "Minimum disclosure": "Divulgación mínima",
-    "MobileMoica identity verification": "Verificación de identidad de MobileMoica",
+    "MobileMoica identity verification":
+        "Verificación de identidad de MobileMoica",
     "Moderator": "Moderador",
     "More": "Más",
     "Murmur": "Murmullo",
@@ -958,19 +1085,24 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "New post": "Nueva publicación",
     "Newest first": "Lo nuevo primero",
     "No access recorded yet": "Aún no se ha registrado ningún acceso",
-    "No account · No cloud · Never collected": "Sin cuenta · Sin nube · Nunca recopilado",
+    "No account · No cloud · Never collected":
+        "Sin cuenta · Sin nube · Nunca recopilado",
     "No active web sessions.": "No hay sesiones web activas.",
     "No anchor record was found for this identity on the server.": "No se encontró ningún registro ancla para esta identidad en el servidor.",
     "No backup needed — as long as your old device survives. Enter your handle, then scan the QR on the next step with the old device to approve this one.": "No se necesita copia de seguridad, siempre y cuando su antiguo dispositivo sobreviva. Ingrese su identificador, luego escanee el QR en el siguiente paso con el dispositivo anterior para aprobar este.",
-    "No backup? Approve from another device": "¿Sin respaldo? Aprobar desde otro dispositivo",
+    "No backup? Approve from another device":
+        "¿Sin respaldo? Aprobar desde otro dispositivo",
     "No boards found": "No se encontraron tableros",
     "No boards yet": "Aún no hay tableros",
-    "No camera on the old device? Copy request": "¿No hay cámara en el dispositivo antiguo? Solicitud de copia",
+    "No camera on the old device? Copy request":
+        "¿No hay cámara en el dispositivo antiguo? Solicitud de copia",
     "No comments yet — be the first.": "Aún no hay comentarios: sé el primero.",
     "No entries yet": "Aún no hay entradas",
     "No events yet": "Aún no hay eventos",
-    "No manageable device anchor yet.": "Aún no hay ningún anclaje de dispositivo manejable.",
-    "No murmur sources linked yet.": "Aún no se han vinculado fuentes de rumores.",
+    "No manageable device anchor yet.":
+        "Aún no hay ningún anclaje de dispositivo manejable.",
+    "No murmur sources linked yet.":
+        "Aún no se han vinculado fuentes de rumores.",
     "No notes reference it yet. Deleting it leaves no trace.": "Ninguna nota hace referencia a ello todavía. Eliminarlo no deja rastro.",
     "No notifications yet": "Aún no hay notificaciones",
     "No pending applications": "No hay solicitudes pendientes",
@@ -982,13 +1114,15 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "No such handle. Check the spelling, or whether this account lives on this relay.": "No existe tal manija. Compruebe la ortografía o si esta cuenta vive en este relevo.",
     "No suggestions yet": "Aún no hay sugerencias",
     "No threads yet": "Aún no hay hilos",
-    "Non-exportable; signing requires device authorization": "No exportable; la firma requiere autorización del dispositivo",
+    "Non-exportable; signing requires device authorization":
+        "No exportable; la firma requiere autorización del dispositivo",
     "Nostr relays": "Relés nostr",
     "Not configured": "No configurado",
     "Not disclosed": "No revelado",
     "Not me — veto now": "Yo no, veto ahora",
     "Not provided": "No proporcionado",
-    "Not used for training. Does not leave this phone.": "No se utiliza para entrenamiento. No sale de este teléfono.",
+    "Not used for training. Does not leave this phone.":
+        "No se utiliza para entrenamiento. No sale de este teléfono.",
     "Note": "Nota",
     "Note title": "Título de la nota",
     "Nothing here yet": "Nada aquí todavía",
@@ -999,22 +1133,30 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "OP": "OP",
     "OPEN · POST FREELY": "ABRIR · PUBLICAR LIBREMENTE",
     "Off topic": "Fuera de tema",
-    "Old device lost? Use a recovery code": "¿Se perdió el dispositivo antiguo? Utilice un código de recuperación",
+    "Old device lost? Use a recovery code":
+        "¿Se perdió el dispositivo antiguo? Utilice un código de recuperación",
     "Oldest first": "El más viejo primero",
     "On the new device tap \"Copy request\" below the QR, transfer it to this device, and paste it here.": "En el nuevo dispositivo, toque \"Copiar solicitud\" debajo del QR, transfiéralo a este dispositivo y péguelo aquí.",
     "On the old device open Settings → Approve a device recovery and scan this QR.": "En el dispositivo antiguo, abra Configuración → Aprobar la recuperación de un dispositivo y escanee este QR.",
     "Once sent, it cannot be treated as if it never happened. Turn off anything you do not want to send.": "Una vez enviado, no se puede tratar como si nunca hubiera sucedido. Desactiva todo lo que no quieras enviar.",
     "One-time recovery codes": "Códigos de recuperación únicos",
-    "Only Wallet metadata and validity were checked": "Solo se verificaron los metadatos y la validez de Wallet",
-    "Only manifest-authorized equals predicates are supported.": "Solo se admiten predicados iguales autorizados por manifiesto.",
-    "Only the board creator can edit this board.": "Solo el creador del tablero puede editar este tablero.",
-    "Only verified humans can post in this board": "Sólo los humanos verificados pueden publicar en este foro.",
+    "Only Wallet metadata and validity were checked":
+        "Solo se verificaron los metadatos y la validez de Wallet",
+    "Only manifest-authorized equals predicates are supported.":
+        "Solo se admiten predicados iguales autorizados por manifiesto.",
+    "Only the board creator can edit this board.":
+        "Solo el creador del tablero puede editar este tablero.",
+    "Only verified humans can post in this board":
+        "Sólo los humanos verificados pueden publicar en este foro.",
     "Only verified humans can post in this board. Complete identity verification first, then try again.": "Sólo los humanos verificados pueden publicar en este foro. Primero complete la verificación de identidad y luego vuelva a intentarlo.",
     "Organization DID": "Organización DID",
-    "Organization credentials and signing governance": "Credenciales de la organización y gobernanza de firmas",
-    "Original murmurs will not be deleted.": "Los soplos originales no serán eliminados.",
+    "Organization credentials and signing governance":
+        "Credenciales de la organización y gobernanza de firmas",
+    "Original murmurs will not be deleted.":
+        "Los soplos originales no serán eliminados.",
     "Other (explain)": "Otro (explicar)",
-    "Other authors' private or local-only items are never included": "Los artículos privados o locales de otros autores nunca se incluyen",
+    "Other authors' private or local-only items are never included":
+        "Los artículos privados o locales de otros autores nunca se incluyen",
     "Output": "Producción",
     "POST": "CORREO",
     "PROFILE": "PERFIL",
@@ -1022,21 +1164,26 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "PUBLIC POSTS · 0": "PUBLICACIONES PÚBLICAS · 0",
     "PUSH WAKE-UPS": "EMPUJAR DESPIERTOS",
     "Paste the encrypted backup you created earlier and enter its passphrase. We unlock your identity key on this device, generate a fresh device key for it, and re-anchor your account.": "Pegue la copia de seguridad cifrada que creó anteriormente e ingrese su frase de contraseña. Desbloqueamos su clave de identidad en este dispositivo, generamos una nueva clave de dispositivo y volvemos a anclar su cuenta.",
-    "Paste the enrollment request JSON": "Pegue el JSON de solicitud de inscripción",
+    "Paste the enrollment request JSON":
+        "Pegue el JSON de solicitud de inscripción",
     "Paste the request": "Pega la solicitud",
-    "Paste the single-use OID4VCI offer JSON": "Pegue el JSON de oferta OID4VCI de un solo uso",
-    "Paste your encrypted backup first.": "Primero pegue su copia de seguridad cifrada.",
+    "Paste the single-use OID4VCI offer JSON":
+        "Pegue el JSON de oferta OID4VCI de un solo uso",
+    "Paste your encrypted backup first.":
+        "Primero pegue su copia de seguridad cifrada.",
     "Personal": "Personal",
     "Personal · note": "Nota personal",
     "Personal · your Notes and Murmurs": "Personal · tus notas y murmullos",
     "Platform push (FCM/APNS) is not configured in this build yet": "La inserción de plataforma (FCM/APNS) aún no está configurada en esta compilación",
-    "Policy change scheduled to take effect in 24 hours": "El cambio de política entrará en vigor en 24 horas",
+    "Policy change scheduled to take effect in 24 hours":
+        "El cambio de política entrará en vigor en 24 horas",
     "Post": "Correo",
     "Preparing…": "Preparante…",
     "Presentations": "Presentaciones",
     "Privacy Policy": "política de privacidad",
     "Private board keys": "Claves privadas del tablero",
-    "Processes local content only; does not leave device": "Procesa contenido local únicamente; no sale del dispositivo",
+    "Processes local content only; does not leave device":
+        "Procesa contenido local únicamente; no sale del dispositivo",
     "Proof": "Prueba",
     "Provider": "Proveedor",
     "Public": "Público",
@@ -1058,11 +1205,13 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Recovery code used": "Código de recuperación utilizado",
     "Recovery codes updated": "Códigos de recuperación actualizados",
     "Recovery pending": "Recuperación pendiente",
-    "Recovery still waits 72 hours and can be vetoed.": "La recuperación aún espera 72 horas y puede ser vetada.",
+    "Recovery still waits 72 hours and can be vetoed.":
+        "La recuperación aún espera 72 horas y puede ser vetada.",
     "Recovery vetoed": "Recuperación vetada",
     "Redraft": "Redactar nuevamente",
     "Reduced trust": "Confianza reducida",
-    "Referenced murmurs require one extra confirmation.": "Los soplos referenciados requieren una confirmación adicional.",
+    "Referenced murmurs require one extra confirmation.":
+        "Los soplos referenciados requieren una confirmación adicional.",
     "Reject": "Rechazar",
     "Relay": "Relé",
     "Renew for 90 days": "Renovar por 90 días",
@@ -1070,7 +1219,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Reply to this thread…": "Responder a este hilo...",
     "Report": "Informe",
     "Report content": "Informar contenido",
-    "Report submitted to the board moderators": "Informe presentado a los moderadores de la junta.",
+    "Report submitted to the board moderators":
+        "Informe presentado a los moderadores de la junta.",
     "Report thread": "Hilo de informe",
     "Reports are signed with your identity and handled by the board moderators under the board rules.": "Los informes se firman con su identidad y los manejan los moderadores de la junta según las reglas de la junta.",
     "Request expires": "La solicitud caduca",
@@ -1080,10 +1230,12 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Required value": "Valor requerido",
     "Response": "Respuesta",
     "Restore": "Restaurar",
-    "Restore identity from an encrypted backup": "Restaurar la identidad desde una copia de seguridad cifrada",
+    "Restore identity from an encrypted backup":
+        "Restaurar la identidad desde una copia de seguridad cifrada",
     "Retry": "Rever",
     "Review Summary": "Resumen de revisión",
-    "Review and issue membership credentials": "Revisar y emitir credenciales de membresía",
+    "Review and issue membership credentials":
+        "Revisar y emitir credenciales de membresía",
     "Revocation is written to the identity anchor immediately. Private boards will require an epoch rotation so this device cannot read future content.": "La revocación se escribe en el ancla de identidad inmediatamente. Los tableros privados requerirán una rotación de época para que este dispositivo no pueda leer contenido futuro.",
     "Revoke": "Revocar",
     "Revoke this device?": "¿Revocar este dispositivo?",
@@ -1097,12 +1249,14 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Save and Continue": "Guardar y continuar",
     "Save as private note": "Guardar como nota privada",
     "Save this backup somewhere safe (a password manager, an offline file). Remember your passphrase — if you lose it the backup cannot be recovered.": "Guarde esta copia de seguridad en un lugar seguro (un administrador de contraseñas, un archivo sin conexión). Recuerde su frase de contraseña; si la pierde, no podrá recuperar la copia de seguridad.",
-    "Saved — will be published on next sync": "Guardado: se publicará en la próxima sincronización",
+    "Saved — will be published on next sync":
+        "Guardado: se publicará en la próxima sincronización",
     "Saving…": "Ahorro…",
     "Say something unfinished": "decir algo sin terminar",
     "Scan Verification Request": "Solicitud de verificación de escaneo",
     "Scan a device recovery QR or web login QR": "Escanee un QR de recuperación del dispositivo o un QR de inicio de sesión web",
-    "Scan the OID4VP QR shown by the Verifier": "Escanea el QR OID4VP que te muestra el Verificador",
+    "Scan the OID4VP QR shown by the Verifier":
+        "Escanea el QR OID4VP que te muestra el Verificador",
     "Schedule change": "cambio de horario",
     "Scopes": "Alcances",
     "Search": "Buscar",
@@ -1112,7 +1266,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Select an Elix Relay": "Seleccione un relevo Elix",
     "Service slug": "Babosa de servicio",
     "Session expires": "La sesión expira",
-    "Set up only if you need to issue membership credentials": "Configure solo si necesita emitir credenciales de membresía",
+    "Set up only if you need to issue membership credentials":
+        "Configure solo si necesita emitir credenciales de membresía",
     "Settings": "Ajustes",
     "Share": "Compartir",
     "Share board": "compartir tablero",
@@ -1120,15 +1275,18 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Share thread": "Compartir hilo",
     "Show": "Espectáculo",
     "Show unverified fediverse content on boards that opt in; off by default": "Mostrar contenido fediverse no verificado en foros que opten por suscribirse; desactivado por defecto",
-    "Signature verification failed; the re-anchor could not be completed.": "Error en la verificación de firma; el reanclaje no se pudo completar.",
+    "Signature verification failed; the re-anchor could not be completed.":
+        "Error en la verificación de firma; el reanclaje no se pudo completar.",
     "Single-admin mode is reduced trust; use at least 2-of-3 for a production organization.": "El modo de administrador único reduce la confianza; utilice al menos 2 de 3 para una organización de producción.",
     "Skip": "Saltar",
     "Slide": "Deslizar",
     "Someone is recovering this identity from a backup. If you started this on another device, you can ignore it; if not, veto now — the account freezes and the recovery cannot complete.": "Alguien está recuperando esta identidad a partir de una copia de seguridad. Si iniciaste esto en otro dispositivo, puedes ignorarlo; si no, vete ahora: la cuenta se congela y la recuperación no puede completarse.",
-    "Someone replies to your thread or post": "Alguien responde a tu hilo o publicación.",
+    "Someone replies to your thread or post":
+        "Alguien responde a tu hilo o publicación.",
     "Someone sends you a message": "Alguien te envía un mensaje",
     "Someone starts following you": "Alguien empieza a seguirte",
-    "Something went wrong. Please try again.": "Algo salió mal. Por favor inténtalo de nuevo.",
+    "Something went wrong. Please try again.":
+        "Algo salió mal. Por favor inténtalo de nuevo.",
     "Source Boundary": "Límite de origen",
     "Source content stays local by default and needs explicit confirmation before sending.": "El contenido fuente permanece local de forma predeterminada y necesita confirmación explícita antes de enviarse.",
     "Spam": "Correo basura",
@@ -1141,22 +1299,29 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Suspend": "Suspender",
     "Switch to": "Cambiar a",
     "Sync": "Sincronizar",
-    "Sync paused · Local data is preserved": "Sincronización pausada · Los datos locales se conservan",
-    "Syncing · Turn off to keep a local-only copy": "Sincronización · Desactívelo para conservar una copia solo local",
+    "Sync paused · Local data is preserved":
+        "Sincronización pausada · Los datos locales se conservan",
+    "Syncing · Turn off to keep a local-only copy":
+        "Sincronización · Desactívelo para conservar una copia solo local",
     "THREE PROMISES": "TRES PROMESAS",
     "TW Identity Verification": "Verificación de identidad TW",
-    "Taiwan Citizenship": "Ciudadanía de Taiwán",
-    "Taiwan citizenship": "ciudadanía taiwanesa",
+    "Taiwan Citizenship": "Nacionalidad taiwanesa",
+    "Taiwan citizenship": "Nacionalidad taiwanesa",
+    "Taiwanese nationality": "Nacionalidad taiwanesa",
     "Tap + to start a discussion": "Toca + para iniciar una discusión",
     "Terms of Service": "Términos de servicio",
     "Test Connection": "Conexión de prueba",
-    "That link points to content not yet on this device": "Ese enlace apunta a contenido que aún no está en este dispositivo.",
+    "That link points to content not yet on this device":
+        "Ese enlace apunta a contenido que aún no está en este dispositivo.",
     "The Forum Host can read content; it is excluded from public search and federation.": "El anfitrión del foro puede leer el contenido; está excluido de la búsqueda pública y de la federación.",
     "The Verifier did not accept this VP.": "El Verificador no aceptó este VP.",
-    "The anchor chain does not line up. Refresh and try again.": "La cadena del ancla no está alineada. Actualiza e inténtalo de nuevo.",
+    "The anchor chain does not line up. Refresh and try again.":
+        "La cadena del ancla no está alineada. Actualiza e inténtalo de nuevo.",
     "The app selects the trusted issuer and minimum-disclosure claim.": "La aplicación selecciona el emisor confiable y el reclamo de divulgación mínima.",
-    "The backup is missing identity information.": "A la copia de seguridad le falta información de identidad.",
-    "The connection timed out. Please try again later.": "La conexión expiró. Inténtelo de nuevo más tarde.",
+    "The backup is missing identity information.":
+        "A la copia de seguridad le falta información de identidad.",
+    "The connection timed out. Please try again later.":
+        "La conexión expiró. Inténtelo de nuevo más tarde.",
     "The following content will leave your device and be sent to a remote AI for processing.": "El siguiente contenido saldrá de su dispositivo y se enviará a una IA remota para su procesamiento.",
     "The local encrypted payload could not be unlocked. Nothing was sent to another service.": "No se pudo desbloquear la carga útil cifrada local. No se envió nada a otro servicio.",
     "The new private key stays non-exportable in device hardware. Elix dual-signs the rotation and switches only after relay confirmation.": "La nueva clave privada no se puede exportar al hardware del dispositivo. Elix firma dualmente la rotación y cambia solo después de la confirmación del relevo.",
@@ -1165,60 +1330,78 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "The server did not accept the recovery yet. Please try again.": "El servidor aún no aceptó la recuperación. Por favor inténtalo de nuevo.",
     "The server only pushes an empty \"go sync\" signal; notification content is composed on-device and never passes through Apple/Google.": "El servidor sólo envía una señal vacía de \"ir a sincronizar\"; El contenido de las notificaciones se compone en el dispositivo y nunca pasa por Apple/Google.",
     "The server returned an unexpected response. Please try again later.": "El servidor devolvió una respuesta inesperada. Inténtelo de nuevo más tarde.",
-    "The submitted anchor data was not valid.": "Los datos de anclaje enviados no eran válidos.",
-    "The two passphrases do not match.": "Las dos frases de contraseña no coinciden.",
+    "The submitted anchor data was not valid.":
+        "Los datos de anclaje enviados no eran válidos.",
+    "The two passphrases do not match.":
+        "Las dos frases de contraseña no coinciden.",
     "The verification service is not live yet. You can upgrade here once it opens.": "El servicio de verificación aún no está activo. Puede actualizar aquí una vez que se abra.",
-    "This QR request format is not supported yet.": "Este formato de solicitud QR aún no es compatible.",
-    "This QR request source is not accepted.": "Esta fuente de solicitud QR no se acepta.",
+    "This QR request format is not supported yet.":
+        "Este formato de solicitud QR aún no es compatible.",
+    "This QR request source is not accepted.":
+        "Esta fuente de solicitud QR no se acepta.",
     "This account has no identity anchor on this relay (it may be a legacy account), so it cannot be added via device approval.": "Esta cuenta no tiene un anclaje de identidad en este relé (puede ser una cuenta heredada), por lo que no se puede agregar mediante la aprobación del dispositivo.",
-    "This account is frozen and needs manual help to recover.": "Esta cuenta está congelada y necesita ayuda manual para recuperarse.",
+    "This account is frozen and needs manual help to recover.":
+        "Esta cuenta está congelada y necesita ayuda manual para recuperarse.",
     "This action is not available yet": "Esta acción aún no está disponible",
     "This conflicts with the current anchor state. Refresh and try again.": "Esto entra en conflicto con el estado ancla actual. Actualiza e inténtalo de nuevo.",
     "This credential belongs to an earlier installation and its complete payload is no longer in secure storage. You can still inspect the summary; verify again before presenting the full credential.": "Esta credencial pertenece a una instalación anterior y su carga útil completa ya no se encuentra en un almacenamiento seguro. Aún puedes inspeccionar el resumen; verificar nuevamente antes de presentar la credencial completa.",
-    "This credential has no additional public claims": "Esta credencial no tiene reclamos públicos adicionales.",
+    "This credential has no additional public claims":
+        "Esta credencial no tiene reclamos públicos adicionales.",
     "This device": "este dispositivo",
     "This host declares itself non-compliant with the constitution. You can still add and browse it, but it may not follow this app's content and identity protections. The label is informational only.": "Este anfitrión se declara no conforme con la constitución. Aún puedes agregarla y explorarla, pero es posible que no siga las protecciones de identidad y contenido de esta aplicación. La etiqueta es sólo informativa.",
     "This host has not declared constitution compliance. You can still add and browse it, but its behavior has not been evaluated. The label is informational only.": "Este anfitrión no ha declarado cumplimiento de la constitución. Aún puedes agregarlo y explorarlo, pero su comportamiento no ha sido evaluado. La etiqueta es sólo informativa.",
     "This identity still uses a legacy software key. Open Settings → Identity key custody and upgrade to a device hardware key before syncing.": "Esta identidad todavía utiliza una clave de software heredada. Abra Configuración → Custodia de clave de identidad y actualice a una clave de hardware del dispositivo antes de sincronizar.",
-    "This is not a valid Elix identity backup.": "Esta no es una copia de seguridad de identidad de Elix válida.",
+    "This is not a valid Elix identity backup.":
+        "Esta no es una copia de seguridad de identidad de Elix válida.",
     "This is public — it is published so others can find and follow you.": "Esto es público: se publica para que otros puedan encontrarlo y seguirlo.",
     "This is your personal board.": "Este es tu tablero personal.",
-    "This removes the murmur from the local list.": "Esto elimina el murmullo de la lista local.",
+    "This removes the murmur from the local list.":
+        "Esto elimina el murmullo de la lista local.",
     "This request has expired.": "Esta solicitud ha caducado.",
-    "This request is stale — regenerate the QR on the new device": "Esta solicitud está obsoleta: regenera el QR en el nuevo dispositivo",
+    "This request is stale — regenerate the QR on the new device":
+        "Esta solicitud está obsoleta: regenera el QR en el nuevo dispositivo",
     "This screen reads only the local Wallet. Passport numbers, national IDs, legal names, and birth dates are neither shown nor included in presentable credentials.": "Esta pantalla solo lee la billetera local. Los números de pasaporte, documentos de identidad nacionales, nombres legales y fechas de nacimiento no se muestran ni se incluyen en las credenciales presentables.",
-    "This thread has been locked by the moderators.": "Este hilo ha sido bloqueado por los moderadores.",
-    "This verifier requested a credential Wallet does not support.": "Este verificador solicitó una credencial que Wallet no admite.",
+    "This thread has been locked by the moderators.":
+        "Este hilo ha sido bloqueado por los moderadores.",
+    "This verifier requested a credential Wallet does not support.":
+        "Este verificador solicitó una credencial que Wallet no admite.",
     "This was me": "Este era yo",
     "This week": "Esta semana",
-    "Thread not found; it may have been deleted": "Hilo no encontrado; puede que haya sido eliminado",
+    "Thread not found; it may have been deleted":
+        "Hilo no encontrado; puede que haya sido eliminado",
     "Timeline": "Línea de tiempo",
-    "Timeline · posts from people you follow": "Cronología · publicaciones de personas que sigues",
+    "Timeline · posts from people you follow":
+        "Cronología · publicaciones de personas que sigues",
     "Title": "Título",
     "Title is required": "Se requiere título",
     "To resist hijacking, recovery waits out a 72-hour grace window during which your other devices can veto. After that, this device posts as you.": "Para resistir el secuestro, la recuperación espera una ventana de gracia de 72 horas durante la cual sus otros dispositivos pueden vetar. Después de eso, este dispositivo se publica como usted.",
-    "Too many requests; please try again later.": "Demasiadas solicitudes; Inténtelo de nuevo más tarde.",
+    "Too many requests; please try again later.":
+        "Demasiadas solicitudes; Inténtelo de nuevo más tarde.",
     "Trusted issuer DID": "Emisor de confianza DID",
     "Try swiping": "Intenta deslizar",
-    "Two pages slide side to side with no 3D effect.": "Dos páginas se deslizan de lado a lado sin efecto 3D.",
+    "Two pages slide side to side with no 3D effect.":
+        "Dos páginas se deslizan de lado a lado sin efecto 3D.",
     "Type": "Tipo",
     "UNKNOWN": "DESCONOCIDO",
     "USE EXISTING ACCOUNT": "USAR CUENTA EXISTENTE",
     "Untitled note": "Nota sin título",
-    "Update the app to keep syncing.": "Actualiza la aplicación para seguir sincronizando.",
+    "Update the app to keep syncing.":
+        "Actualiza la aplicación para seguir sincronizando.",
     "Upgrade": "Mejora",
     "Upgrade available": "Actualización disponible",
     "Upgrade identity key": "Actualizar clave de identidad",
     "Upgrade verification": "Verificación de actualización",
     "Upgrading…": "Actualizando...",
-    "Use 3–48 lowercase letters, digits, or hyphens": "Utilice entre 3 y 48 letras minúsculas, dígitos o guiones",
+    "Use 3–48 lowercase letters, digits, or hyphens":
+        "Utilice entre 3 y 48 letras minúsculas, dígitos o guiones",
     "Use recovery code": "Usar código de recuperación",
     "Usually leave this as Anyone; use board access below for a specific VC.": "Generalmente deje esto como Cualquiera; utilice el acceso al tablero a continuación para un VC específico.",
     "VERIFIED ONLY · LOCKED": "SÓLO VERIFICADO · BLOQUEADO",
     "VERIFIED · CAN POST": "VERIFICADO · PUEDO PUBLICAR",
     "VISIBILITY": "VISIBILIDAD",
     "VP Submitted": "Vicepresidente enviado",
-    "VP submission failed. Scan again.": "El envío del vicepresidente falló. Escanee nuevamente.",
+    "VP submission failed. Scan again.":
+        "El envío del vicepresidente falló. Escanee nuevamente.",
     "Validity": "Validez",
     "Verification": "Verificación",
     "Verification coming soon": "Verificación próximamente",
@@ -1229,14 +1412,19 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Verifier": "Verificador",
     "Verifier Request": "Solicitud de verificador",
     "Verify and save to Wallet": "Verificar y guardar en Wallet",
-    "Veto failed — check the network and retry": "El veto falló: verifique la red y vuelva a intentarlo",
-    "Vetoed. The account is frozen pending manual resolution.": "Vetado. La cuenta está congelada pendiente de resolución manual.",
+    "Veto failed — check the network and retry":
+        "El veto falló: verifique la red y vuelva a intentarlo",
+    "Vetoed. The account is frozen pending manual resolution.":
+        "Vetado. La cuenta está congelada pendiente de resolución manual.",
     "Vetoing…": "Vetando…",
     "Visibility": "Visibilidad",
     "Wallet": "Billetera",
-    "Wallet has no available human credential.": "Wallet no tiene ninguna credencial humana disponible.",
-    "Wallet signing key is not ready.": "La clave de firma de Wallet no está lista.",
-    "Want to see others? Swipe left or tap Forum above.": "¿Quieres ver otros? Deslízate hacia la izquierda o toca Foro arriba.",
+    "Wallet has no available human credential.":
+        "Wallet no tiene ninguna credencial humana disponible.",
+    "Wallet signing key is not ready.":
+        "La clave de firma de Wallet no está lista.",
+    "Want to see others? Swipe left or tap Forum above.":
+        "¿Quieres ver otros? Deslízate hacia la izquierda o toca Foro arriba.",
     "Web session approved.": "Sesión web aprobada.",
     "Web session rejected.": "Sesión web rechazada.",
     "Web session revoked.": "Sesión web revocada.",
@@ -1249,9 +1437,11 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Write a comment…": "Escribe un comentario…",
     "Write note content": "Escribir contenido de nota",
     "Write your reply": "Escribe tu respuesta",
-    "Wrong passphrase or corrupted backup.": "Frase de contraseña incorrecta o copia de seguridad dañada.",
+    "Wrong passphrase or corrupted backup.":
+        "Frase de contraseña incorrecta o copia de seguridad dañada.",
     "YOUR ENCRYPTED BACKUP": "SU COPIA DE SEGURIDAD CIFRADA",
-    "You are not hosting any boards yet": "Aún no eres anfitrión de ningún foro",
+    "You are not hosting any boards yet":
+        "Aún no eres anfitrión de ningún foro",
     "You can change this later. The default stays local.": "Puedes cambiar esto más tarde. El valor predeterminado permanece local.",
     "You haven't followed any boards yet": "Aún no has seguido ningún foro",
     "Your content was moderated": "Tu contenido fue moderado.",
@@ -1260,7 +1450,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Your identity key has been reinstalled on this device and a new device key has been enrolled. The old device key is not recovered (it is never backed up).": "Su clave de identidad se ha reinstalado en este dispositivo y se ha registrado una nueva clave de dispositivo. La clave anterior del dispositivo no se recupera (nunca se realiza una copia de seguridad).",
     "Your name": "Su nombre",
     "Your own posts and notes": "Tus propias publicaciones y notas.",
-    "Your words, your circle,\nyour keys.": "Tus palabras, tu círculo,\ntus llaves.",
+    "Your words, your circle,\nyour keys.":
+        "Tus palabras, tu círculo,\ntus llaves.",
     "all boards": "todos los tableros",
     "by time": "por tiempo",
     "harassment": "acoso",
@@ -1298,11 +1489,14 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "0 mutual circles": "0 cercles communs",
     "2d ago": "il y a 2 jours",
     "A community where everyone is a real person. No bots, no troll armies — and your account and words stay yours, always.": "Une communauté où chacun est une vraie personne. Pas de robots, pas d’armées de trolls – et votre compte et vos mots restent toujours les vôtres.",
-    "A decentralized, self-sovereign discussion community": "Une communauté de discussion décentralisée et autonome",
+    "A decentralized, self-sovereign discussion community":
+        "Une communauté de discussion décentralisée et autonome",
     "A note is required for \"Other\"": "Une note est requise pour « Autre »",
-    "A place that grows\nold alongside you.": "Un endroit qui grandit\nvieux à tes côtés.",
+    "A place that grows\nold alongside you.":
+        "Un endroit qui grandit\nvieux à tes côtés.",
     "A surviving device re-wraps keys after approval; revocation requires epoch rotation": "Un appareil survivant réemballe les clés après approbation ; la révocation nécessite une rotation d'époque",
-    "A website is asking to use your app identity.": "Un site Web demande à utiliser l’identité de votre application.",
+    "A website is asking to use your app identity.":
+        "Un site Web demande à utiliser l’identité de votre application.",
     "ABOUT": "À PROPOS",
     "ACTIVE": "ACTIF",
     "AI ACCESS": "ACCÈS À L'IA",
@@ -1324,25 +1518,29 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "ActivityPub relay": "ActivitéPub relais",
     "Add Credential": "Ajouter un identifiant",
     "Add a forum host first": "Ajoutez d'abord un hébergeur de forum",
-    "Add a relay in sync settings first": "Ajoutez d'abord un relais dans les paramètres de synchronisation",
+    "Add a relay in sync settings first":
+        "Ajoutez d'abord un relais dans les paramètres de synchronisation",
     "Add anyway": "Ajouter quand même",
     "Additional personhood gate": "Porte de personnalité supplémentaire",
     "Administrator added. They can now enroll their passkey.": "Administrateur ajouté. Ils peuvent désormais enregistrer leur mot de passe.",
-    "Administrator passkey registered.": "Mot de passe administrateur enregistré.",
+    "Administrator passkey registered.":
+        "Mot de passe administrateur enregistré.",
     "Administrators": "Administrateurs",
     "Age 18 or Older": "18 ans ou plus",
     "Age 18 or older": "18 ans ou plus",
     "Alerts": "Alertes",
     "All": "Tous",
     "All boards": "Tous les tableaux",
-    "Already reported; the moderators are on it": "Déjà signalé ; les modérateurs sont dessus",
+    "Already reported; the moderators are on it":
+        "Déjà signalé ; les modérateurs sont dessus",
     "Anyone": "N'importe qui",
     "Application denied.": "Demande refusée.",
     "Applications expose only hashes, membership class, and the policy snapshot. Legal identity evidence is not shown here.": "Les applications exposent uniquement les hachages, la classe d’appartenance et l’instantané de stratégie. Les preuves d’identité juridique ne sont pas présentées ici.",
     "Apply Suggestion": "Appliquer la suggestion",
     "Apply for a membership credential": "Demander un titre de membre",
     "Apply with hardware key": "Appliquer avec une clé matérielle",
-    "Approval failed — check the network and retry": "Échec de l'approbation : vérifiez le réseau et réessayez",
+    "Approval failed — check the network and retry":
+        "Échec de l'approbation : vérifiez le réseau et réessayez",
     "Approval submitted. The new device activates after the grace window; other devices can veto until then.": "Approbation soumise. Le nouvel appareil s'active après la fenêtre de grâce ; d'autres appareils peuvent y opposer leur veto jusque-là.",
     "Approval threshold": "Seuil d'approbation",
     "Approval threshold reached. The single-use OID4VCI offer was copied.": "Seuil d’approbation atteint. L'offre OID4VCI à usage unique a été copiée.",
@@ -1353,17 +1551,22 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Approve this new device?": "Approuver ce nouveau dispositif ?",
     "Approve web session": "Approuver la session Web",
     "Approve with an old device; legacy backup is reduced trust only": "Approuver avec un ancien appareil ; la sauvegarde héritée est uniquement à confiance réduite",
-    "Approve with passkey and root key": "Approuver avec le mot de passe et la clé racine",
-    "Approve, revoke, recovery codes, and audit": "Approuver, révoquer, codes de récupération et audit",
+    "Approve with passkey and root key":
+        "Approuver avec le mot de passe et la clé racine",
+    "Approve, revoke, recovery codes, and audit":
+        "Approuver, révoquer, codes de récupération et audit",
     "Approved": "Approuvé",
     "Approved device": "Appareil approuvé",
     "Approved devices changed": "Appareils approuvés modifiés",
     "Approved — enroll passkey": "Approuvé – enregistrer le mot de passe",
-    "Approved; waiting for other administrators.": "Approuvé; en attendant d'autres administrateurs.",
-    "Are you sure you want to delete this post?": "Êtes-vous sûr de vouloir supprimer ce message ?",
+    "Approved; waiting for other administrators.":
+        "Approuvé; en attendant d'autres administrateurs.",
+    "Are you sure you want to delete this post?":
+        "Êtes-vous sûr de vouloir supprimer ce message ?",
     "Ask AI to organize this →": "Demandez à l'IA d'organiser cela →",
     "Authenticate to sync and sign pending uploads.": "Authentifiez-vous pour synchroniser et signer les téléchargements en attente.",
-    "Available only after external cryptographic review.": "Disponible uniquement après examen cryptographique externe.",
+    "Available only after external cryptographic review.":
+        "Disponible uniquement après examen cryptographique externe.",
     "BACK UP IDENTITY": "SAUVEGARDER L'IDENTITÉ",
     "BOARD MOTION": "MOTION DU CONSEIL",
     "BOARD THEME": "THÈME DU TABLEAU",
@@ -1375,23 +1578,28 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Backup passphrase": "Phrase secrète de sauvegarde",
     "Be the first to post": "Soyez le premier à poster",
     "Board": "Conseil",
-    "Board ID for this credential": "ID du conseil d'administration pour ce titre",
+    "Board ID for this credential":
+        "ID du conseil d'administration pour ce titre",
     "Board access": "Accès au tableau",
     "Board access policy": "Politique d'accès au conseil d'administration",
     "Board moderators": "Modérateurs du forum",
     "Boards I host": "Tableaux que j'héberge",
     "Boards turn like left and right pages with light perspective.": "Les tableaux tournent comme des pages à gauche et à droite avec une perspective lumineuse.",
     "Book": "Livre",
-    "Browse the public people directory.": "Parcourez l'annuaire des personnes publiques.",
+    "Browse the public people directory.":
+        "Parcourez l'annuaire des personnes publiques.",
     "CATEGORIES": "CATÉGORIES",
     "COMPATIBLE": "COMPATIBLE",
     "CONNECT A CLIENT": "CONNECTER UN CLIENT",
     "CREDENTIAL": "Identifiant",
-    "Can't use the camera? Paste the request": "Vous ne pouvez pas utiliser l'appareil photo ? Collez la demande",
+    "Can't use the camera? Paste the request":
+        "Vous ne pouvez pas utiliser l'appareil photo ? Collez la demande",
     "Cancel": "Annuler",
     "Challenge": "Défi",
-    "Choose murmurs to draft automatically.": "Choisissez les murmures à rédiger automatiquement.",
-    "Choose the verification method to use": "Choisissez la méthode de vérification à utiliser",
+    "Choose murmurs to draft automatically.":
+        "Choisissez les murmures à rédiger automatiquement.",
+    "Choose the verification method to use":
+        "Choisissez la méthode de vérification à utiliser",
     "Claims": "Réclamations",
     "Claude Desktop / other MCP clients": "Claude Desktop / autres clients MCP",
     "Clear": "Clair",
@@ -1402,36 +1610,45 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Connection test passed": "Test de connexion réussi",
     "Consent and Submit VP": "Consentement et soumission VP",
     "Content is required": "Le contenu est requis",
-    "Content remains public; posting requires a membership VC.": "Le contenu reste public ; la publication nécessite une adhésion VC.",
+    "Content remains public; posting requires a membership VC.":
+        "Le contenu reste public ; la publication nécessite une adhésion VC.",
     "Continue": "Continuer",
     "Copied": "Copié",
     "Copied — transfer it to the old device and paste to approve": "Copié : transférez-le sur l'ancien appareil et collez-le pour approuver",
     "Copy": "Copie",
     "Copy all": "Copier tout",
     "Copy backup": "Copier la sauvegarde",
-    "Could not create the backup. Please try again.": "Impossible de créer la sauvegarde. Veuillez réessayer.",
+    "Could not create the backup. Please try again.":
+        "Impossible de créer la sauvegarde. Veuillez réessayer.",
     "Could not load the boards you host. Check your network and try again.": "Impossible de charger les tableaux que vous hébergez. Vérifiez votre réseau et réessayez.",
-    "Could not open the share sheet. Please try again.": "Impossible d'ouvrir la feuille de partage. Veuillez réessayer.",
+    "Could not open the share sheet. Please try again.":
+        "Impossible d'ouvrir la feuille de partage. Veuillez réessayer.",
     "Could not parse the pasted content — make sure the full request was copied.": "Impossible d'analyser le contenu collé : assurez-vous que la demande complète a été copiée.",
-    "Could not parse this QR request.": "Impossible d'analyser cette demande QR.",
+    "Could not parse this QR request.":
+        "Impossible d'analyser cette demande QR.",
     "Could not reach the identity service. Your key was not changed; check your connection and try again.": "Impossible de joindre le service d'identité. Votre clé n'a pas été modifiée ; vérifiez votre connexion et réessayez.",
     "Could not reach the server. Check your connection and which relay this app is pointed at.": "Impossible d'atteindre le serveur. Vérifiez votre connexion et sur quel relais cette application est pointée.",
     "Could not reach the server. Check your network or sync settings and try again.": "Impossible d'atteindre le serveur. Vérifiez vos paramètres réseau ou de synchronisation et réessayez.",
-    "Could not update push settings; try again later": "Impossible de mettre à jour les paramètres push ; réessayez plus tard",
+    "Could not update push settings; try again later":
+        "Impossible de mettre à jour les paramètres push ; réessayez plus tard",
     "Create a board and manage its title, description, and posting rules here.": "Créez un tableau et gérez son titre, sa description et ses règles de publication ici.",
     "Create and register passkey": "Créer et enregistrer un mot de passe",
     "Create board": "Créer un tableau",
     "Create encrypted backup": "Créer une sauvegarde chiffrée",
-    "Create hardware-signed enrollment": "Créer une inscription signée par le matériel",
+    "Create hardware-signed enrollment":
+        "Créer une inscription signée par le matériel",
     "Create hosted board": "Créer un tableau hébergé",
     "Create thread": "Créer un fil de discussion",
     "Creating…": "Création…",
     "Credential": "Informations d'identification",
     "Credential ID": "Identifiant d'identification",
-    "Credential configuration": "Configuration des informations d'identification",
-    "Credential issuer tools": "Outils pour les émetteurs de titres de compétences",
+    "Credential configuration":
+        "Configuration des informations d'identification",
+    "Credential issuer tools":
+        "Outils pour les émetteurs de titres de compétences",
     "Credential status": "Statut des informations d'identification",
-    "Credential summary only": "Résumé des informations d'identification uniquement",
+    "Credential summary only":
+        "Résumé des informations d'identification uniquement",
     "Credential unavailable": "Identifiant indisponible",
     "Cube": "Cube",
     "Custom colors are not available. Your writing stays in the same brand, with a different light.": "Les couleurs personnalisées ne sont pas disponibles. Votre écriture reste de la même marque, avec un éclairage différent.",
@@ -1476,7 +1693,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Edit board": "Modifier le tableau",
     "Edit comment": "Modifier le commentaire",
     "Edit hosted board": "Modifier le tableau hébergé",
-    "Edit the hosted boards you created": "Modifier les tableaux hébergés que vous avez créés",
+    "Edit the hosted boards you created":
+        "Modifier les tableaux hébergés que vous avez créés",
     "Elix Relay": "Relais Élix",
     "Elix hosts the operational key while the organization root authority remains on administrator devices.": "Elix héberge la clé opérationnelle tandis que l'autorité racine de l'organisation reste sur les appareils administrateurs.",
     "Enable Local AI Access": "Activer l'accès à l'IA locale",
@@ -1485,29 +1703,36 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "End-to-end encrypted": "Chiffré de bout en bout",
     "End-to-end encrypted board": "Carte chiffrée de bout en bout",
     "Enrollment request copied. Send it securely to an existing administrator.": "Demande d'inscription copiée. Envoyez-le en toute sécurité à un administrateur existant.",
-    "Enrollment, passkeys, and multi-admin approval": "Inscription, mots de passe et approbation multi-administrateurs",
+    "Enrollment, passkeys, and multi-admin approval":
+        "Inscription, mots de passe et approbation multi-administrateurs",
     "Enter": "Entrer",
-    "Enter a backup passphrase first.": "Entrez d'abord une phrase secrète de sauvegarde.",
+    "Enter a backup passphrase first.":
+        "Entrez d'abord une phrase secrète de sauvegarde.",
     "Enter a valid issuer DID": "Entrez un DID d'émetteur valide",
     "Enter a valid organization DID": "Entrez un DID d'organisation valide",
     "Enter board description": "Entrez la description du tableau",
     "Enter hosted board title": "Saisissez le titre du forum hébergé",
     "Enter recovery code 3": "Entrez le code de récupération 3",
     "Enter recovery code 3 exactly to confirm it is saved.": "Entrez exactement le code de récupération 3 pour confirmer qu'il est enregistré.",
-    "Enter your backup passphrase.": "Entrez votre phrase secrète de sauvegarde.",
+    "Enter your backup passphrase.":
+        "Entrez votre phrase secrète de sauvegarde.",
     "Everything you write stays on your device by default — no cloud, no indexing, no analysis. Before anything leaves, it asks you.": "Tout ce que vous écrivez reste sur votre appareil par défaut : pas de cloud, pas d'indexation, pas d'analyse. Avant que quoi que ce soit ne parte, il vous le demande.",
     "External content": "Contenu externe",
     "Find boards to follow": "Trouver des forums à suivre",
     "Find boards to follow in Discover — their posts will appear here.": "Trouvez des forums à suivre dans Discover : leurs publications apparaîtront ici.",
-    "Find earlier murmurs to extend this note?": "Retrouver des murmures antérieurs pour prolonger cette note ?",
-    "Find local murmurs and extend the next paragraph.": "Trouvez les murmures locaux et prolongez le paragraphe suivant.",
-    "Find people, boards, and public posts": "Rechercher des personnes, des tableaux et des publications publiques",
+    "Find earlier murmurs to extend this note?":
+        "Retrouver des murmures antérieurs pour prolonger cette note ?",
+    "Find local murmurs and extend the next paragraph.":
+        "Trouvez les murmures locaux et prolongez le paragraphe suivant.",
+    "Find people, boards, and public posts":
+        "Rechercher des personnes, des tableaux et des publications publiques",
     "Find people, boards, and public posts to follow.": "Trouvez des personnes, des forums et des publications publiques à suivre.",
     "Find public discussions.": "Trouvez des discussions publiques.",
     "Follow Public Posts": "Suivre les publications publiques",
     "Follow people or boards and their new public posts appear here.": "Suivez des personnes ou des forums et leurs nouvelles publications publiques apparaissent ici.",
     "Follow someone": "Suivre quelqu'un",
-    "Follow this board (Boards tab) to read this post": "Suivez ce forum (onglet Tableaux) pour lire cet article",
+    "Follow this board (Boards tab) to read this post":
+        "Suivez ce forum (onglet Tableaux) pour lire cet article",
     "Followed by people you follow": "Suivi par les personnes que vous suivez",
     "For yourself": "Pour toi",
     "Forum": "Forum",
@@ -1523,7 +1748,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "HANDLE": "POIGNÉE",
     "Handle not set": "Poignée non réglée",
     "Harassment": "Harcèlement",
-    "Hardware key upgrade complete": "Mise à niveau de la clé matérielle terminée",
+    "Hardware key upgrade complete":
+        "Mise à niveau de la clé matérielle terminée",
     "Hardware-backed": "Soutenu par du matériel",
     "Here": "Ici",
     "Hide": "Cacher",
@@ -1532,7 +1758,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Hosted Issuer": "Émetteur hébergé",
     "Hosted Issuer created": "Émetteur hébergé créé",
     "Hosted Issuer manifest URL": "URL du manifeste de l'émetteur hébergé",
-    "How to delete, and what happens to your data": "Comment supprimer et qu'arrive-t-il à vos données",
+    "How to delete, and what happens to your data":
+        "Comment supprimer et qu'arrive-t-il à vos données",
     "I will check privacy boundaries first; remote AI will not automatically receive private content.": "Je vais d'abord vérifier les limites de confidentialité ; L'IA distante ne recevra pas automatiquement le contenu privé.",
     "Identity key custody": "Garde des clés d'identité",
     "Identity key rotated": "Clé d'identité pivotée",
@@ -1548,7 +1775,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Interface and motion": "Interface et mouvement",
     "Invite": "Inviter",
     "Issuer": "Émetteur",
-    "Issuer DID must match the manifest": "Le DID de l'émetteur doit correspondre au manifeste",
+    "Issuer DID must match the manifest":
+        "Le DID de l'émetteur doit correspondre au manifeste",
     "Issuer administrators": "Administrateurs d'émetteurs",
     "Join an organization": "Rejoindre une organisation",
     "Just now": "Tout à l' heure",
@@ -1560,9 +1788,12 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "LOCAL": "LOCALE",
     "LOCAL ONLY": "LOCAL UNIQUEMENT",
     "Last 2 weeks": "2 dernières semaines",
-    "Latest from people you follow": "Dernières nouvelles des personnes que vous suivez",
-    "Let local AI clients read content you choose": "Laissez les clients IA locaux lire le contenu que vous choisissez",
-    "Load credential configurations": "Charger les configurations d'identifiants",
+    "Latest from people you follow":
+        "Dernières nouvelles des personnes que vous suivez",
+    "Let local AI clients read content you choose":
+        "Laissez les clients IA locaux lire le contenu que vous choisissez",
+    "Load credential configurations":
+        "Charger les configurations d'identifiants",
     "Local": "Locale",
     "Local AI Access": "Accès à l'IA locale",
     "Local HTTP": "HTTP local",
@@ -1582,7 +1813,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Membership applies only to this board and never changes global reputation.": "L'adhésion s'applique uniquement à ce conseil d'administration et ne change jamais la réputation mondiale.",
     "Membership class": "Classe d'adhésion",
     "Membership credential": "Identifiant d'adhésion",
-    "Membership credential verified and encrypted in the local Wallet.": "Identifiant d'adhésion vérifié et crypté dans le portefeuille local.",
+    "Membership credential verified and encrypted in the local Wallet.":
+        "Identifiant d'adhésion vérifié et crypté dans le portefeuille local.",
     "Membership issuance": "Délivrance de l'adhésion",
     "Messages": "Messages",
     "Messenger": "Messager",
@@ -1604,19 +1836,25 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "New post": "Nouveau message",
     "Newest first": "Le plus récent en premier",
     "No access recorded yet": "Aucun accès enregistré pour le moment",
-    "No account · No cloud · Never collected": "Pas de compte · Pas de cloud · Jamais collecté",
+    "No account · No cloud · Never collected":
+        "Pas de compte · Pas de cloud · Jamais collecté",
     "No active web sessions.": "Aucune session Web active.",
     "No anchor record was found for this identity on the server.": "Aucun enregistrement d'ancrage n'a été trouvé pour cette identité sur le serveur.",
     "No backup needed — as long as your old device survives. Enter your handle, then scan the QR on the next step with the old device to approve this one.": "Aucune sauvegarde n'est nécessaire, tant que votre ancien appareil survit. Entrez votre identifiant, puis scannez le QR à l'étape suivante avec l'ancien appareil pour approuver celui-ci.",
-    "No backup? Approve from another device": "Pas de sauvegarde ? Approuver depuis un autre appareil",
+    "No backup? Approve from another device":
+        "Pas de sauvegarde ? Approuver depuis un autre appareil",
     "No boards found": "Aucune planche trouvée",
     "No boards yet": "Pas encore de tableaux",
-    "No camera on the old device? Copy request": "Pas de caméra sur l'ancien appareil ? Demande de copie",
-    "No comments yet — be the first.": "Pas encore de commentaires — soyez le premier.",
+    "No camera on the old device? Copy request":
+        "Pas de caméra sur l'ancien appareil ? Demande de copie",
+    "No comments yet — be the first.":
+        "Pas encore de commentaires — soyez le premier.",
     "No entries yet": "Aucune entrée pour l'instant",
     "No events yet": "Aucun événement pour l'instant",
-    "No manageable device anchor yet.": "Aucune ancre de périphérique gérable pour le moment.",
-    "No murmur sources linked yet.": "Aucune source de murmure liée pour l'instant.",
+    "No manageable device anchor yet.":
+        "Aucune ancre de périphérique gérable pour le moment.",
+    "No murmur sources linked yet.":
+        "Aucune source de murmure liée pour l'instant.",
     "No notes reference it yet. Deleting it leaves no trace.": "Aucune note n'y fait encore référence. Le supprimer ne laisse aucune trace.",
     "No notifications yet": "Aucune notification pour l'instant",
     "No pending applications": "Aucune candidature en attente",
@@ -1628,13 +1866,15 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "No such handle. Check the spelling, or whether this account lives on this relay.": "Aucune poignée de ce type. Vérifiez l'orthographe, ou si ce compte vit sur ce relais.",
     "No suggestions yet": "Aucune suggestion pour l'instant",
     "No threads yet": "Pas encore de sujets",
-    "Non-exportable; signing requires device authorization": "Non exportable ; la signature nécessite l'autorisation de l'appareil",
+    "Non-exportable; signing requires device authorization":
+        "Non exportable ; la signature nécessite l'autorisation de l'appareil",
     "Nostr relays": "Relais Nostr",
     "Not configured": "Non configuré",
     "Not disclosed": "Non divulgué",
     "Not me — veto now": "Pas moi – veto maintenant",
     "Not provided": "Non fourni",
-    "Not used for training. Does not leave this phone.": "Non utilisé pour la formation. Ne quitte pas ce téléphone.",
+    "Not used for training. Does not leave this phone.":
+        "Non utilisé pour la formation. Ne quitte pas ce téléphone.",
     "Note": "Note",
     "Note title": "Titre de la note",
     "Nothing here yet": "Rien ici encore",
@@ -1645,22 +1885,29 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "OP": "PO",
     "OPEN · POST FREELY": "OUVERT · POSTEZ LIBREMENT",
     "Off topic": "Hors sujet",
-    "Old device lost? Use a recovery code": "Ancien appareil perdu ? Utiliser un code de récupération",
+    "Old device lost? Use a recovery code":
+        "Ancien appareil perdu ? Utiliser un code de récupération",
     "Oldest first": "Le plus ancien en premier",
     "On the new device tap \"Copy request\" below the QR, transfer it to this device, and paste it here.": "Sur le nouvel appareil, appuyez sur « Copier la demande » sous le QR, transférez-le sur cet appareil et collez-le ici.",
     "On the old device open Settings → Approve a device recovery and scan this QR.": "Sur l'ancien appareil, ouvrez Paramètres → Approuver une récupération d'appareil et scannez ce QR.",
     "Once sent, it cannot be treated as if it never happened. Turn off anything you do not want to send.": "Une fois envoyé, il ne peut pas être traité comme si cela ne s’était jamais produit. Désactivez tout ce que vous ne souhaitez pas envoyer.",
     "One-time recovery codes": "Codes de récupération uniques",
-    "Only Wallet metadata and validity were checked": "Seules les métadonnées et la validité du Wallet ont été vérifiées",
+    "Only Wallet metadata and validity were checked":
+        "Seules les métadonnées et la validité du Wallet ont été vérifiées",
     "Only manifest-authorized equals predicates are supported.": "Seuls les prédicats égaux autorisés par le manifeste sont pris en charge.",
-    "Only the board creator can edit this board.": "Seul le créateur du tableau peut modifier ce tableau.",
-    "Only verified humans can post in this board": "Seuls les humains vérifiés peuvent publier sur ce forum",
+    "Only the board creator can edit this board.":
+        "Seul le créateur du tableau peut modifier ce tableau.",
+    "Only verified humans can post in this board":
+        "Seuls les humains vérifiés peuvent publier sur ce forum",
     "Only verified humans can post in this board. Complete identity verification first, then try again.": "Seuls les humains vérifiés peuvent publier sur ce forum. Effectuez d’abord la vérification de votre identité, puis réessayez.",
     "Organization DID": "Organisation DID",
-    "Organization credentials and signing governance": "Identifiants de l’organisation et gouvernance des signatures",
-    "Original murmurs will not be deleted.": "Les murmures originaux ne seront pas supprimés.",
+    "Organization credentials and signing governance":
+        "Identifiants de l’organisation et gouvernance des signatures",
+    "Original murmurs will not be deleted.":
+        "Les murmures originaux ne seront pas supprimés.",
     "Other (explain)": "Autre (expliquer)",
-    "Other authors' private or local-only items are never included": "Les éléments privés ou locaux d'autres auteurs ne sont jamais inclus",
+    "Other authors' private or local-only items are never included":
+        "Les éléments privés ou locaux d'autres auteurs ne sont jamais inclus",
     "Output": "Sortir",
     "POST": "POSTE",
     "PROFILE": "PROFIL",
@@ -1670,19 +1917,23 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Paste the encrypted backup you created earlier and enter its passphrase. We unlock your identity key on this device, generate a fresh device key for it, and re-anchor your account.": "Collez la sauvegarde cryptée que vous avez créée précédemment et saisissez sa phrase secrète. Nous déverrouillons votre clé d'identité sur cet appareil, générons une nouvelle clé d'appareil pour celui-ci et réancrant votre compte.",
     "Paste the enrollment request JSON": "Collez la demande d'inscription JSON",
     "Paste the request": "Collez la demande",
-    "Paste the single-use OID4VCI offer JSON": "Collez l'offre JSON OID4VCI à usage unique",
-    "Paste your encrypted backup first.": "Collez d'abord votre sauvegarde cryptée.",
+    "Paste the single-use OID4VCI offer JSON":
+        "Collez l'offre JSON OID4VCI à usage unique",
+    "Paste your encrypted backup first.":
+        "Collez d'abord votre sauvegarde cryptée.",
     "Personal": "Personnel",
     "Personal · note": "Note personnelle ·",
     "Personal · your Notes and Murmurs": "Personnel · vos notes et murmures",
     "Platform push (FCM/APNS) is not configured in this build yet": "Le push de plate-forme (FCM/APNS) n'est pas encore configuré dans cette version",
-    "Policy change scheduled to take effect in 24 hours": "Le changement de politique devrait entrer en vigueur dans 24 heures",
+    "Policy change scheduled to take effect in 24 hours":
+        "Le changement de politique devrait entrer en vigueur dans 24 heures",
     "Post": "Poste",
     "Preparing…": "Préparation…",
     "Presentations": "Présentations",
     "Privacy Policy": "politique de confidentialité",
     "Private board keys": "Clés privées du tableau",
-    "Processes local content only; does not leave device": "Traite uniquement le contenu local ; ne quitte pas l'appareil",
+    "Processes local content only; does not leave device":
+        "Traite uniquement le contenu local ; ne quitte pas l'appareil",
     "Proof": "Preuve",
     "Provider": "Fournisseur",
     "Public": "Publique",
@@ -1708,7 +1959,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Recovery vetoed": "La reprise a été opposée à son veto",
     "Redraft": "Refonte",
     "Reduced trust": "Confiance réduite",
-    "Referenced murmurs require one extra confirmation.": "Les souffles référencés nécessitent une confirmation supplémentaire.",
+    "Referenced murmurs require one extra confirmation.":
+        "Les souffles référencés nécessitent une confirmation supplémentaire.",
     "Reject": "Rejeter",
     "Relay": "Relais",
     "Renew for 90 days": "Renouveler pour 90 jours",
@@ -1716,7 +1968,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Reply to this thread…": "Répondez à ce fil…",
     "Report": "Rapport",
     "Report content": "Contenu du rapport",
-    "Report submitted to the board moderators": "Rapport soumis aux modérateurs du forum",
+    "Report submitted to the board moderators":
+        "Rapport soumis aux modérateurs du forum",
     "Report thread": "Fil de discussion",
     "Reports are signed with your identity and handled by the board moderators under the board rules.": "Les rapports sont signés avec votre identité et traités par les modérateurs du forum conformément aux règles du forum.",
     "Request expires": "La demande expire",
@@ -1726,10 +1979,12 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Required value": "Valeur requise",
     "Response": "Réponse",
     "Restore": "Restaurer",
-    "Restore identity from an encrypted backup": "Restaurer l'identité à partir d'une sauvegarde cryptée",
+    "Restore identity from an encrypted backup":
+        "Restaurer l'identité à partir d'une sauvegarde cryptée",
     "Retry": "Réessayer",
     "Review Summary": "Résumé de l'examen",
-    "Review and issue membership credentials": "Examiner et délivrer les informations d'identification des membres",
+    "Review and issue membership credentials":
+        "Examiner et délivrer les informations d'identification des membres",
     "Revocation is written to the identity anchor immediately. Private boards will require an epoch rotation so this device cannot read future content.": "La révocation est immédiatement écrite dans l’ancre d’identité. Les tableaux privés nécessiteront une rotation d'époque afin que cet appareil ne puisse pas lire le contenu futur.",
     "Revoke": "Révoquer",
     "Revoke this device?": "Révoquer cet appareil ?",
@@ -1743,16 +1998,20 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Save and Continue": "Enregistrer et continuer",
     "Save as private note": "Enregistrer comme note privée",
     "Save this backup somewhere safe (a password manager, an offline file). Remember your passphrase — if you lose it the backup cannot be recovered.": "Enregistrez cette sauvegarde dans un endroit sûr (un gestionnaire de mots de passe, un fichier hors ligne). N'oubliez pas votre phrase secrète : si vous la perdez, la sauvegarde ne pourra pas être récupérée.",
-    "Saved — will be published on next sync": "Enregistré – sera publié lors de la prochaine synchronisation",
+    "Saved — will be published on next sync":
+        "Enregistré – sera publié lors de la prochaine synchronisation",
     "Saving…": "Économie…",
     "Say something unfinished": "Dis quelque chose d'inachevé",
     "Scan Verification Request": "Demande de vérification de numérisation",
-    "Scan a device recovery QR or web login QR": "Scanner un QR de récupération d'appareil ou un QR de connexion Web",
-    "Scan the OID4VP QR shown by the Verifier": "Scannez le QR OID4VP affiché par le vérificateur",
+    "Scan a device recovery QR or web login QR":
+        "Scanner un QR de récupération d'appareil ou un QR de connexion Web",
+    "Scan the OID4VP QR shown by the Verifier":
+        "Scannez le QR OID4VP affiché par le vérificateur",
     "Schedule change": "Changement d'horaire",
     "Scopes": "Portées",
     "Search": "Recherche",
-    "Search people, boards, posts": "Rechercher des personnes, des forums, des publications",
+    "Search people, boards, posts":
+        "Rechercher des personnes, des forums, des publications",
     "Search →": "Rechercher →",
     "Searching this device…": "Recherche de cet appareil…",
     "Select an Elix Relay": "Sélectionnez un relais Elix",
@@ -1771,15 +2030,18 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Skip": "Sauter",
     "Slide": "Glisser",
     "Someone is recovering this identity from a backup. If you started this on another device, you can ignore it; if not, veto now — the account freezes and the recovery cannot complete.": "Quelqu'un récupère cette identité à partir d'une sauvegarde. Si vous avez démarré cette opération sur un autre appareil, vous pouvez l'ignorer ; sinon, opposez votre veto maintenant – le compte se bloque et la récupération ne peut pas se terminer.",
-    "Someone replies to your thread or post": "Quelqu'un répond à votre fil de discussion ou à votre message",
+    "Someone replies to your thread or post":
+        "Quelqu'un répond à votre fil de discussion ou à votre message",
     "Someone sends you a message": "Quelqu'un vous envoie un message",
     "Someone starts following you": "Quelqu'un commence à te suivre",
-    "Something went wrong. Please try again.": "Quelque chose s'est mal passé. Veuillez réessayer.",
+    "Something went wrong. Please try again.":
+        "Quelque chose s'est mal passé. Veuillez réessayer.",
     "Source Boundary": "Limite de la source",
     "Source content stays local by default and needs explicit confirmation before sending.": "Le contenu source reste local par défaut et nécessite une confirmation explicite avant l'envoi.",
     "Spam": "Courrier indésirable",
     "Start recovery": "Démarrer la récupération",
-    "Stored only on this device; not synced with a Relay": "Stocké uniquement sur cet appareil ; non synchronisé avec un relais",
+    "Stored only on this device; not synced with a Relay":
+        "Stocké uniquement sur cet appareil ; non synchronisé avec un relais",
     "Structure, validity, and privacy-field checks passed": "Vérifications réussies de la structure, de la validité et des champs de confidentialité",
     "Submit report": "Soumettre le rapport",
     "Subscribe to a board": "Abonnez-vous à un forum",
@@ -1787,22 +2049,28 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Suspend": "Suspendre",
     "Switch to": "Passer à",
     "Sync": "Synchroniser",
-    "Sync paused · Local data is preserved": "Synchronisation suspendue · Les données locales sont préservées",
+    "Sync paused · Local data is preserved":
+        "Synchronisation suspendue · Les données locales sont préservées",
     "Syncing · Turn off to keep a local-only copy": "Synchronisation · Désactivez-la pour conserver une copie locale uniquement",
     "THREE PROMISES": "TROIS PROMESSES",
     "TW Identity Verification": "Vérification d'identité TW",
-    "Taiwan Citizenship": "Citoyenneté taïwanaise",
-    "Taiwan citizenship": "Citoyenneté taïwanaise",
+    "Taiwan Citizenship": "Nationalité taïwanaise",
+    "Taiwan citizenship": "Nationalité taïwanaise",
+    "Taiwanese nationality": "Nationalité taïwanaise",
     "Tap + to start a discussion": "Appuyez sur + pour démarrer une discussion",
     "Terms of Service": "Conditions d'utilisation",
     "Test Connection": "Tester la connexion",
     "That link points to content not yet on this device": "Ce lien pointe vers du contenu qui n'est pas encore disponible sur cet appareil",
     "The Forum Host can read content; it is excluded from public search and federation.": "L'hôte du forum peut lire le contenu ; il est exclu de la recherche publique et de la fédération.",
-    "The Verifier did not accept this VP.": "Le vérificateur n'a pas accepté ce VP.",
-    "The anchor chain does not line up. Refresh and try again.": "La chaîne d'ancre ne s'aligne pas. Actualisez et réessayez.",
+    "The Verifier did not accept this VP.":
+        "Le vérificateur n'a pas accepté ce VP.",
+    "The anchor chain does not line up. Refresh and try again.":
+        "La chaîne d'ancre ne s'aligne pas. Actualisez et réessayez.",
     "The app selects the trusted issuer and minimum-disclosure claim.": "L'application sélectionne l'émetteur de confiance et la demande de divulgation minimale.",
-    "The backup is missing identity information.": "Il manque des informations d'identité dans la sauvegarde.",
-    "The connection timed out. Please try again later.": "La connexion a expiré. Veuillez réessayer plus tard.",
+    "The backup is missing identity information.":
+        "Il manque des informations d'identité dans la sauvegarde.",
+    "The connection timed out. Please try again later.":
+        "La connexion a expiré. Veuillez réessayer plus tard.",
     "The following content will leave your device and be sent to a remote AI for processing.": "Le contenu suivant quittera votre appareil et sera envoyé à une IA distante pour traitement.",
     "The local encrypted payload could not be unlocked. Nothing was sent to another service.": "La charge utile chiffrée locale n'a pas pu être déverrouillée. Rien n'a été envoyé à un autre service.",
     "The new private key stays non-exportable in device hardware. Elix dual-signs the rotation and switches only after relay confirmation.": "La nouvelle clé privée reste non exportable dans le matériel de l'appareil. Elix signe doublement la rotation et ne commute qu'après confirmation du relais.",
@@ -1811,60 +2079,78 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "The server did not accept the recovery yet. Please try again.": "Le serveur n'a pas encore accepté la récupération. Veuillez réessayer.",
     "The server only pushes an empty \"go sync\" signal; notification content is composed on-device and never passes through Apple/Google.": "Le serveur envoie uniquement un signal \"go sync\" vide ; le contenu des notifications est composé sur l'appareil et ne passe jamais par Apple/Google.",
     "The server returned an unexpected response. Please try again later.": "Le serveur a renvoyé une réponse inattendue. Veuillez réessayer plus tard.",
-    "The submitted anchor data was not valid.": "Les données d'ancrage soumises n'étaient pas valides.",
-    "The two passphrases do not match.": "Les deux phrases secrètes ne correspondent pas.",
+    "The submitted anchor data was not valid.":
+        "Les données d'ancrage soumises n'étaient pas valides.",
+    "The two passphrases do not match.":
+        "Les deux phrases secrètes ne correspondent pas.",
     "The verification service is not live yet. You can upgrade here once it opens.": "Le service de vérification n'est pas encore opérationnel. Vous pouvez mettre à niveau ici une fois ouvert.",
-    "This QR request format is not supported yet.": "Ce format de demande QR n'est pas encore pris en charge.",
-    "This QR request source is not accepted.": "Cette source de demande QR n'est pas acceptée.",
+    "This QR request format is not supported yet.":
+        "Ce format de demande QR n'est pas encore pris en charge.",
+    "This QR request source is not accepted.":
+        "Cette source de demande QR n'est pas acceptée.",
     "This account has no identity anchor on this relay (it may be a legacy account), so it cannot be added via device approval.": "Ce compte n'a pas d'ancrage d'identité sur ce relais (il peut s'agir d'un ancien compte), il ne peut donc pas être ajouté via l'approbation de l'appareil.",
-    "This account is frozen and needs manual help to recover.": "Ce compte est gelé et nécessite une aide manuelle pour être récupéré.",
-    "This action is not available yet": "Cette action n'est pas encore disponible",
+    "This account is frozen and needs manual help to recover.":
+        "Ce compte est gelé et nécessite une aide manuelle pour être récupéré.",
+    "This action is not available yet":
+        "Cette action n'est pas encore disponible",
     "This conflicts with the current anchor state. Refresh and try again.": "Cela entre en conflit avec l’état d’ancrage actuel. Actualisez et réessayez.",
     "This credential belongs to an earlier installation and its complete payload is no longer in secure storage. You can still inspect the summary; verify again before presenting the full credential.": "Ces informations d'identification appartiennent à une installation antérieure et sa charge utile complète n'est plus dans un stockage sécurisé. Vous pouvez toujours consulter le résumé ; vérifiez à nouveau avant de présenter les informations d’identification complètes.",
-    "This credential has no additional public claims": "Ce titre n'a aucune revendication publique supplémentaire",
+    "This credential has no additional public claims":
+        "Ce titre n'a aucune revendication publique supplémentaire",
     "This device": "Cet appareil",
     "This host declares itself non-compliant with the constitution. You can still add and browse it, but it may not follow this app's content and identity protections. The label is informational only.": "Cet hébergeur se déclare non conforme à la constitution. Vous pouvez toujours l'ajouter et le parcourir, mais il se peut qu'il ne respecte pas les protections de contenu et d'identité de cette application. L'étiquette est uniquement informative.",
     "This host has not declared constitution compliance. You can still add and browse it, but its behavior has not been evaluated. The label is informational only.": "Cet hôte n'a pas déclaré sa conformité à la constitution. Vous pouvez toujours l'ajouter et le parcourir, mais son comportement n'a pas été évalué. L'étiquette est uniquement informative.",
     "This identity still uses a legacy software key. Open Settings → Identity key custody and upgrade to a device hardware key before syncing.": "Cette identité utilise toujours une clé logicielle héritée. Ouvrez Paramètres → Garde de la clé d'identité et effectuez la mise à niveau vers une clé matérielle de l'appareil avant la synchronisation.",
-    "This is not a valid Elix identity backup.": "Il ne s'agit pas d'une sauvegarde d'identité Elix valide.",
+    "This is not a valid Elix identity backup.":
+        "Il ne s'agit pas d'une sauvegarde d'identité Elix valide.",
     "This is public — it is published so others can find and follow you.": "Ceci est public – il est publié afin que d’autres puissent vous trouver et vous suivre.",
     "This is your personal board.": "Ceci est votre tableau personnel.",
-    "This removes the murmur from the local list.": "Cela supprime le murmure de la liste locale.",
+    "This removes the murmur from the local list.":
+        "Cela supprime le murmure de la liste locale.",
     "This request has expired.": "Cette demande a expiré.",
-    "This request is stale — regenerate the QR on the new device": "Cette demande est obsolète : régénérez le QR sur le nouvel appareil",
+    "This request is stale — regenerate the QR on the new device":
+        "Cette demande est obsolète : régénérez le QR sur le nouvel appareil",
     "This screen reads only the local Wallet. Passport numbers, national IDs, legal names, and birth dates are neither shown nor included in presentable credentials.": "Cet écran lit uniquement le portefeuille local. Les numéros de passeport, les cartes d'identité nationales, les noms légaux et les dates de naissance ne sont ni affichés ni inclus dans les informations d'identification présentables.",
-    "This thread has been locked by the moderators.": "Ce fil a été verrouillé par les modérateurs.",
+    "This thread has been locked by the moderators.":
+        "Ce fil a été verrouillé par les modérateurs.",
     "This verifier requested a credential Wallet does not support.": "Ce vérificateur a demandé un identifiant que Wallet ne prend pas en charge.",
     "This was me": "C'était moi",
     "This week": "Cette semaine",
-    "Thread not found; it may have been deleted": "Sujet introuvable ; il a peut-être été supprimé",
+    "Thread not found; it may have been deleted":
+        "Sujet introuvable ; il a peut-être été supprimé",
     "Timeline": "Chronologie",
-    "Timeline · posts from people you follow": "Chronologie · messages des personnes que vous suivez",
+    "Timeline · posts from people you follow":
+        "Chronologie · messages des personnes que vous suivez",
     "Title": "Titre",
     "Title is required": "Le titre est requis",
     "To resist hijacking, recovery waits out a 72-hour grace window during which your other devices can veto. After that, this device posts as you.": "Pour résister au piratage, la récupération attend une fenêtre de grâce de 72 heures pendant laquelle vos autres appareils peuvent opposer leur veto. Après cela, cet appareil publie sous votre nom.",
-    "Too many requests; please try again later.": "Trop de demandes ; veuillez réessayer plus tard.",
+    "Too many requests; please try again later.":
+        "Trop de demandes ; veuillez réessayer plus tard.",
     "Trusted issuer DID": "DID de l'émetteur de confiance",
     "Try swiping": "Essayez de glisser",
-    "Two pages slide side to side with no 3D effect.": "Deux pages glissent côte à côte sans effet 3D.",
+    "Two pages slide side to side with no 3D effect.":
+        "Deux pages glissent côte à côte sans effet 3D.",
     "Type": "Taper",
     "UNKNOWN": "INCONNU",
     "USE EXISTING ACCOUNT": "UTILISER LE COMPTE EXISTANT",
     "Untitled note": "Note sans titre",
-    "Update the app to keep syncing.": "Mettez à jour l'application pour continuer la synchronisation.",
+    "Update the app to keep syncing.":
+        "Mettez à jour l'application pour continuer la synchronisation.",
     "Upgrade": "Mise à niveau",
     "Upgrade available": "Mise à niveau disponible",
     "Upgrade identity key": "Mettre à niveau la clé d'identité",
     "Upgrade verification": "Vérification de la mise à niveau",
     "Upgrading…": "Mise à niveau…",
-    "Use 3–48 lowercase letters, digits, or hyphens": "Utilisez 3 à 48 lettres minuscules, chiffres ou traits d'union",
+    "Use 3–48 lowercase letters, digits, or hyphens":
+        "Utilisez 3 à 48 lettres minuscules, chiffres ou traits d'union",
     "Use recovery code": "Utiliser le code de récupération",
     "Usually leave this as Anyone; use board access below for a specific VC.": "Laissez généralement ceci comme N'importe qui ; utilisez l'accès au tableau ci-dessous pour un VC spécifique.",
     "VERIFIED ONLY · LOCKED": "VÉRIFIÉ UNIQUEMENT · VERROUILLÉ",
     "VERIFIED · CAN POST": "VÉRIFIÉ · PEUT PUBLIER",
     "VISIBILITY": "VISIBILITÉ",
     "VP Submitted": "Vice-président soumis",
-    "VP submission failed. Scan again.": "La soumission du VP a échoué. Scannez à nouveau.",
+    "VP submission failed. Scan again.":
+        "La soumission du VP a échoué. Scannez à nouveau.",
     "Validity": "Validité",
     "Verification": "Vérification",
     "Verification coming soon": "Vérification à venir",
@@ -1875,13 +2161,16 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Verifier": "Vérificateur",
     "Verifier Request": "Demande du vérificateur",
     "Verify and save to Wallet": "Vérifier et enregistrer dans Wallet",
-    "Veto failed — check the network and retry": "Échec du veto : vérifiez le réseau et réessayez",
+    "Veto failed — check the network and retry":
+        "Échec du veto : vérifiez le réseau et réessayez",
     "Vetoed. The account is frozen pending manual resolution.": "A opposé son veto. Le compte est gelé en attendant une résolution manuelle.",
     "Vetoing…": "Veto…",
     "Visibility": "Visibilité",
     "Wallet": "Portefeuille",
-    "Wallet has no available human credential.": "Wallet n’a aucun identifiant humain disponible.",
-    "Wallet signing key is not ready.": "La clé de signature du portefeuille n'est pas prête.",
+    "Wallet has no available human credential.":
+        "Wallet n’a aucun identifiant humain disponible.",
+    "Wallet signing key is not ready.":
+        "La clé de signature du portefeuille n'est pas prête.",
     "Want to see others? Swipe left or tap Forum above.": "Envie d'en voir d'autres ? Faites glisser votre doigt vers la gauche ou appuyez sur Forum ci-dessus.",
     "Web session approved.": "Session Web approuvée.",
     "Web session rejected.": "Session Web rejetée.",
@@ -1895,11 +2184,13 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Write a comment…": "Écrivez un commentaire…",
     "Write note content": "Écrire le contenu d'une note",
     "Write your reply": "Écrivez votre réponse",
-    "Wrong passphrase or corrupted backup.": "Mauvaise phrase secrète ou sauvegarde corrompue.",
+    "Wrong passphrase or corrupted backup.":
+        "Mauvaise phrase secrète ou sauvegarde corrompue.",
     "YOUR ENCRYPTED BACKUP": "VOTRE SAUVEGARDE CHIFFRÉE",
     "You are not hosting any boards yet": "Vous n'hébergez pas encore de forum",
     "You can change this later. The default stays local.": "Vous pourrez modifier cela plus tard. La valeur par défaut reste locale.",
-    "You haven't followed any boards yet": "Vous n'avez encore suivi aucun forum",
+    "You haven't followed any boards yet":
+        "Vous n'avez encore suivi aucun forum",
     "Your content was moderated": "Votre contenu a été modéré",
     "Your feed is empty": "Votre flux est vide",
     "Your handle": "Votre poignée",
@@ -1944,15 +2235,19 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "0 mutual circles": "0 circoli reciproci",
     "2d ago": "2 giorni fa",
     "A community where everyone is a real person. No bots, no troll armies — and your account and words stay yours, always.": "Una comunità dove ognuno è una persona reale. Nessun bot, nessun esercito di troll: il tuo account e le tue parole rimarranno tuoi, sempre.",
-    "A decentralized, self-sovereign discussion community": "Una comunità di discussione decentralizzata e auto-sovrana",
+    "A decentralized, self-sovereign discussion community":
+        "Una comunità di discussione decentralizzata e auto-sovrana",
     "A note is required for \"Other\"": "È richiesta una nota per \"Altro\"",
-    "A place that grows\nold alongside you.": "Un luogo che cresce\nvecchio accanto a te.",
+    "A place that grows\nold alongside you.":
+        "Un luogo che cresce\nvecchio accanto a te.",
     "A surviving device re-wraps keys after approval; revocation requires epoch rotation": "Un dispositivo sopravvissuto riavvolge le chiavi dopo l'approvazione; la revoca richiede una rotazione epocale",
-    "A website is asking to use your app identity.": "Un sito web chiede di utilizzare l'identità della tua app.",
+    "A website is asking to use your app identity.":
+        "Un sito web chiede di utilizzare l'identità della tua app.",
     "ABOUT": "DI",
     "ACTIVE": "ATTIVO",
     "AI ACCESS": "ACCESSO ALL'AI",
-    "AI Provider Settings": "Impostazioni del fornitore di intelligenza artificiale",
+    "AI Provider Settings":
+        "Impostazioni del fornitore di intelligenza artificiale",
     "AI Summary": "Riepilogo dell'IA",
     "AI · BRIDGE": "AI · PONTE",
     "AI · Search your murmurs": "AI · Cerca i tuoi soffi",
@@ -1970,10 +2265,12 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "ActivityPub relay": "Relè ActivityPub",
     "Add Credential": "Aggiungi credenziale",
     "Add a forum host first": "Aggiungi prima un host del forum",
-    "Add a relay in sync settings first": "Aggiungi prima un relè nelle impostazioni di sincronizzazione",
+    "Add a relay in sync settings first":
+        "Aggiungi prima un relè nelle impostazioni di sincronizzazione",
     "Add anyway": "Aggiungi comunque",
     "Additional personhood gate": "Cancello della personalità aggiuntiva",
-    "Administrator added. They can now enroll their passkey.": "Aggiunto amministratore. Ora possono registrare la propria passkey.",
+    "Administrator added. They can now enroll their passkey.":
+        "Aggiunto amministratore. Ora possono registrare la propria passkey.",
     "Administrator passkey registered.": "Password amministratore registrata.",
     "Administrators": "Amministratori",
     "Age 18 or Older": "Età pari o superiore a 18 anni",
@@ -1981,14 +2278,16 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Alerts": "Avvisi",
     "All": "Tutto",
     "All boards": "Tutte le tavole",
-    "Already reported; the moderators are on it": "Già segnalato; ci pensano i moderatori",
+    "Already reported; the moderators are on it":
+        "Già segnalato; ci pensano i moderatori",
     "Anyone": "Chiunque",
     "Application denied.": "Domanda respinta.",
     "Applications expose only hashes, membership class, and the policy snapshot. Legal identity evidence is not shown here.": "Le applicazioni espongono solo hash, classe di appartenenza e snapshot della policy. La prova dell'identità legale non è mostrata qui.",
     "Apply Suggestion": "Applicare il suggerimento",
     "Apply for a membership credential": "Richiedi una credenziale di adesione",
     "Apply with hardware key": "Applicare con chiave hardware",
-    "Approval failed — check the network and retry": "Approvazione non riuscita: controlla la rete e riprova",
+    "Approval failed — check the network and retry":
+        "Approvazione non riuscita: controlla la rete e riprova",
     "Approval submitted. The new device activates after the grace window; other devices can veto until then.": "Approvazione presentata. Il nuovo dispositivo si attiva dopo la finestra di grazia; altri dispositivi possono porre il veto fino ad allora.",
     "Approval threshold": "Soglia di approvazione",
     "Approval threshold reached. The single-use OID4VCI offer was copied.": "Soglia di approvazione raggiunta. L'offerta monouso OID4VCI è stata copiata.",
@@ -2000,16 +2299,21 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Approve web session": "Approva la sessione web",
     "Approve with an old device; legacy backup is reduced trust only": "Approvare con un vecchio dispositivo; il backup legacy è solo con attendibilità ridotta",
     "Approve with passkey and root key": "Approvare con passkey e chiave root",
-    "Approve, revoke, recovery codes, and audit": "Approvazione, revoca, codici di ripristino e controllo",
+    "Approve, revoke, recovery codes, and audit":
+        "Approvazione, revoca, codici di ripristino e controllo",
     "Approved": "Approvato",
     "Approved device": "Dispositivo approvato",
     "Approved devices changed": "I dispositivi approvati sono cambiati",
     "Approved — enroll passkey": "Approvato: registra la passkey",
-    "Approved; waiting for other administrators.": "Approvato; in attesa di altri amministratori.",
-    "Are you sure you want to delete this post?": "Sei sicuro di voler eliminare questo post?",
+    "Approved; waiting for other administrators.":
+        "Approvato; in attesa di altri amministratori.",
+    "Are you sure you want to delete this post?":
+        "Sei sicuro di voler eliminare questo post?",
     "Ask AI to organize this →": "Chiedi all'AI di organizzarlo →",
-    "Authenticate to sync and sign pending uploads.": "Autenticati per sincronizzare e firmare i caricamenti in sospeso.",
-    "Available only after external cryptographic review.": "Disponibile solo dopo la revisione crittografica esterna.",
+    "Authenticate to sync and sign pending uploads.":
+        "Autenticati per sincronizzare e firmare i caricamenti in sospeso.",
+    "Available only after external cryptographic review.":
+        "Disponibile solo dopo la revisione crittografica esterna.",
     "BACK UP IDENTITY": "IDENTITÀ DI BACKUP",
     "BOARD MOTION": "MOVIMENTO DELLA SCHEDA",
     "BOARD THEME": "TEMA DELLA SCHEDA",
@@ -2028,16 +2332,20 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Boards I host": "Bacheche che ospito",
     "Boards turn like left and right pages with light perspective.": "Le tavole girano come le pagine sinistra e destra con una prospettiva chiara.",
     "Book": "Libro",
-    "Browse the public people directory.": "Sfoglia la directory delle persone pubbliche.",
+    "Browse the public people directory.":
+        "Sfoglia la directory delle persone pubbliche.",
     "CATEGORIES": "CATEGORIE",
     "COMPATIBLE": "COMPATIBILE",
     "CONNECT A CLIENT": "CONNETTI UN CLIENTE",
     "CREDENTIAL": "CREDENZIALI",
-    "Can't use the camera? Paste the request": "Non puoi usare la fotocamera? Incolla la richiesta",
+    "Can't use the camera? Paste the request":
+        "Non puoi usare la fotocamera? Incolla la richiesta",
     "Cancel": "Cancellare",
     "Challenge": "Sfida",
-    "Choose murmurs to draft automatically.": "Scegli i mormorii da abbozzare automaticamente.",
-    "Choose the verification method to use": "Scegli il metodo di verifica da utilizzare",
+    "Choose murmurs to draft automatically.":
+        "Scegli i mormorii da abbozzare automaticamente.",
+    "Choose the verification method to use":
+        "Scegli il metodo di verifica da utilizzare",
     "Claims": "Affermazioni",
     "Claude Desktop / other MCP clients": "Claude Desktop/altri client MCP",
     "Clear": "Chiaro",
@@ -2055,20 +2363,25 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Copy": "Copia",
     "Copy all": "Copia tutto",
     "Copy backup": "Copia backup",
-    "Could not create the backup. Please try again.": "Impossibile creare il backup. Per favore riprova.",
+    "Could not create the backup. Please try again.":
+        "Impossibile creare il backup. Per favore riprova.",
     "Could not load the boards you host. Check your network and try again.": "Impossibile caricare le bacheche che ospiti. Controlla la tua rete e riprova.",
-    "Could not open the share sheet. Please try again.": "Impossibile aprire il foglio di condivisione. Per favore riprova.",
+    "Could not open the share sheet. Please try again.":
+        "Impossibile aprire il foglio di condivisione. Per favore riprova.",
     "Could not parse the pasted content — make sure the full request was copied.": "Impossibile analizzare il contenuto incollato: assicurati che sia stata copiata l'intera richiesta.",
-    "Could not parse this QR request.": "Impossibile analizzare questa richiesta QR.",
+    "Could not parse this QR request.":
+        "Impossibile analizzare questa richiesta QR.",
     "Could not reach the identity service. Your key was not changed; check your connection and try again.": "Impossibile raggiungere il servizio di identità. La tua chiave non è stata cambiata; controlla la connessione e riprova.",
     "Could not reach the server. Check your connection and which relay this app is pointed at.": "Impossibile raggiungere il server. Controlla la tua connessione e a quale relè è puntata questa app.",
     "Could not reach the server. Check your network or sync settings and try again.": "Impossibile raggiungere il server. Controlla le impostazioni di rete o di sincronizzazione e riprova.",
-    "Could not update push settings; try again later": "Impossibile aggiornare le impostazioni push; riprovare più tardi",
+    "Could not update push settings; try again later":
+        "Impossibile aggiornare le impostazioni push; riprovare più tardi",
     "Create a board and manage its title, description, and posting rules here.": "Crea una bacheca e gestisci qui il titolo, la descrizione e le regole di pubblicazione.",
     "Create and register passkey": "Creare e registrare la passkey",
     "Create board": "Crea tavola",
     "Create encrypted backup": "Crea backup crittografato",
-    "Create hardware-signed enrollment": "Crea una registrazione firmata dall'hardware",
+    "Create hardware-signed enrollment":
+        "Crea una registrazione firmata dall'hardware",
     "Create hosted board": "Crea bacheca ospitata",
     "Create thread": "Crea discussione",
     "Creating…": "Creazione…",
@@ -2122,7 +2435,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Edit board": "Modifica scheda",
     "Edit comment": "Modifica commento",
     "Edit hosted board": "Modifica la bacheca ospitata",
-    "Edit the hosted boards you created": "Modifica le bacheche ospitate che hai creato",
+    "Edit the hosted boards you created":
+        "Modifica le bacheche ospitate che hai creato",
     "Elix Relay": "Relè Elix",
     "Elix hosts the operational key while the organization root authority remains on administrator devices.": "Elix ospita la chiave operativa mentre l'autorità root dell'organizzazione rimane sui dispositivi dell'amministratore.",
     "Enable Local AI Access": "Abilita accesso AI locale",
@@ -2131,11 +2445,14 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "End-to-end encrypted": "Crittografato end-to-end",
     "End-to-end encrypted board": "Scheda crittografata end-to-end",
     "Enrollment request copied. Send it securely to an existing administrator.": "Richiesta di iscrizione copiata. Invialo in modo sicuro a un amministratore esistente.",
-    "Enrollment, passkeys, and multi-admin approval": "Registrazione, passkey e approvazione multiamministratore",
+    "Enrollment, passkeys, and multi-admin approval":
+        "Registrazione, passkey e approvazione multiamministratore",
     "Enter": "Entra",
-    "Enter a backup passphrase first.": "Inserisci prima una passphrase di backup.",
+    "Enter a backup passphrase first.":
+        "Inserisci prima una passphrase di backup.",
     "Enter a valid issuer DID": "Inserisci un DID dell'emittente valido",
-    "Enter a valid organization DID": "Inserisci un DID valido per l'organizzazione",
+    "Enter a valid organization DID":
+        "Inserisci un DID valido per l'organizzazione",
     "Enter board description": "Inserisci la descrizione della scheda",
     "Enter hosted board title": "Inserisci il titolo della bacheca ospitata",
     "Enter recovery code 3": "Inserisci il codice di ripristino 3",
@@ -2144,16 +2461,22 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Everything you write stays on your device by default — no cloud, no indexing, no analysis. Before anything leaves, it asks you.": "Tutto ciò che scrivi rimane sul tuo dispositivo per impostazione predefinita: nessun cloud, nessuna indicizzazione, nessuna analisi. Prima che qualcosa se ne vada, ti chiede.",
     "External content": "Contenuto esterno",
     "Find boards to follow": "Trova le bacheche da seguire",
-    "Find boards to follow in Discover — their posts will appear here.": "Trova bacheche da seguire in Discover: i loro post appariranno qui.",
-    "Find earlier murmurs to extend this note?": "Hai trovato dei mormorii precedenti per estendere questa nota?",
-    "Find local murmurs and extend the next paragraph.": "Trova i mormorii locali ed estendi il paragrafo successivo.",
-    "Find people, boards, and public posts": "Trova persone, bacheche e post pubblici",
-    "Find people, boards, and public posts to follow.": "Trova persone, bacheche e post pubblici da seguire.",
+    "Find boards to follow in Discover — their posts will appear here.":
+        "Trova bacheche da seguire in Discover: i loro post appariranno qui.",
+    "Find earlier murmurs to extend this note?":
+        "Hai trovato dei mormorii precedenti per estendere questa nota?",
+    "Find local murmurs and extend the next paragraph.":
+        "Trova i mormorii locali ed estendi il paragrafo successivo.",
+    "Find people, boards, and public posts":
+        "Trova persone, bacheche e post pubblici",
+    "Find people, boards, and public posts to follow.":
+        "Trova persone, bacheche e post pubblici da seguire.",
     "Find public discussions.": "Trova discussioni pubbliche.",
     "Follow Public Posts": "Segui i post pubblici",
     "Follow people or boards and their new public posts appear here.": "Segui persone o bacheche e i loro nuovi post pubblici verranno visualizzati qui.",
     "Follow someone": "Segui qualcuno",
-    "Follow this board (Boards tab) to read this post": "Segui questa bacheca (scheda Bacheche) per leggere questo post",
+    "Follow this board (Boards tab) to read this post":
+        "Segui questa bacheca (scheda Bacheche) per leggere questo post",
     "Followed by people you follow": "Seguito dalle persone che segui",
     "For yourself": "Per te stesso",
     "Forum": "Foro",
@@ -2161,7 +2484,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Forum · boards": "Forum · bacheche",
     "From backup": "Dal backup",
     "From the fediverse · 站外內容": "Dal fediverso · 站外內容",
-    "Full payload is unavailable in secure storage": "Il carico utile completo non è disponibile nell'archiviazione sicura",
+    "Full payload is unavailable in secure storage":
+        "Il carico utile completo non è disponibile nell'archiviazione sicura",
     "Fuller rotateY motion with a stronger switch feel.": "Movimento di rotazione più completo con una sensazione di cambio più forte.",
     "Generate approval QR": "Genera QR di approvazione",
     "Got it": "Fatto",
@@ -2169,16 +2493,19 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "HANDLE": "MANIGLIA",
     "Handle not set": "Maniglia non impostata",
     "Harassment": "Molestie",
-    "Hardware key upgrade complete": "Aggiornamento della chiave hardware completato",
+    "Hardware key upgrade complete":
+        "Aggiornamento della chiave hardware completato",
     "Hardware-backed": "Supportato da hardware",
     "Here": "Qui",
     "Hide": "Nascondere",
     "Holder": "Titolare",
-    "Host constitution compliance": "Conformità alla costituzione del paese ospitante",
+    "Host constitution compliance":
+        "Conformità alla costituzione del paese ospitante",
     "Hosted Issuer": "Emittente ospitato",
     "Hosted Issuer created": "Emittente ospitato creato",
     "Hosted Issuer manifest URL": "URL manifest dell'emittente ospitato",
-    "How to delete, and what happens to your data": "Come eliminare e cosa succede ai tuoi dati",
+    "How to delete, and what happens to your data":
+        "Come eliminare e cosa succede ai tuoi dati",
     "I will check privacy boundaries first; remote AI will not automatically receive private content.": "Controllerò prima i limiti della privacy; l'IA remota non riceverà automaticamente contenuti privati.",
     "Identity key custody": "Custodia delle chiavi d'identità",
     "Identity key rotated": "Chiave d'identità ruotata",
@@ -2194,7 +2521,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Interface and motion": "Interfaccia e movimento",
     "Invite": "Invitare",
     "Issuer": "Emittente",
-    "Issuer DID must match the manifest": "Il DID dell'emittente deve corrispondere al manifest",
+    "Issuer DID must match the manifest":
+        "Il DID dell'emittente deve corrispondere al manifest",
     "Issuer administrators": "Amministratori dell'emittente",
     "Join an organization": "Unisciti a un'organizzazione",
     "Just now": "Proprio adesso",
@@ -2207,7 +2535,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "LOCAL ONLY": "SOLO LOCALE",
     "Last 2 weeks": "Ultime 2 settimane",
     "Latest from people you follow": "Ultime dalle persone che segui",
-    "Let local AI clients read content you choose": "Consenti ai client IA locali di leggere i contenuti che scegli",
+    "Let local AI clients read content you choose":
+        "Consenti ai client IA locali di leggere i contenuti che scegli",
     "Load credential configurations": "Carica configurazioni di credenziali",
     "Local": "Locale",
     "Local AI Access": "Accesso all'IA locale",
@@ -2215,7 +2544,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Local checks": "Controlli locali",
     "Lost or replacement phone": "Telefono smarrito o sostitutivo",
     "MCP server: bundled with the app, launched automatically by the AI client": "Server MCP: in bundle con l'app, avviato automaticamente dal client AI",
-    "MCP server: not bundled in this build; uses ansible-mcp from PATH": "Server MCP: non incluso in questa build; utilizza ansible-mcp da PATH",
+    "MCP server: not bundled in this build; uses ansible-mcp from PATH":
+        "Server MCP: non incluso in questa build; utilizza ansible-mcp da PATH",
     "MURMUR · text or voice": "MURMUR · testo o voce",
     "MY CONTENT": "I MIEI CONTENUTI",
     "Manual": "Manuale",
@@ -2250,19 +2580,25 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "New post": "Nuovo messaggio",
     "Newest first": "Prima il più recente",
     "No access recorded yet": "Nessun accesso ancora registrato",
-    "No account · No cloud · Never collected": "Nessun account · Nessun cloud · Mai raccolto",
+    "No account · No cloud · Never collected":
+        "Nessun account · Nessun cloud · Mai raccolto",
     "No active web sessions.": "Nessuna sessione web attiva.",
-    "No anchor record was found for this identity on the server.": "Nessun record di ancoraggio trovato per questa identità sul server.",
+    "No anchor record was found for this identity on the server.":
+        "Nessun record di ancoraggio trovato per questa identità sul server.",
     "No backup needed — as long as your old device survives. Enter your handle, then scan the QR on the next step with the old device to approve this one.": "Non è necessario alcun backup, finché il tuo vecchio dispositivo sopravvive. Inserisci il tuo handle, quindi scansiona il QR nel passaggio successivo con il vecchio dispositivo per approvare questo.",
-    "No backup? Approve from another device": "Nessun backup? Approva da un altro dispositivo",
+    "No backup? Approve from another device":
+        "Nessun backup? Approva da un altro dispositivo",
     "No boards found": "Nessuna scheda trovata",
     "No boards yet": "Nessuna bacheca ancora",
-    "No camera on the old device? Copy request": "Nessuna fotocamera sul vecchio dispositivo? Richiesta di copia",
+    "No camera on the old device? Copy request":
+        "Nessuna fotocamera sul vecchio dispositivo? Richiesta di copia",
     "No comments yet — be the first.": "Ancora nessun commento: sii il primo.",
     "No entries yet": "Nessuna voce ancora",
     "No events yet": "Nessun evento ancora",
-    "No manageable device anchor yet.": "Nessun ancoraggio del dispositivo gestibile ancora.",
-    "No murmur sources linked yet.": "Nessuna fonte di mormorio collegata ancora.",
+    "No manageable device anchor yet.":
+        "Nessun ancoraggio del dispositivo gestibile ancora.",
+    "No murmur sources linked yet.":
+        "Nessuna fonte di mormorio collegata ancora.",
     "No notes reference it yet. Deleting it leaves no trace.": "Nessuna nota fa ancora riferimento ad esso. Cancellandolo non lascia traccia.",
     "No notifications yet": "Nessuna notifica ancora",
     "No pending applications": "Nessuna domanda pendente",
@@ -2274,13 +2610,15 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "No such handle. Check the spelling, or whether this account lives on this relay.": "Nessuna maniglia del genere. Controlla l'ortografia o se questo account risiede su questo relè.",
     "No suggestions yet": "Nessun suggerimento ancora",
     "No threads yet": "Nessun thread ancora",
-    "Non-exportable; signing requires device authorization": "Non esportabile; la firma richiede l'autorizzazione del dispositivo",
+    "Non-exportable; signing requires device authorization":
+        "Non esportabile; la firma richiede l'autorizzazione del dispositivo",
     "Nostr relays": "I nostri relè",
     "Not configured": "Non configurato",
     "Not disclosed": "Non divulgato",
     "Not me — veto now": "Non io: poni il veto adesso",
     "Not provided": "Non fornito",
-    "Not used for training. Does not leave this phone.": "Non utilizzato per l'allenamento. Non lascia questo telefono.",
+    "Not used for training. Does not leave this phone.":
+        "Non utilizzato per l'allenamento. Non lascia questo telefono.",
     "Note": "Nota",
     "Note title": "Titolo della nota",
     "Nothing here yet": "Niente qui ancora",
@@ -2291,20 +2629,27 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "OP": "OP",
     "OPEN · POST FREELY": "APERTO · PUBBLICA LIBERAMENTE",
     "Off topic": "Fuori tema",
-    "Old device lost? Use a recovery code": "Hai perso il vecchio dispositivo? Utilizza un codice di ripristino",
+    "Old device lost? Use a recovery code":
+        "Hai perso il vecchio dispositivo? Utilizza un codice di ripristino",
     "Oldest first": "Prima il più vecchio",
     "On the new device tap \"Copy request\" below the QR, transfer it to this device, and paste it here.": "Sul nuovo dispositivo tocca \"Copia richiesta\" sotto il QR, trasferiscilo su questo dispositivo e incollalo qui.",
     "On the old device open Settings → Approve a device recovery and scan this QR.": "Sul vecchio dispositivo apri Impostazioni → Approva il ripristino del dispositivo ed esegui la scansione di questo QR.",
     "Once sent, it cannot be treated as if it never happened. Turn off anything you do not want to send.": "Una volta inviato, non può essere trattato come se non fosse mai avvenuto. Disattiva tutto ciò che non desideri inviare.",
     "One-time recovery codes": "Codici di ripristino una tantum",
-    "Only Wallet metadata and validity were checked": "Sono stati controllati solo i metadati e la validità di Wallet",
-    "Only manifest-authorized equals predicates are supported.": "Sono supportati solo i predicati uguali autorizzati al manifesto.",
-    "Only the board creator can edit this board.": "Solo il creatore della bacheca può modificare questa bacheca.",
-    "Only verified humans can post in this board": "Solo gli esseri umani verificati possono postare in questa bacheca",
+    "Only Wallet metadata and validity were checked":
+        "Sono stati controllati solo i metadati e la validità di Wallet",
+    "Only manifest-authorized equals predicates are supported.":
+        "Sono supportati solo i predicati uguali autorizzati al manifesto.",
+    "Only the board creator can edit this board.":
+        "Solo il creatore della bacheca può modificare questa bacheca.",
+    "Only verified humans can post in this board":
+        "Solo gli esseri umani verificati possono postare in questa bacheca",
     "Only verified humans can post in this board. Complete identity verification first, then try again.": "Solo gli esseri umani verificati possono postare in questa bacheca. Completa prima la verifica dell'identità, quindi riprova.",
     "Organization DID": "L'organizzazione ha fatto",
-    "Organization credentials and signing governance": "Credenziali dell'organizzazione e governance della firma",
-    "Original murmurs will not be deleted.": "I mormorii originali non verranno eliminati.",
+    "Organization credentials and signing governance":
+        "Credenziali dell'organizzazione e governance della firma",
+    "Original murmurs will not be deleted.":
+        "I mormorii originali non verranno eliminati.",
     "Other (explain)": "Altro (spiegare)",
     "Other authors' private or local-only items are never included": "Gli elementi privati ​​o solo locali di altri autori non vengono mai inclusi",
     "Output": "Produzione",
@@ -2314,21 +2659,27 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "PUBLIC POSTS · 0": "POST PUBBLICI · 0",
     "PUSH WAKE-UPS": "RISVEGLIO PUSH",
     "Paste the encrypted backup you created earlier and enter its passphrase. We unlock your identity key on this device, generate a fresh device key for it, and re-anchor your account.": "Incolla il backup crittografato creato in precedenza e inserisci la sua passphrase. Sblocchiamo la tua chiave di identità su questo dispositivo, generiamo una nuova chiave del dispositivo per esso e ancoriamo nuovamente il tuo account.",
-    "Paste the enrollment request JSON": "Incolla la richiesta di registrazione JSON",
+    "Paste the enrollment request JSON":
+        "Incolla la richiesta di registrazione JSON",
     "Paste the request": "Incolla la richiesta",
-    "Paste the single-use OID4VCI offer JSON": "Incolla il JSON dell'offerta OID4VCI monouso",
-    "Paste your encrypted backup first.": "Incolla prima il backup crittografato.",
+    "Paste the single-use OID4VCI offer JSON":
+        "Incolla il JSON dell'offerta OID4VCI monouso",
+    "Paste your encrypted backup first.":
+        "Incolla prima il backup crittografato.",
     "Personal": "Personale",
     "Personal · note": "· Nota personale",
-    "Personal · your Notes and Murmurs": "Personale · i tuoi appunti e mormorii",
+    "Personal · your Notes and Murmurs":
+        "Personale · i tuoi appunti e mormorii",
     "Platform push (FCM/APNS) is not configured in this build yet": "Il push della piattaforma (FCM/APNS) non è ancora configurato in questa build",
-    "Policy change scheduled to take effect in 24 hours": "La modifica alle norme avrà effetto entro 24 ore",
+    "Policy change scheduled to take effect in 24 hours":
+        "La modifica alle norme avrà effetto entro 24 ore",
     "Post": "Inviare",
     "Preparing…": "Preparazione…",
     "Presentations": "Presentazioni",
     "Privacy Policy": "politica sulla riservatezza",
     "Private board keys": "Chiavi private della pensione",
-    "Processes local content only; does not leave device": "Elabora solo il contenuto locale; non lascia il dispositivo",
+    "Processes local content only; does not leave device":
+        "Elabora solo il contenuto locale; non lascia il dispositivo",
     "Proof": "Prova",
     "Provider": "Fornitore",
     "Public": "Pubblico",
@@ -2350,11 +2701,13 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Recovery code used": "Codice di ripristino utilizzato",
     "Recovery codes updated": "Codici di ripristino aggiornati",
     "Recovery pending": "In attesa di recupero",
-    "Recovery still waits 72 hours and can be vetoed.": "Il recupero attende ancora 72 ore e può essere posto il veto.",
+    "Recovery still waits 72 hours and can be vetoed.":
+        "Il recupero attende ancora 72 ore e può essere posto il veto.",
     "Recovery vetoed": "Il recupero ha posto il veto",
     "Redraft": "Riformulare",
     "Reduced trust": "Fiducia ridotta",
-    "Referenced murmurs require one extra confirmation.": "I mormorii referenziati richiedono una conferma aggiuntiva.",
+    "Referenced murmurs require one extra confirmation.":
+        "I mormorii referenziati richiedono una conferma aggiuntiva.",
     "Reject": "Rifiutare",
     "Relay": "Relè",
     "Renew for 90 days": "Rinnovare per 90 giorni",
@@ -2362,7 +2715,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Reply to this thread…": "Rispondi a questo thread...",
     "Report": "Rapporto",
     "Report content": "Segnala contenuto",
-    "Report submitted to the board moderators": "Rapporto inviato ai moderatori del forum",
+    "Report submitted to the board moderators":
+        "Rapporto inviato ai moderatori del forum",
     "Report thread": "Segnala discussione",
     "Reports are signed with your identity and handled by the board moderators under the board rules.": "Le segnalazioni vengono firmate con la tua identità e gestite dai moderatori del forum secondo le regole del forum.",
     "Request expires": "La richiesta scade",
@@ -2372,10 +2726,12 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Required value": "Valore richiesto",
     "Response": "Risposta",
     "Restore": "Ripristinare",
-    "Restore identity from an encrypted backup": "Ripristina l'identità da un backup crittografato",
+    "Restore identity from an encrypted backup":
+        "Ripristina l'identità da un backup crittografato",
     "Retry": "Riprova",
     "Review Summary": "Riepilogo della revisione",
-    "Review and issue membership credentials": "Revisione e rilascio delle credenziali di adesione",
+    "Review and issue membership credentials":
+        "Revisione e rilascio delle credenziali di adesione",
     "Revocation is written to the identity anchor immediately. Private boards will require an epoch rotation so this device cannot read future content.": "La revoca viene scritta immediatamente nell'ancoraggio dell'identità. Le bacheche private richiederanno una rotazione epocale in modo che questo dispositivo non possa leggere contenuti futuri.",
     "Revoke": "Revocare",
     "Revoke this device?": "Revoca questo dispositivo?",
@@ -2389,12 +2745,15 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Save and Continue": "Salva e continua",
     "Save as private note": "Salva come nota privata",
     "Save this backup somewhere safe (a password manager, an offline file). Remember your passphrase — if you lose it the backup cannot be recovered.": "Salva questo backup in un posto sicuro (un gestore di password, un file offline). Ricorda la tua passphrase: se la perdi, il backup non potrà essere recuperato.",
-    "Saved — will be published on next sync": "Salvato: verrà pubblicato alla prossima sincronizzazione",
+    "Saved — will be published on next sync":
+        "Salvato: verrà pubblicato alla prossima sincronizzazione",
     "Saving…": "Risparmio…",
     "Say something unfinished": "Di' qualcosa di incompiuto",
     "Scan Verification Request": "Richiesta di verifica della scansione",
-    "Scan a device recovery QR or web login QR": "Scansiona un QR di ripristino del dispositivo o un QR di accesso web",
-    "Scan the OID4VP QR shown by the Verifier": "Scansiona il QR OID4VP mostrato dal Verificatore",
+    "Scan a device recovery QR or web login QR":
+        "Scansiona un QR di ripristino del dispositivo o un QR di accesso web",
+    "Scan the OID4VP QR shown by the Verifier":
+        "Scansiona il QR OID4VP mostrato dal Verificatore",
     "Schedule change": "Cambio di programma",
     "Scopes": "Ambiti",
     "Search": "Ricerca",
@@ -2417,100 +2776,128 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Skip": "Saltare",
     "Slide": "Diapositiva",
     "Someone is recovering this identity from a backup. If you started this on another device, you can ignore it; if not, veto now — the account freezes and the recovery cannot complete.": "Qualcuno sta recuperando questa identità da un backup. Se l'hai avviato su un altro dispositivo, puoi ignorarlo; in caso contrario, poni subito il veto: l'account si blocca e il ripristino non può essere completato.",
-    "Someone replies to your thread or post": "Qualcuno risponde al tuo thread o post",
+    "Someone replies to your thread or post":
+        "Qualcuno risponde al tuo thread o post",
     "Someone sends you a message": "Qualcuno ti manda un messaggio",
     "Someone starts following you": "Qualcuno inizia a seguirti",
-    "Something went wrong. Please try again.": "Qualcosa è andato storto. Per favore riprova.",
+    "Something went wrong. Please try again.":
+        "Qualcosa è andato storto. Per favore riprova.",
     "Source Boundary": "Confine della fonte",
     "Source content stays local by default and needs explicit confirmation before sending.": "Il contenuto di origine rimane locale per impostazione predefinita e necessita di conferma esplicita prima dell'invio.",
     "Spam": "Spam",
     "Start recovery": "Inizia il recupero",
-    "Stored only on this device; not synced with a Relay": "Memorizzato solo su questo dispositivo; non sincronizzato con un relè",
-    "Structure, validity, and privacy-field checks passed": "Controlli relativi a struttura, validità e privacy superati",
+    "Stored only on this device; not synced with a Relay":
+        "Memorizzato solo su questo dispositivo; non sincronizzato con un relè",
+    "Structure, validity, and privacy-field checks passed":
+        "Controlli relativi a struttura, validità e privacy superati",
     "Submit report": "Invia rapporto",
     "Subscribe to a board": "Iscriviti a una bacheca",
     "Summary": "Riepilogo",
     "Suspend": "Sospendere",
     "Switch to": "Passa a",
     "Sync": "Sincronizzazione",
-    "Sync paused · Local data is preserved": "Sincronizzazione in pausa · I dati locali vengono conservati",
-    "Syncing · Turn off to keep a local-only copy": "Sincronizzazione · Disattiva per conservare una copia solo locale",
+    "Sync paused · Local data is preserved":
+        "Sincronizzazione in pausa · I dati locali vengono conservati",
+    "Syncing · Turn off to keep a local-only copy":
+        "Sincronizzazione · Disattiva per conservare una copia solo locale",
     "THREE PROMISES": "TRE PROMESSE",
     "TW Identity Verification": "Verifica dell'identità TW",
-    "Taiwan Citizenship": "Cittadinanza di Taiwan",
-    "Taiwan citizenship": "Cittadinanza taiwanese",
+    "Taiwan Citizenship": "Nazionalità taiwanese",
+    "Taiwan citizenship": "Nazionalità taiwanese",
+    "Taiwanese nationality": "Nazionalità taiwanese",
     "Tap + to start a discussion": "Tocca + per avviare una discussione",
     "Terms of Service": "Termini di servizio",
     "Test Connection": "Prova connessione",
     "That link points to content not yet on this device": "Il collegamento rimanda a contenuti non ancora presenti su questo dispositivo",
     "The Forum Host can read content; it is excluded from public search and federation.": "L'host del forum può leggere il contenuto; è escluso dalla ricerca pubblica e dalla federazione.",
-    "The Verifier did not accept this VP.": "Il Verificatore non ha accettato questo VP.",
-    "The anchor chain does not line up. Refresh and try again.": "La catena dell'ancora non è allineata. Aggiorna e riprova.",
+    "The Verifier did not accept this VP.":
+        "Il Verificatore non ha accettato questo VP.",
+    "The anchor chain does not line up. Refresh and try again.":
+        "La catena dell'ancora non è allineata. Aggiorna e riprova.",
     "The app selects the trusted issuer and minimum-disclosure claim.": "L'app seleziona l'emittente attendibile e la richiesta di divulgazione minima.",
-    "The backup is missing identity information.": "Nel backup mancano le informazioni sull'identità.",
-    "The connection timed out. Please try again later.": "La connessione è scaduta. Per favore riprova più tardi.",
+    "The backup is missing identity information.":
+        "Nel backup mancano le informazioni sull'identità.",
+    "The connection timed out. Please try again later.":
+        "La connessione è scaduta. Per favore riprova più tardi.",
     "The following content will leave your device and be sent to a remote AI for processing.": "Il seguente contenuto lascerà il tuo dispositivo e verrà inviato a un'IA remota per l'elaborazione.",
     "The local encrypted payload could not be unlocked. Nothing was sent to another service.": "Impossibile sbloccare il payload crittografato locale. Niente è stato inviato a un altro servizio.",
     "The new private key stays non-exportable in device hardware. Elix dual-signs the rotation and switches only after relay confirmation.": "La nuova chiave privata rimane non esportabile nell'hardware del dispositivo. Elix firma due volte la rotazione e commuta solo dopo la conferma del relè.",
     "The original host removed this board. Your local board and posts are preserved.": "L'host originale ha rimosso questa bacheca. La tua bacheca locale e i tuoi post vengono conservati.",
     "The original host removed this discussion. Your local copy is preserved.": "L'host originale ha rimosso questa discussione. La tua copia locale viene conservata.",
-    "The server did not accept the recovery yet. Please try again.": "Il server non ha ancora accettato il ripristino. Per favore riprova.",
+    "The server did not accept the recovery yet. Please try again.":
+        "Il server non ha ancora accettato il ripristino. Per favore riprova.",
     "The server only pushes an empty \"go sync\" signal; notification content is composed on-device and never passes through Apple/Google.": "Il server invia solo un segnale vuoto \"go sync\"; il contenuto delle notifiche è composto sul dispositivo e non passa mai attraverso Apple/Google.",
     "The server returned an unexpected response. Please try again later.": "Il server ha restituito una risposta inaspettata. Per favore riprova più tardi.",
-    "The submitted anchor data was not valid.": "I dati di ancoraggio inviati non erano validi.",
+    "The submitted anchor data was not valid.":
+        "I dati di ancoraggio inviati non erano validi.",
     "The two passphrases do not match.": "Le due passphrase non corrispondono.",
     "The verification service is not live yet. You can upgrade here once it opens.": "Il servizio di verifica non è ancora attivo. Puoi eseguire l'aggiornamento qui una volta aperto.",
-    "This QR request format is not supported yet.": "Questo formato di richiesta QR non è ancora supportato.",
-    "This QR request source is not accepted.": "Questa origine della richiesta QR non è accettata.",
+    "This QR request format is not supported yet.":
+        "Questo formato di richiesta QR non è ancora supportato.",
+    "This QR request source is not accepted.":
+        "Questa origine della richiesta QR non è accettata.",
     "This account has no identity anchor on this relay (it may be a legacy account), so it cannot be added via device approval.": "Questo account non ha un ancoraggio di identità su questo relè (potrebbe essere un account legacy), quindi non può essere aggiunto tramite l'approvazione del dispositivo.",
     "This account is frozen and needs manual help to recover.": "Questo account è bloccato e necessita di aiuto manuale per il ripristino.",
-    "This action is not available yet": "Questa azione non è ancora disponibile",
+    "This action is not available yet":
+        "Questa azione non è ancora disponibile",
     "This conflicts with the current anchor state. Refresh and try again.": "Ciò è in conflitto con lo stato di ancoraggio corrente. Aggiorna e riprova.",
     "This credential belongs to an earlier installation and its complete payload is no longer in secure storage. You can still inspect the summary; verify again before presenting the full credential.": "Questa credenziale appartiene a un'installazione precedente e il relativo payload completo non si trova più nell'archivio sicuro. Puoi ancora controllare il riepilogo; verificare nuovamente prima di presentare la credenziale completa.",
-    "This credential has no additional public claims": "Questa credenziale non ha ulteriori rivendicazioni pubbliche",
+    "This credential has no additional public claims":
+        "Questa credenziale non ha ulteriori rivendicazioni pubbliche",
     "This device": "Questo dispositivo",
     "This host declares itself non-compliant with the constitution. You can still add and browse it, but it may not follow this app's content and identity protections. The label is informational only.": "Questo host si dichiara non conforme alla costituzione. Puoi comunque aggiungerla e sfogliarla, ma potrebbe non rispettare le protezioni dei contenuti e dell'identità di questa app. L'etichetta è solo informativa.",
     "This host has not declared constitution compliance. You can still add and browse it, but its behavior has not been evaluated. The label is informational only.": "Questo ospite non ha dichiarato la conformità alla Costituzione. Puoi ancora aggiungerlo e sfogliarlo, ma il suo comportamento non è stato valutato. L'etichetta è solo informativa.",
     "This identity still uses a legacy software key. Open Settings → Identity key custody and upgrade to a device hardware key before syncing.": "Questa identità utilizza ancora una chiave software legacy. Apri Impostazioni → Custodia della chiave di identità e aggiorna a una chiave hardware del dispositivo prima della sincronizzazione.",
-    "This is not a valid Elix identity backup.": "Questo non è un backup dell'identità Elix valido.",
+    "This is not a valid Elix identity backup.":
+        "Questo non è un backup dell'identità Elix valido.",
     "This is public — it is published so others can find and follow you.": "Questo è pubblico: viene pubblicato in modo che gli altri possano trovarti e seguirti.",
     "This is your personal board.": "Questa è la tua bacheca personale.",
-    "This removes the murmur from the local list.": "Ciò rimuove il mormorio dall'elenco locale.",
+    "This removes the murmur from the local list.":
+        "Ciò rimuove il mormorio dall'elenco locale.",
     "This request has expired.": "Questa richiesta è scaduta.",
-    "This request is stale — regenerate the QR on the new device": "Questa richiesta è obsoleta: rigenera il QR sul nuovo dispositivo",
+    "This request is stale — regenerate the QR on the new device":
+        "Questa richiesta è obsoleta: rigenera il QR sul nuovo dispositivo",
     "This screen reads only the local Wallet. Passport numbers, national IDs, legal names, and birth dates are neither shown nor included in presentable credentials.": "Questa schermata legge solo il Portafoglio locale. Numeri di passaporto, carte d'identità nazionali, nomi legali e date di nascita non vengono né mostrati né inclusi nelle credenziali presentabili.",
-    "This thread has been locked by the moderators.": "Questo thread è stato bloccato dai moderatori.",
+    "This thread has been locked by the moderators.":
+        "Questo thread è stato bloccato dai moderatori.",
     "This verifier requested a credential Wallet does not support.": "Questo verificatore ha richiesto una credenziale che Wallet non supporta.",
     "This was me": "Questo ero io",
     "This week": "Questa settimana",
-    "Thread not found; it may have been deleted": "Discussione non trovata; potrebbe essere stato cancellato",
+    "Thread not found; it may have been deleted":
+        "Discussione non trovata; potrebbe essere stato cancellato",
     "Timeline": "Cronologia",
-    "Timeline · posts from people you follow": "Cronologia · post delle persone che segui",
+    "Timeline · posts from people you follow":
+        "Cronologia · post delle persone che segui",
     "Title": "Titolo",
     "Title is required": "Il titolo è obbligatorio",
     "To resist hijacking, recovery waits out a 72-hour grace window during which your other devices can veto. After that, this device posts as you.": "Per resistere al dirottamento, il ripristino attende una finestra di tolleranza di 72 ore durante la quale gli altri dispositivi possono porre il veto. Successivamente, questo dispositivo pubblica come te.",
-    "Too many requests; please try again later.": "Troppe richieste; per favore riprova più tardi.",
+    "Too many requests; please try again later.":
+        "Troppe richieste; per favore riprova più tardi.",
     "Trusted issuer DID": "Emittente fidato DID",
     "Try swiping": "Prova a scorrere",
-    "Two pages slide side to side with no 3D effect.": "Due pagine scorrono lateralmente senza effetto 3D.",
+    "Two pages slide side to side with no 3D effect.":
+        "Due pagine scorrono lateralmente senza effetto 3D.",
     "Type": "Tipo",
     "UNKNOWN": "SCONOSCIUTO",
     "USE EXISTING ACCOUNT": "UTILIZZA L'ACCOUNT ESISTENTE",
     "Untitled note": "Nota senza titolo",
-    "Update the app to keep syncing.": "Aggiorna l'app per continuare la sincronizzazione.",
+    "Update the app to keep syncing.":
+        "Aggiorna l'app per continuare la sincronizzazione.",
     "Upgrade": "Aggiornamento",
     "Upgrade available": "Aggiornamento disponibile",
     "Upgrade identity key": "Aggiorna la chiave di identità",
     "Upgrade verification": "Verifica dell'aggiornamento",
     "Upgrading…": "Aggiornamento…",
-    "Use 3–48 lowercase letters, digits, or hyphens": "Utilizza da 3 a 48 lettere minuscole, cifre o trattini",
+    "Use 3–48 lowercase letters, digits, or hyphens":
+        "Utilizza da 3 a 48 lettere minuscole, cifre o trattini",
     "Use recovery code": "Utilizza il codice di ripristino",
     "Usually leave this as Anyone; use board access below for a specific VC.": "Di solito lo lascio come Chiunque; utilizzare l'accesso alla scheda riportato di seguito per uno specifico VC.",
     "VERIFIED ONLY · LOCKED": "SOLO VERIFICATO · BLOCCATO",
     "VERIFIED · CAN POST": "VERIFICATO · PUÒ PUBBLICARE",
     "VISIBILITY": "VISIBILITÀ",
     "VP Submitted": "Vicepresidente inviato",
-    "VP submission failed. Scan again.": "L'invio del VP non è riuscito. Scansiona di nuovo.",
+    "VP submission failed. Scan again.":
+        "L'invio del VP non è riuscito. Scansiona di nuovo.",
     "Validity": "Validità",
     "Verification": "Verifica",
     "Verification coming soon": "Verifica prossimamente",
@@ -2521,14 +2908,19 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Verifier": "Verificatore",
     "Verifier Request": "Richiesta di verificatore",
     "Verify and save to Wallet": "Verifica e salva su Wallet",
-    "Veto failed — check the network and retry": "Veto fallito: controlla la rete e riprova",
-    "Vetoed. The account is frozen pending manual resolution.": "Posto il veto. L'account è bloccato in attesa di risoluzione manuale.",
+    "Veto failed — check the network and retry":
+        "Veto fallito: controlla la rete e riprova",
+    "Vetoed. The account is frozen pending manual resolution.":
+        "Posto il veto. L'account è bloccato in attesa di risoluzione manuale.",
     "Vetoing…": "Veto…",
     "Visibility": "Visibilità",
     "Wallet": "Portafoglio",
-    "Wallet has no available human credential.": "Wallet non ha credenziali umane disponibili.",
-    "Wallet signing key is not ready.": "La chiave di firma del portafoglio non è pronta.",
-    "Want to see others? Swipe left or tap Forum above.": "Vuoi vedere gli altri? Scorri verso sinistra o tocca Forum in alto.",
+    "Wallet has no available human credential.":
+        "Wallet non ha credenziali umane disponibili.",
+    "Wallet signing key is not ready.":
+        "La chiave di firma del portafoglio non è pronta.",
+    "Want to see others? Swipe left or tap Forum above.":
+        "Vuoi vedere gli altri? Scorri verso sinistra o tocca Forum in alto.",
     "Web session approved.": "Sessione Web approvata.",
     "Web session rejected.": "Sessione Web rifiutata.",
     "Web session revoked.": "Sessione Web revocata.",
@@ -2541,18 +2933,22 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Write a comment…": "Scrivi un commento...",
     "Write note content": "Scrivi il contenuto della nota",
     "Write your reply": "Scrivi la tua risposta",
-    "Wrong passphrase or corrupted backup.": "Passphrase errata o backup danneggiato.",
+    "Wrong passphrase or corrupted backup.":
+        "Passphrase errata o backup danneggiato.",
     "YOUR ENCRYPTED BACKUP": "IL TUO BACKUP CRITTOGRAFATO",
-    "You are not hosting any boards yet": "Non stai ancora ospitando alcuna bacheca",
+    "You are not hosting any boards yet":
+        "Non stai ancora ospitando alcuna bacheca",
     "You can change this later. The default stays local.": "Puoi modificarlo in seguito. L'impostazione predefinita rimane locale.",
-    "You haven't followed any boards yet": "Non hai ancora seguito nessuna bacheca",
+    "You haven't followed any boards yet":
+        "Non hai ancora seguito nessuna bacheca",
     "Your content was moderated": "Il tuo contenuto è stato moderato",
     "Your feed is empty": "Il tuo feed è vuoto",
     "Your handle": "Il tuo manico",
     "Your identity key has been reinstalled on this device and a new device key has been enrolled. The old device key is not recovered (it is never backed up).": "La tua chiave di identità è stata reinstallata su questo dispositivo ed è stata registrata una nuova chiave di dispositivo. La vecchia chiave del dispositivo non viene ripristinata (non viene mai eseguito il backup).",
     "Your name": "Il tuo nome",
     "Your own posts and notes": "I tuoi post e le tue note",
-    "Your words, your circle,\nyour keys.": "Le tue parole, il tuo cerchio,\nle tue chiavi",
+    "Your words, your circle,\nyour keys.":
+        "Le tue parole, il tuo cerchio,\nle tue chiavi",
     "all boards": "tutte le tavole",
     "by time": "per tempo",
     "harassment": "molestie",
@@ -2589,12 +2985,16 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     " · signed": "· 署名済み",
     "0 mutual circles": "相互サークル数0件",
     "2d ago": "2日前",
-    "A community where everyone is a real person. No bots, no troll armies — and your account and words stay yours, always.": "誰もが本物の人間であるコミュニティ。ボットや荒らし軍団は存在しません。あなたのアカウントと言葉は常にあなたのものです。",
-    "A decentralized, self-sovereign discussion community": "分散型の自己主権型ディスカッション コミュニティ",
+    "A community where everyone is a real person. No bots, no troll armies — and your account and words stay yours, always.":
+        "誰もが本物の人間であるコミュニティ。ボットや荒らし軍団は存在しません。あなたのアカウントと言葉は常にあなたのものです。",
+    "A decentralized, self-sovereign discussion community":
+        "分散型の自己主権型ディスカッション コミュニティ",
     "A note is required for \"Other\"": "「その他」は注記が必要です",
     "A place that grows\nold alongside you.": "成長する場所\nあなたと一緒に古い。",
-    "A surviving device re-wraps keys after approval; revocation requires epoch rotation": "生き残ったデバイスは、承認後にキーを再ラップします。取り消しにはエポックローテーションが必要です",
-    "A website is asking to use your app identity.": "Web サイトがあなたのアプリ ID の使用を求めています。",
+    "A surviving device re-wraps keys after approval; revocation requires epoch rotation":
+        "生き残ったデバイスは、承認後にキーを再ラップします。取り消しにはエポックローテーションが必要です",
+    "A website is asking to use your app identity.":
+        "Web サイトがあなたのアプリ ID の使用を求めています。",
     "ABOUT": "について",
     "ACTIVE": "アクティブ",
     "AI ACCESS": "AIアクセス",
@@ -2609,7 +3009,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Accept an approved offer": "承認されたオファーを受け入れる",
     "Access & audit": "アクセスと監査",
     "Access & privacy policy": "アクセスとプライバシーポリシー",
-    "Access-scope and trust changes take effect after at least 24 hours and remain in immutable policy history.": "アクセス スコープと信頼の変更は少なくとも 24 時間後に有効になり、不変のポリシー履歴に残ります。",
+    "Access-scope and trust changes take effect after at least 24 hours and remain in immutable policy history.":
+        "アクセス スコープと信頼の変更は少なくとも 24 時間後に有効になり、不変のポリシー履歴に残ります。",
     "Account recovered": "アカウントが回復されました",
     "Account recovery requested": "アカウントの回復が要求されました",
     "Active": "アクティブ",
@@ -2619,7 +3020,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Add a relay in sync settings first": "最初に同期設定にリレーを追加します",
     "Add anyway": "とにかく追加してください",
     "Additional personhood gate": "追加の人格ゲート",
-    "Administrator added. They can now enroll their passkey.": "管理者が追加されました。これで、パスキーを登録できるようになりました。",
+    "Administrator added. They can now enroll their passkey.":
+        "管理者が追加されました。これで、パスキーを登録できるようになりました。",
     "Administrator passkey registered.": "管理者パスキーが登録されました。",
     "Administrators": "管理者",
     "Age 18 or Older": "18歳以上",
@@ -2634,17 +3036,21 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Apply Suggestion": "提案を適用する",
     "Apply for a membership credential": "メンバーシップ資格情報を申請する",
     "Apply with hardware key": "ハードウェアキーで適用する",
-    "Approval failed — check the network and retry": "承認に失敗しました - ネットワークを確認して再試行してください",
-    "Approval submitted. The new device activates after the grace window; other devices can veto until then.": "承認が提出されました。新しいデバイスは猶予期間の後にアクティブ化されます。それまでは他のデバイスが拒否権を発動できます。",
+    "Approval failed — check the network and retry":
+        "承認に失敗しました - ネットワークを確認して再試行してください",
+    "Approval submitted. The new device activates after the grace window; other devices can veto until then.":
+        "承認が提出されました。新しいデバイスは猶予期間の後にアクティブ化されます。それまでは他のデバイスが拒否権を発動できます。",
     "Approval threshold": "承認閾値",
-    "Approval threshold reached. The single-use OID4VCI offer was copied.": "承認基準に達しました。単回使用の OID4VCI オファーがコピーされました。",
+    "Approval threshold reached. The single-use OID4VCI offer was copied.":
+        "承認基準に達しました。単回使用の OID4VCI オファーがコピーされました。",
     "Approve": "承認する",
     "Approve a device recovery": "デバイスの回復を承認する",
     "Approve a new device": "新しいデバイスを承認する",
     "Approve an administrator": "管理者の承認",
     "Approve this new device?": "この新しいデバイスを承認しますか?",
     "Approve web session": "Webセッションを承認する",
-    "Approve with an old device; legacy backup is reduced trust only": "古いデバイスで承認する;レガシーバックアップは信頼性のみが低下します",
+    "Approve with an old device; legacy backup is reduced trust only":
+        "古いデバイスで承認する;レガシーバックアップは信頼性のみが低下します",
     "Approve with passkey and root key": "パスキーとルートキーで承認する",
     "Approve, revoke, recovery codes, and audit": "承認、取り消し、リカバリコード、監査",
     "Approved": "承認された",
@@ -2654,8 +3060,10 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Approved; waiting for other administrators.": "承認された;他の管理者を待っています。",
     "Are you sure you want to delete this post?": "この投稿を削除してもよろしいですか?",
     "Ask AI to organize this →": "AIに整理してもらう→",
-    "Authenticate to sync and sign pending uploads.": "保留中のアップロードを同期して署名するための認証を行います。",
-    "Available only after external cryptographic review.": "外部の暗号レビュー後にのみ利用可能です。",
+    "Authenticate to sync and sign pending uploads.":
+        "保留中のアップロードを同期して署名するための認証を行います。",
+    "Available only after external cryptographic review.":
+        "外部の暗号レビュー後にのみ利用可能です。",
     "BACK UP IDENTITY": "ID のバックアップ",
     "BOARD MOTION": "ボードモーション",
     "BOARD THEME": "ボードのテーマ",
@@ -2672,7 +3080,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Board access policy": "ボードアクセスポリシー",
     "Board moderators": "理事会のモデレータ",
     "Boards I host": "私が主催する掲示板",
-    "Boards turn like left and right pages with light perspective.": "ボードは軽い視点で左右のページのように回転します。",
+    "Boards turn like left and right pages with light perspective.":
+        "ボードは軽い視点で左右のページのように回転します。",
     "Book": "本",
     "Browse the public people directory.": "公開人物ディレクトリを参照します。",
     "CATEGORIES": "カテゴリー",
@@ -2687,30 +3096,42 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Claims": "クレーム",
     "Claude Desktop / other MCP clients": "クロード デスクトップ / その他の MCP クライアント",
     "Clear": "クリア",
-    "Complete identity verification to post here. Reading is not affected.": "ここに投稿するには本人確認を完了してください。読み取りには影響しません。",
+    "Complete identity verification to post here. Reading is not affected.":
+        "ここに投稿するには本人確認を完了してください。読み取りには影響しません。",
     "Confirm": "確認する",
     "Confirm passphrase": "パスフレーズの確認",
     "Confirm saved and enable": "保存を確認して有効にする",
     "Connection test passed": "接続テストに合格しました",
     "Consent and Submit VP": "同意してVPを提出",
     "Content is required": "内容は必須です",
-    "Content remains public; posting requires a membership VC.": "コンテンツは公開されたままになります。投稿にはメンバーシップVCが必要です。",
+    "Content remains public; posting requires a membership VC.":
+        "コンテンツは公開されたままになります。投稿にはメンバーシップVCが必要です。",
     "Continue": "続く",
     "Copied": "コピーされました",
-    "Copied — transfer it to the old device and paste to approve": "コピーしました - 古いデバイスに転送し、貼り付けて承認します",
+    "Copied — transfer it to the old device and paste to approve":
+        "コピーしました - 古いデバイスに転送し、貼り付けて承認します",
     "Copy": "コピー",
     "Copy all": "すべてコピー",
     "Copy backup": "バックアップのコピー",
-    "Could not create the backup. Please try again.": "バックアップを作成できませんでした。もう一度試してください。",
-    "Could not load the boards you host. Check your network and try again.": "ホストしているボードをロードできませんでした。ネットワークを確認して、もう一度試してください。",
-    "Could not open the share sheet. Please try again.": "共有シートを開けませんでした。もう一度試してください。",
-    "Could not parse the pasted content — make sure the full request was copied.": "貼り付けたコンテンツを解析できませんでした。リクエスト全体がコピーされたことを確認してください。",
+    "Could not create the backup. Please try again.":
+        "バックアップを作成できませんでした。もう一度試してください。",
+    "Could not load the boards you host. Check your network and try again.":
+        "ホストしているボードをロードできませんでした。ネットワークを確認して、もう一度試してください。",
+    "Could not open the share sheet. Please try again.":
+        "共有シートを開けませんでした。もう一度試してください。",
+    "Could not parse the pasted content — make sure the full request was copied.":
+        "貼り付けたコンテンツを解析できませんでした。リクエスト全体がコピーされたことを確認してください。",
     "Could not parse this QR request.": "この QR リクエストを解析できませんでした。",
-    "Could not reach the identity service. Your key was not changed; check your connection and try again.": "ID サービスに到達できませんでした。キーは変更されていません。接続を確認して、もう一度試してください。",
-    "Could not reach the server. Check your connection and which relay this app is pointed at.": "サーバーに到達できませんでした。接続と、このアプリがどのリレーを指しているかを確認してください。",
-    "Could not reach the server. Check your network or sync settings and try again.": "サーバーに到達できませんでした。ネットワークまたは同期の設定を確認して、もう一度試してください。",
-    "Could not update push settings; try again later": "プッシュ設定を更新できませんでした。後でもう一度試してください",
-    "Create a board and manage its title, description, and posting rules here.": "ここでボードを作成し、そのタイトル、説明、投稿ルールを管理します。",
+    "Could not reach the identity service. Your key was not changed; check your connection and try again.":
+        "ID サービスに到達できませんでした。キーは変更されていません。接続を確認して、もう一度試してください。",
+    "Could not reach the server. Check your connection and which relay this app is pointed at.":
+        "サーバーに到達できませんでした。接続と、このアプリがどのリレーを指しているかを確認してください。",
+    "Could not reach the server. Check your network or sync settings and try again.":
+        "サーバーに到達できませんでした。ネットワークまたは同期の設定を確認して、もう一度試してください。",
+    "Could not update push settings; try again later":
+        "プッシュ設定を更新できませんでした。後でもう一度試してください",
+    "Create a board and manage its title, description, and posting rules here.":
+        "ここでボードを作成し、そのタイトル、説明、投稿ルールを管理します。",
     "Create and register passkey": "パスキーの作成と登録",
     "Create board": "ボードの作成",
     "Create encrypted backup": "暗号化されたバックアップを作成する",
@@ -2726,7 +3147,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Credential summary only": "資格情報の概要のみ",
     "Credential unavailable": "資格情報が利用できません",
     "Cube": "キューブ",
-    "Custom colors are not available. Your writing stays in the same brand, with a different light.": "カスタムカラーは利用できません。あなたの文章は同じブランドのままで、異なる光を当てています。",
+    "Custom colors are not available. Your writing stays in the same brand, with a different light.":
+        "カスタムカラーは利用できません。あなたの文章は同じブランドのままで、異なる光を当てています。",
     "Custom credential (advanced)": "カスタム認証情報 (詳細)",
     "DELETE": "消去",
     "DEVICES & RECOVERY": "デバイスとリカバリ",
@@ -2746,8 +3168,10 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Delete this murmur?": "このつぶやきを削除しますか?",
     "Deny": "拒否",
     "Description (optional)": "説明 (オプション)",
-    "Desktop keys are exportable and cannot administer sensitive issuers": "デスクトップ キーはエクスポート可能ですが、機密性の高い発行者は管理できません",
-    "Device authentication was not completed. Sync was cancelled and local data was unchanged.": "機器認証が完了していません。同期はキャンセルされ、ローカル データは変更されませんでした。",
+    "Desktop keys are exportable and cannot administer sensitive issuers":
+        "デスクトップ キーはエクスポート可能ですが、機密性の高い発行者は管理できません",
+    "Device authentication was not completed. Sync was cancelled and local data was unchanged.":
+        "機器認証が完了していません。同期はキャンセルされ、ローカル データは変更されませんでした。",
     "Devices and account recovery": "デバイスとアカウントの回復",
     "Disable and revoke access": "アクセスを無効にして取り消す",
     "Disclosable claims": "開示可能な請求",
@@ -2760,7 +3184,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "EDIT POST": "投稿の編集",
     "EDIT PROFILE": "プロフィールの編集",
     "EDITING": "編集",
-    "Each board can have its own theme. Colors follow when you swipe between boards.": "各ボードには独自のテーマを設定できます。ボード間をスワイプすると色が続きます。",
+    "Each board can have its own theme. Colors follow when you swipe between boards.":
+        "各ボードには独自のテーマを設定できます。ボード間をスワイプすると色が続きます。",
     "Each board uses a separate non-exportable hardware key and pairwise DID. The complete membership credential remains only in your Wallet.": "各ボードは、個別のエクスポート不可能なハードウェア キーとペアごとの DID を使用します。完全なメンバーシップ認証情報はウォレットにのみ残ります。",
     "Each code works once. Store them offline; the Relay receives hashes only and cannot recover the originals. Regenerating revokes old codes.": "各コードは一度だけ機能します。オフラインで保存します。 Relay はハッシュのみを受信し、オリジナルを復元することはできません。再生成すると古いコードが取り消されます。",
     "Earlier": "以前",
@@ -2770,13 +3195,15 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Edit hosted board": "ホストされているボードを編集する",
     "Edit the hosted boards you created": "作成したホストボードを編集する",
     "Elix Relay": "エリックスリレー",
-    "Elix hosts the operational key while the organization root authority remains on administrator devices.": "Elix は操作キーをホストしますが、組織の root 権限は管理者デバイス上に残ります。",
+    "Elix hosts the operational key while the organization root authority remains on administrator devices.":
+        "Elix は操作キーをホストしますが、組織の root 権限は管理者デバイス上に残ります。",
     "Enable Local AI Access": "ローカル AI アクセスを有効にする",
     "Encrypt your identity key with a passphrase only you know. The backup exists only in encrypted form — without the passphrase it cannot be opened.": "自分だけが知っているパスフレーズを使用して ID キーを暗号化します。バックアップは暗号化された形式でのみ存在し、パスフレーズがないと開くことができません。",
     "Encrypted backup": "暗号化されたバックアップ",
     "End-to-end encrypted": "エンドツーエンド暗号化",
     "End-to-end encrypted board": "エンドツーエンド暗号化ボード",
-    "Enrollment request copied. Send it securely to an existing administrator.": "登録リクエストがコピーされました。既存の管理者に安全に送信してください。",
+    "Enrollment request copied. Send it securely to an existing administrator.":
+        "登録リクエストがコピーされました。既存の管理者に安全に送信してください。",
     "Enrollment, passkeys, and multi-admin approval": "登録、パスキー、および複数管理者の承認",
     "Enter": "入力",
     "Enter a backup passphrase first.": "最初にバックアップ パスフレーズを入力します。",
@@ -2785,21 +3212,27 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Enter board description": "ボードの説明を入力してください",
     "Enter hosted board title": "ホストされているボードのタイトルを入力してください",
     "Enter recovery code 3": "リカバリーコード3を入力してください",
-    "Enter recovery code 3 exactly to confirm it is saved.": "リカバリー コード 3 を正確に入力して、保存されたことを確認します。",
+    "Enter recovery code 3 exactly to confirm it is saved.":
+        "リカバリー コード 3 を正確に入力して、保存されたことを確認します。",
     "Enter your backup passphrase.": "バックアップのパスフレーズを入力します。",
     "Everything you write stays on your device by default — no cloud, no indexing, no analysis. Before anything leaves, it asks you.": "デフォルトでは、書き込んだものはすべてデバイス上に残ります。クラウド、インデックス作成、分析はありません。何かが去る前に、それはあなたに尋ねます。",
     "External content": "外部コンテンツ",
     "Find boards to follow": "フォローするボードを探す",
-    "Find boards to follow in Discover — their posts will appear here.": "Discover でフォローするボードを見つけます。投稿はここに表示されます。",
+    "Find boards to follow in Discover — their posts will appear here.":
+        "Discover でフォローするボードを見つけます。投稿はここに表示されます。",
     "Find earlier murmurs to extend this note?": "このメモを拡張するために以前のつぶやきを見つけますか?",
-    "Find local murmurs and extend the next paragraph.": "地元のつぶやきを見つけて、次の段落を拡張します。",
+    "Find local murmurs and extend the next paragraph.":
+        "地元のつぶやきを見つけて、次の段落を拡張します。",
     "Find people, boards, and public posts": "人、掲示板、公開投稿を検索する",
-    "Find people, boards, and public posts to follow.": "フォローする人、掲示板、公開投稿を見つけます。",
+    "Find people, boards, and public posts to follow.":
+        "フォローする人、掲示板、公開投稿を見つけます。",
     "Find public discussions.": "公開ディスカッションを見つけます。",
     "Follow Public Posts": "公開投稿をフォローする",
-    "Follow people or boards and their new public posts appear here.": "人やボードをフォローすると、その人の新しい公開投稿がここに表示されます。",
+    "Follow people or boards and their new public posts appear here.":
+        "人やボードをフォローすると、その人の新しい公開投稿がここに表示されます。",
     "Follow someone": "誰かをフォローしてください",
-    "Follow this board (Boards tab) to read this post": "この投稿を読むには、このボード (「ボード」タブ) をフォローしてください",
+    "Follow this board (Boards tab) to read this post":
+        "この投稿を読むには、このボード (「ボード」タブ) をフォローしてください",
     "Followed by people you follow": "あなたがフォローしている人がフォローしています",
     "For yourself": "自分自身のために",
     "Forum": "フォーラム",
@@ -2807,8 +3240,10 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Forum · boards": "フォーラム・ボード",
     "From backup": "バックアップから",
     "From the fediverse · 站外內容": "fediverse より · 站外內容",
-    "Full payload is unavailable in secure storage": "安全なストレージでは完全なペイロードを利用できません",
-    "Fuller rotateY motion with a stronger switch feel.": "より強力なスイッチ感触を備えた、より完全な回転 Y モーション。",
+    "Full payload is unavailable in secure storage":
+        "安全なストレージでは完全なペイロードを利用できません",
+    "Fuller rotateY motion with a stronger switch feel.":
+        "より強力なスイッチ感触を備えた、より完全な回転 Y モーション。",
     "Generate approval QR": "承認QRの生成",
     "Got it": "わかった",
     "Got it · Continue": "わかりました · 続行します",
@@ -2825,10 +3260,12 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Hosted Issuer created": "ホスト型発行者が作成されました",
     "Hosted Issuer manifest URL": "ホストされた発行者のマニフェスト URL",
     "How to delete, and what happens to your data": "削除方法とデータはどうなるのか",
-    "I will check privacy boundaries first; remote AI will not automatically receive private content.": "まずプライバシーの境界を確認します。リモート AI はプライベート コンテンツを自動的に受信しません。",
+    "I will check privacy boundaries first; remote AI will not automatically receive private content.":
+        "まずプライバシーの境界を確認します。リモート AI はプライベート コンテンツを自動的に受信しません。",
     "Identity key custody": "IDキーの保管",
     "Identity key rotated": "ID キーがローテーションされました",
-    "Identity service is temporarily unavailable. Your key was not changed; try again later.": "ID サービスは一時的に利用できません。キーは変更されていません。後でもう一度試してください。",
+    "Identity service is temporarily unavailable. Your key was not changed; try again later.":
+        "ID サービスは一時的に利用できません。キーは変更されていません。後でもう一度試してください。",
     "Illegal content": "違法なコンテンツ",
     "Impersonation": "なりすまし",
     "In forum": "フォーラムで",
@@ -2853,15 +3290,18 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "LOCAL ONLY": "ローカルのみ",
     "Last 2 weeks": "過去 2 週間",
     "Latest from people you follow": "フォローしている人の最新情報",
-    "Let local AI clients read content you choose": "ローカル AI クライアントに選択したコンテンツを読み取らせる",
+    "Let local AI clients read content you choose":
+        "ローカル AI クライアントに選択したコンテンツを読み取らせる",
     "Load credential configurations": "認証情報構成をロードする",
     "Local": "地元",
     "Local AI Access": "ローカル AI アクセス",
     "Local HTTP": "ローカルHTTP",
     "Local checks": "ローカルチェック",
     "Lost or replacement phone": "電話機の紛失または交換",
-    "MCP server: bundled with the app, launched automatically by the AI client": "MCP サーバー: アプリにバンドルされており、AI クライアントによって自動的に起動されます。",
-    "MCP server: not bundled in this build; uses ansible-mcp from PATH": "MCP サーバー: このビルドにはバンドルされていません。 PATH から ansible-mcp を使用します",
+    "MCP server: bundled with the app, launched automatically by the AI client":
+        "MCP サーバー: アプリにバンドルされており、AI クライアントによって自動的に起動されます。",
+    "MCP server: not bundled in this build; uses ansible-mcp from PATH":
+        "MCP サーバー: このビルドにはバンドルされていません。 PATH から ansible-mcp を使用します",
     "MURMUR · text or voice": "MURMUR · テキストまたは音声",
     "MY CONTENT": "私のコンテンツ",
     "Manual": "マニュアル",
@@ -2871,10 +3311,12 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Members can discover and read": "メンバーは発見して読むことができます",
     "Members can post": "メンバーが投稿できる",
     "Members only": "会員限定",
-    "Membership applies only to this board and never changes global reputation.": "メンバーシップはこの理事会にのみ適用され、世界的な評判が変わることはありません。",
+    "Membership applies only to this board and never changes global reputation.":
+        "メンバーシップはこの理事会にのみ適用され、世界的な評判が変わることはありません。",
     "Membership class": "会員クラス",
     "Membership credential": "会員資格情報",
-    "Membership credential verified and encrypted in the local Wallet.": "メンバーシップの資格情報はローカルのウォレットで検証および暗号化されます。",
+    "Membership credential verified and encrypted in the local Wallet.":
+        "メンバーシップの資格情報はローカルのウォレットで検証および暗号化されます。",
     "Membership issuance": "会員権発行",
     "Messages": "メッセージ",
     "Messenger": "メッセンジャー",
@@ -2889,7 +3331,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "NEW DISCUSSION": "新しい議論",
     "NEW POST": "新しい投稿",
     "NOTE · long-form thought": "注意・長文考察",
-    "National ID number, legal name, credential serial number, MobileMoica response, duplicate commitment.": "国民 ID 番号、正式な名前、資格情報のシリアル番号、MobileMoica の応答、重複したコミットメント。",
+    "National ID number, legal name, credential serial number, MobileMoica response, duplicate commitment.":
+        "国民 ID 番号、正式な名前、資格情報のシリアル番号、MobileMoica の応答、重複したコミットメント。",
     "Nationality": "国籍",
     "New Note or Murmur": "新しいメモまたはつぶやき",
     "New followers": "新しいフォロワー",
@@ -2898,7 +3341,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "No access recorded yet": "まだアクセス記録がありません",
     "No account · No cloud · Never collected": "アカウントなし、クラウドなし、収集なし",
     "No active web sessions.": "アクティブな Web セッションはありません。",
-    "No anchor record was found for this identity on the server.": "サーバー上でこの ID のアンカー レコードが見つかりませんでした。",
+    "No anchor record was found for this identity on the server.":
+        "サーバー上でこの ID のアンカー レコードが見つかりませんでした。",
     "No backup needed — as long as your old device survives. Enter your handle, then scan the QR on the next step with the old device to approve this one.": "古いデバイスが生き残っている限り、バックアップは必要ありません。ハンドルを入力し、次のステップで古いデバイスで QR をスキャンして、これを承認します。",
     "No backup? Approve from another device": "バックアップはありませんか?別のデバイスから承認する",
     "No boards found": "ボードが見つかりません",
@@ -2909,7 +3353,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "No events yet": "まだイベントはありません",
     "No manageable device anchor yet.": "管理可能なデバイス アンカーはまだありません。",
     "No murmur sources linked yet.": "つぶやきソースはまだリンクされていません。",
-    "No notes reference it yet. Deleting it leaves no trace.": "まだそれを参照しているメモはありません。削除しても痕跡は残りません。",
+    "No notes reference it yet. Deleting it leaves no trace.":
+        "まだそれを参照しているメモはありません。削除しても痕跡は残りません。",
     "No notifications yet": "まだ通知はありません",
     "No pending applications": "保留中の申請はありません",
     "No people found": "人が見つかりませんでした",
@@ -2917,42 +3362,53 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "No posts yet": "まだ投稿はありません",
     "No public posts yet": "まだ公開投稿はありません",
     "No related murmurs found.": "関連するつぶやきは見つかりませんでした。",
-    "No such handle. Check the spelling, or whether this account lives on this relay.": "そのようなハンドルはありません。スペルを確認するか、このアカウントがこのリレー上に存在するかどうかを確認してください。",
+    "No such handle. Check the spelling, or whether this account lives on this relay.":
+        "そのようなハンドルはありません。スペルを確認するか、このアカウントがこのリレー上に存在するかどうかを確認してください。",
     "No suggestions yet": "まだ提案はありません",
     "No threads yet": "まだスレッドがありません",
-    "Non-exportable; signing requires device authorization": "輸出不可。署名にはデバイスの認証が必要です",
+    "Non-exportable; signing requires device authorization":
+        "輸出不可。署名にはデバイスの認証が必要です",
     "Nostr relays": "ノストルリレー",
     "Not configured": "未設定",
     "Not disclosed": "非開示",
     "Not me — veto now": "私ではありません — 今すぐ拒否権を発動してください",
     "Not provided": "提供されません",
-    "Not used for training. Does not leave this phone.": "トレーニングには使用しません。この電話を離れません。",
+    "Not used for training. Does not leave this phone.":
+        "トレーニングには使用しません。この電話を離れません。",
     "Note": "注記",
     "Note title": "ノートのタイトル",
     "Nothing here yet": "ここにはまだ何もありません",
     "Notification settings": "通知設定",
     "Notifications": "通知",
-    "Notifications live only on this device; the server never learns what you saw.": "通知はこのデバイスにのみ存在します。サーバーは、ユーザーが見たものを学習することはありません。",
+    "Notifications live only on this device; the server never learns what you saw.":
+        "通知はこのデバイスにのみ存在します。サーバーは、ユーザーが見たものを学習することはありません。",
     "OLDER": "古い",
     "OP": "OP",
     "OPEN · POST FREELY": "自由にオープン・投稿してください",
     "Off topic": "オフトピック",
     "Old device lost? Use a recovery code": "古いデバイスを紛失しましたか?リカバリーコードを使用する",
     "Oldest first": "古い順",
-    "On the new device tap \"Copy request\" below the QR, transfer it to this device, and paste it here.": "新しいデバイスで QR の下にある [リクエストをコピー] をタップし、このデバイスに転送して、ここに貼り付けます。",
-    "On the old device open Settings → Approve a device recovery and scan this QR.": "古いデバイスで [設定] → [デバイスの回復を承認] を開き、この QR をスキャンします。",
-    "Once sent, it cannot be treated as if it never happened. Turn off anything you do not want to send.": "一度送信すると、何もなかったかのように扱うことはできません。送信したくないものはオフにしてください。",
+    "On the new device tap \"Copy request\" below the QR, transfer it to this device, and paste it here.":
+        "新しいデバイスで QR の下にある [リクエストをコピー] をタップし、このデバイスに転送して、ここに貼り付けます。",
+    "On the old device open Settings → Approve a device recovery and scan this QR.":
+        "古いデバイスで [設定] → [デバイスの回復を承認] を開き、この QR をスキャンします。",
+    "Once sent, it cannot be treated as if it never happened. Turn off anything you do not want to send.":
+        "一度送信すると、何もなかったかのように扱うことはできません。送信したくないものはオフにしてください。",
     "One-time recovery codes": "ワンタイムリカバリコード",
-    "Only Wallet metadata and validity were checked": "ウォレットのメタデータと有効性のみがチェックされました",
-    "Only manifest-authorized equals predicates are supported.": "マニフェストで承認された等しい述語のみがサポートされます。",
+    "Only Wallet metadata and validity were checked":
+        "ウォレットのメタデータと有効性のみがチェックされました",
+    "Only manifest-authorized equals predicates are supported.":
+        "マニフェストで承認された等しい述語のみがサポートされます。",
     "Only the board creator can edit this board.": "このボードはボード作成者のみが編集できます。",
     "Only verified humans can post in this board": "この掲示板には認証された人間のみが投稿できます",
-    "Only verified humans can post in this board. Complete identity verification first, then try again.": "この掲示板には認証された人間のみが投稿できます。まず本人確認を完了してから、もう一度お試しください。",
+    "Only verified humans can post in this board. Complete identity verification first, then try again.":
+        "この掲示板には認証された人間のみが投稿できます。まず本人確認を完了してから、もう一度お試しください。",
     "Organization DID": "組織 DID",
     "Organization credentials and signing governance": "組織の資格情報と署名ガバナンス",
     "Original murmurs will not be deleted.": "元のつぶやきは削除されません。",
     "Other (explain)": "その他（説明）",
-    "Other authors' private or local-only items are never included": "他の著者のプライベートまたはローカル限定のアイテムは決して含まれません",
+    "Other authors' private or local-only items are never included":
+        "他の著者のプライベートまたはローカル限定のアイテムは決して含まれません",
     "Output": "出力",
     "POST": "役職",
     "PROFILE": "プロフィール",
@@ -2967,20 +3423,24 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Personal": "個人的",
     "Personal · note": "個人的なメモ",
     "Personal · your Notes and Murmurs": "個人的なメモやつぶやき",
-    "Platform push (FCM/APNS) is not configured in this build yet": "このビルドではプラットフォーム プッシュ (FCM/APNS) がまだ構成されていません",
-    "Policy change scheduled to take effect in 24 hours": "ポリシー変更は 24 時間以内に有効になる予定です",
+    "Platform push (FCM/APNS) is not configured in this build yet":
+        "このビルドではプラットフォーム プッシュ (FCM/APNS) がまだ構成されていません",
+    "Policy change scheduled to take effect in 24 hours":
+        "ポリシー変更は 24 時間以内に有効になる予定です",
     "Post": "役職",
     "Preparing…": "準備中…",
     "Presentations": "プレゼンテーション",
     "Privacy Policy": "プライバシーポリシー",
     "Private board keys": "プライベートボードキー",
-    "Processes local content only; does not leave device": "ローカル コンテンツのみを処理します。デバイスから離れない",
+    "Processes local content only; does not leave device":
+        "ローカル コンテンツのみを処理します。デバイスから離れない",
     "Proof": "証拠",
     "Provider": "プロバイダー",
     "Public": "公共",
     "Public bio is not set.": "公開プロフィールは設定されていません。",
     "Public board": "公開掲示板",
-    "Public identity is not set, so there is no public profile data to show yet.": "パブリック ID が設定されていないため、表示するパブリック プロフィール データはまだありません。",
+    "Public identity is not set, so there is no public profile data to show yet.":
+        "パブリック ID が設定されていないため、表示するパブリック プロフィール データはまだありません。",
     "Public identity not published": "公的身分は公表されていない",
     "Public identity not set": "パブリック ID が設定されていません",
     "READ SCOPE": "読み取り範囲",
@@ -2996,11 +3456,13 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Recovery code used": "リカバリコードが使用されました",
     "Recovery codes updated": "リカバリーコードが更新されました",
     "Recovery pending": "回復保留中",
-    "Recovery still waits 72 hours and can be vetoed.": "回復にはまだ 72 時間かかりますが、拒否権が発動される可能性があります。",
+    "Recovery still waits 72 hours and can be vetoed.":
+        "回復にはまだ 72 時間かかりますが、拒否権が発動される可能性があります。",
     "Recovery vetoed": "回復は拒否されました",
     "Redraft": "再ドラフト",
     "Reduced trust": "信頼の低下",
-    "Referenced murmurs require one extra confirmation.": "参照されたつぶやきには、追加の確認が 1 つ必要です。",
+    "Referenced murmurs require one extra confirmation.":
+        "参照されたつぶやきには、追加の確認が 1 つ必要です。",
     "Reject": "拒否する",
     "Relay": "リレー",
     "Renew for 90 days": "90日間更新",
@@ -3010,7 +3472,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Report content": "報告内容",
     "Report submitted to the board moderators": "理事会モデレーターに提出されたレポート",
     "Report thread": "レポートスレッド",
-    "Reports are signed with your identity and handled by the board moderators under the board rules.": "レポートはあなたの身元で署名され、理事会の規則に基づいて理事会のモデレーターによって処理されます。",
+    "Reports are signed with your identity and handled by the board moderators under the board rules.":
+        "レポートはあなたの身元で署名され、理事会の規則に基づいて理事会のモデレーターによって処理されます。",
     "Request expires": "リクエストの有効期限が切れます",
     "Requested claims": "要求されたクレーム",
     "Required claim": "必要な請求",
@@ -3030,7 +3493,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "SOURCE": "ソース",
     "STATUS": "状態",
     "SYSTEM MESSAGE": "システムメッセージ",
-    "Safely rotate the legacy software key into device hardware": "従来のソフトウェア キーをデバイス ハードウェアに安全にローテーションする",
+    "Safely rotate the legacy software key into device hardware":
+        "従来のソフトウェア キーをデバイス ハードウェアに安全にローテーションする",
     "Save": "保存",
     "Save and Continue": "保存して続行",
     "Save as private note": "プライベートメモとして保存",
@@ -3039,8 +3503,10 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Saving…": "保存中…",
     "Say something unfinished": "未完成なことを言う",
     "Scan Verification Request": "スキャン検証リクエスト",
-    "Scan a device recovery QR or web login QR": "デバイスリカバリ QR または Web ログイン QR をスキャンします",
-    "Scan the OID4VP QR shown by the Verifier": "検証者によって表示された OID4VP QR をスキャンします",
+    "Scan a device recovery QR or web login QR":
+        "デバイスリカバリ QR または Web ログイン QR をスキャンします",
+    "Scan the OID4VP QR shown by the Verifier":
+        "検証者によって表示された OID4VP QR をスキャンします",
     "Schedule change": "スケジュール変更",
     "Scopes": "スコープ",
     "Search": "検索",
@@ -3050,16 +3516,20 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Select an Elix Relay": "Elix リレーを選択してください",
     "Service slug": "サービススラッグ",
     "Session expires": "セッションが期限切れになる",
-    "Set up only if you need to issue membership credentials": "メンバーシップ認証情報を発行する必要がある場合にのみ設定してください",
+    "Set up only if you need to issue membership credentials":
+        "メンバーシップ認証情報を発行する必要がある場合にのみ設定してください",
     "Settings": "設定",
     "Share": "共有",
     "Share board": "ボードを共有する",
     "Share post": "投稿をシェアする",
     "Share thread": "スレッドを共有する",
     "Show": "見せる",
-    "Show unverified fediverse content on boards that opt in; off by default": "オプトインしたボードに未検証のフェディバース コンテンツを表示します。デフォルトではオフになっています",
-    "Signature verification failed; the re-anchor could not be completed.": "署名の検証に失敗しました。再アンカーを完了できませんでした。",
-    "Single-admin mode is reduced trust; use at least 2-of-3 for a production organization.": "シングル管理モードでは信頼性が低下します。実稼働組織では少なくとも 2/3 を使用します。",
+    "Show unverified fediverse content on boards that opt in; off by default":
+        "オプトインしたボードに未検証のフェディバース コンテンツを表示します。デフォルトではオフになっています",
+    "Signature verification failed; the re-anchor could not be completed.":
+        "署名の検証に失敗しました。再アンカーを完了できませんでした。",
+    "Single-admin mode is reduced trust; use at least 2-of-3 for a production organization.":
+        "シングル管理モードでは信頼性が低下します。実稼働組織では少なくとも 2/3 を使用します。",
     "Skip": "スキップ",
     "Slide": "スライド",
     "Someone is recovering this identity from a backup. If you started this on another device, you can ignore it; if not, veto now — the account freezes and the recovery cannot complete.": "誰かがこの ID をバックアップから復元しています。別のデバイスでこれを開始した場合は、無視してかまいません。そうでない場合は、今すぐ拒否権を発動してください。アカウントは凍結され、回復は完了できません。",
@@ -3068,11 +3538,14 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Someone starts following you": "誰かがあなたをフォローし始めます",
     "Something went wrong. Please try again.": "何か問題が発生しました。もう一度試してください。",
     "Source Boundary": "ソース境界",
-    "Source content stays local by default and needs explicit confirmation before sending.": "ソース コンテンツはデフォルトではローカルのままであり、送信する前に明示的な確認が必要です。",
+    "Source content stays local by default and needs explicit confirmation before sending.":
+        "ソース コンテンツはデフォルトではローカルのままであり、送信する前に明示的な確認が必要です。",
     "Spam": "スパム",
     "Start recovery": "リカバリの開始",
-    "Stored only on this device; not synced with a Relay": "このデバイスにのみ保存されます。リレーと同期されていません",
-    "Structure, validity, and privacy-field checks passed": "構造、有効性、プライバシー フィールドのチェックに合格",
+    "Stored only on this device; not synced with a Relay":
+        "このデバイスにのみ保存されます。リレーと同期されていません",
+    "Structure, validity, and privacy-field checks passed":
+        "構造、有効性、プライバシー フィールドのチェックに合格",
     "Submit report": "レポートの提出",
     "Subscribe to a board": "掲示板に登録する",
     "Summary": "まとめ",
@@ -3080,53 +3553,77 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Switch to": "に切り替えます",
     "Sync": "同期",
     "Sync paused · Local data is preserved": "同期は一時停止されています · ローカル データは保持されます",
-    "Syncing · Turn off to keep a local-only copy": "同期中 · ローカルのみのコピーを保持するにはオフにします",
+    "Syncing · Turn off to keep a local-only copy":
+        "同期中 · ローカルのみのコピーを保持するにはオフにします",
     "THREE PROMISES": "3つの約束",
     "TW Identity Verification": "TWの本人確認",
     "Taiwan Citizenship": "台湾国籍",
     "Taiwan citizenship": "台湾国籍",
+    "Taiwanese nationality": "台湾国籍",
     "Tap + to start a discussion": "+ をタップしてディスカッションを開始します",
     "Terms of Service": "利用規約",
     "Test Connection": "テスト接続",
-    "That link points to content not yet on this device": "そのリンクは、このデバイスにまだ存在しないコンテンツを指しています",
-    "The Forum Host can read content; it is excluded from public search and federation.": "フォーラムホストはコンテンツを読み取ることができます。公共の検索とフェデレーションから除外されます。",
+    "That link points to content not yet on this device":
+        "そのリンクは、このデバイスにまだ存在しないコンテンツを指しています",
+    "The Forum Host can read content; it is excluded from public search and federation.":
+        "フォーラムホストはコンテンツを読み取ることができます。公共の検索とフェデレーションから除外されます。",
     "The Verifier did not accept this VP.": "検証者はこの VP を受け入れませんでした。",
-    "The anchor chain does not line up. Refresh and try again.": "アンカーチェーンが揃っていない。更新して再試行してください。",
-    "The app selects the trusted issuer and minimum-disclosure claim.": "アプリは、信頼できる発行者と最小限の開示要求を選択します。",
+    "The anchor chain does not line up. Refresh and try again.":
+        "アンカーチェーンが揃っていない。更新して再試行してください。",
+    "The app selects the trusted issuer and minimum-disclosure claim.":
+        "アプリは、信頼できる発行者と最小限の開示要求を選択します。",
     "The backup is missing identity information.": "バックアップには ID 情報がありません。",
-    "The connection timed out. Please try again later.": "接続がタイムアウトしました。後でもう一度試してください。",
-    "The following content will leave your device and be sent to a remote AI for processing.": "次のコンテンツはデバイスから送信され、処理のためにリモート AI に送信されます。",
-    "The local encrypted payload could not be unlocked. Nothing was sent to another service.": "ローカルで暗号化されたペイロードのロックを解除できませんでした。別のサービスには何も送信されませんでした。",
+    "The connection timed out. Please try again later.":
+        "接続がタイムアウトしました。後でもう一度試してください。",
+    "The following content will leave your device and be sent to a remote AI for processing.":
+        "次のコンテンツはデバイスから送信され、処理のためにリモート AI に送信されます。",
+    "The local encrypted payload could not be unlocked. Nothing was sent to another service.":
+        "ローカルで暗号化されたペイロードのロックを解除できませんでした。別のサービスには何も送信されませんでした。",
     "The new private key stays non-exportable in device hardware. Elix dual-signs the rotation and switches only after relay confirmation.": "新しい秘密キーは、デバイスのハードウェアにエクスポートできないままになります。 Elix はローテーションに二重署名し、リレーの確認後にのみ切り替えます。",
-    "The original host removed this board. Your local board and posts are preserved.": "元のホストがこのボードを削除しました。ローカルの掲示板と投稿は保存されます。",
-    "The original host removed this discussion. Your local copy is preserved.": "元の主催者がこのディスカッションを削除しました。ローカルコピーは保存されます。",
-    "The server did not accept the recovery yet. Please try again.": "サーバーはまだリカバリを受け入れていません。もう一度試してください。",
+    "The original host removed this board. Your local board and posts are preserved.":
+        "元のホストがこのボードを削除しました。ローカルの掲示板と投稿は保存されます。",
+    "The original host removed this discussion. Your local copy is preserved.":
+        "元の主催者がこのディスカッションを削除しました。ローカルコピーは保存されます。",
+    "The server did not accept the recovery yet. Please try again.":
+        "サーバーはまだリカバリを受け入れていません。もう一度試してください。",
     "The server only pushes an empty \"go sync\" signal; notification content is composed on-device and never passes through Apple/Google.": "サーバーは空の「go sync」信号をプッシュするだけです。通知コンテンツはデバイス上で作成され、Apple/Google を経由することはありません。",
-    "The server returned an unexpected response. Please try again later.": "サーバーが予期しない応答を返しました。後でもう一度試してください。",
+    "The server returned an unexpected response. Please try again later.":
+        "サーバーが予期しない応答を返しました。後でもう一度試してください。",
     "The submitted anchor data was not valid.": "送信されたアンカー データが無効でした。",
     "The two passphrases do not match.": "2 つのパスフレーズが一致しません。",
-    "The verification service is not live yet. You can upgrade here once it opens.": "検証サービスはまだ稼働していません。開いたらここでアップグレードできます。",
-    "This QR request format is not supported yet.": "この QR リクエスト形式はまだサポートされていません。",
+    "The verification service is not live yet. You can upgrade here once it opens.":
+        "検証サービスはまだ稼働していません。開いたらここでアップグレードできます。",
+    "This QR request format is not supported yet.":
+        "この QR リクエスト形式はまだサポートされていません。",
     "This QR request source is not accepted.": "このQRリクエストソースは受け付けられません。",
     "This account has no identity anchor on this relay (it may be a legacy account), so it cannot be added via device approval.": "このアカウントにはこのリレーに ID アンカーがないため (レガシー アカウントである可能性があります)、デバイスの承認を介して追加することはできません。",
-    "This account is frozen and needs manual help to recover.": "このアカウントは凍結されており、回復するには手動による支援が必要です。",
+    "This account is frozen and needs manual help to recover.":
+        "このアカウントは凍結されており、回復するには手動による支援が必要です。",
     "This action is not available yet": "このアクションはまだ利用できません",
-    "This conflicts with the current anchor state. Refresh and try again.": "これは現在のアンカー状態と競合します。更新して再試行してください。",
+    "This conflicts with the current anchor state. Refresh and try again.":
+        "これは現在のアンカー状態と競合します。更新して再試行してください。",
     "This credential belongs to an earlier installation and its complete payload is no longer in secure storage. You can still inspect the summary; verify again before presenting the full credential.": "この資格情報は以前のインストールに属しており、その完全なペイロードは安全なストレージに存在しません。概要は引き続き確認できます。完全な資格情報を提示する前に、もう一度確認してください。",
-    "This credential has no additional public claims": "この資格情報には追加の公開クレームはありません",
+    "This credential has no additional public claims":
+        "この資格情報には追加の公開クレームはありません",
     "This device": "このデバイス",
     "This host declares itself non-compliant with the constitution. You can still add and browse it, but it may not follow this app's content and identity protections. The label is informational only.": "このホストは憲法に準拠していないことを宣言しています。引き続き追加して参照することはできますが、このアプリのコンテンツと個人情報の保護に従っていない可能性があります。ラベルは情報提供のみを目的としています。",
     "This host has not declared constitution compliance. You can still add and browse it, but its behavior has not been evaluated. The label is informational only.": "このホストは憲法遵守を宣言していません。まだ追加して参照することはできますが、その動作は評価されていません。ラベルは情報提供のみを目的としています。",
     "This identity still uses a legacy software key. Open Settings → Identity key custody and upgrade to a device hardware key before syncing.": "この ID では依然としてレガシー ソフトウェア キーが使用されています。同期する前に、[設定] → [ID キーの保管] を開き、デバイスのハードウェア キーにアップグレードします。",
-    "This is not a valid Elix identity backup.": "これは有効な Elix ID バックアップではありません。",
-    "This is public — it is published so others can find and follow you.": "これは公開されています。他の人があなたを見つけてフォローできるように公開されています。",
+    "This is not a valid Elix identity backup.":
+        "これは有効な Elix ID バックアップではありません。",
+    "This is public — it is published so others can find and follow you.":
+        "これは公開されています。他の人があなたを見つけてフォローできるように公開されています。",
     "This is your personal board.": "ここはあなたの個人的な掲示板です。",
-    "This removes the murmur from the local list.": "これにより、ローカル リストからつぶやきが削除されます。",
+    "This removes the murmur from the local list.":
+        "これにより、ローカル リストからつぶやきが削除されます。",
     "This request has expired.": "このリクエストは期限切れです。",
-    "This request is stale — regenerate the QR on the new device": "このリクエストは古いです - 新しいデバイスで QR を再生成してください",
+    "This request is stale — regenerate the QR on the new device":
+        "このリクエストは古いです - 新しいデバイスで QR を再生成してください",
     "This screen reads only the local Wallet. Passport numbers, national IDs, legal names, and birth dates are neither shown nor included in presentable credentials.": "この画面はローカルのウォレットのみを読み取ります。パスポート番号、国民 ID、正式名、生年月日は、提示可能な資格情報には表示されず、含まれません。",
-    "This thread has been locked by the moderators.": "このスレッドはモデレーターによってロックされています。",
-    "This verifier requested a credential Wallet does not support.": "この検証者は、ウォレットがサポートしていない認証情報を要求しました。",
+    "This thread has been locked by the moderators.":
+        "このスレッドはモデレーターによってロックされています。",
+    "This verifier requested a credential Wallet does not support.":
+        "この検証者は、ウォレットがサポートしていない認証情報を要求しました。",
     "This was me": "これが私でした",
     "This week": "今週",
     "Thread not found; it may have been deleted": "スレッドが見つかりません。削除された可能性があります",
@@ -3138,7 +3635,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Too many requests; please try again later.": "リクエストが多すぎます。後でもう一度試してください。",
     "Trusted issuer DID": "信頼できる発行者 DID",
     "Try swiping": "スワイプしてみてください",
-    "Two pages slide side to side with no 3D effect.": "2 ページは 3D 効果なしで左右にスライドします。",
+    "Two pages slide side to side with no 3D effect.":
+        "2 ページは 3D 効果なしで左右にスライドします。",
     "Type": "タイプ",
     "UNKNOWN": "未知",
     "USE EXISTING ACCOUNT": "既存のアカウントを使用する",
@@ -3149,9 +3647,11 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Upgrade identity key": "ID キーをアップグレードする",
     "Upgrade verification": "アップグレードの検証",
     "Upgrading…": "アップグレード中…",
-    "Use 3–48 lowercase letters, digits, or hyphens": "3 ～ 48 個の小文字、数字、またはハイフンを使用してください",
+    "Use 3–48 lowercase letters, digits, or hyphens":
+        "3 ～ 48 個の小文字、数字、またはハイフンを使用してください",
     "Use recovery code": "リカバリーコードを使用する",
-    "Usually leave this as Anyone; use board access below for a specific VC.": "通常はこれを「誰でも」のままにしておきます。特定の VC に対しては、以下のボード アクセスを使用します。",
+    "Usually leave this as Anyone; use board access below for a specific VC.":
+        "通常はこれを「誰でも」のままにしておきます。特定の VC に対しては、以下のボード アクセスを使用します。",
     "VERIFIED ONLY · LOCKED": "検証済みのみ · ロックされています",
     "VERIFIED · CAN POST": "確認済み · 投稿可能",
     "VISIBILITY": "可視性",
@@ -3167,30 +3667,36 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Verifier": "検証者",
     "Verifier Request": "検証者リクエスト",
     "Verify and save to Wallet": "確認してウォレットに保存",
-    "Veto failed — check the network and retry": "拒否権が失敗しました - ネットワークを確認して再試行してください",
-    "Vetoed. The account is frozen pending manual resolution.": "拒否権発動。アカウントは手動で解決されるまで凍結されています。",
+    "Veto failed — check the network and retry":
+        "拒否権が失敗しました - ネットワークを確認して再試行してください",
+    "Vetoed. The account is frozen pending manual resolution.":
+        "拒否権発動。アカウントは手動で解決されるまで凍結されています。",
     "Vetoing…": "拒否権を発動中…",
     "Visibility": "可視性",
     "Wallet": "財布",
     "Wallet has no available human credential.": "ウォレットには利用可能な人間の認証情報がありません。",
     "Wallet signing key is not ready.": "ウォレット署名キーの準備ができていません。",
-    "Want to see others? Swipe left or tap Forum above.": "他の人も見たいですか？左にスワイプするか、上の「フォーラム」をタップします。",
+    "Want to see others? Swipe left or tap Forum above.":
+        "他の人も見たいですか？左にスワイプするか、上の「フォーラム」をタップします。",
     "Web session approved.": "Webセッションが承認されました。",
     "Web session rejected.": "Web セッションが拒否されました。",
     "Web session revoked.": "Web セッションが取り消されました。",
     "Web sessions": "ウェブセッション",
     "Website": "Webサイト",
     "What topic are you looking for?": "どのようなトピックをお探しですか?",
-    "When Reduce Motion is enabled, Elix automatically falls back to slide.": "Reduce Motion が有効になっている場合、Elix は自動的にスライドに戻ります。",
+    "When Reduce Motion is enabled, Elix automatically falls back to slide.":
+        "Reduce Motion が有効になっている場合、Elix は自動的にスライドに戻ります。",
     "When enabled, content in the scopes you select becomes readable by AI clients on this computer. Cloud-backed clients (e.g. Claude, ChatGPT) will send that content to their vendor's servers. Access is read-only and never includes messages, wallet credentials, or identity keys. Disable at any time; it takes effect immediately.": "有効にすると、選択したスコープ内のコンテンツが、このコンピューター上の AI クライアントで読み取り可能になります。クラウドベースのクライアント (Claude、ChatGPT など) は、そのコンテンツをベンダーのサーバーに送信します。アクセスは読み取り専用であり、メッセージ、ウォレット認証情報、または ID キーは含まれません。いつでも無効にできます。それはすぐに有効になります。",
-    "When someone replies to you, follows you, or sends you a message, it shows up here.": "誰かがあなたに返信したり、あなたをフォローしたり、メッセージを送信したりすると、ここに表示されます。",
+    "When someone replies to you, follows you, or sends you a message, it shows up here.":
+        "誰かがあなたに返信したり、あなたをフォローしたり、メッセージを送信したりすると、ここに表示されます。",
     "Write a comment…": "コメントを書いて…",
     "Write note content": "メモの内容を書く",
     "Write your reply": "返信を書いてください",
     "Wrong passphrase or corrupted backup.": "パスフレーズが間違っているか、バックアップが破損しています。",
     "YOUR ENCRYPTED BACKUP": "暗号化されたバックアップ",
     "You are not hosting any boards yet": "まだボードをホストしていません",
-    "You can change this later. The default stays local.": "これは後で変更できます。デフォルトはローカルのままです。",
+    "You can change this later. The default stays local.":
+        "これは後で変更できます。デフォルトはローカルのままです。",
     "You haven't followed any boards yet": "まだボードをフォローしていません",
     "Your content was moderated": "あなたのコンテンツはモデレートされました",
     "Your feed is empty": "フィードが空です",
@@ -3235,12 +3741,15 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     " · signed": "· 서명됨",
     "0 mutual circles": "상호 서클 0개",
     "2d ago": "2일 전",
-    "A community where everyone is a real person. No bots, no troll armies — and your account and words stay yours, always.": "모두가 실제 사람인 커뮤니티. 봇도, 트롤 군대도 없습니다. 귀하의 계정과 말은 항상 귀하의 것입니다.",
+    "A community where everyone is a real person. No bots, no troll armies — and your account and words stay yours, always.":
+        "모두가 실제 사람인 커뮤니티. 봇도, 트롤 군대도 없습니다. 귀하의 계정과 말은 항상 귀하의 것입니다.",
     "A decentralized, self-sovereign discussion community": "분산된 자주권 토론 커뮤니티",
     "A note is required for \"Other\"": "'기타'에는 메모가 필요합니다.",
     "A place that grows\nold alongside you.": "성장하는 곳\n당신과 함께 늙었습니다.",
-    "A surviving device re-wraps keys after approval; revocation requires epoch rotation": "살아남은 장치는 승인 후 키를 다시 래핑합니다. 취소하려면 에포크 회전이 필요합니다.",
-    "A website is asking to use your app identity.": "웹사이트에서 앱 ID 사용을 요청하고 있습니다.",
+    "A surviving device re-wraps keys after approval; revocation requires epoch rotation":
+        "살아남은 장치는 승인 후 키를 다시 래핑합니다. 취소하려면 에포크 회전이 필요합니다.",
+    "A website is asking to use your app identity.":
+        "웹사이트에서 앱 ID 사용을 요청하고 있습니다.",
     "ABOUT": "에 대한",
     "ACTIVE": "활동적인",
     "AI ACCESS": "AI 액세스",
@@ -3255,7 +3764,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Accept an approved offer": "승인된 제안을 수락하세요",
     "Access & audit": "액세스 및 감사",
     "Access & privacy policy": "액세스 및 개인 정보 보호 정책",
-    "Access-scope and trust changes take effect after at least 24 hours and remain in immutable policy history.": "액세스 범위 및 신뢰 변경 사항은 최소 24시간 후에 적용되며 변경 불가능한 정책 기록에 유지됩니다.",
+    "Access-scope and trust changes take effect after at least 24 hours and remain in immutable policy history.":
+        "액세스 범위 및 신뢰 변경 사항은 최소 24시간 후에 적용되며 변경 불가능한 정책 기록에 유지됩니다.",
     "Account recovered": "계정이 복구되었습니다",
     "Account recovery requested": "계정 복구가 요청되었습니다",
     "Active": "활동적인",
@@ -3265,7 +3775,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Add a relay in sync settings first": "먼저 동기화 설정에서 릴레이를 추가하세요.",
     "Add anyway": "무시하고 추가",
     "Additional personhood gate": "추가 인격 게이트",
-    "Administrator added. They can now enroll their passkey.": "관리자가 추가되었습니다. 이제 암호키를 등록할 수 있습니다.",
+    "Administrator added. They can now enroll their passkey.":
+        "관리자가 추가되었습니다. 이제 암호키를 등록할 수 있습니다.",
     "Administrator passkey registered.": "관리자 비밀번호가 등록되었습니다.",
     "Administrators": "관리자",
     "Age 18 or Older": "18세 이상",
@@ -3276,21 +3787,26 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Already reported; the moderators are on it": "이미 보고되었습니다. 진행자가 그 위에 있어",
     "Anyone": "누구나",
     "Application denied.": "신청이 거부되었습니다.",
-    "Applications expose only hashes, membership class, and the policy snapshot. Legal identity evidence is not shown here.": "애플리케이션은 해시, 멤버십 클래스 및 정책 스냅샷만 노출합니다. 여기에는 법적 신원 증거가 표시되지 않습니다.",
+    "Applications expose only hashes, membership class, and the policy snapshot. Legal identity evidence is not shown here.":
+        "애플리케이션은 해시, 멤버십 클래스 및 정책 스냅샷만 노출합니다. 여기에는 법적 신원 증거가 표시되지 않습니다.",
     "Apply Suggestion": "제안 적용",
     "Apply for a membership credential": "회원 자격 증명 신청",
     "Apply with hardware key": "하드웨어 키로 적용",
-    "Approval failed — check the network and retry": "승인 실패 - 네트워크를 확인하고 다시 시도하세요.",
-    "Approval submitted. The new device activates after the grace window; other devices can veto until then.": "승인이 제출되었습니다. 새 장치는 유예 기간 이후에 활성화됩니다. 다른 장치는 그때까지 거부할 수 있습니다.",
+    "Approval failed — check the network and retry":
+        "승인 실패 - 네트워크를 확인하고 다시 시도하세요.",
+    "Approval submitted. The new device activates after the grace window; other devices can veto until then.":
+        "승인이 제출되었습니다. 새 장치는 유예 기간 이후에 활성화됩니다. 다른 장치는 그때까지 거부할 수 있습니다.",
     "Approval threshold": "승인 기준",
-    "Approval threshold reached. The single-use OID4VCI offer was copied.": "승인 기준점에 도달했습니다. 일회용 OID4VCI 제안이 복사되었습니다.",
+    "Approval threshold reached. The single-use OID4VCI offer was copied.":
+        "승인 기준점에 도달했습니다. 일회용 OID4VCI 제안이 복사되었습니다.",
     "Approve": "승인하다",
     "Approve a device recovery": "기기 복구 승인",
     "Approve a new device": "새 장치 승인",
     "Approve an administrator": "관리자 승인",
     "Approve this new device?": "이 새 기기를 승인하시겠습니까?",
     "Approve web session": "웹 세션 승인",
-    "Approve with an old device; legacy backup is reduced trust only": "이전 장치로 승인하십시오. 레거시 백업은 신뢰도가 떨어집니다.",
+    "Approve with an old device; legacy backup is reduced trust only":
+        "이전 장치로 승인하십시오. 레거시 백업은 신뢰도가 떨어집니다.",
     "Approve with passkey and root key": "패스키와 루트 키로 승인",
     "Approve, revoke, recovery codes, and audit": "승인, 취소, 복구 코드 및 감사",
     "Approved": "승인됨",
@@ -3300,8 +3816,10 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Approved; waiting for other administrators.": "승인됨; 다른 관리자를 기다리고 있습니다.",
     "Are you sure you want to delete this post?": "이 게시물을 삭제하시겠습니까?",
     "Ask AI to organize this →": "AI에게 정리를 요청하세요 →",
-    "Authenticate to sync and sign pending uploads.": "보류 중인 업로드를 동기화하고 서명하려면 인증하세요.",
-    "Available only after external cryptographic review.": "외부 암호화 검토 후에만 사용할 수 있습니다.",
+    "Authenticate to sync and sign pending uploads.":
+        "보류 중인 업로드를 동기화하고 서명하려면 인증하세요.",
+    "Available only after external cryptographic review.":
+        "외부 암호화 검토 후에만 사용할 수 있습니다.",
     "BACK UP IDENTITY": "백업 ID",
     "BOARD MOTION": "보드 모션",
     "BOARD THEME": "보드 테마",
@@ -3318,7 +3836,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Board access policy": "이사회 접근 정책",
     "Board moderators": "이사회 중재자",
     "Boards I host": "내가 호스팅하는 보드",
-    "Boards turn like left and right pages with light perspective.": "보드는 가벼운 관점에서 왼쪽 및 오른쪽 페이지처럼 회전합니다.",
+    "Boards turn like left and right pages with light perspective.":
+        "보드는 가벼운 관점에서 왼쪽 및 오른쪽 페이지처럼 회전합니다.",
     "Book": "책",
     "Browse the public people directory.": "공개 인물 디렉토리를 찾아보세요.",
     "CATEGORIES": "카테고리",
@@ -3333,30 +3852,42 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Claims": "청구",
     "Claude Desktop / other MCP clients": "Claude Desktop / 기타 MCP 클라이언트",
     "Clear": "분명한",
-    "Complete identity verification to post here. Reading is not affected.": "여기에 게시하려면 신원 확인을 완료하세요. 읽기에는 영향을 미치지 않습니다.",
+    "Complete identity verification to post here. Reading is not affected.":
+        "여기에 게시하려면 신원 확인을 완료하세요. 읽기에는 영향을 미치지 않습니다.",
     "Confirm": "확인하다",
     "Confirm passphrase": "암호 확인",
     "Confirm saved and enable": "저장되었는지 확인하고 활성화하세요.",
     "Connection test passed": "연결 테스트 통과",
     "Consent and Submit VP": "동의 및 제출 VP",
     "Content is required": "콘텐츠가 필요합니다",
-    "Content remains public; posting requires a membership VC.": "콘텐츠는 공개 상태로 유지됩니다. 게시하려면 멤버십 VC가 필요합니다.",
+    "Content remains public; posting requires a membership VC.":
+        "콘텐츠는 공개 상태로 유지됩니다. 게시하려면 멤버십 VC가 필요합니다.",
     "Continue": "계속하다",
     "Copied": "복사됨",
-    "Copied — transfer it to the old device and paste to approve": "복사됨 - 이전 장치로 전송하고 붙여넣어 승인합니다.",
+    "Copied — transfer it to the old device and paste to approve":
+        "복사됨 - 이전 장치로 전송하고 붙여넣어 승인합니다.",
     "Copy": "복사",
     "Copy all": "모두 복사",
     "Copy backup": "백업 복사",
-    "Could not create the backup. Please try again.": "백업을 생성할 수 없습니다. 다시 시도해 주세요.",
-    "Could not load the boards you host. Check your network and try again.": "귀하가 호스팅하는 보드를 로드할 수 없습니다. 네트워크를 확인하고 다시 시도하세요.",
-    "Could not open the share sheet. Please try again.": "공유 시트를 열 수 없습니다. 다시 시도해 주세요.",
-    "Could not parse the pasted content — make sure the full request was copied.": "붙여넣은 콘텐츠를 구문 분석할 수 없습니다. 전체 요청이 복사되었는지 확인하세요.",
+    "Could not create the backup. Please try again.":
+        "백업을 생성할 수 없습니다. 다시 시도해 주세요.",
+    "Could not load the boards you host. Check your network and try again.":
+        "귀하가 호스팅하는 보드를 로드할 수 없습니다. 네트워크를 확인하고 다시 시도하세요.",
+    "Could not open the share sheet. Please try again.":
+        "공유 시트를 열 수 없습니다. 다시 시도해 주세요.",
+    "Could not parse the pasted content — make sure the full request was copied.":
+        "붙여넣은 콘텐츠를 구문 분석할 수 없습니다. 전체 요청이 복사되었는지 확인하세요.",
     "Could not parse this QR request.": "이 QR 요청을 파싱할 수 없습니다.",
-    "Could not reach the identity service. Your key was not changed; check your connection and try again.": "ID 서비스에 연결할 수 없습니다. 귀하의 키는 변경되지 않았습니다. 연결을 확인하고 다시 시도하세요.",
-    "Could not reach the server. Check your connection and which relay this app is pointed at.": "서버에 연결할 수 없습니다. 연결 상태와 이 앱이 어느 릴레이를 가리키는지 확인하세요.",
-    "Could not reach the server. Check your network or sync settings and try again.": "서버에 연결할 수 없습니다. 네트워크 또는 동기화 설정을 확인하고 다시 시도하세요.",
-    "Could not update push settings; try again later": "푸시 설정을 업데이트할 수 없습니다. 나중에 다시 시도해 보세요",
-    "Create a board and manage its title, description, and posting rules here.": "여기에서 보드를 만들고 제목, 설명, 게시 규칙을 관리하세요.",
+    "Could not reach the identity service. Your key was not changed; check your connection and try again.":
+        "ID 서비스에 연결할 수 없습니다. 귀하의 키는 변경되지 않았습니다. 연결을 확인하고 다시 시도하세요.",
+    "Could not reach the server. Check your connection and which relay this app is pointed at.":
+        "서버에 연결할 수 없습니다. 연결 상태와 이 앱이 어느 릴레이를 가리키는지 확인하세요.",
+    "Could not reach the server. Check your network or sync settings and try again.":
+        "서버에 연결할 수 없습니다. 네트워크 또는 동기화 설정을 확인하고 다시 시도하세요.",
+    "Could not update push settings; try again later":
+        "푸시 설정을 업데이트할 수 없습니다. 나중에 다시 시도해 보세요",
+    "Create a board and manage its title, description, and posting rules here.":
+        "여기에서 보드를 만들고 제목, 설명, 게시 규칙을 관리하세요.",
     "Create and register passkey": "패스키 생성 및 등록",
     "Create board": "보드 만들기",
     "Create encrypted backup": "암호화된 백업 생성",
@@ -3372,7 +3903,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Credential summary only": "자격 증명 요약만",
     "Credential unavailable": "자격증명을 사용할 수 없습니다.",
     "Cube": "입방체",
-    "Custom colors are not available. Your writing stays in the same brand, with a different light.": "사용자 정의 색상을 사용할 수 없습니다. 귀하의 글은 동일한 브랜드에 다른 조명으로 유지됩니다.",
+    "Custom colors are not available. Your writing stays in the same brand, with a different light.":
+        "사용자 정의 색상을 사용할 수 없습니다. 귀하의 글은 동일한 브랜드에 다른 조명으로 유지됩니다.",
     "Custom credential (advanced)": "사용자 정의 자격 증명(고급)",
     "DELETE": "삭제",
     "DEVICES & RECOVERY": "장치 및 복구",
@@ -3392,8 +3924,10 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Delete this murmur?": "이 중얼거림을 삭제하시겠습니까?",
     "Deny": "부인하다",
     "Description (optional)": "설명(선택사항)",
-    "Desktop keys are exportable and cannot administer sensitive issuers": "데스크톱 키는 내보낼 수 있으며 민감한 발급자를 관리할 수 없습니다.",
-    "Device authentication was not completed. Sync was cancelled and local data was unchanged.": "장치 인증이 완료되지 않았습니다. 동기화가 취소되었으며 로컬 데이터는 변경되지 않았습니다.",
+    "Desktop keys are exportable and cannot administer sensitive issuers":
+        "데스크톱 키는 내보낼 수 있으며 민감한 발급자를 관리할 수 없습니다.",
+    "Device authentication was not completed. Sync was cancelled and local data was unchanged.":
+        "장치 인증이 완료되지 않았습니다. 동기화가 취소되었으며 로컬 데이터는 변경되지 않았습니다.",
     "Devices and account recovery": "기기 및 계정 복구",
     "Disable and revoke access": "액세스 비활성화 및 취소",
     "Disclosable claims": "공개 가능한 주장",
@@ -3406,7 +3940,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "EDIT POST": "게시물 편집",
     "EDIT PROFILE": "프로필 편집",
     "EDITING": "편집",
-    "Each board can have its own theme. Colors follow when you swipe between boards.": "각 보드에는 고유한 테마가 있을 수 있습니다. 보드 사이를 스와이프하면 색상이 따라옵니다.",
+    "Each board can have its own theme. Colors follow when you swipe between boards.":
+        "각 보드에는 고유한 테마가 있을 수 있습니다. 보드 사이를 스와이프하면 색상이 따라옵니다.",
     "Each board uses a separate non-exportable hardware key and pairwise DID. The complete membership credential remains only in your Wallet.": "각 보드는 별도의 내보낼 수 없는 하드웨어 키와 쌍별 DID를 사용합니다. 전체 멤버십 자격 증명은 귀하의 월렛에만 남아 있습니다.",
     "Each code works once. Store them offline; the Relay receives hashes only and cannot recover the originals. Regenerating revokes old codes.": "각 코드는 한 번만 작동합니다. 오프라인으로 저장하세요. Relay는 해시만 수신하며 원본을 복구할 수 없습니다. 재생성하면 이전 코드가 취소됩니다.",
     "Earlier": "더 일찍",
@@ -3416,13 +3951,16 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Edit hosted board": "호스팅 보드 편집",
     "Edit the hosted boards you created": "자신이 만든 호스팅 보드를 편집하세요.",
     "Elix Relay": "엘릭스 릴레이",
-    "Elix hosts the operational key while the organization root authority remains on administrator devices.": "Elix는 조직의 루트 권한이 관리자 장치에 남아 있는 동안 운영 키를 호스팅합니다.",
+    "Elix hosts the operational key while the organization root authority remains on administrator devices.":
+        "Elix는 조직의 루트 권한이 관리자 장치에 남아 있는 동안 운영 키를 호스팅합니다.",
     "Enable Local AI Access": "로컬 AI 액세스 활성화",
-    "Encrypt your identity key with a passphrase only you know. The backup exists only in encrypted form — without the passphrase it cannot be opened.": "나만 아는 암호로 ID 키를 암호화하세요. 백업은 암호화된 형식으로만 존재하며, 암호가 없으면 열 수 없습니다.",
+    "Encrypt your identity key with a passphrase only you know. The backup exists only in encrypted form — without the passphrase it cannot be opened.":
+        "나만 아는 암호로 ID 키를 암호화하세요. 백업은 암호화된 형식으로만 존재하며, 암호가 없으면 열 수 없습니다.",
     "Encrypted backup": "암호화된 백업",
     "End-to-end encrypted": "엔드 투 엔드 암호화",
     "End-to-end encrypted board": "엔드투엔드 암호화 보드",
-    "Enrollment request copied. Send it securely to an existing administrator.": "등록 요청이 복사되었습니다. 기존 관리자에게 안전하게 보내주세요.",
+    "Enrollment request copied. Send it securely to an existing administrator.":
+        "등록 요청이 복사되었습니다. 기존 관리자에게 안전하게 보내주세요.",
     "Enrollment, passkeys, and multi-admin approval": "등록, 암호키, 다중 관리자 승인",
     "Enter": "입력하다",
     "Enter a backup passphrase first.": "먼저 백업 암호를 입력하세요.",
@@ -3431,21 +3969,28 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Enter board description": "보드 설명 입력",
     "Enter hosted board title": "호스팅 보드 제목을 입력하세요.",
     "Enter recovery code 3": "복구 코드 3을 입력하세요",
-    "Enter recovery code 3 exactly to confirm it is saved.": "복구 코드 3을 정확히 입력하여 저장되었는지 확인하세요.",
+    "Enter recovery code 3 exactly to confirm it is saved.":
+        "복구 코드 3을 정확히 입력하여 저장되었는지 확인하세요.",
     "Enter your backup passphrase.": "백업 암호를 입력하세요.",
     "Everything you write stays on your device by default — no cloud, no indexing, no analysis. Before anything leaves, it asks you.": "귀하가 작성한 모든 내용은 기본적으로 장치에 유지됩니다. 클라우드, 인덱싱, 분석이 없습니다. 무엇이든 떠나기 전에 그것은 당신에게 묻습니다.",
     "External content": "외부 콘텐츠",
     "Find boards to follow": "팔로우할 보드 찾기",
-    "Find boards to follow in Discover — their posts will appear here.": "Discover에서 팔로우할 보드를 찾으세요. 해당 게시물이 여기에 표시됩니다.",
-    "Find earlier murmurs to extend this note?": "이 메모를 확장하기 위해 이전 중얼거림을 찾으십니까?",
-    "Find local murmurs and extend the next paragraph.": "지역적인 중얼거림을 찾아 다음 단락을 확장하세요.",
+    "Find boards to follow in Discover — their posts will appear here.":
+        "Discover에서 팔로우할 보드를 찾으세요. 해당 게시물이 여기에 표시됩니다.",
+    "Find earlier murmurs to extend this note?":
+        "이 메모를 확장하기 위해 이전 중얼거림을 찾으십니까?",
+    "Find local murmurs and extend the next paragraph.":
+        "지역적인 중얼거림을 찾아 다음 단락을 확장하세요.",
     "Find people, boards, and public posts": "사람, 보드, 공개 게시물 찾기",
-    "Find people, boards, and public posts to follow.": "팔로우할 사람, 보드, 공개 게시물을 찾아보세요.",
+    "Find people, boards, and public posts to follow.":
+        "팔로우할 사람, 보드, 공개 게시물을 찾아보세요.",
     "Find public discussions.": "공개 토론을 찾아보세요.",
     "Follow Public Posts": "공개 게시물 팔로우",
-    "Follow people or boards and their new public posts appear here.": "사람이나 보드를 팔로우하면 새 공개 게시물이 여기에 표시됩니다.",
+    "Follow people or boards and their new public posts appear here.":
+        "사람이나 보드를 팔로우하면 새 공개 게시물이 여기에 표시됩니다.",
     "Follow someone": "누군가를 팔로우하세요",
-    "Follow this board (Boards tab) to read this post": "이 게시물을 읽으려면 이 보드(보드 탭)를 팔로우하세요.",
+    "Follow this board (Boards tab) to read this post":
+        "이 게시물을 읽으려면 이 보드(보드 탭)를 팔로우하세요.",
     "Followed by people you follow": "내가 팔로우하는 사용자가 팔로우함",
     "For yourself": "자신을 위해",
     "Forum": "법정",
@@ -3453,8 +3998,10 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Forum · boards": "포럼 · 보드",
     "From backup": "백업에서",
     "From the fediverse · 站外內容": "페다이버스(站외내부容)로부터",
-    "Full payload is unavailable in secure storage": "보안 저장소에서는 전체 페이로드를 사용할 수 없습니다.",
-    "Fuller rotateY motion with a stronger switch feel.": "더 강한 스위치 느낌으로 더욱 완전한 회전 동작을 제공합니다.",
+    "Full payload is unavailable in secure storage":
+        "보안 저장소에서는 전체 페이로드를 사용할 수 없습니다.",
+    "Fuller rotateY motion with a stronger switch feel.":
+        "더 강한 스위치 느낌으로 더욱 완전한 회전 동작을 제공합니다.",
     "Generate approval QR": "승인 QR 생성",
     "Got it": "알았어요",
     "Got it · Continue": "알겠습니다 · 계속하세요",
@@ -3471,10 +4018,12 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Hosted Issuer created": "호스팅 발급자가 생성되었습니다.",
     "Hosted Issuer manifest URL": "호스팅 발급자 매니페스트 URL",
     "How to delete, and what happens to your data": "데이터 삭제 방법 및 데이터 처리 방법",
-    "I will check privacy boundaries first; remote AI will not automatically receive private content.": "먼저 개인 정보 보호 경계를 확인하겠습니다. 원격 AI는 비공개 콘텐츠를 자동으로 수신하지 않습니다.",
+    "I will check privacy boundaries first; remote AI will not automatically receive private content.":
+        "먼저 개인 정보 보호 경계를 확인하겠습니다. 원격 AI는 비공개 콘텐츠를 자동으로 수신하지 않습니다.",
     "Identity key custody": "신원 키 보관",
     "Identity key rotated": "ID 키가 순환되었습니다.",
-    "Identity service is temporarily unavailable. Your key was not changed; try again later.": "ID 서비스를 일시적으로 사용할 수 없습니다. 귀하의 키는 변경되지 않았습니다. 나중에 다시 시도해 보세요.",
+    "Identity service is temporarily unavailable. Your key was not changed; try again later.":
+        "ID 서비스를 일시적으로 사용할 수 없습니다. 귀하의 키는 변경되지 않았습니다. 나중에 다시 시도해 보세요.",
     "Illegal content": "불법 콘텐츠",
     "Impersonation": "인격화",
     "In forum": "포럼에서",
@@ -3499,15 +4048,18 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "LOCAL ONLY": "로컬 전용",
     "Last 2 weeks": "지난 2주",
     "Latest from people you follow": "내가 팔로우하는 사람들의 최신 소식",
-    "Let local AI clients read content you choose": "로컬 AI 클라이언트가 선택한 콘텐츠를 읽도록 허용",
+    "Let local AI clients read content you choose":
+        "로컬 AI 클라이언트가 선택한 콘텐츠를 읽도록 허용",
     "Load credential configurations": "자격 증명 구성 로드",
     "Local": "현지의",
     "Local AI Access": "로컬 AI 액세스",
     "Local HTTP": "로컬 HTTP",
     "Local checks": "현지 점검",
     "Lost or replacement phone": "분실 또는 교체 전화",
-    "MCP server: bundled with the app, launched automatically by the AI client": "MCP 서버: 앱과 함께 번들로 제공되며 AI 클라이언트에 의해 자동으로 시작됩니다.",
-    "MCP server: not bundled in this build; uses ansible-mcp from PATH": "MCP 서버: 이 빌드에는 번들로 제공되지 않습니다. PATH에서 ansible-mcp를 사용합니다.",
+    "MCP server: bundled with the app, launched automatically by the AI client":
+        "MCP 서버: 앱과 함께 번들로 제공되며 AI 클라이언트에 의해 자동으로 시작됩니다.",
+    "MCP server: not bundled in this build; uses ansible-mcp from PATH":
+        "MCP 서버: 이 빌드에는 번들로 제공되지 않습니다. PATH에서 ansible-mcp를 사용합니다.",
     "MURMUR · text or voice": "MURMUR · 문자 또는 음성",
     "MY CONTENT": "내 콘텐츠",
     "Manual": "수동",
@@ -3517,10 +4069,12 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Members can discover and read": "회원은 검색하고 읽을 수 있습니다.",
     "Members can post": "회원은 게시할 수 있습니다.",
     "Members only": "회원 전용",
-    "Membership applies only to this board and never changes global reputation.": "회원 자격은 이 보드에만 적용되며 글로벌 평판에는 영향을 주지 않습니다.",
+    "Membership applies only to this board and never changes global reputation.":
+        "회원 자격은 이 보드에만 적용되며 글로벌 평판에는 영향을 주지 않습니다.",
     "Membership class": "회원 등급",
     "Membership credential": "회원 자격 증명",
-    "Membership credential verified and encrypted in the local Wallet.": "로컬 지갑에서 회원 자격 증명을 확인하고 암호화했습니다.",
+    "Membership credential verified and encrypted in the local Wallet.":
+        "로컬 지갑에서 회원 자격 증명을 확인하고 암호화했습니다.",
     "Membership issuance": "회원증 발급",
     "Messages": "메시지",
     "Messenger": "전령",
@@ -3535,7 +4089,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "NEW DISCUSSION": "새로운 토론",
     "NEW POST": "새 게시물",
     "NOTE · long-form thought": "참고 · 장문의 생각",
-    "National ID number, legal name, credential serial number, MobileMoica response, duplicate commitment.": "주민등록번호, 법적 이름, 자격증명 일련번호, MobileMoica 응답, 중복 약속.",
+    "National ID number, legal name, credential serial number, MobileMoica response, duplicate commitment.":
+        "주민등록번호, 법적 이름, 자격증명 일련번호, MobileMoica 응답, 중복 약속.",
     "Nationality": "국적",
     "New Note or Murmur": "새 메모 또는 중얼거림",
     "New followers": "새로운 추종자",
@@ -3544,7 +4099,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "No access recorded yet": "아직 기록된 액세스 권한이 없습니다.",
     "No account · No cloud · Never collected": "계정 없음 · 클라우드 없음 · 수집되지 않음",
     "No active web sessions.": "활성 웹 세션이 없습니다.",
-    "No anchor record was found for this identity on the server.": "서버에서 이 ID에 대한 앵커 레코드를 찾을 수 없습니다.",
+    "No anchor record was found for this identity on the server.":
+        "서버에서 이 ID에 대한 앵커 레코드를 찾을 수 없습니다.",
     "No backup needed — as long as your old device survives. Enter your handle, then scan the QR on the next step with the old device to approve this one.": "이전 장치가 남아 있는 한 백업이 필요하지 않습니다. 핸들을 입력한 후 이전 기기로 다음 단계에서 QR을 스캔하여 승인하세요.",
     "No backup? Approve from another device": "백업이 없나요? 다른 기기에서 승인",
     "No boards found": "보드가 없습니다.",
@@ -3555,7 +4111,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "No events yet": "아직 이벤트가 없습니다",
     "No manageable device anchor yet.": "아직 관리 가능한 장치 앵커가 없습니다.",
     "No murmur sources linked yet.": "아직 연결된 중얼거리는 소스가 없습니다.",
-    "No notes reference it yet. Deleting it leaves no trace.": "아직 이를 참조하는 메모가 없습니다. 삭제하면 흔적이 남지 않습니다.",
+    "No notes reference it yet. Deleting it leaves no trace.":
+        "아직 이를 참조하는 메모가 없습니다. 삭제하면 흔적이 남지 않습니다.",
     "No notifications yet": "아직 알림이 없습니다",
     "No pending applications": "보류 중인 신청이 없습니다.",
     "No people found": "사람을 찾을 수 없습니다.",
@@ -3563,42 +4120,53 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "No posts yet": "아직 게시물이 없습니다",
     "No public posts yet": "아직 공개 게시물이 없습니다.",
     "No related murmurs found.": "관련 잡음이 발견되지 않았습니다.",
-    "No such handle. Check the spelling, or whether this account lives on this relay.": "그런 손잡이는 없습니다. 철자를 확인하거나 이 계정이 이 릴레이에 존재하는지 확인하세요.",
+    "No such handle. Check the spelling, or whether this account lives on this relay.":
+        "그런 손잡이는 없습니다. 철자를 확인하거나 이 계정이 이 릴레이에 존재하는지 확인하세요.",
     "No suggestions yet": "아직 제안사항이 없습니다.",
     "No threads yet": "아직 스레드가 없습니다.",
-    "Non-exportable; signing requires device authorization": "수출 불가; 서명하려면 장치 승인이 필요합니다",
+    "Non-exportable; signing requires device authorization":
+        "수출 불가; 서명하려면 장치 승인이 필요합니다",
     "Nostr relays": "Nostr 릴레이",
     "Not configured": "구성되지 않음",
     "Not disclosed": "공개되지 않음",
     "Not me — veto now": "나 말고 — 지금 거부권을 행사하세요",
     "Not provided": "제공되지 않음",
-    "Not used for training. Does not leave this phone.": "훈련에는 사용되지 않습니다. 이 전화를 떠나지 않습니다.",
+    "Not used for training. Does not leave this phone.":
+        "훈련에는 사용되지 않습니다. 이 전화를 떠나지 않습니다.",
     "Note": "메모",
     "Note title": "메모 제목",
     "Nothing here yet": "아직 아무것도 없습니다",
     "Notification settings": "알림 설정",
     "Notifications": "알림",
-    "Notifications live only on this device; the server never learns what you saw.": "알림은 이 장치에만 적용됩니다. 서버는 사용자가 본 것을 결코 학습하지 않습니다.",
+    "Notifications live only on this device; the server never learns what you saw.":
+        "알림은 이 장치에만 적용됩니다. 서버는 사용자가 본 것을 결코 학습하지 않습니다.",
     "OLDER": "나이가 많은",
     "OP": "OP",
     "OPEN · POST FREELY": "공개 · 자유롭게 게시 가능",
     "Off topic": "주제에서 벗어남",
     "Old device lost? Use a recovery code": "오래된 장치를 분실하셨나요? 복구 코드 사용",
     "Oldest first": "오래된 것부터",
-    "On the new device tap \"Copy request\" below the QR, transfer it to this device, and paste it here.": "새 기기에서 QR 아래의 '요청 복사'를 탭하고 이 기기로 전송한 후 여기에 붙여넣으세요.",
-    "On the old device open Settings → Approve a device recovery and scan this QR.": "이전 장치에서 설정 → 장치 복구 승인을 열고 이 QR을 스캔하세요.",
-    "Once sent, it cannot be treated as if it never happened. Turn off anything you do not want to send.": "일단 전송되면 전혀 발생하지 않은 것처럼 처리할 수 없습니다. 보내고 싶지 않은 항목은 모두 끄세요.",
+    "On the new device tap \"Copy request\" below the QR, transfer it to this device, and paste it here.":
+        "새 기기에서 QR 아래의 '요청 복사'를 탭하고 이 기기로 전송한 후 여기에 붙여넣으세요.",
+    "On the old device open Settings → Approve a device recovery and scan this QR.":
+        "이전 장치에서 설정 → 장치 복구 승인을 열고 이 QR을 스캔하세요.",
+    "Once sent, it cannot be treated as if it never happened. Turn off anything you do not want to send.":
+        "일단 전송되면 전혀 발생하지 않은 것처럼 처리할 수 없습니다. 보내고 싶지 않은 항목은 모두 끄세요.",
     "One-time recovery codes": "일회성 복구 코드",
     "Only Wallet metadata and validity were checked": "월렛 메타데이터와 유효성만 확인되었습니다.",
-    "Only manifest-authorized equals predicates are supported.": "매니페스트에서 승인된 같음 조건자만 지원됩니다.",
+    "Only manifest-authorized equals predicates are supported.":
+        "매니페스트에서 승인된 같음 조건자만 지원됩니다.",
     "Only the board creator can edit this board.": "보드 작성자만이 이 보드를 편집할 수 있습니다.",
-    "Only verified humans can post in this board": "검증된 사람만 이 보드에 글을 올릴 수 있습니다.",
-    "Only verified humans can post in this board. Complete identity verification first, then try again.": "검증된 사람만이 이 게시판에 글을 올릴 수 있습니다. 먼저 신원 확인을 완료한 후 다시 시도하세요.",
+    "Only verified humans can post in this board":
+        "검증된 사람만 이 보드에 글을 올릴 수 있습니다.",
+    "Only verified humans can post in this board. Complete identity verification first, then try again.":
+        "검증된 사람만이 이 게시판에 글을 올릴 수 있습니다. 먼저 신원 확인을 완료한 후 다시 시도하세요.",
     "Organization DID": "조직 DID",
     "Organization credentials and signing governance": "조직 자격 증명 및 서명 거버넌스",
     "Original murmurs will not be deleted.": "원본 중얼거림은 삭제되지 않습니다.",
     "Other (explain)": "기타 (설명)",
-    "Other authors' private or local-only items are never included": "다른 작성자의 개인 또는 로컬 전용 항목은 포함되지 않습니다.",
+    "Other authors' private or local-only items are never included":
+        "다른 작성자의 개인 또는 로컬 전용 항목은 포함되지 않습니다.",
     "Output": "산출",
     "POST": "우편",
     "PROFILE": "윤곽",
@@ -3613,20 +4181,24 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Personal": "개인의",
     "Personal · note": "개인 · 메모",
     "Personal · your Notes and Murmurs": "개인 · 메모 및 중얼거림",
-    "Platform push (FCM/APNS) is not configured in this build yet": "이 빌드에서는 플랫폼 푸시(FCM/APNS)가 아직 구성되지 않았습니다.",
-    "Policy change scheduled to take effect in 24 hours": "정책 변경사항은 24시간 후에 적용될 예정입니다.",
+    "Platform push (FCM/APNS) is not configured in this build yet":
+        "이 빌드에서는 플랫폼 푸시(FCM/APNS)가 아직 구성되지 않았습니다.",
+    "Policy change scheduled to take effect in 24 hours":
+        "정책 변경사항은 24시간 후에 적용될 예정입니다.",
     "Post": "우편",
     "Preparing…": "준비 중…",
     "Presentations": "프리젠테이션",
     "Privacy Policy": "개인 정보 보호 정책",
     "Private board keys": "개인 보드 키",
-    "Processes local content only; does not leave device": "로컬 콘텐츠만 처리합니다. 장치를 떠나지 않습니다",
+    "Processes local content only; does not leave device":
+        "로컬 콘텐츠만 처리합니다. 장치를 떠나지 않습니다",
     "Proof": "증거",
     "Provider": "공급자",
     "Public": "공공의",
     "Public bio is not set.": "공개 약력이 설정되지 않았습니다.",
     "Public board": "공공 게시판",
-    "Public identity is not set, so there is no public profile data to show yet.": "공개 ID가 설정되지 않았으므로 아직 표시할 공개 프로필 데이터가 없습니다.",
+    "Public identity is not set, so there is no public profile data to show yet.":
+        "공개 ID가 설정되지 않았으므로 아직 표시할 공개 프로필 데이터가 없습니다.",
     "Public identity not published": "공개 신원은 공개되지 않음",
     "Public identity not set": "공개 ID가 설정되지 않았습니다.",
     "READ SCOPE": "읽기 범위",
@@ -3642,11 +4214,13 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Recovery code used": "사용된 복구 코드",
     "Recovery codes updated": "복구 코드가 업데이트되었습니다.",
     "Recovery pending": "복구 보류 중",
-    "Recovery still waits 72 hours and can be vetoed.": "복구는 여전히 72시간 동안 기다리며 거부할 수 있습니다.",
+    "Recovery still waits 72 hours and can be vetoed.":
+        "복구는 여전히 72시간 동안 기다리며 거부할 수 있습니다.",
     "Recovery vetoed": "복구 거부",
     "Redraft": "재작성",
     "Reduced trust": "신뢰도 감소",
-    "Referenced murmurs require one extra confirmation.": "참조된 중얼거림에는 한 가지 추가 확인이 필요합니다.",
+    "Referenced murmurs require one extra confirmation.":
+        "참조된 중얼거림에는 한 가지 추가 확인이 필요합니다.",
     "Reject": "거부하다",
     "Relay": "계전기",
     "Renew for 90 days": "90일 동안 갱신",
@@ -3656,7 +4230,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Report content": "콘텐츠 신고",
     "Report submitted to the board moderators": "이사회 중재자에게 제출된 보고서",
     "Report thread": "신고 스레드",
-    "Reports are signed with your identity and handled by the board moderators under the board rules.": "보고서는 귀하의 신원으로 서명되며 이사회 규칙에 따라 이사회 중재자가 처리합니다.",
+    "Reports are signed with your identity and handled by the board moderators under the board rules.":
+        "보고서는 귀하의 신원으로 서명되며 이사회 규칙에 따라 이사회 중재자가 처리합니다.",
     "Request expires": "요청이 만료됩니다.",
     "Requested claims": "요청된 소유권 주장",
     "Required claim": "필수 청구",
@@ -3668,7 +4243,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Retry": "다시 해 보다",
     "Review Summary": "검토 요약",
     "Review and issue membership credentials": "회원 자격 증명 검토 및 발급",
-    "Revocation is written to the identity anchor immediately. Private boards will require an epoch rotation so this device cannot read future content.": "철회는 즉시 ID 앵커에 기록됩니다. 비공개 보드에는 에포크 회전이 필요하므로 이 장치는 향후 콘텐츠를 읽을 수 없습니다.",
+    "Revocation is written to the identity anchor immediately. Private boards will require an epoch rotation so this device cannot read future content.":
+        "철회는 즉시 ID 앵커에 기록됩니다. 비공개 보드에는 에포크 회전이 필요하므로 이 장치는 향후 콘텐츠를 읽을 수 없습니다.",
     "Revoke": "취소",
     "Revoke this device?": "이 기기를 취소하시겠습니까?",
     "Rotate private-board key": "개인 보드 키 회전",
@@ -3676,7 +4252,8 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "SOURCE": "원천",
     "STATUS": "상태",
     "SYSTEM MESSAGE": "시스템 메시지",
-    "Safely rotate the legacy software key into device hardware": "기존 소프트웨어 키를 장치 하드웨어로 안전하게 순환",
+    "Safely rotate the legacy software key into device hardware":
+        "기존 소프트웨어 키를 장치 하드웨어로 안전하게 순환",
     "Save": "구하다",
     "Save and Continue": "저장하고 계속하기",
     "Save as private note": "비공개 메모로 저장",
@@ -3696,16 +4273,20 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Select an Elix Relay": "Elix 릴레이를 선택하세요",
     "Service slug": "서비스 슬러그",
     "Session expires": "세션이 만료됩니다.",
-    "Set up only if you need to issue membership credentials": "회원증 발급이 필요한 경우에만 설정하세요.",
+    "Set up only if you need to issue membership credentials":
+        "회원증 발급이 필요한 경우에만 설정하세요.",
     "Settings": "설정",
     "Share": "공유하다",
     "Share board": "보드 공유",
     "Share post": "게시물 공유",
     "Share thread": "스레드 공유",
     "Show": "보여주다",
-    "Show unverified fediverse content on boards that opt in; off by default": "선택한 보드에 확인되지 않은 다양한 콘텐츠를 표시합니다. 기본적으로 꺼짐",
-    "Signature verification failed; the re-anchor could not be completed.": "서명 확인에 실패했습니다. 재앵커를 완료할 수 없습니다.",
-    "Single-admin mode is reduced trust; use at least 2-of-3 for a production organization.": "단일 관리 모드는 신뢰도가 떨어집니다. 생산 조직의 경우 최소 2/3을 사용하세요.",
+    "Show unverified fediverse content on boards that opt in; off by default":
+        "선택한 보드에 확인되지 않은 다양한 콘텐츠를 표시합니다. 기본적으로 꺼짐",
+    "Signature verification failed; the re-anchor could not be completed.":
+        "서명 확인에 실패했습니다. 재앵커를 완료할 수 없습니다.",
+    "Single-admin mode is reduced trust; use at least 2-of-3 for a production organization.":
+        "단일 관리 모드는 신뢰도가 떨어집니다. 생산 조직의 경우 최소 2/3을 사용하세요.",
     "Skip": "건너뛰다",
     "Slide": "슬라이드",
     "Someone is recovering this identity from a backup. If you started this on another device, you can ignore it; if not, veto now — the account freezes and the recovery cannot complete.": "누군가가 백업에서 이 ID를 복구하고 있습니다. 다른 장치에서 이 작업을 시작한 경우 무시할 수 있습니다. 그렇지 않은 경우 지금 거부하세요. 계정이 정지되고 복구가 완료될 수 없습니다.",
@@ -3714,11 +4295,14 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Someone starts following you": "누군가 당신을 따르기 시작합니다.",
     "Something went wrong. Please try again.": "문제가 발생했습니다. 다시 시도해 주세요.",
     "Source Boundary": "소스 경계",
-    "Source content stays local by default and needs explicit confirmation before sending.": "소스 콘텐츠는 기본적으로 로컬로 유지되며 전송하기 전에 명시적인 확인이 필요합니다.",
+    "Source content stays local by default and needs explicit confirmation before sending.":
+        "소스 콘텐츠는 기본적으로 로컬로 유지되며 전송하기 전에 명시적인 확인이 필요합니다.",
     "Spam": "스팸",
     "Start recovery": "복구 시작",
-    "Stored only on this device; not synced with a Relay": "이 장치에만 저장됩니다. 릴레이와 동기화되지 않음",
-    "Structure, validity, and privacy-field checks passed": "구조, 유효성 및 개인 정보 보호 필드 검사를 통과했습니다.",
+    "Stored only on this device; not synced with a Relay":
+        "이 장치에만 저장됩니다. 릴레이와 동기화되지 않음",
+    "Structure, validity, and privacy-field checks passed":
+        "구조, 유효성 및 개인 정보 보호 필드 검사를 통과했습니다.",
     "Submit report": "보고서 제출",
     "Subscribe to a board": "보드 구독",
     "Summary": "요약",
@@ -3726,65 +4310,90 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Switch to": "다음으로 전환",
     "Sync": "동조",
     "Sync paused · Local data is preserved": "동기화가 일시중지됨 · 로컬 데이터가 보존됨",
-    "Syncing · Turn off to keep a local-only copy": "동기화 중 · 로컬 전용 사본을 유지하려면 사용 중지하세요.",
+    "Syncing · Turn off to keep a local-only copy":
+        "동기화 중 · 로컬 전용 사본을 유지하려면 사용 중지하세요.",
     "THREE PROMISES": "세 가지 약속",
     "TW Identity Verification": "TW 신원 확인",
-    "Taiwan Citizenship": "대만 시민권",
-    "Taiwan citizenship": "대만 시민권",
+    "Taiwan Citizenship": "대만 국적",
+    "Taiwan citizenship": "대만 국적",
+    "Taiwanese nationality": "대만 국적",
     "Tap + to start a discussion": "토론을 시작하려면 +를 탭하세요.",
     "Terms of Service": "서비스 약관",
     "Test Connection": "연결 테스트",
-    "That link points to content not yet on this device": "해당 링크는 아직 이 기기에 없는 콘텐츠를 가리킵니다.",
-    "The Forum Host can read content; it is excluded from public search and federation.": "포럼 호스트는 콘텐츠를 읽을 수 있습니다. 공개 검색 및 연합에서 제외됩니다.",
+    "That link points to content not yet on this device":
+        "해당 링크는 아직 이 기기에 없는 콘텐츠를 가리킵니다.",
+    "The Forum Host can read content; it is excluded from public search and federation.":
+        "포럼 호스트는 콘텐츠를 읽을 수 있습니다. 공개 검색 및 연합에서 제외됩니다.",
     "The Verifier did not accept this VP.": "검증자는 이 VP를 수락하지 않았습니다.",
-    "The anchor chain does not line up. Refresh and try again.": "앵커 체인이 정렬되지 않습니다. 새로고침하고 다시 시도하세요.",
-    "The app selects the trusted issuer and minimum-disclosure claim.": "앱은 신뢰할 수 있는 발급자와 최소 공개 청구를 선택합니다.",
+    "The anchor chain does not line up. Refresh and try again.":
+        "앵커 체인이 정렬되지 않습니다. 새로고침하고 다시 시도하세요.",
+    "The app selects the trusted issuer and minimum-disclosure claim.":
+        "앱은 신뢰할 수 있는 발급자와 최소 공개 청구를 선택합니다.",
     "The backup is missing identity information.": "백업에 ID 정보가 누락되었습니다.",
-    "The connection timed out. Please try again later.": "연결 시간이 초과되었습니다. 나중에 다시 시도해 주세요.",
-    "The following content will leave your device and be sent to a remote AI for processing.": "다음 콘텐츠는 귀하의 장치를 떠나 처리를 위해 원격 AI로 전송됩니다.",
-    "The local encrypted payload could not be unlocked. Nothing was sent to another service.": "로컬 암호화 페이로드를 잠금 해제할 수 없습니다. 다른 서비스로 아무것도 전송되지 않았습니다.",
+    "The connection timed out. Please try again later.":
+        "연결 시간이 초과되었습니다. 나중에 다시 시도해 주세요.",
+    "The following content will leave your device and be sent to a remote AI for processing.":
+        "다음 콘텐츠는 귀하의 장치를 떠나 처리를 위해 원격 AI로 전송됩니다.",
+    "The local encrypted payload could not be unlocked. Nothing was sent to another service.":
+        "로컬 암호화 페이로드를 잠금 해제할 수 없습니다. 다른 서비스로 아무것도 전송되지 않았습니다.",
     "The new private key stays non-exportable in device hardware. Elix dual-signs the rotation and switches only after relay confirmation.": "새 개인 키는 장치 하드웨어에서 내보낼 수 없는 상태로 유지됩니다. Elix는 릴레이 확인 후에만 회전을 이중 서명하고 전환합니다.",
-    "The original host removed this board. Your local board and posts are preserved.": "원래 호스트가 이 보드를 제거했습니다. 귀하의 지역 보드와 게시물은 보존됩니다.",
-    "The original host removed this discussion. Your local copy is preserved.": "원래 호스트가 이 토론을 삭제했습니다. 로컬 복사본은 보존됩니다.",
-    "The server did not accept the recovery yet. Please try again.": "서버가 아직 복구를 수락하지 않았습니다. 다시 시도해 주세요.",
+    "The original host removed this board. Your local board and posts are preserved.":
+        "원래 호스트가 이 보드를 제거했습니다. 귀하의 지역 보드와 게시물은 보존됩니다.",
+    "The original host removed this discussion. Your local copy is preserved.":
+        "원래 호스트가 이 토론을 삭제했습니다. 로컬 복사본은 보존됩니다.",
+    "The server did not accept the recovery yet. Please try again.":
+        "서버가 아직 복구를 수락하지 않았습니다. 다시 시도해 주세요.",
     "The server only pushes an empty \"go sync\" signal; notification content is composed on-device and never passes through Apple/Google.": "서버는 빈 \"go sync\" 신호만 푸시합니다. 알림 콘텐츠는 기기 내에서 구성되며 Apple/Google을 통과하지 않습니다.",
-    "The server returned an unexpected response. Please try again later.": "서버가 예상치 못한 응답을 반환했습니다. 나중에 다시 시도해 주세요.",
+    "The server returned an unexpected response. Please try again later.":
+        "서버가 예상치 못한 응답을 반환했습니다. 나중에 다시 시도해 주세요.",
     "The submitted anchor data was not valid.": "제출된 앵커 데이터가 유효하지 않습니다.",
     "The two passphrases do not match.": "두 암호가 일치하지 않습니다.",
-    "The verification service is not live yet. You can upgrade here once it opens.": "인증 서비스가 아직 활성화되지 않았습니다. 일단 열리면 여기에서 업그레이드할 수 있습니다.",
+    "The verification service is not live yet. You can upgrade here once it opens.":
+        "인증 서비스가 아직 활성화되지 않았습니다. 일단 열리면 여기에서 업그레이드할 수 있습니다.",
     "This QR request format is not supported yet.": "이 QR 요청 형식은 아직 지원되지 않습니다.",
     "This QR request source is not accepted.": "이 QR 요청 소스는 허용되지 않습니다.",
-    "This account has no identity anchor on this relay (it may be a legacy account), so it cannot be added via device approval.": "이 계정에는 이 릴레이에 ID 앵커가 없으므로(레거시 계정일 수 있음) 장치 승인을 통해 추가할 수 없습니다.",
-    "This account is frozen and needs manual help to recover.": "이 계정은 동결되었으며 복구하려면 수동 지원이 필요합니다.",
+    "This account has no identity anchor on this relay (it may be a legacy account), so it cannot be added via device approval.":
+        "이 계정에는 이 릴레이에 ID 앵커가 없으므로(레거시 계정일 수 있음) 장치 승인을 통해 추가할 수 없습니다.",
+    "This account is frozen and needs manual help to recover.":
+        "이 계정은 동결되었으며 복구하려면 수동 지원이 필요합니다.",
     "This action is not available yet": "이 작업은 아직 수행할 수 없습니다.",
-    "This conflicts with the current anchor state. Refresh and try again.": "이는 현재 앵커 상태와 충돌합니다. 새로고침하고 다시 시도하세요.",
+    "This conflicts with the current anchor state. Refresh and try again.":
+        "이는 현재 앵커 상태와 충돌합니다. 새로고침하고 다시 시도하세요.",
     "This credential belongs to an earlier installation and its complete payload is no longer in secure storage. You can still inspect the summary; verify again before presenting the full credential.": "이 자격 증명은 이전 설치에 속하며 전체 페이로드는 더 이상 보안 저장소에 없습니다. 여전히 요약을 검사할 수 있습니다. 전체 자격 증명을 제시하기 전에 다시 확인하세요.",
-    "This credential has no additional public claims": "이 자격 증명에는 추가 공개 청구가 없습니다.",
+    "This credential has no additional public claims":
+        "이 자격 증명에는 추가 공개 청구가 없습니다.",
     "This device": "이 장치",
     "This host declares itself non-compliant with the constitution. You can still add and browse it, but it may not follow this app's content and identity protections. The label is informational only.": "이 호스트는 헌법을 준수하지 않는다고 선언합니다. 계속 추가하고 찾아볼 수 있지만 이 앱의 콘텐츠 및 신원 보호를 따르지 않을 수 있습니다. 라벨은 정보 제공용일 뿐입니다.",
     "This host has not declared constitution compliance. You can still add and browse it, but its behavior has not been evaluated. The label is informational only.": "이 호스트는 헌법 준수를 선언하지 않았습니다. 계속해서 추가하고 찾아볼 수 있지만 해당 동작은 평가되지 않았습니다. 라벨은 정보 제공용일 뿐입니다.",
     "This identity still uses a legacy software key. Open Settings → Identity key custody and upgrade to a device hardware key before syncing.": "이 ID는 여전히 레거시 소프트웨어 키를 사용합니다. 설정 → ID 키 보관을 열고 동기화하기 전에 장치 하드웨어 키로 업그레이드하세요.",
     "This is not a valid Elix identity backup.": "이것은 유효한 Elix ID 백업이 아닙니다.",
-    "This is public — it is published so others can find and follow you.": "이는 공개되어 다른 사람들이 귀하를 찾고 팔로우할 수 있도록 게시됩니다.",
+    "This is public — it is published so others can find and follow you.":
+        "이는 공개되어 다른 사람들이 귀하를 찾고 팔로우할 수 있도록 게시됩니다.",
     "This is your personal board.": "이것은 귀하의 개인 보드입니다.",
-    "This removes the murmur from the local list.": "이렇게 하면 로컬 목록에서 중얼거리는 소리가 제거됩니다.",
+    "This removes the murmur from the local list.":
+        "이렇게 하면 로컬 목록에서 중얼거리는 소리가 제거됩니다.",
     "This request has expired.": "이 요청은 만료되었습니다.",
-    "This request is stale — regenerate the QR on the new device": "이 요청은 오래되었습니다. 새 기기에서 QR을 다시 생성하세요.",
+    "This request is stale — regenerate the QR on the new device":
+        "이 요청은 오래되었습니다. 새 기기에서 QR을 다시 생성하세요.",
     "This screen reads only the local Wallet. Passport numbers, national IDs, legal names, and birth dates are neither shown nor included in presentable credentials.": "이 화면에서는 로컬 지갑만 읽습니다. 여권 번호, 주민등록번호, 법적 이름, 생년월일은 제시 가능한 자격 증명에 표시되거나 포함되지 않습니다.",
     "This thread has been locked by the moderators.": "이 스레드는 중재자에 의해 잠겼습니다.",
-    "This verifier requested a credential Wallet does not support.": "이 검증자는 월렛이 지원하지 않는 자격증명을 요청했습니다.",
+    "This verifier requested a credential Wallet does not support.":
+        "이 검증자는 월렛이 지원하지 않는 자격증명을 요청했습니다.",
     "This was me": "이게 나였어",
     "This week": "이번주",
-    "Thread not found; it may have been deleted": "스레드를 찾을 수 없습니다. 삭제되었을 수도 있습니다",
+    "Thread not found; it may have been deleted":
+        "스레드를 찾을 수 없습니다. 삭제되었을 수도 있습니다",
     "Timeline": "타임라인",
     "Timeline · posts from people you follow": "타임라인 · 내가 팔로우하는 사람들의 게시물",
     "Title": "제목",
     "Title is required": "제목은 필수 항목입니다.",
     "To resist hijacking, recovery waits out a 72-hour grace window during which your other devices can veto. After that, this device posts as you.": "도용을 방지하기 위해 복구는 다른 장치가 거부할 수 있는 72시간의 유예 기간 동안 기다립니다. 그 이후에는 이 장치가 귀하로 게시됩니다.",
-    "Too many requests; please try again later.": "요청이 너무 많습니다. 나중에 다시 시도해 주세요.",
+    "Too many requests; please try again later.":
+        "요청이 너무 많습니다. 나중에 다시 시도해 주세요.",
     "Trusted issuer DID": "신뢰할 수 있는 발급자 DID",
     "Try swiping": "스와이프해 보세요",
-    "Two pages slide side to side with no 3D effect.": "3D 효과 없이 두 페이지가 좌우로 슬라이드됩니다.",
+    "Two pages slide side to side with no 3D effect.":
+        "3D 효과 없이 두 페이지가 좌우로 슬라이드됩니다.",
     "Type": "유형",
     "UNKNOWN": "알려지지 않은",
     "USE EXISTING ACCOUNT": "기존 계정 사용",
@@ -3795,9 +4404,11 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Upgrade identity key": "업그레이드 ID 키",
     "Upgrade verification": "업그레이드 확인",
     "Upgrading…": "업그레이드 중…",
-    "Use 3–48 lowercase letters, digits, or hyphens": "3~48자의 소문자, 숫자, 하이픈을 사용하세요.",
+    "Use 3–48 lowercase letters, digits, or hyphens":
+        "3~48자의 소문자, 숫자, 하이픈을 사용하세요.",
     "Use recovery code": "복구 코드 사용",
-    "Usually leave this as Anyone; use board access below for a specific VC.": "일반적으로 이것을 '누구나'로 둡니다. 특정 VC에 대해서는 아래 보드 액세스를 사용하십시오.",
+    "Usually leave this as Anyone; use board access below for a specific VC.":
+        "일반적으로 이것을 '누구나'로 둡니다. 특정 VC에 대해서는 아래 보드 액세스를 사용하십시오.",
     "VERIFIED ONLY · LOCKED": "확인된 내용만 · 잠김",
     "VERIFIED · CAN POST": "확인됨 · 게시 가능",
     "VISIBILITY": "시계",
@@ -3813,30 +4424,36 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
     "Verifier": "검증자",
     "Verifier Request": "검증자 요청",
     "Verify and save to Wallet": "확인하고 월렛에 저장하세요.",
-    "Veto failed — check the network and retry": "거부권 실패 — 네트워크를 확인하고 다시 시도하세요.",
-    "Vetoed. The account is frozen pending manual resolution.": "거부권을 행사했습니다. 수동 해결을 기다리는 동안 계정이 동결되었습니다.",
+    "Veto failed — check the network and retry":
+        "거부권 실패 — 네트워크를 확인하고 다시 시도하세요.",
+    "Vetoed. The account is frozen pending manual resolution.":
+        "거부권을 행사했습니다. 수동 해결을 기다리는 동안 계정이 동결되었습니다.",
     "Vetoing…": "거부권…",
     "Visibility": "시계",
     "Wallet": "지갑",
     "Wallet has no available human credential.": "월렛에 사용 가능한 사용자 인증 정보가 없습니다.",
     "Wallet signing key is not ready.": "월렛 서명 키가 준비되지 않았습니다.",
-    "Want to see others? Swipe left or tap Forum above.": "다른 사람들도 보고 싶나요? 왼쪽으로 스와이프하거나 위의 포럼을 탭하세요.",
+    "Want to see others? Swipe left or tap Forum above.":
+        "다른 사람들도 보고 싶나요? 왼쪽으로 스와이프하거나 위의 포럼을 탭하세요.",
     "Web session approved.": "웹 세션이 승인되었습니다.",
     "Web session rejected.": "웹 세션이 거부되었습니다.",
     "Web session revoked.": "웹 세션이 취소되었습니다.",
     "Web sessions": "웹 세션",
     "Website": "웹사이트",
     "What topic are you looking for?": "어떤 주제를 찾고 있나요?",
-    "When Reduce Motion is enabled, Elix automatically falls back to slide.": "모션 감소가 활성화되면 Elix는 자동으로 슬라이드로 돌아갑니다.",
+    "When Reduce Motion is enabled, Elix automatically falls back to slide.":
+        "모션 감소가 활성화되면 Elix는 자동으로 슬라이드로 돌아갑니다.",
     "When enabled, content in the scopes you select becomes readable by AI clients on this computer. Cloud-backed clients (e.g. Claude, ChatGPT) will send that content to their vendor's servers. Access is read-only and never includes messages, wallet credentials, or identity keys. Disable at any time; it takes effect immediately.": "활성화하면 선택한 범위의 콘텐츠를 이 컴퓨터의 AI 클라이언트에서 읽을 수 있습니다. 클라우드 기반 클라이언트(예: Claude, ChatGPT)는 해당 콘텐츠를 공급업체의 서버로 보냅니다. 액세스는 읽기 전용이며 메시지, 지갑 자격 증명 또는 ID 키를 포함하지 않습니다. 언제든지 비활성화하십시오. 즉시 적용됩니다.",
-    "When someone replies to you, follows you, or sends you a message, it shows up here.": "누군가가 나에게 답글을 달거나 나를 팔로우하거나 나에게 메시지를 보내면 여기에 표시됩니다.",
+    "When someone replies to you, follows you, or sends you a message, it shows up here.":
+        "누군가가 나에게 답글을 달거나 나를 팔로우하거나 나에게 메시지를 보내면 여기에 표시됩니다.",
     "Write a comment…": "댓글을 쓰세요…",
     "Write note content": "메모 내용 작성",
     "Write your reply": "답장을 작성하세요",
     "Wrong passphrase or corrupted backup.": "암호가 잘못되었거나 백업이 손상되었습니다.",
     "YOUR ENCRYPTED BACKUP": "암호화된 백업",
     "You are not hosting any boards yet": "아직 호스팅하는 보드가 없습니다.",
-    "You can change this later. The default stays local.": "나중에 변경할 수 있습니다. 기본값은 로컬로 유지됩니다.",
+    "You can change this later. The default stays local.":
+        "나중에 변경할 수 있습니다. 기본값은 로컬로 유지됩니다.",
     "You haven't followed any boards yet": "아직 팔로우한 보드가 없습니다.",
     "Your content was moderated": "귀하의 콘텐츠가 검토되었습니다",
     "Your feed is empty": "피드가 비어 있습니다.",
@@ -3878,8 +4495,7 @@ const generatedLegacyUiCopyTranslations = <String, Map<String, String>>{
   },
 };
 
-final generatedLegacyUiCopyPatterns =
-    <String, List<GeneratedLegacyUiCopyPattern>>{
+final generatedLegacyUiCopyPatterns = <String, List<GeneratedLegacyUiCopyPattern>>{
   "de": [
     GeneratedLegacyUiCopyPattern(
       RegExp("^(.*?)\\ chars\$"),
@@ -3917,7 +4533,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^This\\ murmur\\ is\\ referenced\\ by\\ (.*?)\\ notes\\.\\ After\\ deletion,\\ notes\\ keep\\ the\\ text\\ but\\ mark\\ the\\ source\\ as\\ removed\\.\$"),
+      RegExp(
+        "^This\\ murmur\\ is\\ referenced\\ by\\ (.*?)\\ notes\\.\\ After\\ deletion,\\ notes\\ keep\\ the\\ text\\ but\\ mark\\ the\\ source\\ as\\ removed\\.\$",
+      ),
       "Auf dieses Geräusch wird in den ELIXARG0TOKEN-Notizen verwiesen. Nach dem Löschen behalten Notizen den Text bei, markieren die Quelle jedoch als entfernt.",
       1,
     ),
@@ -3927,7 +4545,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Could\\ not\\ open\\ the\\ browser\\.\\ Please\\ visit\\ (.*?)\$"),
+      RegExp(
+        "^Could\\ not\\ open\\ the\\ browser\\.\\ Please\\ visit\\ (.*?)\$",
+      ),
       "Der Browser konnte nicht geöffnet werden. Bitte besuchen Sie ELIXARG0TOKEN",
       1,
     ),
@@ -3937,7 +4557,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Key\\ fingerprint\\ \\(must\\ match\\ on\\ both\\ devices\\)\\n(.*?)\$"),
+      RegExp(
+        "^Key\\ fingerprint\\ \\(must\\ match\\ on\\ both\\ devices\\)\\n(.*?)\$",
+      ),
       "Schlüsselfingerabdruck (muss auf beiden Geräten übereinstimmen)\nELIXARG0TOKEN",
       1,
     ),
@@ -3952,22 +4574,30 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^This\\ thread\\ was\\ locked\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\);\\ replies\\ are\\ paused\$"),
+      RegExp(
+        "^This\\ thread\\ was\\ locked\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\);\\ replies\\ are\\ paused\$",
+      ),
       "Dieser Thread wurde von den Forumsmoderatoren gesperrt (ELIXARG0TOKEN); Antworten werden pausiert",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Thread\\ locked\\ \\((.*?)\\)\\ —\\ new\\ posts\\ are\\ disabled\$"),
+      RegExp(
+        "^Thread\\ locked\\ \\((.*?)\\)\\ —\\ new\\ posts\\ are\\ disabled\$",
+      ),
       "Thread gesperrt (ELIXARG0TOKEN) – neue Beiträge sind deaktiviert",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^This\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\$"),
+      RegExp(
+        "^This\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\$",
+      ),
       "Dieser Beitrag wurde von den Forumsmoderatoren entfernt (ELIXARG0TOKEN)",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Your\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\\.\\ Others\\ no\\ longer\\ see\\ it;\\ your\\ local\\ copy\\ is\\ untouched\\.\$"),
+      RegExp(
+        "^Your\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\\.\\ Others\\ no\\ longer\\ see\\ it;\\ your\\ local\\ copy\\ is\\ untouched\\.\$",
+      ),
       "Ihr Beitrag wurde von den Forumsmoderatoren (ELIXARG0TOKEN) entfernt. Andere sehen es nicht mehr; Ihre lokale Kopie bleibt unberührt.",
       1,
     ),
@@ -4012,17 +4642,23 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^A\\ new\\ device\\ will\\ take\\ over\\ your\\ identity\\ \\((.*?)\\)\\ after\\ the\\ 72h\\ grace\\ window\\.\\ Approve\\ only\\ if\\ YOU\\ are\\ recovering\\ right\\ now\\.\$"),
+      RegExp(
+        "^A\\ new\\ device\\ will\\ take\\ over\\ your\\ identity\\ \\((.*?)\\)\\ after\\ the\\ 72h\\ grace\\ window\\.\\ Approve\\ only\\ if\\ YOU\\ are\\ recovering\\ right\\ now\\.\$",
+      ),
       "Nach Ablauf des 72-Stunden-Kulanzfensters übernimmt ein neues Gerät Ihre Identität (ELIXARG0TOKEN). Genehmigen Sie nur, wenn SIE sich gerade erholen.",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Key\\ fingerprint\\ \\(must\\ match\\ the\\ new\\ device\\)\\n(.*?)\$"),
+      RegExp(
+        "^Key\\ fingerprint\\ \\(must\\ match\\ the\\ new\\ device\\)\\n(.*?)\$",
+      ),
       "Schlüsselfingerabdruck (muss mit dem neuen Gerät übereinstimmen)\nELIXARG0TOKEN",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Application\\ submitted\\.\\ Request\\ ID:\\ (.*?)\\.\\ An\\ administrator\\ will\\ provide\\ a\\ single\\-use\\ offer\\ after\\ approval\\.\$"),
+      RegExp(
+        "^Application\\ submitted\\.\\ Request\\ ID:\\ (.*?)\\.\\ An\\ administrator\\ will\\ provide\\ a\\ single\\-use\\ offer\\ after\\ approval\\.\$",
+      ),
       "Antrag eingereicht. Anforderungs-ID: ELIXARG0TOKEN. Nach der Genehmigung stellt ein Administrator ein Angebot zur einmaligen Nutzung bereit.",
       1,
     ),
@@ -4046,23 +4682,13 @@ final generatedLegacyUiCopyPatterns =
       "BOARDS · ELIXARG0TOKEN",
       1,
     ),
+    GeneratedLegacyUiCopyPattern(RegExp("^(.*?)m\$"), "ELIXARG0TOKENm", 1),
+    GeneratedLegacyUiCopyPattern(RegExp("^(.*?)h\$"), "ELIXARG0TOKENh", 1),
+    GeneratedLegacyUiCopyPattern(RegExp("^(.*?)d\$"), "ELIXARG0TOKENd", 1),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^(.*?)m\$"),
-      "ELIXARG0TOKENm",
-      1,
-    ),
-    GeneratedLegacyUiCopyPattern(
-      RegExp("^(.*?)h\$"),
-      "ELIXARG0TOKENh",
-      1,
-    ),
-    GeneratedLegacyUiCopyPattern(
-      RegExp("^(.*?)d\$"),
-      "ELIXARG0TOKENd",
-      1,
-    ),
-    GeneratedLegacyUiCopyPattern(
-      RegExp("^The\\ administrator\\ passkey\\ is\\ registered\\.\\ Invite\\ the\\ remaining\\ administrators;\\ operational\\ key\\ delegation\\ requires\\ (.*?)\\-of\\-(.*?)\\ approval\\.\$"),
+      RegExp(
+        "^The\\ administrator\\ passkey\\ is\\ registered\\.\\ Invite\\ the\\ remaining\\ administrators;\\ operational\\ key\\ delegation\\ requires\\ (.*?)\\-of\\-(.*?)\\ approval\\.\$",
+      ),
       "Der Administrator-Passschlüssel ist registriert. Laden Sie die verbleibenden Administratoren ein. Für die Delegation des Betriebsschlüssels ist eine ELIXARG0TOKEN-of-ELIXARG1TOKEN-Genehmigung erforderlich.",
       2,
     ),
@@ -4147,7 +4773,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Topic:\\ (.*?)\\.\\ Found\\ (.*?)\\ matching\\ murmurs\\.\\ Which\\ ones\\ should\\ be\\ inserted\\?\$"),
+      RegExp(
+        "^Topic:\\ (.*?)\\.\\ Found\\ (.*?)\\ matching\\ murmurs\\.\\ Which\\ ones\\ should\\ be\\ inserted\\?\$",
+      ),
       "Thema: ELIXARG0TOKEN. Passende Murmeln für ELIXARG1TOKEN gefunden. Welche sollen eingefügt werden?",
       2,
     ),
@@ -4199,7 +4827,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^This\\ murmur\\ is\\ referenced\\ by\\ (.*?)\\ notes\\.\\ After\\ deletion,\\ notes\\ keep\\ the\\ text\\ but\\ mark\\ the\\ source\\ as\\ removed\\.\$"),
+      RegExp(
+        "^This\\ murmur\\ is\\ referenced\\ by\\ (.*?)\\ notes\\.\\ After\\ deletion,\\ notes\\ keep\\ the\\ text\\ but\\ mark\\ the\\ source\\ as\\ removed\\.\$",
+      ),
       "Este soplo está referenciado en las notas de ELIXARG0TOKEN. Después de la eliminación, las notas conservan el texto pero marcan la fuente como eliminada.",
       1,
     ),
@@ -4209,7 +4839,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Could\\ not\\ open\\ the\\ browser\\.\\ Please\\ visit\\ (.*?)\$"),
+      RegExp(
+        "^Could\\ not\\ open\\ the\\ browser\\.\\ Please\\ visit\\ (.*?)\$",
+      ),
       "No se pudo abrir el navegador. Por favor visite ELIXARG0TOKEN",
       1,
     ),
@@ -4219,7 +4851,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Key\\ fingerprint\\ \\(must\\ match\\ on\\ both\\ devices\\)\\n(.*?)\$"),
+      RegExp(
+        "^Key\\ fingerprint\\ \\(must\\ match\\ on\\ both\\ devices\\)\\n(.*?)\$",
+      ),
       "Huella digital clave (debe coincidir en ambos dispositivos)\nELIXARG0TOKEN",
       1,
     ),
@@ -4234,22 +4868,30 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^This\\ thread\\ was\\ locked\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\);\\ replies\\ are\\ paused\$"),
+      RegExp(
+        "^This\\ thread\\ was\\ locked\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\);\\ replies\\ are\\ paused\$",
+      ),
       "Este hilo fue bloqueado por los moderadores del foro (ELIXARG0TOKEN); las respuestas están en pausa",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Thread\\ locked\\ \\((.*?)\\)\\ —\\ new\\ posts\\ are\\ disabled\$"),
+      RegExp(
+        "^Thread\\ locked\\ \\((.*?)\\)\\ —\\ new\\ posts\\ are\\ disabled\$",
+      ),
       "Tema bloqueado (ELIXARG0TOKEN): las publicaciones nuevas están deshabilitadas",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^This\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\$"),
+      RegExp(
+        "^This\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\$",
+      ),
       "Esta publicación fue eliminada por los moderadores del foro (ELIXARG0TOKEN)",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Your\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\\.\\ Others\\ no\\ longer\\ see\\ it;\\ your\\ local\\ copy\\ is\\ untouched\\.\$"),
+      RegExp(
+        "^Your\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\\.\\ Others\\ no\\ longer\\ see\\ it;\\ your\\ local\\ copy\\ is\\ untouched\\.\$",
+      ),
       "Los moderadores del foro eliminaron tu publicación (ELIXARG0TOKEN). Otros ya no lo ven; su copia local está intacta.",
       1,
     ),
@@ -4294,17 +4936,23 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^A\\ new\\ device\\ will\\ take\\ over\\ your\\ identity\\ \\((.*?)\\)\\ after\\ the\\ 72h\\ grace\\ window\\.\\ Approve\\ only\\ if\\ YOU\\ are\\ recovering\\ right\\ now\\.\$"),
+      RegExp(
+        "^A\\ new\\ device\\ will\\ take\\ over\\ your\\ identity\\ \\((.*?)\\)\\ after\\ the\\ 72h\\ grace\\ window\\.\\ Approve\\ only\\ if\\ YOU\\ are\\ recovering\\ right\\ now\\.\$",
+      ),
       "Un nuevo dispositivo asumirá su identidad (ELIXARG0TOKEN) después del período de gracia de 72 horas. Apruebe solo si USTED se está recuperando ahora mismo.",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Key\\ fingerprint\\ \\(must\\ match\\ the\\ new\\ device\\)\\n(.*?)\$"),
+      RegExp(
+        "^Key\\ fingerprint\\ \\(must\\ match\\ the\\ new\\ device\\)\\n(.*?)\$",
+      ),
       "Huella digital clave (debe coincidir con el nuevo dispositivo)\nELIXARG0TOKEN",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Application\\ submitted\\.\\ Request\\ ID:\\ (.*?)\\.\\ An\\ administrator\\ will\\ provide\\ a\\ single\\-use\\ offer\\ after\\ approval\\.\$"),
+      RegExp(
+        "^Application\\ submitted\\.\\ Request\\ ID:\\ (.*?)\\.\\ An\\ administrator\\ will\\ provide\\ a\\ single\\-use\\ offer\\ after\\ approval\\.\$",
+      ),
       "Solicitud enviada. ID de solicitud: ELIXARG0TOKEN. Un administrador proporcionará una oferta de un solo uso después de la aprobación.",
       1,
     ),
@@ -4328,23 +4976,13 @@ final generatedLegacyUiCopyPatterns =
       "TABLEROS · ELIXARG0TOKEN",
       1,
     ),
+    GeneratedLegacyUiCopyPattern(RegExp("^(.*?)m\$"), "ELIXARG0TOKENm", 1),
+    GeneratedLegacyUiCopyPattern(RegExp("^(.*?)h\$"), "ELIXARG0TOKENh", 1),
+    GeneratedLegacyUiCopyPattern(RegExp("^(.*?)d\$"), "ELIXARG0TOKEND", 1),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^(.*?)m\$"),
-      "ELIXARG0TOKENm",
-      1,
-    ),
-    GeneratedLegacyUiCopyPattern(
-      RegExp("^(.*?)h\$"),
-      "ELIXARG0TOKENh",
-      1,
-    ),
-    GeneratedLegacyUiCopyPattern(
-      RegExp("^(.*?)d\$"),
-      "ELIXARG0TOKEND",
-      1,
-    ),
-    GeneratedLegacyUiCopyPattern(
-      RegExp("^The\\ administrator\\ passkey\\ is\\ registered\\.\\ Invite\\ the\\ remaining\\ administrators;\\ operational\\ key\\ delegation\\ requires\\ (.*?)\\-of\\-(.*?)\\ approval\\.\$"),
+      RegExp(
+        "^The\\ administrator\\ passkey\\ is\\ registered\\.\\ Invite\\ the\\ remaining\\ administrators;\\ operational\\ key\\ delegation\\ requires\\ (.*?)\\-of\\-(.*?)\\ approval\\.\$",
+      ),
       "La clave de acceso del administrador está registrada. Invitar a los administradores restantes; La delegación de claves operativas requiere la aprobación ELIXARG0TOKEN de ELIXARG1TOKEN.",
       2,
     ),
@@ -4429,7 +5067,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Topic:\\ (.*?)\\.\\ Found\\ (.*?)\\ matching\\ murmurs\\.\\ Which\\ ones\\ should\\ be\\ inserted\\?\$"),
+      RegExp(
+        "^Topic:\\ (.*?)\\.\\ Found\\ (.*?)\\ matching\\ murmurs\\.\\ Which\\ ones\\ should\\ be\\ inserted\\?\$",
+      ),
       "Tema: ELIXARG0TOKEN. Se encontraron soplos coincidentes con ELIXARG1TOKEN. ¿Cuáles deberían insertarse?",
       2,
     ),
@@ -4481,7 +5121,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^This\\ murmur\\ is\\ referenced\\ by\\ (.*?)\\ notes\\.\\ After\\ deletion,\\ notes\\ keep\\ the\\ text\\ but\\ mark\\ the\\ source\\ as\\ removed\\.\$"),
+      RegExp(
+        "^This\\ murmur\\ is\\ referenced\\ by\\ (.*?)\\ notes\\.\\ After\\ deletion,\\ notes\\ keep\\ the\\ text\\ but\\ mark\\ the\\ source\\ as\\ removed\\.\$",
+      ),
       "Ce murmure est référencé par les notes ELIXARG0TOKEN. Après suppression, les notes conservent le texte mais marquent la source comme supprimée.",
       1,
     ),
@@ -4491,7 +5133,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Could\\ not\\ open\\ the\\ browser\\.\\ Please\\ visit\\ (.*?)\$"),
+      RegExp(
+        "^Could\\ not\\ open\\ the\\ browser\\.\\ Please\\ visit\\ (.*?)\$",
+      ),
       "Impossible d'ouvrir le navigateur. Veuillez visiter ELIXARG0TOKEN",
       1,
     ),
@@ -4501,7 +5145,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Key\\ fingerprint\\ \\(must\\ match\\ on\\ both\\ devices\\)\\n(.*?)\$"),
+      RegExp(
+        "^Key\\ fingerprint\\ \\(must\\ match\\ on\\ both\\ devices\\)\\n(.*?)\$",
+      ),
       "Empreinte digitale de clé (doit correspondre sur les deux appareils)\nÉLIXARG0TOKEN",
       1,
     ),
@@ -4516,22 +5162,30 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^This\\ thread\\ was\\ locked\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\);\\ replies\\ are\\ paused\$"),
+      RegExp(
+        "^This\\ thread\\ was\\ locked\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\);\\ replies\\ are\\ paused\$",
+      ),
       "Ce fil de discussion a été verrouillé par les modérateurs du forum (ELIXARG0TOKEN) ; les réponses sont en pause",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Thread\\ locked\\ \\((.*?)\\)\\ —\\ new\\ posts\\ are\\ disabled\$"),
+      RegExp(
+        "^Thread\\ locked\\ \\((.*?)\\)\\ —\\ new\\ posts\\ are\\ disabled\$",
+      ),
       "Sujet verrouillé (ELIXARG0TOKEN) — les nouveaux messages sont désactivés",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^This\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\$"),
+      RegExp(
+        "^This\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\$",
+      ),
       "Ce message a été supprimé par les modérateurs du forum (ELIXARG0TOKEN)",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Your\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\\.\\ Others\\ no\\ longer\\ see\\ it;\\ your\\ local\\ copy\\ is\\ untouched\\.\$"),
+      RegExp(
+        "^Your\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\\.\\ Others\\ no\\ longer\\ see\\ it;\\ your\\ local\\ copy\\ is\\ untouched\\.\$",
+      ),
       "Votre message a été supprimé par les modérateurs du forum (ELIXARG0TOKEN). D'autres ne le voient plus ; votre copie locale est intacte.",
       1,
     ),
@@ -4576,17 +5230,23 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^A\\ new\\ device\\ will\\ take\\ over\\ your\\ identity\\ \\((.*?)\\)\\ after\\ the\\ 72h\\ grace\\ window\\.\\ Approve\\ only\\ if\\ YOU\\ are\\ recovering\\ right\\ now\\.\$"),
+      RegExp(
+        "^A\\ new\\ device\\ will\\ take\\ over\\ your\\ identity\\ \\((.*?)\\)\\ after\\ the\\ 72h\\ grace\\ window\\.\\ Approve\\ only\\ if\\ YOU\\ are\\ recovering\\ right\\ now\\.\$",
+      ),
       "Un nouvel appareil prendra le relais de votre identité (ELIXARG0TOKEN) après la fenêtre de grâce de 72 heures. Approuvez seulement si VOUS êtes en convalescence en ce moment.",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Key\\ fingerprint\\ \\(must\\ match\\ the\\ new\\ device\\)\\n(.*?)\$"),
+      RegExp(
+        "^Key\\ fingerprint\\ \\(must\\ match\\ the\\ new\\ device\\)\\n(.*?)\$",
+      ),
       "Empreinte digitale de la clé (doit correspondre au nouvel appareil)\nÉLIXARG0TOKEN",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Application\\ submitted\\.\\ Request\\ ID:\\ (.*?)\\.\\ An\\ administrator\\ will\\ provide\\ a\\ single\\-use\\ offer\\ after\\ approval\\.\$"),
+      RegExp(
+        "^Application\\ submitted\\.\\ Request\\ ID:\\ (.*?)\\.\\ An\\ administrator\\ will\\ provide\\ a\\ single\\-use\\ offer\\ after\\ approval\\.\$",
+      ),
       "Candidature soumise. ID de demande : ELIXARG0TOKEN. Un administrateur proposera une offre à usage unique après approbation.",
       1,
     ),
@@ -4610,23 +5270,13 @@ final generatedLegacyUiCopyPatterns =
       "PLANCHES · ELIXARG0TOKEN",
       1,
     ),
+    GeneratedLegacyUiCopyPattern(RegExp("^(.*?)m\$"), "ELIXARG0TOKENm", 1),
+    GeneratedLegacyUiCopyPattern(RegExp("^(.*?)h\$"), "ELIXARG0TOKENh", 1),
+    GeneratedLegacyUiCopyPattern(RegExp("^(.*?)d\$"), "ELIXARG0TOKENd", 1),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^(.*?)m\$"),
-      "ELIXARG0TOKENm",
-      1,
-    ),
-    GeneratedLegacyUiCopyPattern(
-      RegExp("^(.*?)h\$"),
-      "ELIXARG0TOKENh",
-      1,
-    ),
-    GeneratedLegacyUiCopyPattern(
-      RegExp("^(.*?)d\$"),
-      "ELIXARG0TOKENd",
-      1,
-    ),
-    GeneratedLegacyUiCopyPattern(
-      RegExp("^The\\ administrator\\ passkey\\ is\\ registered\\.\\ Invite\\ the\\ remaining\\ administrators;\\ operational\\ key\\ delegation\\ requires\\ (.*?)\\-of\\-(.*?)\\ approval\\.\$"),
+      RegExp(
+        "^The\\ administrator\\ passkey\\ is\\ registered\\.\\ Invite\\ the\\ remaining\\ administrators;\\ operational\\ key\\ delegation\\ requires\\ (.*?)\\-of\\-(.*?)\\ approval\\.\$",
+      ),
       "Le mot de passe administrateur est enregistré. Invitez les administrateurs restants ; La délégation de clé opérationnelle nécessite l’approbation ELIXARG0TOKEN-of-ELIXARG1TOKEN.",
       2,
     ),
@@ -4711,7 +5361,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Topic:\\ (.*?)\\.\\ Found\\ (.*?)\\ matching\\ murmurs\\.\\ Which\\ ones\\ should\\ be\\ inserted\\?\$"),
+      RegExp(
+        "^Topic:\\ (.*?)\\.\\ Found\\ (.*?)\\ matching\\ murmurs\\.\\ Which\\ ones\\ should\\ be\\ inserted\\?\$",
+      ),
       "Sujet : ELIXARG0TOKEN. Trouvé des murmures correspondants à ELIXARG1TOKEN. Lesquels faut-il insérer ?",
       2,
     ),
@@ -4763,7 +5415,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^This\\ murmur\\ is\\ referenced\\ by\\ (.*?)\\ notes\\.\\ After\\ deletion,\\ notes\\ keep\\ the\\ text\\ but\\ mark\\ the\\ source\\ as\\ removed\\.\$"),
+      RegExp(
+        "^This\\ murmur\\ is\\ referenced\\ by\\ (.*?)\\ notes\\.\\ After\\ deletion,\\ notes\\ keep\\ the\\ text\\ but\\ mark\\ the\\ source\\ as\\ removed\\.\$",
+      ),
       "A questo mormorio fanno riferimento le note ELIXARG0TOKEN. Dopo l'eliminazione, le note mantengono il testo ma contrassegnano la fonte come rimossa.",
       1,
     ),
@@ -4773,7 +5427,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Could\\ not\\ open\\ the\\ browser\\.\\ Please\\ visit\\ (.*?)\$"),
+      RegExp(
+        "^Could\\ not\\ open\\ the\\ browser\\.\\ Please\\ visit\\ (.*?)\$",
+      ),
       "Impossibile aprire il browser. Si prega di visitare ELIXARG0TOKEN",
       1,
     ),
@@ -4783,7 +5439,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Key\\ fingerprint\\ \\(must\\ match\\ on\\ both\\ devices\\)\\n(.*?)\$"),
+      RegExp(
+        "^Key\\ fingerprint\\ \\(must\\ match\\ on\\ both\\ devices\\)\\n(.*?)\$",
+      ),
       "Impronta digitale della chiave (deve corrispondere su entrambi i dispositivi)\nELIXARG0TOKEN",
       1,
     ),
@@ -4798,22 +5456,30 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^This\\ thread\\ was\\ locked\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\);\\ replies\\ are\\ paused\$"),
+      RegExp(
+        "^This\\ thread\\ was\\ locked\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\);\\ replies\\ are\\ paused\$",
+      ),
       "Questa discussione è stata bloccata dai moderatori del forum (ELIXARG0TOKEN); le risposte sono in pausa",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Thread\\ locked\\ \\((.*?)\\)\\ —\\ new\\ posts\\ are\\ disabled\$"),
+      RegExp(
+        "^Thread\\ locked\\ \\((.*?)\\)\\ —\\ new\\ posts\\ are\\ disabled\$",
+      ),
       "Discussione bloccata (ELIXARG0TOKEN): i nuovi messaggi sono disabilitati",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^This\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\$"),
+      RegExp(
+        "^This\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\$",
+      ),
       "Questo post è stato rimosso dai moderatori del forum (ELIXARG0TOKEN)",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Your\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\\.\\ Others\\ no\\ longer\\ see\\ it;\\ your\\ local\\ copy\\ is\\ untouched\\.\$"),
+      RegExp(
+        "^Your\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\\.\\ Others\\ no\\ longer\\ see\\ it;\\ your\\ local\\ copy\\ is\\ untouched\\.\$",
+      ),
       "Il tuo post è stato rimosso dai moderatori della bacheca (ELIXARG0TOKEN). Altri non lo vedono più; la tua copia locale è intatta.",
       1,
     ),
@@ -4858,17 +5524,23 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^A\\ new\\ device\\ will\\ take\\ over\\ your\\ identity\\ \\((.*?)\\)\\ after\\ the\\ 72h\\ grace\\ window\\.\\ Approve\\ only\\ if\\ YOU\\ are\\ recovering\\ right\\ now\\.\$"),
+      RegExp(
+        "^A\\ new\\ device\\ will\\ take\\ over\\ your\\ identity\\ \\((.*?)\\)\\ after\\ the\\ 72h\\ grace\\ window\\.\\ Approve\\ only\\ if\\ YOU\\ are\\ recovering\\ right\\ now\\.\$",
+      ),
       "Un nuovo dispositivo assumerà la tua identità (ELIXARG0TOKEN) dopo il periodo di tolleranza di 72 ore. Approva solo se TU ti stai riprendendo in questo momento.",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Key\\ fingerprint\\ \\(must\\ match\\ the\\ new\\ device\\)\\n(.*?)\$"),
+      RegExp(
+        "^Key\\ fingerprint\\ \\(must\\ match\\ the\\ new\\ device\\)\\n(.*?)\$",
+      ),
       "Impronta digitale della chiave (deve corrispondere al nuovo dispositivo)\nELIXARG0TOKEN",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Application\\ submitted\\.\\ Request\\ ID:\\ (.*?)\\.\\ An\\ administrator\\ will\\ provide\\ a\\ single\\-use\\ offer\\ after\\ approval\\.\$"),
+      RegExp(
+        "^Application\\ submitted\\.\\ Request\\ ID:\\ (.*?)\\.\\ An\\ administrator\\ will\\ provide\\ a\\ single\\-use\\ offer\\ after\\ approval\\.\$",
+      ),
       "Domanda presentata. ID richiesta: ELIXARG0TOKEN. Un amministratore fornirà un'offerta monouso dopo l'approvazione.",
       1,
     ),
@@ -4892,23 +5564,13 @@ final generatedLegacyUiCopyPatterns =
       "TAVOLE · ELIXARG0TOKEN",
       1,
     ),
+    GeneratedLegacyUiCopyPattern(RegExp("^(.*?)m\$"), "ELIXARG0TOKENm", 1),
+    GeneratedLegacyUiCopyPattern(RegExp("^(.*?)h\$"), "ELIXARG0TOKENh", 1),
+    GeneratedLegacyUiCopyPattern(RegExp("^(.*?)d\$"), "ELIXARG0TOKENd", 1),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^(.*?)m\$"),
-      "ELIXARG0TOKENm",
-      1,
-    ),
-    GeneratedLegacyUiCopyPattern(
-      RegExp("^(.*?)h\$"),
-      "ELIXARG0TOKENh",
-      1,
-    ),
-    GeneratedLegacyUiCopyPattern(
-      RegExp("^(.*?)d\$"),
-      "ELIXARG0TOKENd",
-      1,
-    ),
-    GeneratedLegacyUiCopyPattern(
-      RegExp("^The\\ administrator\\ passkey\\ is\\ registered\\.\\ Invite\\ the\\ remaining\\ administrators;\\ operational\\ key\\ delegation\\ requires\\ (.*?)\\-of\\-(.*?)\\ approval\\.\$"),
+      RegExp(
+        "^The\\ administrator\\ passkey\\ is\\ registered\\.\\ Invite\\ the\\ remaining\\ administrators;\\ operational\\ key\\ delegation\\ requires\\ (.*?)\\-of\\-(.*?)\\ approval\\.\$",
+      ),
       "La passkey dell'amministratore è registrata. Invitare i restanti amministratori; la delega della chiave operativa richiede l'approvazione di ELIXARG0TOKEN-of-ELIXARG1TOKEN.",
       2,
     ),
@@ -4993,7 +5655,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Topic:\\ (.*?)\\.\\ Found\\ (.*?)\\ matching\\ murmurs\\.\\ Which\\ ones\\ should\\ be\\ inserted\\?\$"),
+      RegExp(
+        "^Topic:\\ (.*?)\\.\\ Found\\ (.*?)\\ matching\\ murmurs\\.\\ Which\\ ones\\ should\\ be\\ inserted\\?\$",
+      ),
       "Argomento: ELIXARG0TOKEN. Trovato ELIXARG1TOKEN mormorii corrispondenti. Quali vanno inseriti?",
       2,
     ),
@@ -5045,7 +5709,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^This\\ murmur\\ is\\ referenced\\ by\\ (.*?)\\ notes\\.\\ After\\ deletion,\\ notes\\ keep\\ the\\ text\\ but\\ mark\\ the\\ source\\ as\\ removed\\.\$"),
+      RegExp(
+        "^This\\ murmur\\ is\\ referenced\\ by\\ (.*?)\\ notes\\.\\ After\\ deletion,\\ notes\\ keep\\ the\\ text\\ but\\ mark\\ the\\ source\\ as\\ removed\\.\$",
+      ),
       "このつぶやきは ELIXARG0TOKEN ノートによって参照されています。削除後、メモにはテキストが保持されますが、ソースは削除済みとしてマークされます。",
       1,
     ),
@@ -5055,7 +5721,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Could\\ not\\ open\\ the\\ browser\\.\\ Please\\ visit\\ (.*?)\$"),
+      RegExp(
+        "^Could\\ not\\ open\\ the\\ browser\\.\\ Please\\ visit\\ (.*?)\$",
+      ),
       "ブラウザを開けませんでした。 ELIXARG0TOKEN にアクセスしてください。",
       1,
     ),
@@ -5065,7 +5733,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Key\\ fingerprint\\ \\(must\\ match\\ on\\ both\\ devices\\)\\n(.*?)\$"),
+      RegExp(
+        "^Key\\ fingerprint\\ \\(must\\ match\\ on\\ both\\ devices\\)\\n(.*?)\$",
+      ),
       "キーの指紋 (両方のデバイスで一致する必要があります)\nELIXARG0トークン",
       1,
     ),
@@ -5080,22 +5750,30 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^This\\ thread\\ was\\ locked\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\);\\ replies\\ are\\ paused\$"),
+      RegExp(
+        "^This\\ thread\\ was\\ locked\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\);\\ replies\\ are\\ paused\$",
+      ),
       "このスレッドはボードのモデレーター (ELIXARG0TOKEN) によってロックされました。返信が一時停止されています",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Thread\\ locked\\ \\((.*?)\\)\\ —\\ new\\ posts\\ are\\ disabled\$"),
+      RegExp(
+        "^Thread\\ locked\\ \\((.*?)\\)\\ —\\ new\\ posts\\ are\\ disabled\$",
+      ),
       "スレッドがロックされました (ELIXARG0TOKEN) — 新しい投稿は無効になります",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^This\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\$"),
+      RegExp(
+        "^This\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\$",
+      ),
       "この投稿はボードのモデレーター (ELIXARG0TOKEN) によって削除されました。",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Your\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\\.\\ Others\\ no\\ longer\\ see\\ it;\\ your\\ local\\ copy\\ is\\ untouched\\.\$"),
+      RegExp(
+        "^Your\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\\.\\ Others\\ no\\ longer\\ see\\ it;\\ your\\ local\\ copy\\ is\\ untouched\\.\$",
+      ),
       "あなたの投稿はボードのモデレーター (ELIXARG0TOKEN) によって削除されました。他の人にはもうそれが見えません。ローカルコピーは変更されていません。",
       1,
     ),
@@ -5140,17 +5818,23 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^A\\ new\\ device\\ will\\ take\\ over\\ your\\ identity\\ \\((.*?)\\)\\ after\\ the\\ 72h\\ grace\\ window\\.\\ Approve\\ only\\ if\\ YOU\\ are\\ recovering\\ right\\ now\\.\$"),
+      RegExp(
+        "^A\\ new\\ device\\ will\\ take\\ over\\ your\\ identity\\ \\((.*?)\\)\\ after\\ the\\ 72h\\ grace\\ window\\.\\ Approve\\ only\\ if\\ YOU\\ are\\ recovering\\ right\\ now\\.\$",
+      ),
       "72 時間の猶予期間が経過すると、新しいデバイスがあなたの ID (ELIXARG0TOKEN) を引き継ぎます。現在回復している場合にのみ承認してください。",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Key\\ fingerprint\\ \\(must\\ match\\ the\\ new\\ device\\)\\n(.*?)\$"),
+      RegExp(
+        "^Key\\ fingerprint\\ \\(must\\ match\\ the\\ new\\ device\\)\\n(.*?)\$",
+      ),
       "キーの指紋 (新しいデバイスと一致する必要があります)\nELIXARG0トークン",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Application\\ submitted\\.\\ Request\\ ID:\\ (.*?)\\.\\ An\\ administrator\\ will\\ provide\\ a\\ single\\-use\\ offer\\ after\\ approval\\.\$"),
+      RegExp(
+        "^Application\\ submitted\\.\\ Request\\ ID:\\ (.*?)\\.\\ An\\ administrator\\ will\\ provide\\ a\\ single\\-use\\ offer\\ after\\ approval\\.\$",
+      ),
       "申請書が提出されました。リクエストID: ELIXARG0TOKEN。管理者は、承認後に 1 回限りのオファーを提供します。",
       1,
     ),
@@ -5174,23 +5858,13 @@ final generatedLegacyUiCopyPatterns =
       "ボード · ELIXARG0TOKEN",
       1,
     ),
+    GeneratedLegacyUiCopyPattern(RegExp("^(.*?)m\$"), "ELIXARG0TOKENm", 1),
+    GeneratedLegacyUiCopyPattern(RegExp("^(.*?)h\$"), "ELIXARG0TOKENh", 1),
+    GeneratedLegacyUiCopyPattern(RegExp("^(.*?)d\$"), "ELIXARG0TOKENd", 1),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^(.*?)m\$"),
-      "ELIXARG0TOKENm",
-      1,
-    ),
-    GeneratedLegacyUiCopyPattern(
-      RegExp("^(.*?)h\$"),
-      "ELIXARG0TOKENh",
-      1,
-    ),
-    GeneratedLegacyUiCopyPattern(
-      RegExp("^(.*?)d\$"),
-      "ELIXARG0TOKENd",
-      1,
-    ),
-    GeneratedLegacyUiCopyPattern(
-      RegExp("^The\\ administrator\\ passkey\\ is\\ registered\\.\\ Invite\\ the\\ remaining\\ administrators;\\ operational\\ key\\ delegation\\ requires\\ (.*?)\\-of\\-(.*?)\\ approval\\.\$"),
+      RegExp(
+        "^The\\ administrator\\ passkey\\ is\\ registered\\.\\ Invite\\ the\\ remaining\\ administrators;\\ operational\\ key\\ delegation\\ requires\\ (.*?)\\-of\\-(.*?)\\ approval\\.\$",
+      ),
       "管理者パスキーが登録されます。残りの管理者を招待します。操作キーの委任には、ELIXARG0TOKEN-of-ELIXARG1TOKEN の承認が必要です。",
       2,
     ),
@@ -5234,11 +5908,7 @@ final generatedLegacyUiCopyPatterns =
       "資格情報ステータスが ELIXARG0TOKEN に更新されました。",
       1,
     ),
-    GeneratedLegacyUiCopyPattern(
-      RegExp("^(.*?)\\ new\$"),
-      "ELIXARG0トークン新規",
-      1,
-    ),
+    GeneratedLegacyUiCopyPattern(RegExp("^(.*?)\\ new\$"), "ELIXARG0トークン新規", 1),
     GeneratedLegacyUiCopyPattern(
       RegExp("^murmur\\ ·\\ short\\ text\\ ·\\ (.*?)\$"),
       "つぶやき · 短いテキスト · ELIXARG0TOKEN",
@@ -5275,7 +5945,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Topic:\\ (.*?)\\.\\ Found\\ (.*?)\\ matching\\ murmurs\\.\\ Which\\ ones\\ should\\ be\\ inserted\\?\$"),
+      RegExp(
+        "^Topic:\\ (.*?)\\.\\ Found\\ (.*?)\\ matching\\ murmurs\\.\\ Which\\ ones\\ should\\ be\\ inserted\\?\$",
+      ),
       "トピック: ELIXARG0TOKEN。 ELIXARG1TOKEN に一致するつぶやきが見つかりました。どれを入れるべきでしょうか？",
       2,
     ),
@@ -5327,7 +5999,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^This\\ murmur\\ is\\ referenced\\ by\\ (.*?)\\ notes\\.\\ After\\ deletion,\\ notes\\ keep\\ the\\ text\\ but\\ mark\\ the\\ source\\ as\\ removed\\.\$"),
+      RegExp(
+        "^This\\ murmur\\ is\\ referenced\\ by\\ (.*?)\\ notes\\.\\ After\\ deletion,\\ notes\\ keep\\ the\\ text\\ but\\ mark\\ the\\ source\\ as\\ removed\\.\$",
+      ),
       "이 중얼거림은 ELIXARG0TOKEN 노트에서 참조됩니다. 삭제 후 메모에는 텍스트가 유지되지만 출처는 제거된 것으로 표시됩니다.",
       1,
     ),
@@ -5337,7 +6011,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Could\\ not\\ open\\ the\\ browser\\.\\ Please\\ visit\\ (.*?)\$"),
+      RegExp(
+        "^Could\\ not\\ open\\ the\\ browser\\.\\ Please\\ visit\\ (.*?)\$",
+      ),
       "브라우저를 열 수 없습니다. ELIXARG0TOKEN을 방문하세요.",
       1,
     ),
@@ -5347,7 +6023,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Key\\ fingerprint\\ \\(must\\ match\\ on\\ both\\ devices\\)\\n(.*?)\$"),
+      RegExp(
+        "^Key\\ fingerprint\\ \\(must\\ match\\ on\\ both\\ devices\\)\\n(.*?)\$",
+      ),
       "키 지문(두 장치 모두에서 일치해야 함)\nELIXARG0TOKEN",
       1,
     ),
@@ -5362,22 +6040,30 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^This\\ thread\\ was\\ locked\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\);\\ replies\\ are\\ paused\$"),
+      RegExp(
+        "^This\\ thread\\ was\\ locked\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\);\\ replies\\ are\\ paused\$",
+      ),
       "이 스레드는 보드 중재자(ELIXARG0TOKEN)에 의해 잠겼습니다. 답글이 일시중지되었습니다.",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Thread\\ locked\\ \\((.*?)\\)\\ —\\ new\\ posts\\ are\\ disabled\$"),
+      RegExp(
+        "^Thread\\ locked\\ \\((.*?)\\)\\ —\\ new\\ posts\\ are\\ disabled\$",
+      ),
       "스레드 잠김(ELIXARG0TOKEN) - 새 게시물이 비활성화됩니다.",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^This\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\$"),
+      RegExp(
+        "^This\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\$",
+      ),
       "이 게시물은 보드 중재자(ELIXARG0TOKEN)에 의해 삭제되었습니다.",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Your\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\\.\\ Others\\ no\\ longer\\ see\\ it;\\ your\\ local\\ copy\\ is\\ untouched\\.\$"),
+      RegExp(
+        "^Your\\ post\\ was\\ removed\\ by\\ the\\ board\\ moderators\\ \\((.*?)\\)\\.\\ Others\\ no\\ longer\\ see\\ it;\\ your\\ local\\ copy\\ is\\ untouched\\.\$",
+      ),
       "귀하의 게시물은 보드 중재자(ELIXARG0TOKEN)에 의해 삭제되었습니다. 다른 사람들은 더 이상 그것을 볼 수 없습니다. 로컬 복사본은 그대로 유지됩니다.",
       1,
     ),
@@ -5422,17 +6108,23 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^A\\ new\\ device\\ will\\ take\\ over\\ your\\ identity\\ \\((.*?)\\)\\ after\\ the\\ 72h\\ grace\\ window\\.\\ Approve\\ only\\ if\\ YOU\\ are\\ recovering\\ right\\ now\\.\$"),
+      RegExp(
+        "^A\\ new\\ device\\ will\\ take\\ over\\ your\\ identity\\ \\((.*?)\\)\\ after\\ the\\ 72h\\ grace\\ window\\.\\ Approve\\ only\\ if\\ YOU\\ are\\ recovering\\ right\\ now\\.\$",
+      ),
       "72시간 유예 기간이 지나면 새 장치가 귀하의 ID(ELIXARG0TOKEN)를 대신하게 됩니다. 지금 회복 중인 경우에만 승인하십시오.",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Key\\ fingerprint\\ \\(must\\ match\\ the\\ new\\ device\\)\\n(.*?)\$"),
+      RegExp(
+        "^Key\\ fingerprint\\ \\(must\\ match\\ the\\ new\\ device\\)\\n(.*?)\$",
+      ),
       "키 지문(새 장치와 일치해야 함)\nELIXARG0TOKEN",
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Application\\ submitted\\.\\ Request\\ ID:\\ (.*?)\\.\\ An\\ administrator\\ will\\ provide\\ a\\ single\\-use\\ offer\\ after\\ approval\\.\$"),
+      RegExp(
+        "^Application\\ submitted\\.\\ Request\\ ID:\\ (.*?)\\.\\ An\\ administrator\\ will\\ provide\\ a\\ single\\-use\\ offer\\ after\\ approval\\.\$",
+      ),
       "신청서가 제출되었습니다. 요청 ID: ELIXARG0TOKEN. 관리자는 승인 후 일회용 제안을 제공합니다.",
       1,
     ),
@@ -5456,23 +6148,13 @@ final generatedLegacyUiCopyPatterns =
       "보드 · ELIXARG0TOKEN",
       1,
     ),
+    GeneratedLegacyUiCopyPattern(RegExp("^(.*?)m\$"), "ELIXARG0TOKENm", 1),
+    GeneratedLegacyUiCopyPattern(RegExp("^(.*?)h\$"), "ELIXARG0TOKENh", 1),
+    GeneratedLegacyUiCopyPattern(RegExp("^(.*?)d\$"), "ELIXARG0TOKENd", 1),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^(.*?)m\$"),
-      "ELIXARG0TOKENm",
-      1,
-    ),
-    GeneratedLegacyUiCopyPattern(
-      RegExp("^(.*?)h\$"),
-      "ELIXARG0TOKENh",
-      1,
-    ),
-    GeneratedLegacyUiCopyPattern(
-      RegExp("^(.*?)d\$"),
-      "ELIXARG0TOKENd",
-      1,
-    ),
-    GeneratedLegacyUiCopyPattern(
-      RegExp("^The\\ administrator\\ passkey\\ is\\ registered\\.\\ Invite\\ the\\ remaining\\ administrators;\\ operational\\ key\\ delegation\\ requires\\ (.*?)\\-of\\-(.*?)\\ approval\\.\$"),
+      RegExp(
+        "^The\\ administrator\\ passkey\\ is\\ registered\\.\\ Invite\\ the\\ remaining\\ administrators;\\ operational\\ key\\ delegation\\ requires\\ (.*?)\\-of\\-(.*?)\\ approval\\.\$",
+      ),
       "관리자 비밀번호가 등록되었습니다. 나머지 관리자를 초대합니다. 운영 키 위임에는 ELIXARG0TOKEN-of-ELIXARG1TOKEN 승인이 필요합니다.",
       2,
     ),
@@ -5557,7 +6239,9 @@ final generatedLegacyUiCopyPatterns =
       1,
     ),
     GeneratedLegacyUiCopyPattern(
-      RegExp("^Topic:\\ (.*?)\\.\\ Found\\ (.*?)\\ matching\\ murmurs\\.\\ Which\\ ones\\ should\\ be\\ inserted\\?\$"),
+      RegExp(
+        "^Topic:\\ (.*?)\\.\\ Found\\ (.*?)\\ matching\\ murmurs\\.\\ Which\\ ones\\ should\\ be\\ inserted\\?\$",
+      ),
       "주제: ELIXARG0TOKEN. ELIXARG1TOKEN과 일치하는 중얼거림을 발견했습니다. 어떤 것을 삽입해야 합니까?",
       2,
     ),
@@ -5599,10 +6283,7 @@ final class GeneratedLegacyUiCopyPattern {
   }
 }
 
-String? generatedLocalizeLegacyUiCopyPattern(
-  String locale,
-  String english,
-) {
+String? generatedLocalizeLegacyUiCopyPattern(String locale, String english) {
   for (final pattern
       in generatedLegacyUiCopyPatterns[locale] ??
           const <GeneratedLegacyUiCopyPattern>[]) {

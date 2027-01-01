@@ -8,6 +8,10 @@ import '../services/v3_thin_client_service.dart';
 import '../widgets/v3_reaction_actions.dart';
 import '../widgets/v3_safety_actions.dart';
 
+import '../l10n/trust_copy.dart';
+import 'v3_content_info.dart';
+import 'v3_board_requirements.dart';
+
 ThemeData v3EditorialTheme(Brightness brightness) {
   final base = brightness == Brightness.dark
       ? AnsibleDesign.darkTheme()
@@ -186,10 +190,12 @@ class V3ProfileHeader extends StatelessWidget {
     this.handle,
     this.displayName,
     this.tier,
+    this.isOwnAccountSettings = false,
   });
   final String did;
   final String? handle, displayName;
   final V3TrustTier? tier;
+  final bool isOwnAccountSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -261,10 +267,20 @@ class V3ProfileHeader extends StatelessWidget {
                     spacing: 12,
                     children: [
                       Text(
-                        context.uiCopy(zh: '信任層級', en: 'Trust tier'),
+                        context.uiCopy(zh: '驗證等級', en: 'Verification level'),
                         style: theme.textTheme.bodyLarge,
                       ),
-                      V3VerificationBadge(tier: tier!),
+                      if (isOwnAccountSettings)
+                        Text(
+                          tier!.label(zh: context.usesChineseUi),
+                          key: const Key('v3_own_verification_level'),
+                          style: theme.textTheme.bodyLarge,
+                        )
+                      else
+                        V3VerificationBadge(
+                          tier: tier!,
+                          surface: V3TrustSurface.publicProfile,
+                        ),
                     ],
                   ),
                 ),
@@ -320,6 +336,20 @@ class V3PublicProfile extends StatelessWidget {
   final V3ThinClientService service;
   final ValueChanged<AppViewTimelineItem> onOpen;
 
+  // Use only the public, server-reported tier of a non-anonymous post.
+  V3TrustTier? _publicTier(List<AppViewTimelineItem> visible) {
+    for (final post in visible) {
+      if (post.authorDid != did ||
+          isAnonymousPayload(post.payload) ||
+          isExternalTimelineItem(post) ||
+          (post.visibility != null && post.visibility != 'public')) {
+        continue;
+      }
+      return knownTrustTier(post.authorReputationTier);
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final title = context.uiCopy(zh: '個人檔案', en: 'Profile');
@@ -351,6 +381,7 @@ class V3PublicProfile extends StatelessWidget {
                       did: did,
                       handle: author?.authorHandle ?? handle,
                       displayName: author?.authorDisplayName,
+                      tier: _publicTier(visible),
                     ),
                     if (did.isNotEmpty && service.account?.did != did)
                       Align(
@@ -484,16 +515,34 @@ class _PrivateAuthorButtonState extends State<_PrivateAuthorButton> {
   }
 }
 
+enum V3TrustSurface {
+  feedCard,
+  threadRoot,
+  reply,
+  publicProfile,
+  ownSettings,
+  contentDetail,
+  boardHeader,
+  deliberation,
+}
+
 /// Verification is not an endorsement of a post or a public legal identity.
 class V3VerificationBadge extends StatelessWidget {
   const V3VerificationBadge({
     super.key,
     required this.tier,
     this.compact = false,
+    this.surface = V3TrustSurface.feedCard,
+    this.anonymous = false,
+    this.board,
   });
 
   final V3TrustTier tier;
+  // Retained for source compatibility. Badges always show their text label.
   final bool compact;
+  final V3TrustSurface surface;
+  final bool anonymous;
+  final Map<String, dynamic>? board;
 
   static Color color(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
@@ -502,37 +551,53 @@ class V3VerificationBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final level = tier.level;
-    if (level == 0) {
-      return Text(
-        context.uiCopy(zh: '基本帳號', en: 'Basic account'),
-        key: const Key('v3_badge_lv0'),
-        style: Theme.of(context).textTheme.labelSmall,
+    final theme = Theme.of(context);
+    if (surface == V3TrustSurface.boardHeader) {
+      final requirements = board == null ? null : V3BoardRequirements(board!);
+      final text =
+          requirements?.summary(context) ?? boardTierLabel(context, tier.level);
+      final paragraphs =
+          requirements?.explanations(context) ??
+          [
+            trustCopy(
+              context,
+              'trust.board.lv' + tier.level.toString() + '.summary',
+            ),
+            trustCopy(
+              context,
+              'trust.board.lv' + tier.level.toString() + '.explain',
+            ),
+          ];
+      return TrustInfoTarget(
+        key: const Key('v3_board_requirements'),
+        semanticLabel:
+            text + context.uiCopy(zh: '，查看說明', en: ', show explanation'),
+        onTap: () => showTrustInfoSheet(
+          context,
+          title: context.uiCopy(
+            zh: '看板與發言資格說明',
+            en: 'About this board and posting requirements',
+          ),
+          sheetKey: 'v3_board_explanation',
+          paragraphs: paragraphs,
+        ),
+        child: Text(text, style: theme.textTheme.labelSmall),
       );
     }
-    final label = level == 2
-        ? context.uiCopy(zh: '進階驗證 · Lv.2', en: 'Advanced verification · Lv.2')
-        : context.uiCopy(zh: '帳號驗證 · Lv.1', en: 'Account verification · Lv.1');
-    final explanation = level == 2
-        ? context.uiCopy(
-            zh: '已完成證件驗證與重複帳號檢查，不公開證件身分，也不代表內容獲得背書。',
-            en: 'Document verification and duplicate-account checks completed. Legal identity is not public, and posts are not endorsed.',
-          )
-        : context.uiCopy(
-            zh: '已完成防濫用帳號驗證（Google、GitHub 或門號），不代表已完成證件驗證，也不保證一人一號。',
-            en: 'Anti-abuse account verification completed through Google, GitHub or a phone number. This is not document verification or a guarantee of one account per person.',
-          );
-    return Tooltip(
-      key: Key('v3_badge_lv$level'),
-      message: '$label\n$explanation',
-      excludeFromSemantics: true,
-      triggerMode: TooltipTriggerMode.tap,
-      child: Semantics(
-        label: '$label. $explanation',
-        excludeSemantics: true,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-          child: Row(
+    final level = tier.level;
+    if (anonymous) return const SizedBox.shrink();
+    final label = tier.label(zh: context.usesChineseUi);
+    if (surface == V3TrustSurface.ownSettings) {
+      return Text(label, style: theme.textTheme.bodyLarge);
+    }
+    if (level == 0 && surface != V3TrustSurface.publicProfile) {
+      return const SizedBox.shrink();
+    }
+    final key = 'lv' + level.toString();
+    // Existing styles are retained while the visual redesign is pending.
+    final content = level == 0
+        ? Text(label, style: theme.textTheme.labelSmall)
+        : Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
@@ -540,20 +605,28 @@ class V3VerificationBadge extends StatelessWidget {
                 size: compact ? 18 : 20,
                 color: level == 2
                     ? color(context)
-                    : Theme.of(context).colorScheme.onSurfaceVariant,
+                    : theme.colorScheme.onSurfaceVariant,
               ),
-              if (!compact) ...[
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    label,
-                    style: Theme.of(context).textTheme.labelSmall,
-                  ),
-                ),
-              ],
+              const SizedBox(width: 6),
+              Flexible(child: Text(label, style: theme.textTheme.labelSmall)),
             ],
-          ),
-        ),
+          );
+    return TrustInfoTarget(
+      key: Key('v3_badge_' + key),
+      semanticLabel:
+          label + context.uiCopy(zh: '，查看說明', en: ', show explanation'),
+      onTap: () => showTrustInfoSheet(
+        context,
+        title: label,
+        sheetKey: 'v3_badge_explanation',
+        paragraphs: [
+          trustCopy(context, 'trust.summary.' + key),
+          trustCopy(context, 'trust.explain.' + key),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+        child: content,
       ),
     );
   }
@@ -576,11 +649,12 @@ class V3VerifiedFilter extends StatelessWidget {
       size: 18,
       color: V3VerificationBadge.color(context),
     ),
-    label: Text(context.uiCopy(zh: '僅看已驗證', en: 'Verified only')),
+    label: Text(context.uiCopy(zh: '只看 Lv.2', en: 'Lv.2 only')),
     tooltip: context.uiCopy(
-      zh: '僅顯示完成進階驗證（Lv.2）的帳號所發布的內容。',
-      en: 'Only show posts from accounts with advanced verification (Lv.2).',
+      zh: '只顯示目前為 Lv.2 證件驗證的作者，不包含 Lv.1。',
+      en: 'Shows only authors with current Lv.2 ID verification; Lv.1 is not included.',
     ),
+    materialTapTargetSize: MaterialTapTargetSize.padded,
     selected: selected,
     onSelected: onSelected,
   );
@@ -660,9 +734,12 @@ class V3PostCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Row(
+                    child: Wrap(
+                      spacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Flexible(
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
                           child: InkWell(
                             onTap: onAuthor,
                             child: ConstrainedBox(
@@ -680,23 +757,29 @@ class V3PostCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (V3TrustTier.fromReputationTier(
-                              item.authorReputationTier,
-                            ).level >
-                            0) ...[
-                          const SizedBox(width: 4),
+                        if (!isAnonymousPayload(item.payload) &&
+                            !isExternalTimelineItem(item) &&
+                            (knownTrustTier(item.authorReputationTier)?.level ??
+                                    0) >
+                                0)
                           V3VerificationBadge(
-                            tier: V3TrustTier.fromReputationTier(
-                              item.authorReputationTier,
-                            ),
+                            tier: knownTrustTier(item.authorReputationTier)!,
                             compact: true,
+                            surface:
+                                const [
+                                  'post',
+                                  'comment',
+                                ].contains(item.entityType)
+                                ? V3TrustSurface.reply
+                                : V3TrustSurface.feedCard,
                           ),
-                        ],
                       ],
                     ),
                   ),
                   if (service != null)
-                    V3SafetyActions(service: service!, item: item),
+                    V3SafetyActions(service: service!, item: item)
+                  else
+                    V3ContentInfoMenu.forItem(item),
                 ],
               ),
               if (boardLabel != null) ...[

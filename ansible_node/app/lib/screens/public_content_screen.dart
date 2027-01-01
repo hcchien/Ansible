@@ -1,16 +1,19 @@
 import 'package:ansible_store/ansible_store.dart';
 import 'package:uuid/uuid.dart';
+
 import '../services/composer_draft_store.dart';
 import 'post_composer_screen.dart';
 import 'sync_settings_screen.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:ansible_domain/ansible_domain.dart';
+
 import '../config/app_environment.dart';
 import '../l10n/app_l10n.dart';
 import '../services/discovery_client.dart';
 import '../widgets/author_label.dart';
-import '../widgets/content_trust_badge.dart';
+import 'v3_content_info.dart';
 
 /// Exact public content reader. Subscription is not a prerequisite to read;
 /// the Relay still enforces visibility and board access at every request.
@@ -230,25 +233,13 @@ class _PublicContentScreenState extends State<PublicContentScreen> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 AuthorLabel(did: p.authorDid),
-                if (p.signatureVerified == true)
-                  ContentTrustBadge(
-                    human: false,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+                V3ContentInfoMenu(
+                  contentId: p.entityId,
+                  sigVerified: p.signatureVerified,
+                  isExternal: p.isExternal,
+                ),
               ],
             ),
-            if (p.signatureVerified != true)
-              Text(
-                p.signatureVerified == false
-                    ? context.uiCopy(
-                        zh: '此來源未提供已通過驗證的簽章狀態。',
-                        en: 'This source did not provide a verified signature status.',
-                      )
-                    : context.uiCopy(
-                        zh: '缺少簽章驗證資訊，無法判定。',
-                        en: 'Signature verification information is missing.',
-                      ),
-              ),
             const SizedBox(height: 12),
             if (p.payload['title'] is String)
               Text(
@@ -270,6 +261,11 @@ class _PublicContentScreenState extends State<PublicContentScreen> {
             for (final reply in _replies)
               ListTile(
                 title: AuthorLabel(did: reply.authorDid),
+                trailing: V3ContentInfoMenu(
+                  contentId: reply.entityId,
+                  sigVerified: reply.signatureVerified,
+                  isExternal: reply.isExternal,
+                ),
                 subtitle: SelectableText(
                   (reply.payload['content'] ?? reply.payload['body'] ?? '')
                       .toString(),
