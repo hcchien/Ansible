@@ -67,7 +67,7 @@ defmodule AnsibleRelay.Metrics do
       {:counter, "Op Ed25519 signature verifications by result (pass/fail)."},
     "elix_content_rate_limit_checks_total" =>
       {:counter,
-       "Ordinary post/comment (thread/post/comment) write attempts by effective trust tier, entity type and result (allowed/throttled). Aggregate only; no identities or content."},
+       "Ordinary post/comment (thread/post/comment) write attempts by effective trust tier, entity type, result (allowed/throttled) and window (none when allowed; burst/minute/hour when throttled). Aggregate only; no identities or content."},
     "relay_abuse_rejections_total" =>
       {:counter, "Abuse-limiter rejections by subject type (did/peer)."},
     "relay_wake_sends_total" => {:counter, "Push wake-scheduler sends by category."},
@@ -247,6 +247,10 @@ defmodule AnsibleRelay.Metrics do
     error ->
       Logger.warning("Metrics.poll_gauges failed: #{inspect(error.__struct__)}")
       :ok
+  catch
+    :exit, _reason ->
+      Logger.warning("Metrics.poll_gauges failed: exit")
+      :ok
   end
 
   defp sample_product_pulse do
@@ -254,6 +258,10 @@ defmodule AnsibleRelay.Metrics do
   rescue
     error ->
       Logger.warning("ProductPulse.sample failed: #{inspect(error.__struct__)}")
+      :ok
+  catch
+    :exit, _reason ->
+      Logger.warning("ProductPulse.sample failed: exit")
       :ok
   end
 

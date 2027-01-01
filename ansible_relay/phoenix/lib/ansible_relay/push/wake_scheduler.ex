@@ -364,5 +364,9 @@ defmodule AnsibleRelay.Push.WakeScheduler do
     error ->
       Logger.warning("Push.WakeScheduler: scheduling failed: #{inspect(error.__struct__)}")
       :ok
+  catch
+    :exit, _reason ->
+      Logger.warning("Push.WakeScheduler: scheduling failed: exit")
+      :ok
   end
 end

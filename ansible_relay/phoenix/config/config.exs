@@ -74,7 +74,7 @@ config :ansible_relay, :abuse_detector, %{
   }
 }
 
-# Local ETS only: ordinary post/comment (thread/post/comment) limits per effective
+# ETS and Redis: ordinary post/comment (thread/post/comment) limits per effective
 # trust tier. Token bucket per DID; exceeding it suspends for suspension_ms.
 # Lv.1 defaults to the :abuse_detector DID policy above and shares that bucket,
 # so it is exactly the current behaviour. Lv.0 is stricter, Lv.2 looser.

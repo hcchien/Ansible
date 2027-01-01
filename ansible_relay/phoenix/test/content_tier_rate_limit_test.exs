@@ -97,14 +97,15 @@ defmodule AnsibleRelay.ContentTierRateLimitTest do
   defp counter(tier, type, result) do
     Metrics.render()
     |> String.split("\n")
-    |> Enum.find_value(0, fn line ->
-      if String.starts_with?(line, "elix_content_rate_limit_checks_total{") and
-           String.contains?(line, ~s(trust_tier="#{tier}")) and
-           String.contains?(line, ~s(entity_type="#{type}")) and
-           String.contains?(line, ~s(result="#{result}")) do
-        line |> String.split(" ") |> List.last() |> String.to_integer()
-      end
+    |> Enum.filter(fn line ->
+      String.starts_with?(line, "elix_content_rate_limit_checks_total{") and
+        String.contains?(line, ~s(trust_tier="#{tier}")) and
+        String.contains?(line, ~s(entity_type="#{type}")) and
+        String.contains?(line, ~s(result="#{result}"))
     end)
+    # B2b adds a window label, so sum every window series of this result.
+    |> Enum.map(fn line -> line |> String.split(" ") |> List.last() |> String.to_integer() end)
+    |> Enum.sum()
   end
 
   test "default policies: Lv.0 stricter, Lv.1 current DID policy, Lv.2 looser" do
@@ -121,7 +122,7 @@ defmodule AnsibleRelay.ContentTierRateLimitTest do
     assert AbuseDetector.content_policy(2).refill_per_second == 8
   end
 
-  test "external adapters keep the existing DID policy at every tier" do
+  test "other external adapters keep the existing DID policy at every tier" do
     previous = Application.fetch_env(:ansible_relay, :abuse_limiter_adapter)
     Application.put_env(:ansible_relay, :abuse_limiter_adapter, LegacyAdapter)
 
@@ -287,7 +288,7 @@ defmodule AnsibleRelay.ContentTierRateLimitTest do
     for line <- lines do
       [_, labels] = Regex.run(~r/\{([^}]*)\}/, line)
       keys = labels |> String.split(",") |> Enum.map(&(&1 |> String.split("=") |> hd()))
-      assert Enum.sort(keys) == ["entity_type", "result", "trust_tier"]
+      assert Enum.sort(keys) == ["entity_type", "result", "trust_tier", "window"]
     end
   end
 

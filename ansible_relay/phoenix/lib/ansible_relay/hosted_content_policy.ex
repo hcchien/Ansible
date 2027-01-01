@@ -39,7 +39,8 @@ defmodule AnsibleRelay.HostedContentPolicy do
     AnsibleRelay.Metrics.inc("elix_content_rate_limit_checks_total", %{
       trust_tier: Integer.to_string(tier),
       entity_type: entity_type,
-      result: if(decision == :ok, do: "allowed", else: "throttled")
+      result: if(decision == :ok, do: "allowed", else: "throttled"),
+      window: if(decision == :ok, do: "none", else: "burst")
     })
 
     decision
