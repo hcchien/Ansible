@@ -1,4 +1,4 @@
-import { createReportDialog } from './report_dialog.mjs';
+import { createLazyReportDialog } from './lazy_report_dialog.mjs';
 import { PRIVATE_REPORT_REASON_CODES, REPORT_REASON_CODES } from './moderation_model.mjs';
 import { mountCommunityAccount } from './community_account.mjs';
 import {createNotificationPoller} from './notification_polling.mjs';
@@ -1372,7 +1372,7 @@ export function createForumUiApp({
     );
   }
 
-  const reportDialog = createReportDialog({
+  const reportDialog = createLazyReportDialog({
     root,
     windowLike,
     getSession: () => currentSessionViewModel(),

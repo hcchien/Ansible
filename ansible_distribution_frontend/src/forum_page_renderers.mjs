@@ -21,7 +21,7 @@ import {
   actionsForTargetKind,
 } from './moderation_model.mjs';
 import { isReportHttpUrl, REPORT_SIGNALS } from './report_client.mjs';
-import { reportSignalLabel } from './report_dialog.mjs';
+import { reportSignalLabel } from './report_signals.mjs';
 import { renderQrCodeSvg } from './qr_code.mjs';
 import {
   LOCALE_NATIVE_NAMES,

@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { get } from 'node:http';
+import { createHash } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { createFrontendServer } from './dist/server.mjs';
 
@@ -23,6 +25,48 @@ function request(path, encoding = 'identity', method = 'GET') {
   });
 }
 
+const hash = bytes => createHash('sha256').update(bytes).digest('hex').slice(0, 24);
+
+async function checkAsset(path, isChunk = false) {
+  const plain = await request(path);
+  assert.equal(plain.status, 200);
+  assert.equal(plain.headers['content-encoding'], undefined);
+  assert.equal(plain.headers['cache-control'], 'public, max-age=31536000, immutable');
+  const br = await request(path, 'gzip, br');
+  assert.equal(br.headers.vary, 'Accept-Encoding');
+  assert.equal(br.headers['content-encoding'], 'br');
+  assert.deepEqual(brotliDecompressSync(br.body), plain.body);
+  const gzip = await request(path, 'br;q=0, gzip');
+  assert.equal(gzip.headers['content-encoding'], 'gzip');
+  assert.deepEqual(gunzipSync(gzip.body), plain.body);
+  const head = await request(path, 'br', 'HEAD');
+  assert.equal(head.body.length, 0);
+  assert.equal(Number(head.headers['content-length']), br.body.length);
+  const csp = plain.headers['content-security-policy'];
+  const scriptSrc = csp.split(';').map(s => s.trim()).find(s => s.startsWith('script-src '));
+  assert.ok(scriptSrc?.split(/\s+/).includes("'self'"));
+  assert.ok(!scriptSrc.includes("'unsafe-eval'"));
+
+  if (isChunk) {
+    const expected = hash(plain.body);
+    assert.ok(path.endsWith('.' + expected + '.mjs'), 'Chunk filename must match its content: ' + path);
+    assert.equal(plain.headers['content-type'], 'text/javascript; charset=utf-8');
+    assert.deepEqual(plain.body, await readFile(new URL('./dist' + path, import.meta.url)));
+    const retry = await request(path + '?retry=abc-1', 'br');
+    assert.equal(retry.status, 200);
+    assert.equal(retry.headers['content-encoding'], 'br');
+    assert.equal(retry.headers['cache-control'], 'public, max-age=31536000, immutable');
+    assert.deepEqual(brotliDecompressSync(retry.body), plain.body);
+    assert.equal((await request(path + '?v=previous')).headers['cache-control'], 'no-store');
+  } else {
+    for (const suffix of ['', '?v=previous']) {
+      const other = await request(path.split('?')[0] + suffix);
+      assert.equal(other.headers['cache-control'], 'no-store');
+    }
+  }
+  return { plain, size: br.body.length };
+}
+
 try {
   const health = await request('/health');
   assert.equal(health.status, 200);
@@ -32,28 +76,30 @@ try {
   assert.equal((await request('/runtime-config.js')).headers['cache-control'], 'no-store');
   const paths = [...index.body.toString().matchAll(/"(\/src\/[\w.]+\?v=[a-f0-9]{24})"/g)].map(m => m[1]);
   assert.deepEqual(paths.map(p => p.split('?')[0]), ['/src/styles.css', '/src/main.mjs']);
+  assert.ok(!index.body.toString().includes('/src/chunks/'), 'Lazy chunks must not be preloaded');
   let total = 0;
-  for (const path of paths) {
-    const plain = await request(path);
-    assert.equal(plain.status, 200);
-    assert.equal(plain.headers['content-encoding'], undefined);
-    assert.equal(plain.headers['cache-control'], 'public, max-age=31536000, immutable');
-    const br = await request(path, 'gzip, br');
-    assert.equal(br.headers.vary, 'Accept-Encoding');
-    assert.equal(br.headers['content-encoding'], 'br');
-    assert.deepEqual(brotliDecompressSync(br.body), plain.body);
-    total += br.body.length;
-    const gzip = await request(path, 'br;q=0, gzip');
-    assert.equal(gzip.headers['content-encoding'], 'gzip');
-    assert.deepEqual(gunzipSync(gzip.body), plain.body);
-    const head = await request(path, 'br', 'HEAD');
-    assert.equal(head.body.length, 0);
-    assert.equal(Number(head.headers['content-length']), br.body.length);
-    for (const suffix of ['', '?v=previous']) {
-      const other = await request(path.split('?')[0] + suffix);
-      assert.equal(other.headers['cache-control'], 'no-store');
+  for (const path of paths) total += (await checkAsset(path)).size;
+
+  const main = (await request(paths[1])).body.toString();
+  const chunks = [...new Set([...main.matchAll(/\/src\/chunks\/[\w.-]+\.mjs/g)].map(m => m[0]))].sort();
+  assert.ok(chunks.some(path => path.startsWith('/src/chunks/report-dialog.')), 'Missing lazy report dialog chunk');
+  const emitted = (await readdir(new URL('./dist/src/chunks/', import.meta.url)));
+  assert.deepEqual(emitted.sort(), chunks.flatMap(path => {
+    const name = path.slice('/src/chunks/'.length);
+    return [name, name + '.br', name + '.gz'];
+  }).sort(), 'Every emitted chunk and compressed variant must be referenced');
+  assert.ok(!main.includes('data-report-command'), 'Report dialog must stay out of the initial bundle');
+  for (const path of chunks) {
+    const { plain, size } = await checkAsset(path, true);
+    if (path.startsWith('/src/chunks/report-dialog.')) {
+      assert.ok(plain.body.toString().includes('data-report-command'));
     }
+    console.log('Lazy chunk', path + ':', size, 'Brotli bytes');
   }
+  const missing = await request('/src/chunks/report-dialog.' + '0'.repeat(24) + '.mjs');
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers['cache-control'], 'no-store');
+
   assert.ok(total < 130_000, 'Review bundle growth: ' + total + ' bytes after Brotli');
   console.log('Production JS + CSS:', total, 'Brotli bytes');
 } finally {

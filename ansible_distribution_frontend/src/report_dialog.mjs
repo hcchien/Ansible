@@ -1,4 +1,6 @@
 import { escapeHtml as e } from './forum_shell_renderer.mjs';
+import { reportSignalLabel } from './report_signals.mjs';
+
 import { reasonCodeLabel, targetKindLabel } from './forum_ui_text.mjs';
 import { t } from './web_i18n.mjs';
 import { normalizeFrontendError } from './error_taxonomy.mjs';
@@ -8,10 +10,9 @@ import {
   reportLength, reportGroups, validateReportInput, serializeReportNote, REPORT_TOTAL_NOTE_LIMIT, expectedReportReviewer,
 } from './report_client.mjs';
 
+export { reportSignalLabel };
+
 const r = (key, params) => t('report.u3.' + key, params);
-export function reportSignalLabel(code, signal) {
-  return r((code === MISINFO ? 'misinfo.' : 'ai.') + signal);
-}
 export function reportAccount(session) {
   return session?.authenticated ? String(session.subjectDid ?? session.did ?? '') : null;
 }
