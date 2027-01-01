@@ -41,7 +41,7 @@ const click = action => root.listeners.get('click')({ target: { parentElement: r
 await app.start();
 assert.match(root.innerHTML, /帳號與驗證/);
 assert.match(root.innerHTML, /hcchien/);
-assert.match(root.innerHTML, /Lv\.0 一般帳號/);
+assert.match(root.innerHTML, /Lv\.0 基本帳號/);
 assert.match(root.innerHTML, /data-action="sign-out"/);
 assert.match(root.innerHTML, /提升帳號驗證等級/);
 assert.match(root.innerHTML, /data-action="verify-oauth" data-provider="google"/);
@@ -55,7 +55,7 @@ assert.match(root.innerHTML, /class="mobile-tab" href="#\/sessions" aria-current
 account.trust_tier = 2;
 account.verified_attributes = ['twn_citizen', 'age_18_plus', 'private_unknown_claim'];
 await click('refresh-account');
-assert.match(root.innerHTML, /Lv\.2 已驗證真人/);
+assert.match(root.innerHTML, /Lv\.2 證件驗證/);
 assert.doesNotMatch(root.innerHTML, /data-action="verify-oauth"/);
 assert.match(root.innerHTML, /台灣國籍/);
 assert.doesNotMatch(root.innerHTML, /台灣公民資格已驗證/);

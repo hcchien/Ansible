@@ -17,17 +17,19 @@ export const V3_BOARD_TIER_PRESETS = Object.freeze([
   Object.freeze({
     tier: 1,
     minPostTier: 'sms_verified',
-    labelZh: '一般討論版（Lv.1 預設・防機器人）',
-    labelEn: 'Verified Accounts (Lv.1 Default)',
-    descriptionZh: '需完成 Google / GitHub 帳號匿名去重驗證（$0、10 秒）',
+    labelZh: '一般討論版（預設）・回覆與發文需 Lv.1 帳號驗證',
+    labelEn: 'General discussion (default) · Replying and posting require Lv.1 Account check',
+    descriptionZh: '回覆與發文需 Lv.1 帳號驗證',
+    descriptionEn: 'Replying and posting require Lv.1 Account check',
     isDefault: true,
   }),
   Object.freeze({
     tier: 2,
     minPostTier: 'verified_human',
-    labelZh: '強驗證真人專區（Lv.2）',
-    labelEn: 'High-Assurance Humans (Lv.2)',
-    descriptionZh: '需完成晶片護照 NFC 匿名去重驗證（一證一號，支援台灣國籍／18+ 屬性）',
+    labelZh: '回覆與發文需 Lv.2 證件驗證',
+    labelEn: 'Reply & post: Lv.2 ID check required',
+    descriptionZh: '證件驗證專區（回覆與發文需 Lv.2 證件驗證）',
+    descriptionEn: 'ID-verified board (Lv.2 ID check required to reply and post)',
   }),
 ]);
 
@@ -37,8 +39,8 @@ export function formatV3TrustBadge(trustTier) {
     return {
       tier: 2,
       kind: 'lv2_strong_human',
-      labelZh: 'Lv.2 強驗證真人',
-      labelEn: 'Lv.2 Verified Human',
+      labelZh: 'Lv.2 證件驗證',
+      labelEn: 'Lv.2 ID check',
       verified: true,
     };
   }
