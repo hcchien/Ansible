@@ -124,7 +124,7 @@ try {
   assert.match(delib.cache, /no-cache/);
   assert.ok(delib.html.includes('og:image:alt'));
   assert.doesNotMatch(meta(delib.html, 'og:image:alt'), /%|99/);
-  await checkShare('/boards/general/deliberations/' + id, '全體意見 42 個帳號');
+  await checkShare('/boards/general/deliberations/' + id, '全體意見 42/25');
 
   boardTitle = '更新後的看板';
   const changed = await checkShare('/boards/general', '更新後的看板');
@@ -168,7 +168,7 @@ try {
     const hidden = buildDeliberationCard(topic);
     for (const output of [renderDynamicOgSvg(hidden), buildOgImageAlt(hidden)]) {
       assert.match(output, /暫時無法顯示/);
-      assert.doesNotMatch(output, /999|42 個帳號|7\/20/);
+      assert.doesNotMatch(output, /999|42\/25|42 個帳號|7\/20/);
     }
   }
   topic.reports = savedReports;
@@ -200,12 +200,55 @@ try {
   topic.reports.verified_human = { status: 'below_threshold', participant_count: 0, threshold: 12 };
   assert.match(renderDynamicOgSvg(buildDeliberationCard(topic)), /已驗證參與者 0\/12/);
   topic.reports.verified_human = { status: 'below_threshold', threshold: 12 };
-  const beforeSnapshot = await checkShare('/deliberations/' + id, '已驗證參與者尚未公開比例');
+  const beforeSnapshot = await checkShare('/deliberations/' + id, '已驗證參與者暫時無法顯示');
   assert.doesNotMatch(meta(beforeSnapshot.html, 'og:image:alt'), /已驗證參與者 0|已驗證參與者 \d+|%/);
   for (const output of [renderDynamicOgSvg(buildDeliberationCard(topic)), buildOgImageAlt(buildDeliberationCard(topic))]) {
-    assert.match(output, /尚未公開比例/);
-    assert.doesNotMatch(output, /已驗證參與者 \d+|0\/12|undefined|null/);
+    assert.match(output, /暫時無法顯示/);
+    assert.doesNotMatch(output, /尚未公開比例|已驗證參與者 \d+|0\/12|undefined|null/);
   }
+
+  const readyReport = savedReports.all_accounts;
+  const belowReport = { status: 'below_threshold', participant_count: 7, threshold: 20, as_of: '2027-01-01T00:00:00Z' };
+  const allBelow = { ...belowReport, participant_count: 11, threshold: 25 };
+  const verifiedBelow = { ...belowReport, cohort: 'verified_human' };
+  const verifiedReady = { ...readyReport, cohort: 'verified_human', participant_count: 60, threshold: 50 };
+  for (const [all, verified, allText, verifiedText] of [
+    [allBelow, verifiedBelow, '全體意見 11/25', '已驗證參與者 7/20'],
+    [readyReport, verifiedBelow, '全體意見 42/25', '已驗證參與者 7/20'],
+    [readyReport, verifiedReady, '全體意見 42/25', '已驗證參與者 60/50'],
+  ]) {
+    topic.reports = { all_accounts: all, verified_human: verified };
+    topic.source_urls = ['https://example.org/news'];
+    topic.ai_assisted = true;
+    const card = buildDeliberationCard(topic);
+    const svg = renderDynamicOgSvg(card);
+    const page = await getPage('/deliberations/' + id);
+    const shareMeta = [...page.body.matchAll(/<meta[^>]+(?:og:|twitter:)[^>]*>/g)].map((m) => m[0]).join('\n');
+    assert.ok(shareMeta);
+    for (const output of [svg, buildOgImageAlt(card)]) {
+      assert.ok(output.includes(topic.prompt), output);
+      assert.ok(output.includes(allText), output);
+      assert.ok(output.includes(verifiedText), output);
+    }
+    for (const output of [svg, buildOgImageAlt(card), shareMeta]) {
+      assert.doesNotMatch(output, /個帳號|尚未公開比例|同意 60|60%|40%|兩組樣本結果不同|兩組結果不同/);
+    }
+    assert.doesNotMatch(svg, /參考報導|AI 協作|所有參與這場討論的帳號|公民參與/);
+    topic.source_urls = [];
+    delete topic.ai_assisted;
+  }
+  const waitingParser = (await import('../src/deliberation_reports.mjs')).parseDeliberationReports({
+    reports: { all_accounts: { status: 'below_threshold', threshold: 25 }, verified_human: verifiedBelow },
+  });
+  assert.equal(waitingParser.all_accounts.participantCount, null);
+  assert.equal(waitingParser.all_accounts.asOf, undefined);
+  assert.equal(waitingParser.verified_human.asOf, '2027-01-01T00:00:00Z');
+  const invalid = buildOgImageAlt(buildDeliberationCard({ title: 'T', reports: {
+    all_accounts: { ...readyReport, threshold: 0 },
+    verified_human: { status: 'insufficient', cohort: 'verified_human', reason_codes: ['insufficient_n'] },
+  } }));
+  assert.match(invalid, /全體意見暫時無法顯示，已驗證參與者暫時無法顯示/);
+  topic.reports = savedReports;
 
   let calls = 0;
   let time = 0;
