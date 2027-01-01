@@ -47,7 +47,7 @@ test('zero is shown as 0, missing count is not shown as fake 0, non-30 threshold
   } }));
   assert.doesNotMatch(missing, /0\/45|0\/30/);
   assert.match(missing, /樣本不足/);
-  assert.match(missing, /至少需要 45 人回應才顯示比例/);
+  assert.match(missing, /樣本不足・門檻 45/);
   noPercents(missing);
 });
 
@@ -148,7 +148,7 @@ test('share samples: N/T before threshold, no ratios, missing count not faked', 
   assert.doesNotMatch(lines.map((l) => l.text).join(' '), /%|同意|不同意/);
   const missing = shareSamples(base({ reports: { verified_human: below(undefined, 50), all_accounts: below(0, 50) } }));
   assert.equal(missing[0].text, '全體意見 0/50');
-  assert.equal(missing[1].text, '已驗證參與者 樣本不足');
+  assert.equal(missing[1].text, '已驗證參與者 暫時無法顯示');
   assert.equal(shareSamples(base({ report: legacyReport })), null);
   const en = shareSamples(t, 'en');
   assert.equal(en[1].text, 'Verified participants 7/50');
@@ -200,4 +200,46 @@ test('different thresholds per cohort, and a missing threshold shows 暫時無�
   assert.match(missing, /已驗證參與者 · 暫時無法顯示/);
   assert.doesNotMatch(missing, /已驗證參與者 4\//);
   assert.match(missing, /全體意見 9\/50/);
+});
+
+test('before first snapshot shows insufficient data and its own threshold; after snapshot shows as_of', () => {
+  const before = base({ report: legacyReport, reports: {
+    verified_human: { status: 'below_threshold', threshold: 45 },
+    all_accounts: { status: 'below_threshold', threshold: 55 },
+  } });
+  const html = render(before);
+  assert.match(html, /已驗證參與者/);
+  assert.match(html, /樣本不足・門檻 45/);
+  assert.match(html, /樣本不足・門檻 55/);
+  assert.doesNotMatch(html, /統計時間|0\/45|0\/55|<progress class="response-progress"/);
+  assert.deepEqual(listSampleStatus(before).lines, ['已驗證參與者 樣本不足・門檻 45', '全體意見 樣本不足・門檻 55']);
+  assert.match(summary(before, false, { locale: 'en' }), /Not enough responses · threshold 45/);
+
+  const after = base({ report: legacyReport, reports: {
+    verified_human: { status: 'below_threshold', participant_count: 0, threshold: 45, as_of: '2026-12-31T15:00:00Z' },
+    all_accounts: { status: 'below_threshold', participant_count: 8, threshold: 55, as_of: '2026-12-31T15:00:00Z' },
+  } });
+  const later = render(after);
+  assert.match(later, /已驗證參與者 0\/45/);
+  assert.match(later, /全體意見 8\/55/);
+  assert.match(later, /統計時間 2026\/12\/31 23:00（台北時間） · 每 15 分鐘更新/);
+  noPercents(later);
+});
+
+test('legacy insufficient cohorts degrade gracefully without fabricating progress', () => {
+  const t = base({ report: legacyReport, reports: {
+    verified_human: { status: 'insufficient', cohort: 'verified_human', reason_codes: ['insufficient_n'] },
+    all_accounts: { status: 'insufficient', cohort: 'all_accounts', threshold: 55, reason_codes: ['insufficient_n'] },
+  } });
+  const html = render(t);
+  assert.match(html, /已驗證參與者 · 尚未公開比例<\/p><div class="cohort-progress" data-cohort="verified_human"><small>回應進度 · 樣本不足<\/small>/);
+  assert.match(html, /樣本不足・門檻 55/);
+  assert.doesNotMatch(html, /<progress class="response-progress"|undefined|NaN/);
+  noPercents(html);
+
+  const hidden = base({ report: legacyReport, reports: {
+    verified_human: { status: 'insufficient', cohort: 'verified_human', reason_codes: ['privacy_suppressed'] },
+    all_accounts: { status: 'insufficient', cohort: 'wrong', threshold: 55, reason_codes: [] },
+  } });
+  assert.doesNotMatch(render(hidden), /門檻 55/);
 });

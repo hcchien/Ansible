@@ -57,7 +57,7 @@ const COPY = {
     respondedNoPublic: (n) => '已有 ' + n + ' 人回應，目前尚未公開比例',
     closedResponded: (n) => '結案時有 ' + n + ' 人回應，未公開比例',
     progressAria: (s, n, t) => s + '回應進度，已有 ' + n + ' 人回應，至少需要 ' + t + ' 人',
-    thresholdOnly: (t) => '至少需要 ' + t + ' 人回應才顯示比例',
+    thresholdOnly: (t) => '樣本不足・門檻 ' + t,
     statuses: {
       under_review: '短時間參與增加，結果複核中',
       recomputing: '資料變動，重新統計中',
@@ -102,7 +102,7 @@ const COPY = {
     respondedNoPublic: (n) => n + ' people have responded. Percentages are not public yet',
     closedResponded: (n) => n + ' people had responded when this closed. Percentages were not published',
     progressAria: (s, n, t) => s + ' response progress: ' + n + ' people have responded; at least ' + t + ' needed',
-    thresholdOnly: (t) => 'Percentages appear after at least ' + t + ' responses',
+    thresholdOnly: (t) => 'Not enough responses · threshold ' + t,
     statuses: {
       under_review: 'Participation rose quickly; results are under review',
       recomputing: 'Data changed; recalculating',
@@ -126,7 +126,27 @@ export function compareMode(value) {
 }
 
 export function views(t) {
-  return parseDeliberationReports(t);
+  const v = parseDeliberationReports(t);
+  if (!v.legacy) {
+    for (const c of ORDER) {
+      const raw = t.reports?.[c];
+      if (!raw || typeof raw !== 'object') continue;
+      if (v[c].status === 'below_threshold' && v[c].sourceStatus === 'below_threshold' &&
+          raw.as_of != null && raw.as_of !== '') {
+        v[c] = { ...v[c], asOf: raw.as_of };
+      }
+      // Older B7 responses use insufficient before the first snapshot.
+      // Never invent a count or borrow the other cohort's threshold.
+      const privacy = v[c].reasonCodes.some((x) => /privacy|suppress/.test(x)) ||
+        raw.suppressed || raw.privacy_suppressed || raw.public === false;
+      if (v[c].sourceStatus === 'insufficient' && (raw.cohort == null || raw.cohort === c) && !privacy) {
+        const th = Number.isSafeInteger(raw.threshold) && raw.threshold > 0 ? raw.threshold : null;
+        v[c] = { ...v[c], status: 'below_threshold', participantCount: null, threshold: th, items: [],
+          asOf: raw.as_of ?? null };
+      }
+    }
+  }
+  return v;
 }
 
 const BLOCKED = ['under_review', 'recomputing'];
@@ -170,7 +190,7 @@ export function progressInfo(view, cohort, t, locale) {
     return { text: s, value: null, fraction: null, aria: name + ' ' + s, state: 'unavailable' };
   }
   if (n == null) {
-    const text = c.insufficient + (th != null ? '（' + c.thresholdOnly(th) + '）' : '');
+    const text = th != null ? c.thresholdOnly(th) : c.insufficient;
     return { text, value: null, fraction: null, aria: name + ' ' + text, state: 'missing' };
   }
   if (th == null) {
@@ -429,7 +449,7 @@ export function listSampleStatus(t, locale = 'zh') {
     const name = cohortLabel(k, locale);
     if (view.status === 'unavailable') { lines.push(name + ' ' + unavailableText(view, c)); continue; }
     const p = progressInfo(view, k, t, locale);
-    lines.push(p.value ? name + ' ' + p.value : name + ' ' + c.insufficient);
+    lines.push(p.value ? name + ' ' + p.value : name + ' ' + p.text);
   }
   return { text: lines.length ? c.notPublic : null, lines };
 }
@@ -447,7 +467,8 @@ export function shareSamples(t, locale = 'zh') {
     if (blocked) return { cohort: k, state: 'unavailable', text: label + ' ' + c.statuses[blocked] };
     const n = view.participantCount, th = view.threshold;
     if (view.status === 'unavailable' || n == null || th == null) {
-      const why = view.status === 'unavailable' ? unavailableText(view, c) : (th == null ? c.cannotShow : c.insufficient);
+      const why = view.status === 'unavailable' && BLOCKED.includes(view.sourceStatus)
+        ? unavailableText(view, c) : c.cannotShow;
       return { cohort: k, state: 'unavailable', text: label + ' ' + why };
     }
     return { cohort: k, state: n < th ? 'progress' : 'ready', text: label + ' ' + n + '/' + th };
