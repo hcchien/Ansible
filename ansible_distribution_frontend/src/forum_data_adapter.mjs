@@ -1284,6 +1284,9 @@ export function createForumDataAdapter({
       const params = new URLSearchParams();
       if (filters.view === 'history') params.set('view', 'history');
       if (filters.after) params.set('after', filters.after);
+      if (filters.view !== 'history' && [true, false, 'true', 'false'].includes(filters.overdue)) {
+        params.set('overdue', String(filters.overdue));
+      }
       const queue = await createRelayApiClient({relayBaseUrl, fetchImpl}).getJson(
         '/api/v3/safety/cases?' + params, {authenticated:true, signal:AbortSignal.timeout(15000)});
       if (queue.account_did !== sessionViewModel.subjectDid) throw new Error('safety_account_mismatch');

@@ -61,6 +61,7 @@ export function parseRoute(hash) {
     const query = new URLSearchParams(queryString);
     const params = {};
     if (query.get('view') === 'history') params.view = 'history';
+    else if (query.get('overdue') === 'true') params.overdue = 'true';
     if (/^[0-9]{1,18}$/.test(query.get('after'))) params.after = query.get('after');
     return { pageId: PAGE_IDS.moderation, params };
   }

@@ -2156,9 +2156,37 @@ function safetyCopy(zh, en) {
   return getCurrentLocale().startsWith('zh') ? zh : en;
 }
 
-function renderSafetyQueue(queue) {
+// The server owns the overdue state; due_at is used only to display deadlines.
+function renderReviewDeadline(row, history = false) {
+  if (history || (row.status != null && row.status !== 'open')) return '';
+  const s = safetyCopy;
+  const due = row.due_at ?? row.dueAt;
+  const time = typeof due === 'string' ? Date.parse(due) : NaN;
+  const valid = Number.isFinite(time);
+  const late = row.overdue === true;
+  if (!late && !valid) return '';
+  let html = late ? '<strong class="review-overdue"><span aria-hidden="true">! </span>' + s('已逾期', 'Overdue') + '</strong>' : '';
+  if (valid) {
+    html += (late ? ' · ' : '') + s('審查期限：', 'Review deadline: ') + renderThreadTime(due);
+    if (row.overdue === false) {
+      const remaining = time - Date.now();
+      const days = Math.floor(remaining / 86400000);
+      if (days >= 1) html += ' · ' + s(days + ' 天後到期', 'Due in ' + days + (days === 1 ? ' day' : ' days'));
+      else if (remaining > 0) html += ' · ' + s('將於 24 小時內到期', 'Due within 24 hours');
+    }
+  }
+  return '<span class="review-deadline">' + html + '</span>';
+}
+
+function renderSafetyQueue(queue, route) {
   if (!queue) return '';
   const s = safetyCopy;
+  const hasOverdueCount = Number.isSafeInteger(queue.overdue) && queue.overdue >= 0;
+  const filtered = hasOverdueCount && !queue.history && route?.params?.overdue === 'true';
+  const deadlineHeader = hasOverdueCount ? `
+    <div class="notification-actions" role="group" aria-label="${s('審查期限','Review deadlines')}"><span>${s('逾期未結案案件：','Overdue open cases: ') + queue.overdue}</span>${queue.history ? '' : filtered
+      ? `<span>${s('目前只顯示逾期案件','Showing overdue cases only')}</span><a class="secondary-action" href="#/moderation">${s('顯示全部案件','Show all cases')}</a>`
+      : `<a class="secondary-action" href="#/moderation?overdue=true">${s('只看逾期','Overdue only')}</a>`}</div>` : '';
   const tab = (history, label) => `<a class="secondary-action" href="#/moderation${history ? '?view=history' : ''}" ${history === queue.history ? 'aria-current="page"' : ''}>${label}</a>`;
   const cards = queue.cases.map(row => {
     const title = row.event_type === 'block_user' ? s('封鎖並檢舉', 'Block and report') : s('內容檢舉', 'Content report');
@@ -2174,7 +2202,7 @@ function renderSafetyQueue(queue) {
       : `<p>${row.status === 'dismissed' ? s('已駁回','Dismissed') : s('已結案','Resolved')} · ${escapeHtml(row.reviewer_did ?? '—')} · ${renderThreadTime(row.reviewed_at ?? row.inserted_at)}</p>
         <p>${escapeHtml(row.decision_reason ?? '—')}</p>`;
     return `<details class="card safety-case" data-case="${escapeAttribute(String(row.id))}" data-case-key="${escapeAttribute(reportCaseKey(row, 'platform'))}" data-reviewer="${escapeAttribute(row.reviewer ?? 'platform')}">
-      <summary>#${escapeHtml(String(row.id))} · ${title} · ${escapeHtml(reasonCodeLabel(row.reason_code))} · ${renderThreadTime(row.inserted_at)}</summary>
+      <summary>#${escapeHtml(String(row.id))} · ${title} · ${escapeHtml(reasonCodeLabel(row.reason_code))} · ${renderThreadTime(row.inserted_at)}${renderReviewDeadline(row, queue.history) ? ' · ' + renderReviewDeadline(row, queue.history) : ''}</summary>
       <p>${escapeHtml(row.target_ref)}</p>
       <blockquote>${escapeHtml(row.preview || s('無可用的文字預覽','Text preview unavailable'))}</blockquote>
       ${renderPrivateReportDetails(row)}
@@ -2184,9 +2212,9 @@ function renderSafetyQueue(queue) {
   return `<section class="safety-queue">
     <h2>${s('平台安全案件','Platform safety')}</h2>
     <div class="notification-actions">${tab(false, s('待處理','Open')+' · '+Number(queue.open))}${tab(true,s('處理紀錄','History'))}
-    <button type="button" class="secondary-action" data-action="retry-current-page">${escapeHtml(t('notifications.refresh'))}</button></div>
-    ${cards || `<p>${s('此頁沒有案件','No cases on this page')}</p>`}
-    ${queue.next ? `<a class="secondary-action" href="#/moderation?view=${queue.history?'history':'open'}&amp;after=${Number(queue.next)}">${s('下一頁','Next page')}</a>` : ''}
+    <button type="button" class="secondary-action" data-action="retry-current-page">${escapeHtml(t('notifications.refresh'))}</button></div>${deadlineHeader}
+    ${cards || (filtered ? `<p>${s('此頁沒有逾期案件','No overdue cases on this page')}</p>` : `<p>${s('此頁沒有案件','No cases on this page')}</p>`)}
+    ${queue.next ? `<a class="secondary-action" href="#/moderation?view=${queue.history?'history':'open'}&amp;after=${Number(queue.next)}${filtered ? '&amp;overdue=true' : ''}">${s('下一頁','Next page')}</a>` : ''}
   </section>`;
 }
 
@@ -2216,7 +2244,7 @@ function renderModeration(viewModel, uiState = {}) {
           </div>
           <a class="primary-action" href="#/">${escapeHtml(t('common.backToFeed'))}</a>
         </div>
-        ${renderSafetyQueue(visibleSafety)}
+        ${renderSafetyQueue(visibleSafety, viewModel.route)}
         ${visibleSafety && moderation.status === 'not_moderator' ? '' : renderModerationBody(moderation)}
       </section>
       ${renderRightRail(viewModel, viewModel.boards ?? [])}
@@ -2299,7 +2327,7 @@ function renderModerationReport(report) {
         <span class="reason-chip">${escapeHtml(reasonCodeLabel(report.reasonCode))}</span>
         <span class="ago">${escapeHtml(report.insertedAt ? formatExpiry(report.insertedAt) : t('common.recent'))}</span>
       </div>
-      ${report.note ? `<p class="moderation-note">${escapeHtml(t('moderation.note'))} · ${escapeHtml(report.note)}</p>` : ''}
+      ${renderReviewDeadline(report) ? '<p>' + renderReviewDeadline(report) + '</p>' : ''}${report.note ? `<p class="moderation-note">${escapeHtml(t('moderation.note'))} · ${escapeHtml(report.note)}</p>` : ''}
       ${renderPrivateReportDetails(report)}
       ${(report.reviewer ?? 'board') !== 'board'
         ? ''
