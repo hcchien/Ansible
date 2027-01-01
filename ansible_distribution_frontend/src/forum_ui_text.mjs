@@ -1,7 +1,7 @@
 import { REPORT_REASON_CODES } from './moderation_model.mjs';
 import { TRUST_TIERS, meetsMinPostTier } from './web_session_client.mjs';
 import { ERROR_TYPES } from './error_taxonomy.mjs';
-import { t } from './web_i18n.mjs';
+import { getCurrentLocale, resolveLocale, t } from './web_i18n.mjs';
 
 const SCOPE_LABEL_KEYS = Object.freeze({
   'forum:read': 'scope.forum.read',
@@ -227,6 +227,38 @@ export function describeError(error) {
   };
 }
 
+function boardCredentialName(credential) {
+  const claims = Array.isArray(credential?.claims) ? credential.claims : [];
+  const names = [];
+  for (const claim of claims) {
+    let key = null;
+    if (claim?.op === 'equals') {
+      if ((claim.path === 'nationality' && claim.value === 'TWN') ||
+          (claim.path === 'twn_citizen' && claim.value === true)) {
+        key = 'board.credentialName.taiwan';
+      } else if (claim.path === 'age_18_plus' && claim.value === true) {
+        key = 'board.credentialName.age18';
+      }
+    }
+    // Never expose internal credential identifiers or omit an unknown condition.
+    if (!key) return t('board.credentialName.unknown');
+    const name = t(key);
+    if (!names.includes(name)) names.push(name);
+  }
+  if (names.length === 0) {
+    return credential?.credentialType === 'AgeOver18Credential'
+      ? t('board.credentialName.age18')
+      : t('board.credentialName.unknown');
+  }
+  return names.join(resolveLocale(getCurrentLocale()) === 'zh-Hant' ? '、' : ', ');
+}
+
+function postingConditionTierLabel(value, current = false) {
+  if (value === TRUST_TIERS.verifiedHuman) return t('account.tier2');
+  if (current && value === TRUST_TIERS.basicWeb) return t('account.tier0');
+  return trustTierLabel(value);
+}
+
 // Both the page and the shell must apply board policy in addition to session scopes.
 export function boardPostingGate(board, session) {
   const minPostTier = board?.postingPolicy?.minPostTier ?? null;
@@ -242,14 +274,32 @@ export function boardPostingGate(board, session) {
       ? TRUST_TIERS.smsVerified
       : minPostTier;
 
+  const credentialName = credentialGated ? boardCredentialName(credential) : null;
+  const suffix = lv1Gated
+    ? 'Lv1'
+    : minPostTier === TRUST_TIERS.verifiedHuman
+      ? 'Lv2'
+      : '';
+  const credentialText = (key) => t(key, { credential: credentialName });
+  const credentialMessage = credentialGated
+    ? credentialText(suffix ? 'board.credential' + suffix : 'board.credentialRequirement')
+    : null;
+
   return {
     gated,
     kind: credentialGated ? 'credential' : lv1Gated ? 'lv1' : 'tier',
     tierLevel: lv2Gated ? 2 : lv1Gated ? 1 : 0,
     requiredTier: effectiveMinTier,
     credential,
+    credentialMessage,
+    blockedMessage: credentialGated
+      ? credentialText('board.credentialBlocked' + (suffix || 'Message'))
+      : t('board.gateBlockedMessage', {
+          current: postingConditionTierLabel(trustTier, true),
+          required: postingConditionTierLabel(effectiveMinTier),
+        }),
     description: credentialGated
-      ? t('board.credentialRequirement')
+      ? credentialMessage
       : lv1Gated
         ? t('board.lv1GateRequirement')
         : t('board.gateRequirement', { tier: trustTierLabel(effectiveMinTier) }),
