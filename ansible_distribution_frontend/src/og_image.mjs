@@ -1,105 +1,287 @@
 import { escapeHtml } from './og_meta.mjs';
+import { OG_THEME } from './og_theme.mjs';
+import { deliberationCohortLabel, parseDeliberationReports } from './deliberation_reports.mjs';
 
 /**
- * Dynamic Open Graph preview image renderer (1200x630 SVG) & SSR readable
- * markup helper for Threads / LINE / PTT link sharing (V3 Phase 3).
- *
- * Zero external dependencies — renders crisp, XML-escaped cards on demand.
+ * Dynamic Open Graph preview image template (1200x630 SVG, internal) & SSR
+ * readable markup helper. The server converts this template to PNG.
  */
+
+export const OG_FOOTER = 'Elix · 閱讀與交流觀點的社群討論區';
+const LIMITATION = '內容由使用者發布，驗證標示代表帳號完成的驗證，不代表內容正確。';
+const DELIBERATION_LIMITATION = '結果來自主動參與這場討論的帳號，不代表全體民意；兩組樣本重疊，不能相加。';
+const KIND_LABELS = { board: '看板', thread: '討論串', content: '貼文', reply: '回覆', deliberation: '審議話題' };
+const STAGES = { collecting: '開放回應', frozen: '已凍結', published: '已結案', archived: '已歸檔' };
+
+export function isLegacyOgPath(pathname) {
+  const last = String(pathname ?? '').split('/').filter(Boolean).at(-1) ?? '';
+  try { return decodeURIComponent(last).endsWith('.svg'); }
+  catch { return last.endsWith('.svg'); }
+}
 
 export function parseOgImagePath(pathname) {
   const segments = String(pathname ?? '')
     .split('/')
     .filter(Boolean)
     .map((s) => {
-      try {
-        return decodeURIComponent(s);
-      } catch {
-        return s;
-      }
+      try { return decodeURIComponent(s); }
+      catch { return s; }
     });
+  if (segments[0] !== 'og') return null;
+  const last = segments.at(-1);
+  if (!/\.(png|svg)$/.test(last)) return null;
+  const id = last.slice(0, -4);
+  if (!id) return null;
 
-  // /og/boards/:boardId.svg
-  if (segments.length === 3 && segments[0] === 'og' && segments[1] === 'boards' && segments[2].endsWith('.svg')) {
-    return {
-      kind: 'board',
-      boardId: segments[2].slice(0, -4),
-    };
+  if (segments.length === 3 && segments[1] === 'boards') {
+    return { kind: 'board', boardId: id };
   }
-
-  // /og/boards/:boardId/threads/:threadId.svg
-  if (
-    segments.length === 5 &&
-    segments[0] === 'og' &&
-    segments[1] === 'boards' &&
-    segments[3] === 'threads' &&
-    segments[4].endsWith('.svg')
-  ) {
-    return {
-      kind: 'thread',
-      boardId: segments[2],
-      threadId: segments[4].slice(0, -4),
-    };
+  if (segments.length === 5 && segments[1] === 'boards' && segments[3] === 'threads') {
+    return { kind: 'thread', boardId: segments[2], threadId: id };
   }
-
+  if (segments.length === 3 && segments[1] === 'deliberations') {
+    return /^[a-f0-9-]{36}$/.test(id) ? { kind: 'deliberation', id } : null;
+  }
+  if (segments.length === 5 && segments[1] === 'boards' && segments[3] === 'deliberations') {
+    return /^[A-Za-z0-9_-]+$/.test(segments[2]) && /^[a-f0-9-]{36}$/.test(id)
+      ? { kind: 'deliberation', boardId: segments[2], id } : null;
+  }
   return null;
 }
 
-export function buildDynamicOgImageUrl(descriptor, origin) {
+export function buildDynamicOgImageUrl(descriptor, origin, version = null) {
   if (!origin || !descriptor) return null;
+  const e = encodeURIComponent;
+  let path = null;
   if (descriptor.kind === 'board') {
-    return `${origin}/og/boards/${encodeURIComponent(descriptor.boardId)}.svg`;
+    path = `/og/boards/${e(descriptor.boardId)}.png`;
+  } else if (descriptor.kind === 'thread') {
+    path = `/og/boards/${e(descriptor.boardId)}/threads/${e(descriptor.threadId)}.png`;
+  } else if (descriptor.kind === 'deliberation') {
+    path = descriptor.boardId
+      ? `/og/boards/${e(descriptor.boardId)}/deliberations/${e(descriptor.id)}.png`
+      : `/og/deliberations/${e(descriptor.id)}.png`;
+  } else if (descriptor.kind === 'content') {
+    path = `/og/content/${e(descriptor.type)}/${e(descriptor.id)}.png`;
   }
-  if (descriptor.kind === 'thread') {
-    return `${origin}/og/boards/${encodeURIComponent(descriptor.boardId)}/threads/${encodeURIComponent(descriptor.threadId)}.svg`;
-  }
-  return null;
+  if (!path) return null;
+  let imageOrigin = origin;
+  try {
+    const url = new URL(origin);
+    const host = url.hostname;
+    if (url.protocol === 'http:' && host !== 'localhost' && host !== '127.0.0.1' &&
+        host !== '[::1]' && !host.endsWith('.localhost')) {
+      url.protocol = 'https:';
+      imageOrigin = url.origin;
+    }
+  } catch { return null; }
+  return imageOrigin + path + (version ? '?v=' + e(version) : '');
 }
 
-export function renderDynamicOgSvg({
-  title,
-  subtitle = '',
-  boardLabel = 'Elix',
-  tierBadge = '看板',
-}) {
-  const safeBoard = escapeHtml(truncate(boardLabel, 32));
-  const safeTier = escapeHtml(truncate(tierBadge, 28));
-  const titleLines = wrapText(String(title ?? 'Elix'), 24, 2).map(escapeHtml);
-  const subLines = wrapText(String(subtitle ?? ''), 38, 2).map(escapeHtml);
+const segmenter = new Intl.Segmenter('zh-TW', { granularity: 'grapheme' });
 
-  const titleSvg = titleLines
-    .map(
-      (line, idx) =>
-        `<text x="72" y="${250 + idx * 66}" font-family="-apple-system, BlinkMacSystemFont, 'Noto Sans TC', sans-serif" font-size="50" font-weight="700" fill="#17161B">${line}</text>`,
-    )
-    .join('\n  ');
+function clean(value) {
+  return String(value ?? '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uD800-\uDFFF\uFFFE\uFFFF]/gu, (ch) => {
+      // This replacement is applied per code point, so valid supplementary
+      // characters do not match; isolated surrogates and controls are removed.
+      return /\s/u.test(ch) ? ' ' : '';
+    })
+    .replace(/\s+/gu, ' ')
+    .trim();
+}
 
-  const subSvg = subLines
-    .map(
-      (line, idx) =>
-        `<text x="72" y="${410 + idx * 38}" font-family="-apple-system, BlinkMacSystemFont, 'Noto Sans TC', sans-serif" font-size="26" fill="#52505D">${line}</text>`,
-    )
-    .join('\n  ');
+function units(grapheme) {
+  let result = 0;
+  for (const ch of grapheme) {
+    const cp = ch.codePointAt(0);
+    if (/\p{Mark}/u.test(ch) || cp === 0x200d || cp === 0xfe0f) continue;
+    if (ch === ' ') result += 0.3;
+    else if (cp < 128) {
+      if (/[MWmw@%]/.test(ch)) result += 0.92;
+      else if (/[A-Z]/.test(ch)) result += 0.76;
+      else if (/[0-9]/.test(ch)) result += 0.6;
+      else if (/[iljtf.,:;'!|\[\]()]/.test(ch)) result += 0.36;
+      else result += 0.6;
+    } else result += 1;
+  }
+  return result;
+}
 
+function measure(glyphs) {
+  return glyphs.reduce((sum, g) => sum + units(g), 0);
+}
+
+function widthOf(text) {
+  return measure(Array.from(segmenter.segment(clean(text)), (s) => s.segment));
+}
+
+function wrapText(text, max, maxLines) {
+  const glyphs = Array.from(segmenter.segment(clean(text)), (s) => s.segment).slice(0, 2000);
+  const lines = [];
+  let index = 0;
+  while (index < glyphs.length && lines.length < maxLines) {
+    while (index < glyphs.length && glyphs[index] === ' ') index++;
+    if (index >= glyphs.length) break;
+    let line = '';
+    let used = 0;
+    while (index < glyphs.length && used + units(glyphs[index]) <= max) {
+      line += glyphs[index];
+      used += units(glyphs[index++]);
+    }
+    if (lines.length === maxLines - 1 && index < glyphs.length) {
+      const parts = Array.from(segmenter.segment(line), (s) => s.segment);
+      while (parts.length && used + 1 > max) used -= units(parts.pop());
+      line = parts.join('').trimEnd() + '…';
+      index = glyphs.length;
+    }
+    lines.push(line.trimEnd());
+  }
+  return lines;
+}
+
+function fitSize(text, size, maxWidth, minimum = 12) {
+  const units = widthOf(text);
+  if (!units) return size;
+  return Math.max(minimum, Math.min(size, Math.floor((maxWidth / units) * 10) / 10));
+}
+
+function labelFor({ kind, tierBadge, typeLabel }) {
+  if (typeLabel) return clean(typeLabel);
+  if (kind && Object.hasOwn(KIND_LABELS, kind)) return KIND_LABELS[kind];
+  if (tierBadge && tierBadge !== '真人驗證討論區') return clean(tierBadge);
+  return '社群討論區';
+}
+
+function sampleState(r, label) {
+  const unavailable = { state: 'unavailable', text: '暫時無法顯示', alt: label + '暫時無法顯示' };
+  if (!r || !['ready', 'below_threshold', 'pending'].includes(r.status)) return unavailable;
+  const n = r.participantCount;
+  if (r.status === 'below_threshold') {
+    if (n == null) {
+      return { state: 'waiting', text: '尚未公開比例', alt: label + '尚未公開比例' };
+    }
+    const text = label + ' ' + n + '/' + r.threshold;
+    return { state: 'progress', text, alt: text + '，' + label + '尚未公開比例' };
+  }
+  if (r.status === 'pending') {
+    const text = '已有 ' + n + ' 人回應，目前尚未公開比例';
+    return { state: 'pending', text, alt: label + ' ' + text };
+  }
+  return { state: 'ready', n, alt: label + ' ' + n + ' 個帳號' };
+}
+
+export function buildDeliberationCard(data) {
+  const reports = parseDeliberationReports(data);
+  const parts = [];
+  if (Array.isArray(data.source_urls) && data.source_urls.length) {
+    parts.push(`參考報導 ${data.source_urls.length} 篇`);
+  }
+  if (data.ai_assisted) parts.push('AI 協作，由主持人審定');
+  if (!parts.length && data.prompt) parts.push(clean(data.prompt));
+  const stage = Object.hasOwn(STAGES, data.status) ? STAGES[data.status] : '';
+  return {
+    kind: 'deliberation',
+    title: clean(data.title) || '大家怎麼看',
+    subtitle: parts.join(' · '),
+    boardLabel: data.board === 'elix:public' ? '大家怎麼看' : (clean(data.board_title) || '大家怎麼看'),
+    typeLabel: stage ? '審議話題 · ' + stage : '審議話題',
+    samples: { all: reports.all_accounts, verified: reports.verified_human },
+  };
+}
+
+export function buildOgImageAlt(card) {
+  const title = clean(card.title ?? 'Elix');
+  if (card.kind === 'deliberation') {
+    const a = sampleState(card.samples?.all, deliberationCohortLabel('all_accounts'));
+    const v = sampleState(card.samples?.verified, deliberationCohortLabel('verified_human'));
+    return `${title}：${a.alt}，${v.alt}。結果不代表全體民意。`;
+  }
+  return `${labelFor(card)}：${title}。${OG_FOOTER}`;
+}
+
+export function renderDynamicOgSvg(card, theme = OG_THEME) {
+  const {
+    title,
+    subtitle = '',
+    boardLabel = 'Elix',
+    kind,
+    samples,
+  } = card;
+  const c = theme.colors;
+  const text = (x, y, value, size, { weight = 400, fill = c.text, end = false } = {}) =>
+    `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}"${end ? ' text-anchor="end"' : ''}> ${escapeHtml(clean(value))}</text>`.replace('> ', '>');
+
+  const badge = labelFor(card);
+  const badgeSize = fitSize(badge, 22, 360);
+  const badgeWidth = Math.min(380, widthOf(badge) * badgeSize);
+  const scopeMax = Math.min(560, Math.max(100, 1120 - 156 - 80 - badgeWidth));
+  const scope = wrapText(boardLabel, scopeMax / 22, 1)[0] ?? '';
+  const scopeSize = 22;
+  const chipWidth = Math.ceil(widthOf(scope) * scopeSize + 40);
+  const deliberation = kind === 'deliberation';
+  const titleText = clean(title ?? 'Elix') || 'Elix';
+
+  let body = '';
+  if (deliberation) {
+    const titles = wrapText(titleText, 1040 / 52, 2);
+    if (titles.length > 1) {
+      const lines = wrapText(titleText, 1040 / 38, 2);
+      body += lines.map((line, i) => text(80, 158 + i * 40, line, 34, { weight: 700 })).join('\n  ');
+    } else {
+      body += text(80, 190, titles[0] ?? 'Elix', 52, { weight: 700 });
+    }
+    const sub = wrapText(subtitle, 1040 / 26, 1)[0];
+    if (sub) body += '\n  ' + text(80, 236, sub, 26, { fill: c.muted });
+
+    for (const [index, key] of ['all', 'verified'].entries()) {
+      const x = index === 0 ? 80 : 620;
+      const label = deliberationCohortLabel(index === 0 ? 'all_accounts' : 'verified_human');
+      const s = sampleState(samples?.[key], label);
+      body += '\n  ' + (index === 0
+        ? `<rect x="${x}" y="270" width="500" height="170" rx="16" fill="${c.tile}"/>`
+        : `<rect x="${x}" y="270" width="500" height="170" rx="16" fill="${c.surface}" stroke="${c.accent}" stroke-width="2"/>`);
+      const tx = x + 32;
+      if (s.state === 'progress') {
+        body += '\n  ' + text(tx, 350, s.text, fitSize(s.text, 40, 436, 28), { weight: 700 });
+        body += '\n  ' + text(tx, 405, '尚未公開比例', 24, { fill: c.muted });
+      } else {
+        body += '\n  ' + text(tx, 316, label, 26, { weight: 600 });
+        if (s.state === 'ready') {
+          const count = String(s.n);
+          const size = fitSize(count, 60, 436 - 26 * 3.2);
+          body += '\n  ' + `<text x="${tx}" y="392" font-size="${size}" font-weight="700" fill="${c.text}">${escapeHtml(count)}<tspan font-size="26" font-weight="500" fill="${c.muted}"> 個帳號</tspan></text>`;
+          body += '\n  ' + text(tx, 424,
+            index === 0 ? '所有參與這場討論的帳號' : '全體意見中，參與來源另經驗證的帳號',
+            20, { fill: c.muted });
+        } else {
+          body += '\n  ' + text(tx, 374, s.text, fitSize(s.text, 30, 436, 20), { weight: 600, fill: s.state === 'pending' ? c.text : c.muted });
+        }
+      }
+    }
+  } else {
+    const titles = wrapText(titleText, 1040 / 52, 2);
+    body += titles.map((line, i) => text(80, 190 + i * 66, line, 52, { weight: 700 })).join('\n  ');
+    const subY = titles.length > 1 ? 314 : 282;
+    const subs = wrapText(subtitle, 1040 / 28, 2);
+    body += subs.map((line, i) => '\n  ' + text(80, subY + i * 42, line, 28, { fill: c.muted })).join('');
+  }
+
+  const limitation = deliberation ? DELIBERATION_LIMITATION : LIMITATION;
+  const domain = 'elix.cool';
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#FAF9F5"/>
-      <stop offset="100%" stop-color="#EFEBF9"/>
-    </linearGradient>
-  </defs>
-  <rect width="1200" height="630" fill="url(#bg)"/>
-  <rect x="44" y="44" width="1112" height="542" rx="28" fill="#FFFFFF" stroke="#E4DFF2" stroke-width="2"/>
-  <rect x="72" y="88" width="240" height="44" rx="22" fill="#6D5BD0" fill-opacity="0.12"/>
-  <text x="96" y="117" font-family="-apple-system, BlinkMacSystemFont, 'Noto Sans TC', sans-serif" font-size="22" font-weight="600" fill="#5A47C2">${safeBoard}</text>
-  <rect x="332" y="88" width="260" height="44" rx="22" fill="#0F766E" fill-opacity="0.10"/>
-  <text x="356" y="117" font-family="-apple-system, BlinkMacSystemFont, 'Noto Sans TC', sans-serif" font-size="20" font-weight="600" fill="#0F766E">${safeTier}</text>
-  ${titleSvg}
-  ${subSvg}
-  <line x1="72" y1="506" x2="1128" y2="506" stroke="#ECE9F6" stroke-width="2"/>
-  <text x="72" y="552" font-family="-apple-system, BlinkMacSystemFont, 'Noto Sans TC', sans-serif" font-size="24" font-weight="700" fill="#17161B">Elix · 閱讀與交流觀點的社群討論區</text>
-  <text x="860" y="552" font-family="ui-monospace, SFMono-Regular, monospace" font-size="20" fill="#6D5BD0">did:elix · Audit Log</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="${theme.width}" height="${theme.height}" viewBox="0 0 1200 630" xml:space="preserve" font-family="'${escapeHtml(theme.fontFamily)}', sans-serif">
+  <rect width="1200" height="630" fill="${c.background}"/>
+  <rect x="40" y="40" width="1120" height="550" rx="20" fill="${c.surface}" stroke="${c.border}" stroke-width="1"/>
+  ${text(80, 104, 'Elix', 30, { weight: 700 })}
+  ${scope ? `<rect x="156" y="74" width="${chipWidth}" height="40" rx="12" fill="${c.chip}"/>
+  ${text(176, 101, scope, scopeSize, { weight: 600, fill: c.accent })}` : ''}
+  ${text(1120, 101, badge, badgeSize, { fill: c.muted, end: true })}
+  ${body}
+  <line x1="80" y1="470" x2="1120" y2="470" stroke="${c.divider}" stroke-width="1"/>
+  ${text(80, 508, limitation, fitSize(limitation, 22, 1040, 1), { fill: c.muted })}
+  ${text(80, 560, OG_FOOTER, fitSize(OG_FOOTER, 24, 1040 - widthOf(domain) * 22 - 24, 1), { weight: 700 })}
+  ${text(1120, 560, domain, 22, { fill: c.muted, end: true })}
 </svg>`;
 }
 
@@ -123,25 +305,4 @@ export function injectSsrPreview(html, { title, description, boardId }) {
     return html.replace(target, () => `<div id="app">${ssrBlock}</div>`);
   }
   return html;
-}
-
-function truncate(text, max) {
-  const s = String(text ?? '').trim();
-  return s.length > max ? `${s.slice(0, max - 1)}…` : s;
-}
-
-function wrapText(text, charsPerLine, maxLines) {
-  const clean = String(text ?? '').replace(/\s+/g, ' ').trim();
-  if (!clean) return [];
-  const lines = [];
-  let rest = clean;
-  while (rest.length > 0 && lines.length < maxLines) {
-    if (rest.length <= charsPerLine || lines.length === maxLines - 1) {
-      lines.push(truncate(rest, charsPerLine));
-      break;
-    }
-    lines.push(rest.slice(0, charsPerLine));
-    rest = rest.slice(charsPerLine).trimStart();
-  }
-  return lines;
 }

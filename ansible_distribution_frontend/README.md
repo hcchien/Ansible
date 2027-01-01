@@ -7,7 +7,7 @@ the `SameSite=Strict` web-session cookie working.
 
 ## Prerequisites
 
-- Node ≥ 22 (standard library at runtime, esbuild for production builds)
+- Node ≥ 22 (esbuild for production builds; @resvg/resvg-wasm for server-side Open Graph PNG rendering)
 - A reachable relay for `/api/*` (`RELAY_BASE_URL`)
 
 ## Local development
@@ -20,6 +20,7 @@ npm run dev                # node server.mjs — listens on :5173, proxies /api/
 ### Tests
 
 ```bash
+npm ci
 npm test                   # runs test/*.test.mjs
 ```
 
@@ -67,6 +68,17 @@ frontend trees with a local, queue-limited upstream. It reports the median of
 five burst p95s (time to the full HTML response) and upstream reads per burst.
 The fixture models shared upstream contention, not production latency or
 single-visitor speed.
+
+## Open Graph images
+
+The server renders 1200×630 PNG share images with WebAssembly and bundled Noto
+Sans TC fonts. Visual tokens live in src/og_theme.mjs; the SVG template is in
+src/og_image.mjs. src/og_png.mjs caches images and limits rendering work.
+Fonts and the renderer ship in the production image and are not sent to browsers.
+See og-assets/README.md for licenses.
+
+OG_DEFAULT_IMAGE, when set, must be a 1200×630 PNG. Legacy SVG default URLs
+are replaced with the generated /og/default.png.
 
 ## Health check
 

@@ -100,6 +100,16 @@ try {
   assert.equal(missing.status, 404);
   assert.equal(missing.headers['cache-control'], 'no-store');
 
+  const og = await request('/og/boards/general.png');
+  assert.equal(og.status, 200);
+  assert.equal(og.headers['content-type'], 'image/png');
+  assert.deepEqual([...og.body.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(og.body.readUInt32BE(16), 1200);
+  assert.equal(og.body.readUInt32BE(20), 630);
+  assert.equal((await request('/og-assets/NotoSansTC-Regular.otf')).status, 404);
+  const client = await readFile(new URL('./dist/src/main.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(client, /@resvg|index_bg\.wasm|og_png_worker|NotoSansTC-Regular\.otf/);
+
   assert.ok(total < 130_000, 'Review bundle growth: ' + total + ' bytes after Brotli');
   console.log('Production JS + CSS:', total, 'Brotli bytes');
 } finally {

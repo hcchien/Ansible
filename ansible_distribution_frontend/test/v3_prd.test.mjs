@@ -76,15 +76,19 @@ try {
   assert.match(html, /Readable &lt;script&gt;unsafe/);
   assert.match(html, /property="og:image"/);
   assert.doesNotMatch(html, /<script>unsafe/);
-  const image = await fetch(base + '/og/content/comment/ok.svg');
-  assert.match(image.headers.get('content-type'), /image\/svg/);
-  assert.ok((await image.text()).includes('>回覆</text>'));
+  const image = await fetch(base + '/og/content/comment/ok.png');
+  assert.match(image.headers.get('content-type'), /image\/png/);
+  const png = Buffer.from(await image.arrayBuffer());
+  assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(png.readUInt32BE(16), 1200);
+  assert.equal(png.readUInt32BE(20), 630);
+  assert.match(html, /回覆：/);
   for (const id of ['hidden', 'unsigned']) {
     assert.doesNotMatch(
       await (await fetch(base + '/content/comment/' + id)).text(),
       /Readable|data-ssr-preview/,
     );
-    assert.equal((await fetch(base + '/og/content/comment/' + id + '.svg')).status, 404);
+    assert.equal((await fetch(base + '/og/content/comment/' + id + '.png')).status, 404);
   }
 } finally {
   web.close();

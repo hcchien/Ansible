@@ -219,13 +219,23 @@ try {
     /<meta property="og:url" content="http:\/\/elix\.example\/boards\/general\/threads\/thread-9" \/>/,
   );
 
-  for (const [imagePath, badge] of [
-    ['/og/boards/general.svg', '看板'],
-    ['/og/boards/general/threads/thread-9.svg', '討論串'],
+  for (const [imagePath, kind, title] of [
+    ['/og/boards/general.png', '看板', 'General &lt;board&gt;'],
+    ['/og/boards/general/threads/thread-9.png', '討論串', 'General &lt;board&gt;'],
   ]) {
-    const image = await request(baseUrl + imagePath, { headers: { host: 'elix.example' } });
+    const image = await fetch(baseUrl + imagePath, { headers: { host: 'elix.example' } });
     assert.equal(image.status, 200);
-    assert.ok(image.body.includes('>' + badge + '</text>'), imagePath + ' shows ' + badge);
+    assert.equal(image.headers.get('content-type'), 'image/png');
+    const body = Buffer.from(await image.arrayBuffer());
+    assert.deepEqual([...body.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+    assert.equal(body.readUInt32BE(16), 1200);
+    assert.equal(body.readUInt32BE(20), 630);
+    const page = imagePath === '/og/boards/general.png' ? boardPage : threadPage;
+    assert.ok(page.body.includes('<meta property="og:image:type" content="image/png" />'));
+    assert.ok(page.body.includes('<meta property="og:image:width" content="1200" />'));
+    assert.ok(page.body.includes('<meta property="og:image:height" content="630" />'));
+    assert.ok(page.body.includes('property="og:image" content="https://elix.example' + imagePath + '?v='));
+    assert.ok(page.body.includes(kind + '：' + title), imagePath + ' describes ' + kind);
   }
 
   // Non-share routes are unaffected: home still serves the plain SPA shell.
