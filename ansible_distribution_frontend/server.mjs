@@ -19,11 +19,15 @@ import {
   resolveOrigin,
 } from './src/og_meta.mjs';
 import {
+  buildDeliberationCard,
   buildDynamicOgImageUrl,
+  buildOgImageAlt,
   injectSsrPreview,
+  isLegacyOgPath,
   parseOgImagePath,
   renderDynamicOgSvg,
 } from './src/og_image.mjs';
+import { ogImageVersion, renderOgPng, OgRenderBusyError } from './src/og_png.mjs';
 import { renderLegalPage } from './src/legal_pages.mjs';
 import { resolveLocale } from './src/web_i18n.mjs';
 
@@ -408,11 +412,31 @@ async function handleRequest(request, response, context) {
   }
 
   if (discussionPilots && ['GET','HEAD'].includes(request.method)) {
-    const page = await renderConsensus(url, context.relayBaseUrl);
+    const page = await renderConsensus(url, context.relayBaseUrl, { includeShareData: true });
     if (page) {
+      let html = page.html;
+      if (page.code === 200 && page.shareData) {
+        const data = page.shareData;
+        const origin = resolveOrigin(request);
+        const descriptor = data.board === 'elix:public'
+          ? { kind: 'deliberation', id: data.id }
+          : { kind: 'deliberation', boardId: String(data.board), id: data.id };
+        const card = buildDeliberationCard(data);
+        const path = descriptor.boardId
+          ? '/boards/' + encodeURIComponent(descriptor.boardId) + '/deliberations/' + encodeURIComponent(data.id)
+          : '/deliberations/' + encodeURIComponent(data.id);
+        const meta = renderMetaTags({
+          type: 'article',
+          title: card.title + ' · Elix',
+          description: buildDescription(data.prompt) || 'Elix 社群討論平台，歡迎閱讀與參與討論。',
+          canonicalUrl: origin ? origin + path : null,
+          ...imageMetadata(descriptor, origin, card),
+        });
+        html = injectMetaTags(html, meta);
+      }
       response.writeHead(page.code, {...SECURITY_HEADERS, 'cache-control':'private, no-store',
         'referrer-policy':'no-referrer','content-type':'text/html; charset=utf-8'});
-      response.end(request.method==='HEAD' ? undefined : page.html);
+      response.end(request.method==='HEAD' ? undefined : html);
       return;
     }
   }
@@ -440,18 +464,24 @@ async function handleRequest(request, response, context) {
   const contentPath = /^\/(og\/)?content\/(thread|comment|post|note|murmur)\/([^/]+)$/.exec(url.pathname);
   if (contentPath && ['GET','HEAD'].includes(request.method)) {
     const [, image, type, raw] = contentPath;
-    const id = image ? raw.replace(/\.svg$/, '') : raw;
-    if (/^[A-Za-z0-9_:.~-]{1,255}$/.test(id) && id !== '.' && id !== '..') {
+    const id = image ? raw.replace(/\.(png|svg)$/, '') : raw;
+    if ((!image || /\.(png|svg)$/.test(raw)) &&
+        /^[A-Za-z0-9_:.~-]{1,255}$/.test(id) && id !== '.' && id !== '..') {
       await serveContentLink(request, response, context, type, id, Boolean(image));
       return;
     }
   }
 
-  // V3 Phase 3 — Dynamic Open Graph SVG preview images for Threads / LINE / PTT.
+  if (url.pathname === '/og/default.png' && ['GET', 'HEAD'].includes(request.method)) {
+    await sendOgPng(request, response, context, renderDynamicOgSvg({ title: 'Elix 社群討論平台，歡迎閱讀與參與討論。' }));
+    return;
+  }
+
+  // V3 Phase 3 — Dynamic Open Graph PNG preview images for Threads / LINE / PTT.
   const ogImagePath = parseOgImagePath(url.pathname);
   if (ogImagePath && ['GET', 'HEAD'].includes(request.method ?? 'GET')) {
     metrics.inc('frontend_requests_total', 'og_image');
-    await serveDynamicOgImage(response, ogImagePath, context);
+    await serveDynamicOgImage(request, response, ogImagePath, context);
     return;
   }
 
@@ -500,6 +530,91 @@ async function publicContent(origin, type, id) {
   } catch { return null; }
 }
 
+function imageMetadata(descriptor, origin, card, svg = renderDynamicOgSvg(card)) {
+  if (!origin) return {};
+  const image = buildDynamicOgImageUrl(descriptor, origin, ogImageVersion(svg));
+  return image ? { image, imageAlt: buildOgImageAlt(card) } : {};
+}
+
+async function sendOgPng(request, response, context, svg, { revalidate = false } = {}) {
+  const url = new URL(request.url ?? '/', 'http://frontend.local');
+  const version = ogImageVersion(svg);
+  const requested = url.searchParams.get('v');
+  if (isLegacyOgPath(url.pathname)) {
+    let location = url.pathname;
+    if (location.endsWith('.svg')) {
+      location = location.slice(0, -4) + '.png';
+    } else {
+      location = decodeURIComponent(location).split('/').map(encodeURIComponent).join('/');
+      location = location.slice(0, -4) + '.png';
+    }
+    response.writeHead(302, {
+      ...SECURITY_HEADERS,
+      location: location + '?v=' + version,
+      'cache-control': 'no-store',
+    });
+    response.end();
+    return;
+  }
+
+  // Public data is re-fetched before this cache is used. The URL hash changes
+  // whenever rendered content changes, and short caching limits stale copies.
+  const cacheControl = revalidate || (requested !== null && requested !== version)
+    ? 'public, no-cache, must-revalidate'
+    : 'public, max-age=60, must-revalidate';
+  const etag = '"' + version + '"';
+  const headers = {
+    ...SECURITY_HEADERS,
+    'content-type': 'image/png',
+    'cache-control': cacheControl,
+    etag,
+  };
+  const matches = String(request.headers['if-none-match'] ?? '')
+    .split(',').map((v) => v.trim().replace(/^W\//, ''))
+    .some((v) => v === etag || v === '*');
+  if (matches) {
+    response.writeHead(304, headers);
+    response.end();
+    return;
+  }
+  try {
+    const body = await renderOgPng(svg);
+    response.writeHead(200, { ...headers, 'content-length': body.length });
+    response.end(request.method === 'HEAD' ? undefined : body);
+  } catch (error) {
+    const busy = error instanceof OgRenderBusyError;
+    if (!busy) context.logger?.error?.(error);
+    response.writeHead(503, {
+      ...SECURITY_HEADERS,
+      'content-type': 'text/plain; charset=utf-8',
+      'cache-control': 'no-store',
+      'retry-after': busy ? '2' : '5',
+    });
+    response.end(request.method === 'HEAD' ? undefined : 'Preview image temporarily unavailable');
+  }
+}
+
+function contentCard(content, type) {
+  return {
+    title: content.title,
+    subtitle: buildDescription(content.text),
+    boardLabel: 'Elix',
+    kind: type === 'thread' ? 'thread' : type === 'comment' ? 'reply' : 'content',
+  };
+}
+
+function boardCard(descriptor, boards, threadPreview) {
+  const board = (boards ?? []).find(
+    (b) => b?.id === descriptor.boardId || b?.slug === descriptor.boardId,
+  );
+  const boardTitle = board?.title || descriptor.boardId;
+  const title = descriptor.kind === 'thread' && threadPreview?.title ? threadPreview.title : boardTitle;
+  const subtitle = descriptor.kind === 'thread'
+    ? (threadPreview?.excerpt || board?.description || '')
+    : (board?.description || '');
+  return { title, subtitle, boardLabel: boardTitle, kind: descriptor.kind };
+}
+
 async function serveContentLink(request, response, context, type, id, image) {
   const content = await publicContent(context.relayBaseUrl, type, id);
   const origin = resolveOrigin(request);
@@ -508,13 +623,13 @@ async function serveContentLink(request, response, context, type, id, image) {
   let body;
   if (image) {
     if (!content) {response.writeHead(404,headers);response.end();return;}
-    body = renderDynamicOgSvg({title:content.title, subtitle:buildDescription(content.text), boardLabel:'Elix', tierBadge:type === 'thread' ? '討論串' : type === 'comment' ? '回覆' : '貼文'});
-    headers['content-type']='image/svg+xml; charset=utf-8';
+    await sendOgPng(request, response, context, renderDynamicOgSvg(contentCard(content, type)), { revalidate: true });
+    return;
   } else {
     body = (await readFile(resolve(context.rootDir,'index.html'),'utf8')).replace('<head>', '<head><base href="/">');
     if (content) {
       const meta = renderMetaTags({type:'article', title:content.title+' · Elix',
-        description:buildDescription(content.text), canonicalUrl:origin+path, image:origin+'/og'+path+'.svg'});
+        description:buildDescription(content.text), canonicalUrl:origin ? origin+path : null, ...imageMetadata({kind:'content', type, id}, origin, contentCard(content, type))});
       body = injectSsrPreview(injectMetaTags(body,meta),{...content,description:content.text});
     }
     body = localizeHtmlDocument(body,request);
@@ -549,8 +664,10 @@ async function serveSharePage(request, response, sharePath, context) {
     sharePath.kind === 'thread' ? publicContent(relayBaseUrl,'thread',sharePath.threadId) : null,
   ]);
   const metadata = buildPageMetadata(sharePath, { boards, origin, threadPreview });
-  const dynamicImage = buildDynamicOgImageUrl(sharePath, origin);
-  const enrichedMetadata = dynamicImage ? { ...metadata, image: dynamicImage } : metadata;
+  const enrichedMetadata = {
+    ...metadata,
+    ...imageMetadata(sharePath, origin, boardCard(sharePath, boards, threadPreview)),
+  };
   const headTags = renderMetaTags(enrichedMetadata);
   const document = injectSsrPreview(injectMetaTags(html, headTags), {
     title: enrichedMetadata.title,
@@ -568,42 +685,60 @@ async function serveSharePage(request, response, sharePath, context) {
   response.end(request.method === 'HEAD' ? undefined : body);
 }
 
-async function serveDynamicOgImage(response, descriptor, context) {
+function publicDeliberation(data, id) {
+  if (!data || typeof data !== 'object' || data.id !== id) return false;
+  if (data.deleted || data.removed || data.status === 'draft') return false;
+  if (data.visibility && data.visibility !== 'public') return false;
+  return data.is_public !== false;
+}
+
+async function serveDynamicOgImage(request, response, descriptor, context) {
   const { relayBaseUrl } = context;
-  const [boards, threadPreview] = await Promise.all([
-    fetchPublicBoards(relayBaseUrl),
-    descriptor.kind === 'thread'
-      ? fetchThreadPreview(relayBaseUrl, descriptor.threadId)
-      : Promise.resolve(null),
-  ]);
-  const board = (boards ?? []).find(
-    (b) => b?.id === descriptor.boardId || b?.slug === descriptor.boardId,
-  );
-  const boardTitle = board?.title || descriptor.boardId;
-  const title =
-    descriptor.kind === 'thread' && threadPreview?.title
-      ? threadPreview.title
-      : boardTitle;
-  const subtitle =
-    descriptor.kind === 'thread'
-      ? (threadPreview?.excerpt || board?.description || '')
-      : (board?.description || '');
-
-  const svg = renderDynamicOgSvg({
-    title,
-    subtitle,
-    boardLabel: boardTitle,
-    tierBadge: descriptor.kind === 'thread' ? '討論串' : '看板',
+  let card;
+  if (descriptor.kind === 'deliberation') {
+    const headers = { ...SECURITY_HEADERS, 'cache-control': 'private, no-store' };
+    if (!context.discussionPilots) {
+      response.writeHead(404, headers);
+      response.end();
+      return;
+    }
+    const api = descriptor.boardId
+      ? '/api/v3/boards/' + encodeURIComponent(descriptor.boardId) + '/deliberations/' + encodeURIComponent(descriptor.id)
+      : '/api/v3/public-deliberations/' + encodeURIComponent(descriptor.id);
+    try {
+      const res = await fetch(new URL(api, relayBaseUrl), {
+        signal: AbortSignal.timeout(5000), redirect: 'error',
+      });
+      if (!res.ok) {
+        await res.body?.cancel();
+        response.writeHead(res.status >= 500 || res.status === 429 ? 503 : 404, headers);
+        response.end();
+        return;
+      }
+      const data = await res.json();
+      if (!publicDeliberation(data, descriptor.id)) {
+        response.writeHead(404, headers);
+        response.end();
+        return;
+      }
+      card = buildDeliberationCard(data);
+    } catch {
+      response.writeHead(503, { ...headers, 'retry-after': '5' });
+      response.end();
+      return;
+    }
+  } else {
+    const [boards, threadPreview] = await Promise.all([
+      fetchPublicBoards(relayBaseUrl),
+      descriptor.kind === 'thread'
+        ? fetchThreadPreview(relayBaseUrl, descriptor.threadId)
+        : Promise.resolve(null),
+    ]);
+    card = boardCard(descriptor, boards, threadPreview);
+  }
+  await sendOgPng(request, response, context, renderDynamicOgSvg(card), {
+    revalidate: descriptor.kind === 'deliberation',
   });
-  const body = Buffer.from(svg, 'utf8');
-
-  response.writeHead(200, {
-    ...SECURITY_HEADERS,
-    'content-type': 'image/svg+xml; charset=utf-8',
-    'content-length': body.length,
-    'cache-control': 'public, max-age=300',
-  });
-  response.end(body);
 }
 
 // Fetches the relay's public boards list (same endpoint the SPA uses) for
@@ -744,6 +879,14 @@ async function serveFrontendAsset(request, response, url, { rootDir }) {
   }
   const requestedPath = pathname === '/' ? '/index.html' : pathname;
   const filePath = resolve(rootDir, `.${requestedPath}`);
+  const relativePath = filePath.slice(resolve(rootDir).length).split(sep).join('/').toLowerCase();
+  if (relativePath === '/og-assets' || relativePath.startsWith('/og-assets/') ||
+      relativePath === '/node_modules' || relativePath.startsWith('/node_modules/') ||
+      /^\/src\/og_png(?:_worker)?\.mjs(?:\.|$)/.test(relativePath)) {
+    response.writeHead(404, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+    response.end('Not found');
+    return;
+  }
 
   if (!isPathInside(filePath, rootDir)) {
     response.writeHead(403, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8' });

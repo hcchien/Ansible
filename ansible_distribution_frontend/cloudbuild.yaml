@@ -18,8 +18,8 @@ steps:
   - id: test
     name: node:22-alpine
     dir: ansible_distribution_frontend
-    entrypoint: npm
-    args: ["test"]
+    entrypoint: sh
+    args: ["-c", "npm ci --ignore-scripts --no-audit --no-fund && npm test"]
     waitFor: ["verify-identity-contract"]
 
   - id: build-image

@@ -322,7 +322,7 @@ export function directory(data, board, source) {
       </div>`;
     }).join('') || '<p>目前沒有開放的話題。</p>');
 }
-export async function renderConsensus(url, origin) {
+export async function renderConsensus(url, origin, { includeShareData = false } = {}) {
   let mode = 'results';
   const match = /^\/boards\/([A-Za-z0-9_-]+)\/deliberations(?:\/([a-f0-9-]{36}))?$/.exec(
     url.pathname,
@@ -333,6 +333,7 @@ export async function renderConsensus(url, origin) {
     return null;
   const login = url.pathname.endsWith('/login');
   let info = '';
+  let shareData = null;
   let body = '',
     title = '大家怎麼看',
     code = 200;
@@ -358,6 +359,13 @@ export async function renderConsensus(url, origin) {
       }
       const data = await res.json();
       if (match?.[2] || publicTopic) {
+        const requestedId = match?.[2] || publicTopic[1];
+        if (includeShareData && data.id === requestedId && !data.deleted && !data.removed &&
+            data.status !== 'draft' && (!data.visibility || data.visibility === 'public') &&
+            data.is_public !== false &&
+            (publicTopic ? data.board === 'elix:public' : data.board === match[1])) {
+          shareData = data;
+        }
         mode = data.status === 'collecting' && !url.searchParams.has('cohort') ? 'participate' : 'results';
         title = data.title;
         info = topicInfo(data);
@@ -386,6 +394,7 @@ export async function renderConsensus(url, origin) {
     </div>` });
   return {
     code,
+    ...(shareData && code === 200 ? { shareData } : {}),
     html: `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <title>${esc(title)} · Elix</title>

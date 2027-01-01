@@ -8,11 +8,11 @@ import {
 } from '../src/og_image.mjs';
 
 {
-  assert.deepEqual(parseOgImagePath('/og/boards/tw-current-affairs.svg'), {
+  assert.deepEqual(parseOgImagePath('/og/boards/tw-current-affairs.png'), {
     kind: 'board',
     boardId: 'tw-current-affairs',
   });
-  assert.deepEqual(parseOgImagePath('/og/boards/tech-engineering/threads/thr_1.svg'), {
+  assert.deepEqual(parseOgImagePath('/og/boards/tech-engineering/threads/thr_1.png'), {
     kind: 'thread',
     boardId: 'tech-engineering',
     threadId: 'thr_1',
@@ -23,14 +23,14 @@ import {
 {
   assert.equal(
     buildDynamicOgImageUrl({ kind: 'board', boardId: 'tw-current-affairs' }, 'https://forum.elix.cool'),
-    'https://forum.elix.cool/og/boards/tw-current-affairs.svg',
+    'https://forum.elix.cool/og/boards/tw-current-affairs.png',
   );
   assert.equal(
     buildDynamicOgImageUrl(
       { kind: 'thread', boardId: 'tech', threadId: 'thr_42' },
       'https://forum.elix.cool',
     ),
-    'https://forum.elix.cool/og/boards/tech/threads/thr_42.svg',
+    'https://forum.elix.cool/og/boards/tech/threads/thr_42.png',
   );
 }
 
@@ -63,11 +63,11 @@ import {
 assert.ok(renderDynamicOgSvg({ title: 'Elix' }).includes('Elix · 閱讀與交流觀點的社群討論區'));
 {
   const defaultSvg = renderDynamicOgSvg({ title: 'Elix' });
-  assert.ok(defaultSvg.includes('>看板</text>'));
+  assert.ok(defaultSvg.includes('>社群討論區</text>'));
 
   const customSvg = renderDynamicOgSvg({ title: 'Elix', tierBadge: '討論串' });
   assert.ok(customSvg.includes('>討論串</text>'));
   assert.ok(!customSvg.includes('>看板</text>'));
 }
 
-console.log('ok - V3 Phase 3 dynamic SVG OG cards and SSR preview injection');
+console.log('ok - V3 Phase 3 dynamic PNG OG card templates and SSR preview injection');

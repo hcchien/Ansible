@@ -208,12 +208,38 @@ export function renderMetaTags(metadata, { defaultImage = process.env.OG_DEFAULT
     tags.push(`<meta name="twitter:description" content="${description}" />`);
   }
 
-  const image = metadata.image || defaultImage;
+  let image = metadata.image || defaultImage;
+  let imageAlt = metadata.image ? (metadata.imageAlt || metadata.title) : metadata.title;
+  // Replace a previously configured SVG default with the generated PNG default.
+  if (!metadata.image && image) {
+    let isSvg = /^data:image\/svg\+xml/i.test(String(image));
+    try {
+      isSvg ||= /\.svg$/i.test(new URL(image, 'https://elix.cool').pathname);
+    } catch {}
+    if (isSvg) {
+      const base = metadata.canonicalUrl || (process.env.PUBLIC_BASE_URL ? normalizeOrigin(process.env.PUBLIC_BASE_URL) : null);
+      image = base ? new URL('/og/default.png', base).href : null;
+      imageAlt = 'Elix · 閱讀與交流觀點的社群討論區';
+    }
+  }
   if (image) {
-    const escapedImage = escapeHtml(image);
-    tags.push(`<meta property="og:image" content="${escapedImage}" />`);
-    tags.push(`<meta name="twitter:image" content="${escapedImage}" />`);
-    tags.push(`<meta name="twitter:card" content="summary_large_image" />`);
+    try {
+      const url = new URL(image);
+      if (url.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) &&
+          !url.hostname.endsWith('.localhost')) {
+        url.protocol = 'https:';
+        image = url.href;
+      }
+    } catch {}
+    tags.push('<meta property="og:image" content="' + escapeHtml(image) + '" />');
+    tags.push('<meta property="og:image:type" content="image/png" />');
+    tags.push('<meta property="og:image:width" content="1200" />');
+    tags.push('<meta property="og:image:height" content="630" />');
+    tags.push('<meta property="og:image:alt" content="' + escapeHtml(imageAlt) + '" />');
+    tags.push('<meta name="twitter:image" content="' + escapeHtml(image) + '" />');
+    tags.push('<meta name="twitter:image:alt" content="' + escapeHtml(imageAlt) + '" />');
+    const card = tags.indexOf('<meta name="twitter:card" content="summary" />');
+    if (card !== -1) tags[card] = '<meta name="twitter:card" content="summary_large_image" />';
   }
 
   return tags.join('\n    ');
