@@ -22,7 +22,12 @@ defmodule AnsibleRelay.ContentBurstParityCases do
         Ecto.Adapters.SQL.Sandbox.mode(Repo, {:shared, self()})
 
         previous =
-          for key <- [:abuse_limiter_adapter, :abuse_detector_clock, :content_rate_limits],
+          for key <- [
+                :abuse_limiter_adapter,
+                :abuse_detector_clock,
+                :content_rate_limits,
+                :content_window_limits
+              ],
               into: %{},
               do: {key, Application.fetch_env(:ansible_relay, key)}
 
@@ -67,6 +72,15 @@ defmodule AnsibleRelay.ContentBurstParityCases do
         else
           Application.delete_env(:ansible_relay, :abuse_limiter_adapter)
         end
+
+        # Isolate burst limits from the B2b long-window caps.
+        high = %{per_minute: 100_000, per_hour: 100_000}
+
+        Application.put_env(:ansible_relay, :content_window_limits, %{
+          0 => high,
+          1 => high,
+          2 => high
+        })
 
         AbuseDetector.reset()
         {:ok, clock: clock, redis: conn}

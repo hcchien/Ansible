@@ -87,22 +87,21 @@ existing Redis limiter. `elix_content_rate_limit_checks_total` adds a
 `window` label: `none` when allowed, `burst`, `minute` or `hour` when
 throttled.
 
-Redis integration tests are tagged `:redis` and excluded by default. Run
-them against a throwaway local Redis:
+#### Deployment notes
 
-    redis-server --port 6390 --bind 127.0.0.1 --save "" --appendonly no --daemonize yes
-    REDIS_TEST_URL=redis://127.0.0.1:6390 mix test --only redis
-    redis-cli -p 6390 shutdown nosave
-
-Use `--only redis`, not `--include redis`: the Redis tests switch the
-global limiter adapter and would disturb other tests run alongside.
+- No database migration is required.
+- When Redis is enabled, all DID-level limits change from a fixed window to a
+  token bucket. Exceeding the limit triggers a 60-second ban.
+- The Redis user needs permission to run EVAL.
+- Redis keys change with this release, so short-term rate-limit counters reset
+  on deploy. During a rolling deploy, old and new instances count separately.
 
 #### Constitution Review
 
 The Relay uses the current server-held qualifications of the hosted account
 at write time. Unknown tiers receive Lv.0 limits. The aggregate counter
 elix_content_rate_limit_checks_total includes only tier, entity type, outcome
-and window (none when allowed, burst when throttled). No new proof, identity field or public moderation action is needed.
+and window (none when allowed; burst, minute or hour when throttled). No new proof, identity field or public moderation action is needed.
 Browsing, custody, external hosts and exit paths are unchanged.
 
 ### V3 account qualification lifecycle

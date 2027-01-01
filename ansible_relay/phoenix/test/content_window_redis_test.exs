@@ -6,7 +6,7 @@ defmodule AnsibleRelay.ContentWindowRedisTest do
 
       redis-server --port 6390 --save "" --appendonly no --daemonize yes
       REDIS_TEST_URL=redis://127.0.0.1:6390 POSTGRES_USER="$USER" POSTGRES_PASSWORD=postgres \
-        POSTGRES_DB=ansible_relay_b2_test mix test --only redis
+        POSTGRES_DB=ansible_relay_b2c_combined_test mix test --include redis
       redis-cli -p 6390 shutdown nosave
   """
   use ExUnit.Case, async: false
@@ -39,10 +39,13 @@ defmodule AnsibleRelay.ContentWindowRedisTest do
     prev_clock = Application.get_env(:ansible_relay, :content_window_clock)
     prev_adapter = Application.get_env(:ansible_relay, :abuse_limiter_adapter)
     prev_burst = Application.get_env(:ansible_relay, :abuse_detector)
+    prev_content = Application.get_env(:ansible_relay, :content_rate_limits)
     Application.put_env(:ansible_relay, :content_window_clock, fn -> Agent.get(clock, & &1) end)
     Application.put_env(:ansible_relay, :abuse_limiter_adapter, AnsibleRelay.AbuseDetector.Redis)
     big = %{capacity: 100_000, refill_per_second: 100_000}
-    # Redis burst path uses the shared DID policy; relax it so only windows throttle.
+    # Relax all tiers' burst buckets so only the long windows throttle.
+    Application.put_env(:ansible_relay, :content_rate_limits, %{0 => big, 1 => big, 2 => big})
+    # Lv.1 also shares the ordinary DID policy below.
     Application.put_env(:ansible_relay, :abuse_detector, %{
       did: %{capacity: 100_000, refill_per_second: 100_000, suspension_ms: 60_000},
       peer: %{capacity: 20, refill_per_second: 20, suspension_ms: 60_000}
@@ -52,6 +55,7 @@ defmodule AnsibleRelay.ContentWindowRedisTest do
       restore(:content_window_clock, prev_clock)
       restore(:abuse_limiter_adapter, prev_adapter)
       restore(:abuse_detector, prev_burst)
+      restore(:content_rate_limits, prev_content)
       AbuseDetector.reset()
     end)
 
