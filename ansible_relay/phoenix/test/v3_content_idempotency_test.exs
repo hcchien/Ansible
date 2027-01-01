@@ -390,7 +390,8 @@ defmodule AnsibleRelay.V3ContentIdempotencyTest do
       |> put_req_header("origin", "http://localhost:5173")
       |> Router.call(@opts)
 
-    assert "idempotency-replayed" in get_resp_header(preflight, "access-control-expose-headers")
+    assert [exposed] = get_resp_header(preflight, "access-control-expose-headers")
+    assert "idempotency-replayed" in String.split(exposed, ", ")
     assert [allowed] = get_resp_header(preflight, "access-control-allow-headers")
     assert allowed =~ "idempotency-key"
   end
@@ -570,6 +571,354 @@ defmodule AnsibleRelay.V3ContentIdempotencyTest do
     refute is_nil(purged)
     assert [_, 201, body, nil] = stored(ctx.other, kb)
     assert is_binary(body)
+  end
+
+  defp reply_thread(ctx) do
+    b = board(ctx.other)
+
+    thread =
+      post(ctx.other_token, %{
+        "entity_type" => "thread",
+        "payload" => %{"boardId" => b.hosted_board_id, "title" => "T", "content" => "root"}
+      })
+
+    assert thread.status == 201
+    {b.hosted_board_id, json(thread)["entity_id"]}
+  end
+
+  defp reply_body(ctx, type, board_id, thread_id, extra \\ %{}) do
+    %{
+      "entity_type" => type,
+      "expected_author_did" => ctx.account.did,
+      "payload" =>
+        Map.merge(
+          %{
+            "boardId" => board_id,
+            "threadId" => thread_id,
+            "content" => "reply",
+            "visibility" => "public"
+          },
+          extra
+        )
+    }
+  end
+
+  defp lookup(token, k, headers \\ [], path \\ nil) do
+    url = path || "/api/v3/content/submissions/" <> URI.encode(k, &URI.char_unreserved?/1)
+    c = conn(:get, url)
+    c = if token, do: put_req_header(c, "authorization", "Bearer " <> token), else: c
+    c = Enum.reduce(headers, c, fn {h, v}, acc -> put_req_header(acc, h, v) end)
+    Router.call(c, @opts)
+  end
+
+  defp delete_entity(token, type, id) do
+    conn(:delete, "/api/v3/content/" <> type <> "/" <> id, Jason.encode!(%{}))
+    |> put_req_header("content-type", "application/json")
+    |> put_req_header("authorization", "Bearer " <> token)
+    |> Router.call(@opts)
+  end
+
+  defp reply_count(did) do
+    Repo.aggregate(
+      from(c in HostedContent,
+        where: c.author_did == ^did and c.entity_type in ["post", "comment"]
+      ),
+      :count
+    )
+  end
+
+  for type <- ["post", "comment"] do
+    @reply_type type
+    test "#{type} replies and nested replies are idempotent and purged on deletion", ctx do
+      type = @reply_type
+      {board_id, thread_id} = reply_thread(ctx)
+      body = reply_body(ctx, type, board_id, thread_id)
+      k = key()
+
+      first = keyed(ctx.token, k, body)
+      assert first.status == 201, first.resp_body
+      id = json(first)["entity_id"]
+
+      # The other account created the thread. Replays must not consume this
+      # Lv.0 account's remaining two tokens.
+      for _ <- 1..4 do
+        replay =
+          keyed(ctx.token, k, put_in(body, ["payload", "createdAt"], "2027-01-01T00:00:00Z"))
+
+        assert replay.status == 201
+        assert replay.resp_body == first.resp_body
+        assert get_resp_header(replay, "idempotency-replayed") == ["true"]
+      end
+
+      assert reply_count(ctx.account.did) == 1
+
+      nested = reply_body(ctx, type, board_id, thread_id, %{"parentPostId" => id})
+      changed = keyed(ctx.token, k, nested)
+      assert changed.status == 422
+      assert json(changed)["error"] == "idempotency_key_reused"
+
+      nk = key()
+      nested_first = keyed(ctx.token, nk, nested)
+      assert nested_first.status == 201, nested_first.resp_body
+      nested_replay = keyed(ctx.token, nk, nested)
+      assert get_resp_header(nested_replay, "idempotency-replayed") == ["true"]
+      assert nested_replay.resp_body == nested_first.resp_body
+
+      # Same key used for a top-level post or another entity type is a different request.
+      assert keyed(ctx.token, k, note(ctx.account)).status == 422
+      other_type = if type == "post", do: "comment", else: "post"
+      assert keyed(ctx.token, k, Map.put(body, "entity_type", other_type)).status == 422
+
+      status = lookup(ctx.token, k)
+      assert status.status == 200
+
+      assert json(status) ==
+               Map.merge(json(first), %{"status" => "completed", "http_status" => 201})
+
+      assert delete_entity(ctx.token, type, id).status == 200
+      assert [^k, nil, nil, purged] = stored(ctx.account, k)
+      refute is_nil(purged)
+      assert json(lookup(ctx.token, k)) == %{"status" => "deleted"}
+      deleted_replay = keyed(ctx.token, k, body)
+      assert deleted_replay.status == 409
+      assert json(deleted_replay)["error"] == "content_deleted"
+      assert reply_count(ctx.account.did) == 2
+
+      # Only the two original inserts consumed quota.
+      assert keyed(ctx.token, key(), body).status == 201
+    end
+  end
+
+  test "concurrent reply with the same key returns 409 and lookup reports in progress", ctx do
+    {board_id, thread_id} = reply_thread(ctx)
+    body = reply_body(ctx, "post", board_id, thread_id)
+    k = key()
+    {:ok, holder} = Postgrex.start_link(pg_opts())
+
+    {:ok, _} =
+      Postgrex.query(holder, "SELECT pg_advisory_lock(hashtextextended($1, 0))", [
+        "content-idempotency:" <> ctx.account.id <> ":" <> k
+      ])
+
+    busy = keyed(ctx.token, k, body)
+    assert busy.status == 409
+    assert json(busy)["error"] == "idempotency_in_progress"
+
+    during = lookup(ctx.token, k)
+    assert during.status == 200
+    assert json(during) == %{"status" => "in_progress"}
+    assert get_resp_header(during, "retry-after") == ["1"]
+
+    other = lookup(ctx.other_token, k)
+    assert other.status == 404
+    assert json(other) == %{"status" => "not_found"}
+
+    {:ok, _} = Postgrex.query(holder, "SELECT pg_advisory_unlock_all()", [])
+    GenServer.stop(holder)
+
+    assert lookup(ctx.token, k).status == 404
+    assert keyed(ctx.token, k, body).status == 201
+    assert json(lookup(ctx.token, k))["status"] == "completed"
+    assert reply_count(ctx.account.did) == 1
+  end
+
+  test "moderated reply is purged from lookup", ctx do
+    {board_id, thread_id} = reply_thread(ctx)
+    k = key()
+    body = reply_body(ctx, "post", board_id, thread_id)
+    first = keyed(ctx.token, k, body)
+    assert first.status == 201
+
+    assert {:ok, _} =
+             AnsibleRelay.ForumHost.Moderation.create_action(%{
+               moderator_did: ctx.other.did,
+               board_id: board_id,
+               target_ref: json(first)["entity_id"],
+               action: "remove_post_from_board",
+               reason_code: "spam"
+             })
+
+    assert json(lookup(ctx.token, k)) == %{"status" => "deleted"}
+    assert_purged(ctx, %{key: k, body: body})
+  end
+
+  test "submission lookup is private to the authenticated account", ctx do
+    k = key()
+    first = keyed(ctx.token, k, note(ctx.account))
+    assert first.status == 201
+
+    mine = lookup(ctx.token, k)
+    assert mine.status == 200
+    assert get_resp_header(mine, "cache-control") == ["private, no-store"]
+    assert json(mine)["entity_id"] == json(first)["entity_id"]
+    assert json(mine)["accepted"] == true
+
+    foreign = lookup(ctx.other_token, k)
+    absent = lookup(ctx.other_token, key())
+    assert foreign.status == 404
+    assert absent.status == 404
+    assert foreign.resp_body == absent.resp_body
+    assert json(foreign) == %{"status" => "not_found"}
+
+    # A query parameter cannot select another account.
+    spoof =
+      lookup(
+        ctx.other_token,
+        k,
+        [],
+        "/api/v3/content/submissions/" <> k <> "?account_id=" <> ctx.account.id
+      )
+
+    assert spoof.status == 404
+
+    second = keyed(ctx.other_token, k, note(ctx.other, "theirs"))
+    assert second.status == 201
+    assert json(lookup(ctx.other_token, k))["entity_id"] == json(second)["entity_id"]
+    assert json(lookup(ctx.token, k))["entity_id"] == json(first)["entity_id"]
+
+    anon = lookup(nil, k)
+    assert anon.status == 401
+    assert get_resp_header(anon, "cache-control") == ["private, no-store"]
+
+    query = fn did ->
+      "/api/v3/content/submissions/" <>
+        k <> "?" <> URI.encode_query(%{"expected_author_did" => did})
+    end
+
+    assert lookup(ctx.token, k, [], query.(ctx.account.did)).status == 200
+    switched = lookup(ctx.other_token, k, [], query.(ctx.account.did))
+    assert switched.status == 409
+    assert json(switched)["error"] == "account_changed"
+
+    {:ok, _} = HostedCustody.revoke_session(ctx.token)
+    assert lookup(ctx.token, k).status == 401
+  end
+
+  test "submission lookup supports cookies, checks Origin and supports CORS", ctx do
+    k = key()
+    assert keyed(ctx.token, k, note(ctx.account)).status == 201
+    {:ok, web} = HostedCustody.create_session(ctx.account, "web", "test")
+    cookie = {"cookie", "elix_session=" <> web.token}
+
+    ok = lookup(nil, k, [cookie, {"origin", "http://localhost:5173"}])
+    assert ok.status == 200
+    assert json(ok)["status"] == "completed"
+    assert get_resp_header(ok, "access-control-allow-origin") == ["http://localhost:5173"]
+    assert get_resp_header(ok, "access-control-allow-credentials") == ["true"]
+
+    evil = lookup(nil, k, [cookie, {"origin", "https://evil.example"}])
+    assert evil.status == 403
+    assert json(evil) == %{"error" => "invalid_origin"}
+
+    preflight =
+      conn(:options, "/api/v3/content/submissions/" <> k)
+      |> put_req_header("origin", "http://localhost:5173")
+      |> put_req_header("access-control-request-method", "GET")
+      |> Router.call(@opts)
+
+    assert preflight.status == 204
+    assert [methods] = get_resp_header(preflight, "access-control-allow-methods")
+    assert methods =~ "GET"
+
+    assert get_resp_header(preflight, "access-control-expose-headers") == [
+             "idempotency-replayed, retry-after"
+           ]
+
+    id = json(ok)["entity_id"]
+    content = lookup(nil, "", [], "/api/v3/content/note/" <> id)
+    assert content.status == 200
+  end
+
+  test "submission lookup expires after retention and reports failed submissions as absent",
+       ctx do
+    failed_key = key()
+
+    bad = %{
+      "entity_type" => "post",
+      "expected_author_did" => ctx.account.did,
+      "payload" => %{"threadId" => "missing-thread", "content" => "reply"}
+    }
+
+    assert keyed(ctx.token, failed_key, bad).status in [404, 422]
+    assert lookup(ctx.token, failed_key).status == 404
+
+    for delete? <- [false, true] do
+      AbuseDetector.reset()
+      k = key()
+      first = keyed(ctx.token, k, note(ctx.account))
+      assert first.status == 201
+
+      if delete?,
+        do: assert(delete_entity(ctx.token, "note", json(first)["entity_id"]).status == 200)
+
+      {:ok, bin} = Ecto.UUID.dump(ctx.account.id)
+
+      # The SQL sandbox keeps the original write's transaction lock until the
+      # test ends. Move the expired fixture to another key, which has no such lock.
+      expired_key = key()
+
+      Repo.query!(
+        "UPDATE content_idempotency_keys SET created_at = created_at - interval '73 hours', expires_at = expires_at - interval '73 hours', idempotency_key = $3 WHERE account_id = $1 AND idempotency_key = $2",
+        [bin, k, expired_key]
+      )
+
+      expired = lookup(ctx.token, expired_key)
+      assert expired.status == 404
+      assert json(expired) == %{"status" => "not_found"}
+      # Lookup itself does not delete or republish anything.
+      assert stored(ctx.account, expired_key)
+    end
+  end
+
+  test "submission lookup handles encoded and header-only keys", ctx do
+    for k <- ["a+b%20:?", "with/slash", ".."] do
+      AbuseDetector.reset()
+      first = keyed(ctx.token, k, note(ctx.account, k))
+      assert first.status == 201
+
+      header =
+        lookup(ctx.token, k, [{"idempotency-key", k}], "/api/v3/content/submissions")
+
+      assert header.status == 200
+      assert json(header)["entity_id"] == json(first)["entity_id"]
+
+      if k != ".." do
+        path = lookup(ctx.token, k)
+        assert path.status == 200, inspect({k, path.resp_body})
+        assert json(path)["entity_id"] == json(first)["entity_id"]
+      end
+    end
+
+    invalid = lookup(ctx.token, "", [], "/api/v3/content/submissions/has%20space")
+    assert invalid.status == 422
+    assert json(invalid)["error"] == "invalid_idempotency_key"
+
+    mismatch = lookup(ctx.token, "one", [{"idempotency-key", "two"}])
+    assert mismatch.status == 422
+    assert lookup(ctx.token, "", [], "/api/v3/content/submissions").status == 422
+  end
+
+  test "submission lookup has a separate per-account rate limit", ctx do
+    b = board(ctx.account)
+
+    results = for _ <- 1..31, do: lookup(ctx.token, key())
+    assert Enum.all?(Enum.take(results, 30), &(&1.status == 404))
+    limited = List.last(results)
+    assert limited.status == 429
+    assert json(limited) == %{"error" => "rate_limited"}
+    assert get_resp_header(limited, "retry-after") == ["1"]
+
+    assert lookup(ctx.other_token, key()).status == 404
+    assert :ok = AbuseDetector.sweep_now()
+
+    publish =
+      keyed(ctx.token, key(), %{
+        "entity_type" => "thread",
+        "expected_author_did" => ctx.account.did,
+        "payload" => %{"boardId" => b.hosted_board_id, "title" => "T", "content" => "c"}
+      })
+
+    assert publish.status == 201
   end
 
   defp await_flush do

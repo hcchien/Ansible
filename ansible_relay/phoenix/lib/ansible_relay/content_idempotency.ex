@@ -221,6 +221,74 @@ defmodule AnsibleRelay.ContentIdempotency do
     :ok
   end
 
+  @doc """
+  Read-only status of one account's submission. Observes pg_locks instead of
+  taking the write lock, so a lookup cannot make a concurrent POST return 409.
+  """
+  def submission(account, key) do
+    %{rows: rows} =
+      Repo.query!(
+        """
+        WITH lock_key AS (
+          SELECT hashtextextended($3, 0) AS h
+        ),
+        active AS (
+          SELECT EXISTS (
+            SELECT 1 FROM pg_locks l, lock_key
+            WHERE l.locktype = 'advisory'
+              AND l.objsubid = 1
+              AND l.granted
+              AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database())
+              AND l.classid::bigint = ((lock_key.h >> 32) & 4294967295)
+              AND l.objid::bigint = (lock_key.h & 4294967295)
+          ) AS busy
+        )
+        SELECT k.idempotency_key IS NOT NULL, k.response_status, k.response_body,
+               k.entity_type, k.entity_id,
+               k.purged_at IS NOT NULL OR NOT EXISTS (
+                 SELECT 1 FROM hosted_contents c
+                 WHERE c.entity_type = k.entity_type
+                   AND c.entity_id = k.entity_id
+                   AND c.deleted = false
+                   AND c.author_did = $4
+               ),
+               active.busy
+        FROM active
+        LEFT JOIN content_idempotency_keys k
+          ON k.account_id = $1 AND k.idempotency_key = $2
+         AND k.expires_at > (now() AT TIME ZONE 'utc')
+        """,
+        [
+          dump_uuid(account.id),
+          key,
+          "content-idempotency:" <> account.id <> ":" <> key,
+          account.did
+        ]
+      )
+
+    case rows do
+      [[true, _status, _body, _type, _id, true, _busy]] ->
+        {200, %{"status" => "deleted"}}
+
+      [[true, status, body, type, id, false, _busy]] ->
+        receipt = Jason.decode!(body)
+
+        {200,
+         Map.merge(receipt, %{
+           "status" => "completed",
+           "http_status" => status,
+           "entity_type" => type,
+           "entity_id" => id
+         })}
+
+      [[false, _, _, _, _, _, true]] ->
+        {200, %{"status" => "in_progress"}}
+
+      _ ->
+        {404, %{"status" => "not_found"}}
+    end
+  end
+
   @doc "Deletes expired records in SKIP LOCKED batches. Returns the number deleted."
   def cleanup(batch \\ @cleanup_batch) do
     cleanup_loop(batch, 0)

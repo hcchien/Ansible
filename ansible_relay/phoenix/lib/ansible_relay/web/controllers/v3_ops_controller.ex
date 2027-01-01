@@ -150,6 +150,74 @@ defmodule AnsibleRelay.Web.Controllers.V3OpsController do
     end
   end
 
+  # GET /api/v3/content/submissions/:idempotency_key. The header-only form
+  # supports every valid key, including keys containing "/" or "." / "..".
+  def show_submission(conn, path_key) do
+    conn = put_resp_header(conn, "cache-control", "private, no-store")
+    conn = VerifyHostedSession.call(conn, ["forum:post"])
+
+    cond do
+      conn.halted ->
+        conn
+
+      cookie_origin_rejected?(conn) ->
+        send_json(conn, 403, %{error: "invalid_origin"})
+
+      true ->
+        account = conn.assigns.hosted_account
+        conn = fetch_query_params(conn)
+        query = conn.query_params
+
+        with :ok <- AnsibleRelay.AbuseDetector.check_submission_lookup(account.id),
+             :ok <- check_lookup_account(query, account),
+             {:ok, key} <- lookup_key(conn, path_key) do
+          {status, body} = ContentIdempotency.submission(account, key)
+
+          conn =
+            if body["status"] == "in_progress",
+              do: put_resp_header(conn, "retry-after", "1"),
+              else: conn
+
+          send_json(conn, status, body)
+        else
+          {:error, :rate_limited, seconds} ->
+            conn
+            |> put_resp_header("retry-after", Integer.to_string(seconds))
+            |> send_json(429, %{error: "rate_limited"})
+
+          {:error, :account_changed} ->
+            send_json(conn, 409, %{error: "account_changed"})
+
+          {:error, :invalid_idempotency_key} ->
+            send_json(conn, 422, %{error: "invalid_idempotency_key"})
+        end
+    end
+  end
+
+  defp check_lookup_account(query, account) do
+    if Map.has_key?(query, "expected_author_did") and
+         query["expected_author_did"] != account.did,
+       do: {:error, :account_changed},
+       else: :ok
+  end
+
+  defp lookup_key(conn, nil) do
+    case ContentIdempotency.fetch_key(conn) do
+      {:ok, key} -> {:ok, key}
+      _ -> {:error, :invalid_idempotency_key}
+    end
+  end
+
+  defp lookup_key(conn, key) do
+    with true <- ContentIdempotency.valid_key?(key),
+         header when header == :none or header == {:ok, key} <-
+           ContentIdempotency.fetch_key(conn) do
+      {:ok, key}
+    else
+      _ -> {:error, :invalid_idempotency_key}
+    end
+  end
+
   def show_content(conn, params) do
     case AnsibleRelay.ReadModel.Queries.content(params["entity_type"], params["entity_id"]) do
       nil -> send_json(conn, 404, %{error: "content_not_found"})

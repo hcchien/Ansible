@@ -133,6 +133,27 @@ defmodule AnsibleRelay.AbuseDetector do
     end
   end
 
+  @doc "Separate per-account bucket for submission lookups; never consumes publishing quota."
+  def check_submission_lookup(account_id) when is_binary(account_id) do
+    ensure_table()
+    now = now_ms()
+    key = {:submission_lookup, account_id}
+    bucket = %{capacity: 30, refill_per_second: 1}
+
+    tokens =
+      case :ets.lookup(@table, key) do
+        [{^key, t, updated, _, :lookup}] -> refill(t, updated, bucket, now)
+        [] -> bucket.capacity * 1.0
+      end
+
+    if tokens >= 1.0 do
+      :ets.insert(@table, {key, tokens - 1.0, now, nil, :lookup})
+      :ok
+    else
+      {:error, :rate_limited, 1}
+    end
+  end
+
   @doc "Check and consume one token for a subject."
   @spec check(subject_type(), String.t()) :: decision()
   def check(type, subject) when type in [:did, :peer] and is_binary(subject) do
@@ -241,6 +262,9 @@ defmodule AnsibleRelay.AbuseDetector do
       fn entry, acc ->
         {tokens, updated_at, until, policy} =
           case entry do
+            {{:submission_lookup, _}, tokens, updated, until, :lookup} ->
+              {tokens, updated, until, %{capacity: 30, refill_per_second: 1, suspension_ms: 0}}
+
             {{:content, _}, tokens, updated, until, tier} ->
               {tokens, updated, until, content_policy(tier)}
 

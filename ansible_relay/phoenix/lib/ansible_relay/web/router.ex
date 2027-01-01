@@ -838,6 +838,15 @@ defmodule AnsibleRelay.Web.Router do
     AnsibleRelay.Web.Controllers.SafetyReportController.create_hosted(conn, conn.body_params)
   end
 
+  # "submissions" is not a content entity type.
+  get "/api/v3/content/submissions" do
+    AnsibleRelay.Web.Controllers.V3OpsController.show_submission(conn, nil)
+  end
+
+  get "/api/v3/content/submissions/:idempotency_key" do
+    AnsibleRelay.Web.Controllers.V3OpsController.show_submission(conn, idempotency_key)
+  end
+
   get "/api/v3/content/:entity_type/:entity_id" do
     AnsibleRelay.Web.Controllers.V3OpsController.show_content(conn, %{
       "entity_type" => entity_type,
@@ -1033,7 +1042,7 @@ defmodule AnsibleRelay.Web.Router do
           "access-control-allow-headers",
           "authorization, content-type, idempotency-key"
         )
-        |> Plug.Conn.put_resp_header("access-control-expose-headers", "idempotency-replayed")
+        |> Plug.Conn.put_resp_header("access-control-expose-headers", "idempotency-replayed, retry-after")
         |> Plug.Conn.put_resp_header("access-control-allow-credentials", "true")
         |> Plug.Conn.put_resp_header("access-control-max-age", "600")
         |> Plug.Conn.put_resp_header("vary", "origin")

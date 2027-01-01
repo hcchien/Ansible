@@ -12,6 +12,31 @@ a request without it behaves exactly as before and stores no idempotency record.
 `Idempotency-Key`, `draft_id` or `draft_revision` with
 `422 {"error":"idempotency_not_supported"}`.
 
+
+## Replies and comments
+
+Web and Flutter V3 publish board replies through `POST /api/v3/content` with
+`entity_type: "post"`, `payload.threadId` and, for a nested reply,
+`payload.parentPostId`. The same endpoint also accepts `entity_type: "comment"`.
+These replies use the same table, fingerprint, replay, concurrency, push,
+rate-limit and deletion rules as top-level posts. Changing `threadId`,
+`parentPostId` or `entity_type` while reusing a key returns
+`422 idempotency_key_reused`.
+
+Other reply paths keep their existing protocol-specific deduplication and do
+not write `content_idempotency_keys`:
+
+| Client path | Endpoint | Existing deduplication |
+|---|---|---|
+| Legacy Web passkey `forum.reply` | `POST /api/v1/web-publication/operations` | Signed `operation_id` and `operation_hash`; lookup at `GET /api/v1/web-publication/operations/:operation_id` |
+| Legacy Flutter signed comments and replies | `POST /api/v1/ops` | Signed `op_id`; duplicate operations are rejected and the client treats duplicates as synced |
+| Flutter distribution of published content | `POST /api/v1/publication-intents` | Signed `intent_id` |
+| Web and Flutter deliberation replies (outside S2) | Deliberation API `POST .../replies` | `intent_id` and a digest of method, path and body |
+
+`POST /api/v1/forum-host/web/threads` creates top-level threads only.
+S2 clients should use V3 `POST /api/v3/content` when they need `Idempotency-Key`
+and the submission lookup below.
+
 ## Key format
 
 * 1 to 255 characters, visible ASCII only (`0x21`–`0x7E`: no spaces, no control
@@ -100,9 +125,71 @@ crash leaves no placeholder.
 * `TRUNCATE hosted_contents` does not fire row triggers. The Relay has no
   runtime path that truncates this table.
 
+## Submission lookup
+
+```http
+GET /api/v3/content/submissions/6f1c2a9e-3b7d-4c55-9a0e-2d8f4b1c7e10?expected_author_did=did%3Aelix%3A...
+Authorization: Bearer <session>
+```
+
+Web clients send the `elix_session` cookie instead (`credentials: "include"`).
+Encode the path key with `encodeURIComponent`. For any valid key, including `/`,
+`.` and `..`, the equivalent header form can be used:
+
+```http
+GET /api/v3/content/submissions
+Authorization: Bearer <session>
+Idempotency-Key: 6f1c2a9e-3b7d-4c55-9a0e-2d8f4b1c7e10
+```
+
+The lookup always uses `(session account_id, key)`. Another account's key and an
+unknown key produce the same 404. Authentication and cookie Origin checks are
+the same as for keyed writes (`forum:post` required). The
+`expected_author_did` query parameter is optional but recommended; if present
+and different from the session account, the response is `409 account_changed`.
+All responses send `Cache-Control: private, no-store`.
+
+| Response | Meaning |
+|---|---|
+| `200 {"status":"completed","http_status":201,"entity_type":"post","entity_id":"e_…"}` | Published. The response also contains every other field of the original receipt. |
+| `200 {"status":"in_progress"}` | The caller's publication with this key is still running. `Retry-After: 1`. |
+| `200 {"status":"deleted"}` | Published and later deleted or removed. No receipt is returned. |
+| `404 {"status":"not_found"}` | No successful submission for this caller and key, or the record expired (72 hours). |
+
+Lookups are read-only. They have a separate local per-account limit: burst 30,
+refilling one request per second. Exceeding it returns `429 rate_limited` with
+`Retry-After: 1`. Lookups do not consume content publishing quota.
+
+## Client recovery after a network drop
+
+Generate one key per composition and keep it with the draft until the result is
+known. Do not resend automatically just because the device came back online;
+start recovery when the user retries.
+
+1. GET the submission with the original key and `expected_author_did`.
+2. `completed`: treat the receipt as success, clear the draft and show the post
+   or reply. Do not POST again.
+3. `in_progress`: wait for `Retry-After`, then repeat the GET.
+4. `404 {"status":"not_found"}`: retry the original `POST /api/v3/content`
+   with the **same** `Idempotency-Key` and the same content.
+5. `deleted`: stop and keep the local draft until the user decides. Do not republish.
+6. The GET itself fails (network error, 429, 5xx), or any other 404 occurs:
+   keep the draft and the key. Retry the GET later; do not assume the content
+   was not published.
+7. `401` or `409 account_changed`: keep the draft for the original account and
+   do not publish under another account.
+
+If the retry POST returns `409 idempotency_in_progress`, go back to the GET.
+If it returns `422 idempotency_key_reused`, the content differs from the
+original submission; do not silently create a new key.
+
+Records are retained for 72 hours. A `not_found` result for a draft older than
+72 hours does not prove that it was never published; preserve or check the
+client-generated `entity_id`, or ask the user before publishing that draft again.
+
 ## CORS
 
-`put_cors_headers/2` adds `access-control-expose-headers: idempotency-replayed`
+`put_cors_headers/2` adds `access-control-expose-headers: idempotency-replayed, retry-after`
 and allows the `idempotency-key` request header for allowlisted origins.
 
 ## Migration
