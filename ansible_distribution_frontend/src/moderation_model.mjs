@@ -75,6 +75,8 @@ export function normalizeReport(report) {
     note: report?.note ?? null,
     status: report?.status ?? 'open',
     insertedAt: report?.inserted_at ?? null,
+    ...(report?.due_at != null ? { dueAt: report.due_at } : {}),
+    ...(typeof report?.overdue === 'boolean' ? { overdue: report.overdue } : {}),
   };
 }
 
