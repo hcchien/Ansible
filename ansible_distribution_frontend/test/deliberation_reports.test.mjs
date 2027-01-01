@@ -96,7 +96,7 @@ assert.equal(legacy.verified_human.status, 'ready');
 assert.equal(legacy.verified_human.participantCount, 33);
 assert.equal(legacy.all_accounts.status, 'unavailable');
 assert.match(buildOgImageAlt(buildDeliberationCard({ title: 'T', report: legacyReport })),
-  /全體意見暫時無法顯示，已驗證參與者 33 個帳號/);
+  /全體意見暫時無法顯示，已驗證參與者 33\/25/);
 
 const legacyReview = parseDeliberationReports({
   report: { ...legacyReport, status: 'under_review' },

@@ -69,7 +69,7 @@ export function parseDeliberationCohort(report, cohort, { legacy = false } = {})
         participantCount: n, threshold: validThreshold, reasonCodes: [], items: [],
       };
     }
-    return {
+    const below = {
       cohort,
       status: 'below_threshold',
       sourceStatus: report.status,
@@ -78,6 +78,9 @@ export function parseDeliberationCohort(report, cohort, { legacy = false } = {})
       reasonCodes: [],
       items: [],
     };
+    // The first snapshot has not run yet when neither count nor as_of is present.
+    if (report.as_of != null && report.as_of !== '') below.asOf = report.as_of;
+    return below;
   }
 
   if (report.status === 'ready') {

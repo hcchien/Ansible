@@ -154,36 +154,24 @@ function labelFor({ kind, tierBadge, typeLabel }) {
 }
 
 function sampleState(r, label) {
-  const unavailable = { state: 'unavailable', text: '暫時無法顯示', alt: label + '暫時無法顯示' };
+  const unavailable = { state: 'unavailable', text: label + ' 暫時無法顯示', alt: label + '暫時無法顯示' };
   if (!r || !['ready', 'below_threshold', 'pending'].includes(r.status)) return unavailable;
   const n = r.participantCount;
-  if (r.status === 'below_threshold') {
-    if (n == null) {
-      return { state: 'waiting', text: '尚未公開比例', alt: label + '尚未公開比例' };
-    }
-    const text = label + ' ' + n + '/' + r.threshold;
-    return { state: 'progress', text, alt: text + '，' + label + '尚未公開比例' };
-  }
-  if (r.status === 'pending') {
-    const text = '已有 ' + n + ' 人回應，目前尚未公開比例';
-    return { state: 'pending', text, alt: label + ' ' + text };
-  }
-  return { state: 'ready', n, alt: label + ' ' + n + ' 個帳號' };
+  const t = r.threshold;
+  if (!Number.isSafeInteger(n) || n < 0 || !Number.isSafeInteger(t) || t <= 0) return unavailable;
+  // Both before and after the threshold, show the actual N/T without truncating.
+  const text = label + ' ' + n + '/' + t;
+  return { state: 'progress', text, alt: text };
 }
 
 export function buildDeliberationCard(data) {
   const reports = parseDeliberationReports(data);
-  const parts = [];
-  if (Array.isArray(data.source_urls) && data.source_urls.length) {
-    parts.push(`參考報導 ${data.source_urls.length} 篇`);
-  }
-  if (data.ai_assisted) parts.push('AI 協作，由主持人審定');
-  if (!parts.length && data.prompt) parts.push(clean(data.prompt));
   const stage = Object.hasOwn(STAGES, data.status) ? STAGES[data.status] : '';
   return {
     kind: 'deliberation',
-    title: clean(data.title) || '大家怎麼看',
-    subtitle: parts.join(' · '),
+    title: clean(data.title) || clean(data.prompt) || '大家怎麼看',
+    question: clean(data.prompt) || clean(data.title) || '大家怎麼看',
+    subtitle: '',
     boardLabel: data.board === 'elix:public' ? '大家怎麼看' : (clean(data.board_title) || '大家怎麼看'),
     typeLabel: stage ? '審議話題 · ' + stage : '審議話題',
     samples: { all: reports.all_accounts, verified: reports.verified_human },
@@ -191,7 +179,7 @@ export function buildDeliberationCard(data) {
 }
 
 export function buildOgImageAlt(card) {
-  const title = clean(card.title ?? 'Elix');
+  const title = clean((card.kind === 'deliberation' && card.question) || card.title || 'Elix');
   if (card.kind === 'deliberation') {
     const a = sampleState(card.samples?.all, deliberationCohortLabel('all_accounts'));
     const v = sampleState(card.samples?.verified, deliberationCohortLabel('verified_human'));
@@ -220,7 +208,7 @@ export function renderDynamicOgSvg(card, theme = OG_THEME) {
   const scopeSize = 22;
   const chipWidth = Math.ceil(widthOf(scope) * scopeSize + 40);
   const deliberation = kind === 'deliberation';
-  const titleText = clean(title ?? 'Elix') || 'Elix';
+  const titleText = clean((deliberation && card.question) || title || 'Elix') || 'Elix';
 
   let body = '';
   if (deliberation) {
@@ -231,9 +219,6 @@ export function renderDynamicOgSvg(card, theme = OG_THEME) {
     } else {
       body += text(80, 190, titles[0] ?? 'Elix', 52, { weight: 700 });
     }
-    const sub = wrapText(subtitle, 1040 / 26, 1)[0];
-    if (sub) body += '\n  ' + text(80, 236, sub, 26, { fill: c.muted });
-
     for (const [index, key] of ['all', 'verified'].entries()) {
       const x = index === 0 ? 80 : 620;
       const label = deliberationCohortLabel(index === 0 ? 'all_accounts' : 'verified_human');
@@ -242,22 +227,7 @@ export function renderDynamicOgSvg(card, theme = OG_THEME) {
         ? `<rect x="${x}" y="270" width="500" height="170" rx="16" fill="${c.tile}"/>`
         : `<rect x="${x}" y="270" width="500" height="170" rx="16" fill="${c.surface}" stroke="${c.accent}" stroke-width="2"/>`);
       const tx = x + 32;
-      if (s.state === 'progress') {
-        body += '\n  ' + text(tx, 350, s.text, fitSize(s.text, 40, 436, 28), { weight: 700 });
-        body += '\n  ' + text(tx, 405, '尚未公開比例', 24, { fill: c.muted });
-      } else {
-        body += '\n  ' + text(tx, 316, label, 26, { weight: 600 });
-        if (s.state === 'ready') {
-          const count = String(s.n);
-          const size = fitSize(count, 60, 436 - 26 * 3.2);
-          body += '\n  ' + `<text x="${tx}" y="392" font-size="${size}" font-weight="700" fill="${c.text}">${escapeHtml(count)}<tspan font-size="26" font-weight="500" fill="${c.muted}"> 個帳號</tspan></text>`;
-          body += '\n  ' + text(tx, 424,
-            index === 0 ? '所有參與這場討論的帳號' : '全體意見中，參與來源另經驗證的帳號',
-            20, { fill: c.muted });
-        } else {
-          body += '\n  ' + text(tx, 374, s.text, fitSize(s.text, 30, 436, 20), { weight: 600, fill: s.state === 'pending' ? c.text : c.muted });
-        }
-      }
+      body += '\n  ' + text(tx, 366, s.text, fitSize(s.text, 40, 436, 28), { weight: 700, fill: s.state === 'unavailable' ? c.muted : c.text });
     }
   } else {
     const titles = wrapText(titleText, 1040 / 52, 2);
