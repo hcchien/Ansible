@@ -1,5 +1,6 @@
 import '../widgets/public_profile_status_card.dart';
 import '../widgets/follow_connections_links.dart';
+
 import 'package:ansible_did/ansible_did.dart';
 import 'package:ansible_store/ansible_store.dart';
 import 'package:flutter/material.dart';
@@ -215,11 +216,11 @@ class SettingsHomeScreen extends StatelessWidget {
                               child: Text(
                                 v3ThinClientMode
                                     ? (v3Account != null
-                                        ? '@${v3Account!.handle}'
-                                        : context.uiCopy(
-                                            zh: '官方託管帳號',
-                                            en: 'Hosted Account',
-                                          ))
+                                          ? '@${v3Account!.handle}'
+                                          : context.uiCopy(
+                                              zh: '官方託管帳號',
+                                              en: 'Hosted Account',
+                                            ))
                                     : text.localIdentity,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -316,10 +317,14 @@ class SettingsHomeScreen extends StatelessWidget {
                     AnsibleSettingsRow(
                       key: const Key('settings_v3_trust_tier_row'),
                       glyph: '◎',
-                      label: context.uiCopy(zh: '真人信任等級', en: 'Trust Tier'),
-                      en: 'TRUST TIER',
-                      sub: (v3Account?.trustTier ?? V3TrustTier.lv0Guest).label(),
-                      value: 'Lv.${(v3Account?.trustTier ?? V3TrustTier.lv0Guest).level}',
+                      label: context.uiCopy(
+                        zh: '驗證等級',
+                        en: 'Verification level',
+                      ),
+                      en: 'VERIFICATION LEVEL',
+                      value: v3Account?.displayTrustTier?.label(
+                        zh: context.usesChineseUi,
+                      ),
                     ),
                     AnsibleSettingsRow(
                       key: const Key('settings_v3_custody_row'),
@@ -368,7 +373,8 @@ class SettingsHomeScreen extends StatelessWidget {
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) => SyncSettingsScreen(db: db, localDid: did),
+                            builder: (_) =>
+                                SyncSettingsScreen(db: db, localDid: did),
                           ),
                         );
                       },
@@ -410,7 +416,8 @@ class SettingsHomeScreen extends StatelessWidget {
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) => IdentitySecurityScreen(db: db, did: did),
+                            builder: (_) =>
+                                IdentitySecurityScreen(db: db, did: did),
                           ),
                         );
                       },

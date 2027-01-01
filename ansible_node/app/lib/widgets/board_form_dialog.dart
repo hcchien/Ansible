@@ -157,10 +157,7 @@ class _BoardFormDialogState extends State<BoardFormDialog> {
                     setState(() => _selectedForumHostId = value);
                   },
                   decoration: InputDecoration(
-                    labelText: context.uiCopy(
-                      zh: '討論區主機',
-                      en: 'Elix Relay',
-                    ),
+                    labelText: context.uiCopy(zh: '討論區主機', en: 'Elix Relay'),
                   ),
                   validator: (_) {
                     if (!widget.requireForumHost) return null;
@@ -232,8 +229,8 @@ class _BoardFormDialogState extends State<BoardFormDialog> {
                       value: BoardAudienceMode.verifiedHumanPost,
                       child: Text(
                         context.uiCopy(
-                          zh: '所有人可閱讀，已驗證真人才能發文',
-                          en: 'Public read, verified humans can post',
+                          zh: '所有人可閱讀，Lv.2 證件驗證帳號可回覆與發文',
+                          en: 'Anyone can read; Lv.2 accounts can reply and post',
                         ),
                       ),
                     ),
@@ -241,8 +238,8 @@ class _BoardFormDialogState extends State<BoardFormDialog> {
                       value: BoardAudienceMode.taiwanCitizenPost,
                       child: Text(
                         context.uiCopy(
-                          zh: '所有人可閱讀，台灣公民才能發文',
-                          en: 'Public read, Taiwan citizens can post',
+                          zh: '所有人可閱讀；發文另需台灣國籍',
+                          en: 'Anyone can read; posting also requires Taiwanese nationality',
                         ),
                       ),
                     ),
@@ -301,8 +298,8 @@ class _BoardFormDialogState extends State<BoardFormDialog> {
                       en: 'Who is this board for?',
                     ),
                     helperText: context.uiCopy(
-                      zh: '資格只適用於這個看板，不會提高全域信任等級。',
-                      en: 'Eligibility applies only to this board and never changes global reputation.',
+                      zh: '這項資格只適用於這個看板，不會改變帳號的驗證等級。',
+                      en: "This credential applies only to this board and does not change your account's verification level.",
                     ),
                   ),
                 ),
@@ -323,10 +320,7 @@ class _BoardFormDialogState extends State<BoardFormDialog> {
                     DropdownMenuItem(
                       value: PollCreationRole.moderators,
                       child: Text(
-                        context.uiCopy(
-                          zh: '僅版主能建立投票',
-                          en: 'Moderators only',
-                        ),
+                        context.uiCopy(zh: '僅版主能建立投票', en: 'Moderators only'),
                       ),
                     ),
                     DropdownMenuItem(
@@ -396,8 +390,7 @@ class _BoardFormDialogState extends State<BoardFormDialog> {
                             zh: 'Hosted Issuer Manifest URL',
                             en: 'Hosted Issuer manifest URL',
                           ),
-                          hintText:
-                              'https://issuer.example/api/v1/hosted-issuers/org/manifest',
+                          hintText: 'https://issuer.example/api/v1/hosted-issuers/org/manifest',
                           suffixIcon: _loadingManifest
                               ? const Padding(
                                   padding: EdgeInsets.all(12),
@@ -813,12 +806,12 @@ class _BoardFormDialogState extends State<BoardFormDialog> {
         en: 'Everyone can discover, read, and post. Content is public and federation is enabled.',
       ),
       BoardAudienceMode.verifiedHumanPost => context.uiCopy(
-        zh: '所有人可閱讀；只有已驗證真人可發文。內容公開，可跨站分享。',
-        en: 'Everyone can read; posting requires verified-human status. Content is public and federation is enabled.',
+        zh: '所有人可閱讀；Lv.2 證件驗證帳號可回覆與發文。內容公開，可跨站分享。',
+        en: 'Anyone can read; Lv.2 accounts can reply and post. Content is public and can be shared across sites.',
       ),
       BoardAudienceMode.taiwanCitizenPost => context.uiCopy(
-        zh: '所有人可閱讀；發文只驗證「台灣公民資格有效」。',
-        en: 'Everyone can read; posting verifies only that Taiwan citizenship eligibility is valid.',
+        zh: '所有人可閱讀；發文只檢查是否有有效的台灣國籍證明。',
+        en: 'Anyone can read; posting only checks for valid proof of Taiwanese nationality.',
       ),
       BoardAudienceMode.adultPost => context.uiCopy(
         zh: '所有人可閱讀；發文只驗證「已年滿 18 歲」。',

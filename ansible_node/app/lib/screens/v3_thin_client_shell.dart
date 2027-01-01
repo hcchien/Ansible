@@ -33,6 +33,9 @@ import 'deliberation_highlights.dart';
 
 import '../services/featured_consensus.dart';
 
+import '../services/content_signature_source.dart' show isExternalServerRow;
+import 'v3_board_requirements.dart';
+
 String _v3PasskeyErrorMessage(BuildContext context, Object error) {
   if (error is V3RelayException && error.error == 'invalid_handle') {
     return context.uiCopy(
@@ -136,8 +139,8 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
           title: Text(ctx.uiCopy(zh: '驗證目前帳號？', en: 'Verify this account?')),
           content: Text(
             ctx.uiCopy(
-              zh: '請確認與原裝置使用相同帳號。這裡只進行 Lv.$tier 驗證。完成後請回原裝置確認內容並發布。',
-              en: 'Use the same account as your original device. This only verifies Lv.$tier. Return to the original device to review and publish.',
+              zh: '請確認與原裝置使用相同帳號。這裡只完成 ${V3TrustTier.fromLevel(tier).label()}。完成後請回原裝置確認內容並發布。',
+              en: 'Use the same account as on your original device. This only completes ${V3TrustTier.fromLevel(tier).label(zh: false)}. Return to the original device to review and publish.',
             ),
           ),
           actions: [
@@ -175,14 +178,18 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
         if (!mounted) return;
         final owner = _service.account?.did;
         if (owner == null) {
-          _messenger.currentState?.showSnackBar(const SnackBar(
-            content: Text('請先登入 V3 帳號再掃碼 / Sign in to V3 and scan again'),
-          ));
+          _messenger.currentState?.showSnackBar(
+            const SnackBar(
+              content: Text('請先登入 V3 帳號再掃碼 / Sign in to V3 and scan again'),
+            ),
+          );
           return;
         }
-        await _consensusNavigator.currentState?.push(MaterialPageRoute(
-          builder: (_) => LegacyClaimScreen(service: _service, owner: owner),
-        ));
+        await _consensusNavigator.currentState?.push(
+          MaterialPageRoute(
+            builder: (_) => LegacyClaimScreen(service: _service, owner: owner),
+          ),
+        );
       } finally {
         _verifyingLink = false;
       }
@@ -447,8 +454,13 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
     final owner = service.account?.did;
     try {
       // A verified V2 link changes the public byline, never the viewer.
-      did = await service.relayClient.profileDid(did).catchError((Object _) => did);
-      if (!mounted || service.isAuthorBlocked(did) || owner != service.account?.did) return;
+      did = await service.relayClient
+          .profileDid(did)
+          .catchError((Object _) => did);
+      if (!mounted ||
+          service.isAuthorBlocked(did) ||
+          owner != service.account?.did)
+        return;
       final page = await service.appViewClient.fetch(
         viewerDid: owner,
         dids: [did],
@@ -520,6 +532,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
               createdAt: DateTime.tryParse(row['created_at'] as String? ?? ''),
               authorReputationTier: row['reputation_tier'] as String?,
               signatureVerified: row['sig_verified'] == true,
+              isExternal: isExternalServerRow(row),
               revision: row['revision'] as int?,
               publicationId: row['publication_id'] as String?,
             );
@@ -749,7 +762,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
 
   Future<void> _openAuthSheet() async {
     if (!await ensureV3Terms(context, beforeAuth: true) || !mounted) return;
-    final testSite = Uri.parse(widget.service.relayClient.baseUrl).host ==
+    final testSite =
+        Uri.parse(widget.service.relayClient.baseUrl).host ==
         'relay-dev.elix.cool';
     final handleController = TextEditingController();
     var isRegister = true;
@@ -778,11 +792,15 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                       isRegister
                           ? context.uiCopy(
                               zh: testSite ? '建立開發站測試帳號' : '建立你的 Elix 帳號',
-                              en: testSite ? 'Create a test account' : 'Passkey Sign Up',
+                              en: testSite
+                                  ? 'Create a test account'
+                                  : 'Passkey Sign Up',
                             )
                           : context.uiCopy(
                               zh: testSite ? '登入開發站測試帳號' : '用 Passkey 登入',
-                              en: testSite ? 'Sign in to the test site' : 'Passkey Sign In',
+                              en: testSite
+                                  ? 'Sign in to the test site'
+                                  : 'Passkey Sign In',
                             ),
                       style: const TextStyle(
                         fontSize: 18,
@@ -992,7 +1010,11 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
           centerTitle: false,
           actions: [
             if (_activeBoard == null && _highlights['enabled'] == true)
-              ConsensusEntry(service: widget.service, board: publicScope, navigation: _consensusNavigation)
+              ConsensusEntry(
+                service: widget.service,
+                board: publicScope,
+                navigation: _consensusNavigation,
+              )
             else if ((_tabIndex == 0 || _activeBoard != null) &&
                 _pilots.any(
                   (b) =>
@@ -1073,6 +1095,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                                 children: [
                                   V3HumanBadge(
                                     tier: _effectiveBoardMinTier(_activeBoard!),
+                                    board: _activeBoard!,
                                   ),
                                   _subscriptionButton(
                                     _activeBoard!['hosted_board_id'] as String,
@@ -1099,9 +1122,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                                 ),
                               }, style: theme.textTheme.bodySmall),
                             if (_tabIndex == 0 &&
-                                Uri.tryParse(
-                                      widget.service.relayClient.baseUrl,
-                                    )?.host ==
+                                Uri.tryParse(widget.service.relayClient.baseUrl)
+                                        ?.host ==
                                     'relay-dev.elix.cool')
                               Text(
                                 context.uiCopy(
@@ -1171,7 +1193,9 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
         builder: (_) => ConsensusScreen(
           service: widget.service,
           navigation: _consensusNavigation,
-          board: directory ? (AppEnvironment.showDiscussionPilots ? null : publicScope) : topic['board'] as String?,
+          board: directory
+              ? (AppEnvironment.showDiscussionPilots ? null : publicScope)
+              : topic['board'] as String?,
           topic: directory ? null : topic['id'] as String?,
         ),
       ),
@@ -1186,8 +1210,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
             Text(
               topic['count'] != null
                   ? context.uiCopy(
-                      zh: '精選話題 · 依公開高信任性意見參與數',
-                      en: 'Popular deliberation · published high-trust participation',
+                      zh: '精選話題 · 依公開的已驗證參與者人數',
+                      en: 'Popular deliberation · based on the published number of verified participants',
                     )
                   : context.uiCopy(zh: '近期話題', en: 'Recent deliberation'),
             ),
@@ -1359,8 +1383,14 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Text(
                       widget.service.isAuthenticated
-                          ? context.uiCopy(zh: '追蹤的作者與訂閱的看板', en: 'People and boards you follow')
-                          : context.uiCopy(zh: '公開看板討論', en: 'Public board discussions'),
+                          ? context.uiCopy(
+                              zh: '追蹤的作者與訂閱的看板',
+                              en: 'People and boards you follow',
+                            )
+                          : context.uiCopy(
+                              zh: '公開看板討論',
+                              en: 'Public board discussions',
+                            ),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
@@ -1368,7 +1398,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                   V3ProfileHeader(
                     did: widget.service.account!.did,
                     handle: widget.service.account!.handle,
-                    tier: widget.service.trustTier,
+                    tier: widget.service.account!.displayTrustTier,
+                    isOwnAccountSettings: true,
                   ),
                   Wrap(
                     spacing: 8,
@@ -1411,13 +1442,24 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                   )
                 else if (items.isEmpty && _tabIndex == 0)
                   V3EmptyState(
-                    title: context.uiCopy(zh: '目前沒有符合條件的動態', en: 'No matching posts'),
+                    title: context.uiCopy(
+                      zh: '目前沒有符合條件的動態',
+                      en: 'No matching posts',
+                    ),
                     message: widget.service.isAuthenticated
-                        ? context.uiCopy(zh: '試試其他篩選條件，或追蹤作者與訂閱看板。', en: 'Try another filter, follow people or subscribe to boards.')
-                        : context.uiCopy(zh: '登入後即可查看追蹤的作者與訂閱的看板。', en: 'Sign in to see the people and boards you follow.'),
+                        ? context.uiCopy(
+                            zh: '試試其他篩選條件，或追蹤作者與訂閱看板。',
+                            en: 'Try another filter, follow people or subscribe to boards.',
+                          )
+                        : context.uiCopy(
+                            zh: '登入後即可查看追蹤的作者與訂閱的看板。',
+                            en: 'Sign in to see the people and boards you follow.',
+                          ),
                     action: TextButton(
                       onPressed: () => _selectTab(2),
-                      child: Text(context.uiCopy(zh: '前往探索', en: 'Open Discover')),
+                      child: Text(
+                        context.uiCopy(zh: '前往探索', en: 'Open Discover'),
+                      ),
                     ),
                   )
                 else if (items.isEmpty)
@@ -1741,7 +1783,13 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                           Text(rawDescription),
                         ],
                         const SizedBox(height: 10),
-                        V3HumanBadge(tier: minTier),
+                        // The directory row opens the board. Its header and
+                        // information button provide the detailed explanation.
+                        V3HumanBadge(
+                          tier: minTier,
+                          board: board,
+                          interactive: false,
+                        ),
                         Wrap(
                           spacing: 8,
                           crossAxisAlignment: WrapCrossAlignment.center,
@@ -1781,27 +1829,21 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
 
   Widget _boardInfoButton(BuildContext context, Map<String, dynamic> board) {
     final tooltipKey = GlobalKey<TooltipState>();
-    final tier = _effectiveBoardMinTier(board);
-    final details = switch (tier) {
-      V3TrustTier.lv2StrongHuman => context.uiCopy(
-        zh: '透過護照 NFC 完成進階驗證，不儲存真實姓名與證件號碼。',
-        en: 'Complete advanced verification with passport NFC. No legal names or document numbers are stored.',
-      ),
-      V3TrustTier.lv1SmsHuman => context.uiCopy(
-        zh: '透過 Google 或 GitHub 完成帳號驗證，不儲存原始 email。',
-        en: 'Verify your account with Google or GitHub. No raw email is stored.',
-      ),
-      V3TrustTier.lv0Guest => '',
-    };
-    final feedHint = context.uiCopy(
-      zh: '看板的公開討論也會出現在動態。你可以閱讀討論，或將構想、筆記延伸成討論串。',
-      en: 'Public board discussions also appear in the feed. Read threads here, or extend an Idea or Note into a discussion.',
-    );
+    final requirements = V3BoardRequirements(board);
+    final feedHint = requirements.isPublicRead
+        ? context.uiCopy(
+            zh: '看板的公開討論也會出現在動態。你可以閱讀討論，或將構想、筆記延伸成討論串。',
+            en: 'Public board discussions also appear in the feed. Read threads here, or extend an Idea or Note into a discussion.',
+          )
+        : context.uiCopy(
+            zh: '閱讀與發文條件依此看板的設定。',
+            en: 'Reading and posting requirements depend on this board’s settings.',
+          );
     return Tooltip(
       key: tooltipKey,
       message: [
-        _boardGateSummary(context, tier),
-        details,
+        requirements.summary(context),
+        ...requirements.explanations(context).skip(2),
         feedHint,
       ].where((text) => text.isNotEmpty).join('\n\n'),
       triggerMode: TooltipTriggerMode.tap,
@@ -1816,6 +1858,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
         ),
         child: IconButton(
           key: Key('v3_board_info_${board['hosted_board_id']}'),
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           icon: const Icon(Icons.info_outline, size: 20),
           onPressed: () => tooltipKey.currentState?.ensureTooltipVisible(),
         ),
@@ -1823,52 +1866,15 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
     );
   }
 
-  static V3TrustTier _effectiveBoardMinTier(Map<String, dynamic> board) {
-    final policy = board['posting_policy'] as Map?;
-    final minPostTier = policy?['min_post_tier'];
-    if (minPostTier is num) return V3TrustTier.fromLevel(minPostTier.toInt());
-    if (minPostTier is String && minPostTier.isNotEmpty) {
-      return V3TrustTier.fromReputationTier(minPostTier);
-    }
-    // Map legacy V2 credential-gated boards (e.g. NationalityCredential) onto
-    // V3's Lv.2 Strong Verification Human tier without exposing VC jargon.
-    final accessPolicy = board['access_policy'] as Map?;
-    final postRule = accessPolicy?['post'] as Map?;
-    final requirement = postRule?['requirement'] as String?;
-    if (requirement != null &&
-        requirement.isNotEmpty &&
-        requirement != 'public' &&
-        requirement != 'posting_policy' &&
-        requirement != 'board_moderator') {
-      return V3TrustTier.lv2StrongHuman;
-    }
-    return V3TrustTier.lv0Guest;
-  }
-
-  static String _boardGateSummary(BuildContext context, V3TrustTier tier) {
-    return switch (tier) {
-      V3TrustTier.lv2StrongHuman => context.uiCopy(
-        zh: '公開閱讀 · 發言需要 Lv.2 進階驗證',
-        en: 'Public reading · Lv.2 advanced verification required to post',
-      ),
-      V3TrustTier.lv1SmsHuman => context.uiCopy(
-        zh: '公開閱讀 · 發言需要 Lv.1 帳號驗證',
-        en: 'Public reading · Lv.1 account verification required to post',
-      ),
-      V3TrustTier.lv0Guest => context.uiCopy(
-        zh: '公開閱讀 · 登入即可發言',
-        en: 'Open Board (Lv.0): open to read, sign in to post.',
-      ),
-    };
-  }
+  /// Only the explicitly configured posting tier; credentials are independent.
+  static V3TrustTier _effectiveBoardMinTier(Map<String, dynamic> board) =>
+      V3TrustTier.fromLevel(V3BoardRequirements(board).level ?? 0);
 
   Widget _buildAccountTab(BuildContext context, V3AccountState? account) {
     final safetySettings = ListTile(
       key: const Key('v3_safety_settings'),
       leading: const Icon(Icons.shield_outlined),
-      title: Text(
-        context.uiCopy(zh: '安全與封鎖', en: 'Safety and blocked users'),
-      ),
+      title: Text(context.uiCopy(zh: '安全與封鎖', en: 'Safety and blocked users')),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => V3SafetyScreen(service: widget.service),
@@ -1884,8 +1890,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
             children: [
               Text(
                 context.uiCopy(
-                  zh: '目前為零門檻瀏覽模式，登入後即可參與互動與發文。',
-                  en: 'You are browsing without an account. Sign in to participate.',
+                  zh: '你目前未登入。登入後，可依各看板的條件發言。',
+                  en: "You are not signed in. Sign in to contribute according to each board's requirements.",
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -1941,15 +1947,18 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                 ),
                 const SizedBox(height: 4),
                 const SizedBox(height: 12),
-                Text(
-                  '${context.uiCopy(zh: '信任等級', en: 'Trust Tier')}: ${account.trustTier.label()}',
-                  key: const Key('v3_account_trust_tier_label'),
-                ),
+                if (account.displayTrustTier case final tier?)
+                  Text(
+                    context.uiCopy(zh: '驗證等級', en: 'Verification level') +
+                        ': ' +
+                        tier.label(zh: context.usesChineseUi),
+                    key: const Key('v3_account_trust_tier_label'),
+                  ),
                 const SizedBox(height: 4),
                 Text(
                   context.uiCopy(
-                    zh: '此帳號由 Elix 代管簽署金鑰；Passkey 用於登入。',
-                    en: 'Elix manages this account’s signing key. Your passkey is used to sign in.',
+                    zh: 'Elix 代管此帳號的簽章金鑰；Passkey 用於登入。',
+                    en: 'Elix manages this account’s signing key. Your Passkey is used to sign in.',
                   ),
                   key: const Key('v3_account_custody_class_label'),
                   style: Theme.of(context).textTheme.bodySmall,
@@ -1979,12 +1988,25 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
             child: ListTile(
               key: const Key('claim_v2'),
               leading: const Icon(Icons.link),
-              title: Text(context.uiCopy(zh: '認領 V2 帳號', en: 'Claim a V2 account')),
-              subtitle: Text(context.uiCopy(zh: '用原裝置預覽公開內容與追蹤', en: 'Preview public content and follows on your original device')),
+              title: Text(
+                context.uiCopy(zh: '認領 V2 帳號', en: 'Claim a V2 account'),
+              ),
+              subtitle: Text(
+                context.uiCopy(
+                  zh: '用原裝置預覽公開內容與追蹤',
+                  en: 'Preview public content and follows on your original device',
+                ),
+              ),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(context, MaterialPageRoute(
-                builder: (_) => LegacyClaimScreen(service: widget.service, owner: account.did),
-              )),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => LegacyClaimScreen(
+                    service: widget.service,
+                    owner: account.did,
+                  ),
+                ),
+              ),
             ),
           ),
         Card(
@@ -1992,27 +2014,50 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
             key: const Key('community_verification'),
             leading: const Icon(Icons.verified_user_outlined),
             title: Text(context.uiCopy(zh: '我的驗證', en: 'My verification')),
-            subtitle: Text(!widget.service.communityAvailable
-              ? context.uiCopy(zh: '此裝置目前無法查詢社群見證憑證。', en: 'Community attestation is unavailable on this device.')
-              : context.uiCopy(zh: '社群見證、憑證效期與撤回', en: 'Community attestation, expiry and withdrawal')),
+            subtitle: Text(
+              !widget.service.communityAvailable
+                  ? context.uiCopy(
+                      zh: '此裝置目前無法查詢社群見證。',
+                      en: 'Community vouching is unavailable on this device.',
+                    )
+                  : context.uiCopy(
+                      zh: '社群見證、有效期限與撤回',
+                      en: 'Community vouching, expiry, and withdrawal',
+                    ),
+            ),
             enabled: widget.service.communityAvailable,
-            trailing: !widget.service.communityAvailable ? null : const Icon(Icons.chevron_right),
+            trailing: !widget.service.communityAvailable
+                ? null
+                : const Icon(Icons.chevron_right),
             onTap: () async {
-              final client = await widget.service.openCommunity(account.did).catchError((Object _) => null);
+              final client = await widget.service
+                  .openCommunity(account.did)
+                  .catchError((Object _) => null);
               if (!context.mounted) {
                 client?.invalidate();
                 return;
               }
-              if (client == null || client.did != account.did || widget.service.account?.did != account.did) {
+              if (client == null ||
+                  client.did != account.did ||
+                  widget.service.account?.did != account.did) {
                 client?.invalidate();
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('暫時無法確認，請稍後再試。')));
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(const SnackBar(content: Text('暫時無法確認，請稍後再試。')));
                 return;
               }
               final current = widget.service.communityAccountGuard();
-              Navigator.push(context,MaterialPageRoute(builder: (_) => CommunityVerification(
-                client: client, witness: account.trustTier.level == 2,
-                account: widget.service,current:current,
-              )));
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => CommunityVerification(
+                    client: client,
+                    witness: account.trustTier.level == 2,
+                    account: widget.service,
+                    current: current,
+                  ),
+                ),
+              );
             },
           ),
         ),
@@ -2041,15 +2086,15 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
             icon: const Icon(Icons.verified_user_outlined),
             label: Text(
               account.trustTier.level == 0
-                  ? context.uiCopy(
-                      zh: '驗證帳號',
-                      en: 'Verify Account (Lv.1 OAuth / Lv.2 Passport)',
-                    )
+                  ? context.uiCopy(zh: '提升驗證等級', en: 'Add verification')
                   : account.trustTier.level == 2
-                  ? context.uiCopy(zh: '重新驗證護照 NFC', en: 'Verify passport NFC again')
+                  ? context.uiCopy(
+                      zh: '重新進行 Lv.2 證件驗證',
+                      en: 'Repeat Lv.2 ID verification',
+                    )
                   : context.uiCopy(
-                      zh: '完成進階驗證（護照 NFC）',
-                      en: 'Upgrade to Lv.2 (Passport NFC)',
+                      zh: '完成 Lv.2 證件驗證（護照 NFC）',
+                      en: 'Complete Lv.2 ID verification (passport NFC)',
                     ),
             ),
           ),
@@ -2084,8 +2129,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                         Text(
                           creds.isEmpty
                               ? context.uiCopy(
-                                  zh: '目前尚無本機憑證（完成 Lv.2 護照 NFC 驗證後自動保存）。',
-                                  en: 'No local credentials yet (saved automatically after Lv.2 Passport NFC).',
+                                  zh: '目前這台裝置沒有保存驗證憑證。完成 Lv.2 證件驗證後會自動保存。',
+                                  en: 'No verification credentials are saved on this device. They are saved automatically after Lv.2 ID verification.',
                                 )
                               : context.uiCopy(
                                   zh: '已靜默保存 ${creds.length} 張最小揭露 W3C 憑證（零明文個資）。',
@@ -2124,7 +2169,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
   static String _formatAttributeLabel(BuildContext context, String attr) {
     switch (attr) {
       case 'twn_citizen':
-        return context.uiCopy(zh: '台灣公民（已驗證）', en: 'Taiwan Citizen');
+        return context.uiCopy(zh: '台灣國籍', en: 'Taiwanese nationality');
       case 'age_18_plus':
         return context.uiCopy(zh: '已滿 18 歲', en: 'Age 18+');
       default:

@@ -41,11 +41,11 @@ enum V3TrustTier {
   String label({bool zh = true}) {
     switch (this) {
       case V3TrustTier.lv0Guest:
-        return zh ? 'Lv.0 一般訪客' : 'Lv.0 Guest';
+        return zh ? 'Lv.0 基本帳號' : 'Lv.0 Basic account';
       case V3TrustTier.lv1SmsHuman:
-        return zh ? 'Lv.1 已驗證帳號（OAuth / 門號）' : 'Lv.1 Verified Account';
+        return zh ? 'Lv.1 帳號驗證' : 'Lv.1 Account check';
       case V3TrustTier.lv2StrongHuman:
-        return zh ? 'Lv.2 強驗證真人（護照 NFC）' : 'Lv.2 Verified Human';
+        return zh ? 'Lv.2 證件驗證' : 'Lv.2 ID check';
     }
   }
 
@@ -63,6 +63,7 @@ class V3AccountState {
     this.verifiedAttributes = const [],
     this.reputationTier = 'basic',
     this.exported = false,
+    this.trustTierKnown = true,
   });
 
   final String did;
@@ -72,6 +73,10 @@ class V3AccountState {
   final List<String> verifiedAttributes;
   final String reputationTier;
   final bool exported;
+
+  /// Whether the server explicitly reported a recognized tier for display.
+  final bool trustTierKnown;
+  V3TrustTier? get displayTrustTier => trustTierKnown ? trustTier : null;
 
   bool get isHostedCustody => custodyClass == 'hosted_custody';
   bool hasAttribute(String attr) => verifiedAttributes.contains(attr);
@@ -95,6 +100,17 @@ class V3AccountState {
       verifiedAttributes: attrs,
       reputationTier: rep,
       exported: json['exported'] as bool? ?? false,
+      trustTierKnown:
+          json['trust_tier_known'] != false &&
+          (json['trust_tier'] != null
+              ? const [0, 1, 2].contains(json['trust_tier'])
+              : const [
+                  'basic',
+                  'sms_verified',
+                  'humanity_limited',
+                  'verified_human',
+                  'unique_human',
+                ].contains(json['reputation_tier'])),
     );
   }
 
@@ -106,6 +122,7 @@ class V3AccountState {
     'verified_attributes': verifiedAttributes,
     'reputation_tier': reputationTier,
     'exported': exported,
+    if (!trustTierKnown) 'trust_tier_known': false,
   };
 }
 

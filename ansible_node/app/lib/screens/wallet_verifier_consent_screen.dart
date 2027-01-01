@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../theme/ansible_design.dart';
@@ -105,8 +106,8 @@ class _WalletVerifierConsentScreenState
       switch (error.code) {
         case 'no_matching_credential':
           return context.uiCopy(
-            zh: 'Wallet 沒有可用的真人憑證。',
-            en: 'Wallet has no available human credential.',
+            zh: 'Wallet 沒有可用的證件驗證憑證。',
+            en: 'There is no usable ID verification credential in Wallet.',
           );
         case 'missing_holder_key':
           return context.uiCopy(
@@ -145,9 +146,8 @@ class _WalletVerifierConsentScreenState
               result == null
                   ? context.uiCopy(zh: '驗證方請求', en: 'Verifier Request')
                   : context.uiCopy(zh: 'VP 已送出', en: 'VP Submitted'),
-              style: Theme.of(
-                context,
-              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 16),
             _InfoRow(
@@ -182,9 +182,8 @@ class _WalletVerifierConsentScreenState
             if (_preparing) const LinearProgressIndicator(),
             if (_prepared != null)
               SelectableText(
-                const JsonEncoder.withIndent(
-                  '  ',
-                ).convert(_prepared!.presentation),
+                const JsonEncoder.withIndent('  ')
+                    .convert(_prepared!.presentation),
                 key: const Key('actual_disclosure'),
               ),
             if (_errorMessage != null) ...[

@@ -79,26 +79,35 @@ class V3ThinClientService extends ChangeNotifier {
   final V3SessionStore sessionStore;
   final CommunityClient? Function(String did)? communitySession;
 
-  bool get communityAvailable => communitySession != null ||
-      (_clientType == 'ios' && CommunityIOS.configured && account?.custodyClass == 'hosted_custody');
+  bool get communityAvailable =>
+      communitySession != null ||
+      (_clientType == 'ios' &&
+          CommunityIOS.configured &&
+          account?.custodyClass == 'hosted_custody');
 
   Future<CommunityClient?> openCommunity(String did) async {
     if (!communityAvailable || account?.did != did) return null;
     if (communitySession != null) return communitySession!(did);
     final current = communityAccountGuard();
-    return CommunityIOS.open(did, (commitment) => _authenticated((token) async {
-      if (!current()) throw StateError('session_changed');
-      final proof = await _proof('community_exchange', token: token);
-      if (!current()) throw StateError('session_changed');
-      return relayClient.communityAuthorization(token, commitment, proof);
-    }), current);
+    return CommunityIOS.open(
+      did,
+      (commitment) => _authenticated((token) async {
+        if (!current()) throw StateError('session_changed');
+        final proof = await _proof('community_exchange', token: token);
+        if (!current()) throw StateError('session_changed');
+        return relayClient.communityAuthorization(token, commitment, proof);
+      }),
+      current,
+    );
   }
 
   bool Function() communityAccountGuard() {
     final epoch = _epoch;
     final did = account?.did;
-    return () => !_disposed && did != null && epoch == _epoch && did == account?.did;
+    return () =>
+        !_disposed && did != null && epoch == _epoch && did == account?.did;
   }
+
   late final V3SafetyState safety;
   bool isAuthorBlocked(String did) =>
       account != null &&
@@ -123,7 +132,9 @@ class V3ThinClientService extends ChangeNotifier {
     subscriptionSaving = false;
   }
 
-  Future<bool> hasLegacyClaim(String owner, String did) => _authenticated((token) async {
+  Future<bool> hasLegacyClaim(String owner, String did) => _authenticated((
+    token,
+  ) async {
     final response = await relayClient.legacyClaim(token, null);
     if (account?.did != owner || response['target_did'] != owner) {
       throw StateError('account_changed');
@@ -132,13 +143,16 @@ class V3ThinClientService extends ChangeNotifier {
   });
 
   Future<Map<String, dynamic>> claimRequest(
-    String owner, Map<String, dynamic> request,
+    String owner,
+    Map<String, dynamic> request,
   ) async {
     final result = await _authenticated((token) async {
       if (account?.did != owner || request['target_did'] != owner) {
         throw StateError('account_changed');
       }
-      final proof = request['step'] == 'start' ? null : await _proof('legacy_claim', token: token);
+      final proof = request['step'] == 'start'
+          ? null
+          : await _proof('legacy_claim', token: token);
       return relayClient.legacyClaim(token, {
         ...request,
         if (proof != null) 'client_integrity': proof.toJson(),
@@ -761,8 +775,29 @@ class V3ThinClientService extends ChangeNotifier {
     return result;
   }
 
-  Future<List<Map<String, dynamic>>> fetchPublicBoards() {
-    return _forumHostClient.listHostedBoards();
+  List<Map<String, dynamic>> _knownPublicBoards = const [];
+
+  Map<String, dynamic>? cachedPublicBoard(String? id) =>
+      matchPublicBoard(_knownPublicBoards, id);
+
+  static Map<String, dynamic>? matchPublicBoard(
+    List<Map<String, dynamic>> boards,
+    String? id,
+  ) {
+    if (id == null || id.trim().isEmpty) return null;
+    for (final board in boards) {
+      for (final key in const ['hosted_board_id', 'board_id', 'slug']) {
+        final value = board[key];
+        if (value != null && value.toString() == id) return board;
+      }
+    }
+    return null;
+  }
+
+  Future<List<Map<String, dynamic>>> fetchPublicBoards() async {
+    final boards = await _forumHostClient.listHostedBoards();
+    if (!_disposed) _knownPublicBoards = boards;
+    return boards;
   }
 
   Future<List<Map<String, dynamic>>> fetchBoardAuditLog(

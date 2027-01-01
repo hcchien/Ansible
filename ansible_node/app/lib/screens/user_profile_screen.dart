@@ -22,8 +22,9 @@ import '../widgets/report_dialog.dart';
 import 'posts_view_screen.dart';
 import 'wallet_screen.dart';
 
-typedef PublicProfilePostsLoader =
-    Future<List<AppViewTimelineItem>> Function(String did);
+typedef PublicProfilePostsLoader = Future<List<AppViewTimelineItem>> Function(
+  String did,
+);
 
 /// Profile surface for *another* user, with a working follow/unfollow control
 /// wired to [FollowService]. Following a user makes their public posts and
@@ -189,9 +190,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   Future<List<AppViewTimelineItem>> _fetchPublicPosts(String did) async {
     final baseUrl = AppEnvironment.socialRelayBaseUrl.trim();
     if (baseUrl.isEmpty) return const [];
-    final page = await AppViewTimelineClient(
-      baseUrl: baseUrl,
-    ).fetch(dids: [did], limit: 100);
+    final page = await AppViewTimelineClient(baseUrl: baseUrl)
+        .fetch(dids: [did], limit: 100);
     return page.items;
   }
 
@@ -215,9 +215,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       status = _mapStatus(edge?.status);
     }
     final tier = await _reputationRepo.tierFor(widget.did);
-    final blocked = (await _safetyActions.blockedAuthors(
-      widget.followerDid,
-    )).contains(widget.did);
+    final blocked = (await _safetyActions.blockedAuthors(widget.followerDid))
+        .contains(widget.did);
     FollowEdge? incomingEdge;
     final localTarget = await _followRepo.getTargetByCanonicalUri(
       widget.followerDid,
@@ -415,17 +414,21 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     final humanAssured = PostingGate.isHumanAssured(effectiveTier);
     final assuranceLabel = switch (effectiveTier) {
       PostingGate.uniqueHumanTier => context.uiCopy(
-        zh: '強唯一性真人',
-        en: 'Unique Human',
+        zh: 'Lv.2 證件驗證',
+        en: 'Lv.2 ID check',
       ),
       PostingGate.verifiedHumanTier => context.uiCopy(
-        zh: '已驗證真人',
-        en: 'Verified Human',
+        zh: 'Lv.2 證件驗證',
+        en: 'Lv.2 ID check',
       ),
       PostingGate.humanityLimitedTier => context.uiCopy(
-        zh: '有限真人保證',
-        en: 'Limited Human Assurance',
+        zh: 'Lv.1 帳號驗證',
+        en: 'Lv.1 Account check',
       ),
+      PostingGate.basicTier
+          when _hasPublishedProfile &&
+              _publishedTier == PostingGate.basicTier =>
+        context.uiCopy(zh: 'Lv.0 基本帳號', en: 'Lv.0 Basic account'),
       _ => '',
     };
 
@@ -463,7 +466,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                             width: 300,
                             child: _ProfileContextRail(
                               hasPublishedProfile: _hasPublishedProfile,
-                              assuranceLabel: humanAssured
+                              assuranceLabel: assuranceLabel.isNotEmpty
                                   ? assuranceLabel
                                   : null,
                             ),
@@ -582,6 +585,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       : Icons.face_retouching_natural,
                   label: assuranceLabel,
                 ),
+              if (!humanAssured && assuranceLabel.isNotEmpty)
+                _ProfileBadge(icon: null, label: assuranceLabel),
               for (final credential in _publicCredentials)
                 _ProfileBadge(
                   icon: Icons.verified_user_outlined,
@@ -725,17 +730,20 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         zh: '國籍 · ${credential.value}',
         en: 'Nationality · ${credential.value}',
       ),
-      'taiwan_citizenship' => context.uiCopy(zh: '台灣公民', en: 'Taiwan citizen'),
+      'taiwan_citizenship' => context.uiCopy(
+        zh: '台灣國籍',
+        en: 'Taiwanese nationality',
+      ),
       'human_assurance' => switch (credential.value) {
         PostingGate.uniqueHumanTier => context.uiCopy(
-          zh: '強唯一性真人',
-          en: 'Unique Human',
+          zh: 'Lv.2 證件驗證',
+          en: 'Lv.2 ID check',
         ),
         PostingGate.humanityLimitedTier => context.uiCopy(
-          zh: '有限真人保證',
-          en: 'Limited Human Assurance',
+          zh: 'Lv.1 帳號驗證',
+          en: 'Lv.1 Account check',
         ),
-        _ => context.uiCopy(zh: '已驗證真人', en: 'Verified Human'),
+        _ => context.uiCopy(zh: 'Lv.2 證件驗證', en: 'Lv.2 ID check'),
       },
       _ => credential.credentialType,
     };
@@ -759,9 +767,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     final boardId = entry.boardId;
     final threadId = entry.threadId;
     if (boardId == null || threadId == null) return;
-    final resolution = await ElixContentRouter(
-      widget.db,
-    ).resolve(ElixContentRef.thread(boardId: boardId, thread: threadId));
+    final resolution = await ElixContentRouter(widget.db)
+        .resolve(ElixContentRef.thread(boardId: boardId, thread: threadId));
     if (!mounted) return;
     if (resolution is ResolvedThread) {
       await Navigator.of(context).push(
@@ -794,7 +801,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 class _ProfileBadge extends StatelessWidget {
   const _ProfileBadge({required this.icon, required this.label});
 
-  final IconData icon;
+  final IconData? icon;
   final String label;
 
   @override
@@ -809,8 +816,10 @@ class _ProfileBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: AnsibleDesign.accent),
-          const SizedBox(width: 5),
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: AnsibleDesign.accent),
+            const SizedBox(width: 5),
+          ],
           Text(
             label,
             style: const TextStyle(
@@ -848,8 +857,8 @@ class _ProfileContextRail extends StatelessWidget {
                     en: 'This page shows only the name, handle, bio, and posts the person chose to publish. Private keys and raw credentials never enter this surface.',
                   )
                 : context.uiCopy(
-                    zh: '這個身分尚未發布公開 profile；仍可閱讀它已公開簽署的貼文。',
-                    en: 'This identity has not published a public profile. Its signed public posts can still be read.',
+                    zh: '這個帳號尚未發布公開個人頁；仍可閱讀它的公開貼文。',
+                    en: 'This account has not published a public profile; you can still read its public posts.',
                   ),
             style: const TextStyle(
               fontFamily: AnsibleDesign.serif,
@@ -862,15 +871,17 @@ class _ProfileContextRail extends StatelessWidget {
         if (assuranceLabel != null) ...[
           const SizedBox(height: 14),
           _ProfileRailCard(
-            title: context.uiCopy(zh: '信任層級', en: 'TRUST TIER'),
+            title: context.uiCopy(zh: '驗證等級', en: 'Verification level'),
             child: Row(
               children: [
-                const Icon(
-                  Icons.verified_user_outlined,
-                  size: 17,
-                  color: AnsibleDesign.accent,
-                ),
-                const SizedBox(width: 8),
+                if (!assuranceLabel!.startsWith('Lv.0 ')) ...[
+                  const Icon(
+                    Icons.verified_user_outlined,
+                    size: 17,
+                    color: AnsibleDesign.accent,
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 Expanded(
                   child: Text(
                     assuranceLabel!,

@@ -7,6 +7,18 @@ sealed class FollowTimelineItem {
   DateTime get timestamp;
   Set<FollowFeedReason> get reasons;
   bool get signatureVerified;
+
+  /// Result reported directly by the server for this item. Local projections
+  /// leave it unknown because their stored flag may come from local signing.
+  bool? get serverSigVerified => _serverSigVerified;
+  bool? _serverSigVerified;
+  bool get serverExternal => _serverExternal;
+  bool _serverExternal = false;
+
+  void recordServerSignature(bool verified, {required bool external}) {
+    _serverSigVerified = verified;
+    _serverExternal = external;
+  }
 }
 
 class PostTimelineItem extends FollowTimelineItem {

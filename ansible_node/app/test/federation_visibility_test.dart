@@ -121,7 +121,7 @@ void main() {
       ),
     );
     expect(activityPubToggle.onChanged, isNull);
-    expect(find.text('需先在設定完成真人驗證並啟用 Fediverse 發布。'), findsOneWidget);
+    expect(find.text('需先在設定完成 Lv.2 證件驗證並啟用 Fediverse 發布。'), findsOneWidget);
 
     await tester.tap(find.text('確認'));
     await tester.pumpAndSettle();

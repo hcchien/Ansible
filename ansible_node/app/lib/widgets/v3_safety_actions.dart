@@ -5,6 +5,8 @@ import '../l10n/app_l10n.dart';
 import '../services/v3_thin_client_service.dart';
 import 'report_dialog.dart';
 
+import '../screens/v3_content_info.dart';
+
 class V3SafetyActions extends StatelessWidget {
   const V3SafetyActions({super.key, required this.service, required this.item});
   final V3ThinClientService service;
@@ -74,33 +76,54 @@ class V3SafetyActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (item.authorDid.isEmpty || item.authorDid == service.account?.did) {
-      return const SizedBox.shrink();
-    }
-    return PopupMenuButton<bool>(
-      key: Key('v3_safety_menu_${item.entityType}_${item.entityId}'),
-      tooltip: context.uiCopy(zh: '內容安全操作', en: 'Content safety actions'),
+    final canReport =
+        item.authorDid.isNotEmpty && item.authorDid != service.account?.did;
+    final contentId = item.entityType + '_' + item.entityId;
+    return PopupMenuButton<String>(
+      key: Key(
+        (canReport ? 'v3_safety_menu_' : 'v3_content_menu_') + contentId,
+      ),
+      tooltip: context.uiCopy(zh: '更多選項', en: 'More options'),
       icon: const Icon(Icons.more_horiz),
-      onSelected: (block) => _choose(context, block),
-      itemBuilder: (context) => [
-        PopupMenuItem(
-          key: const Key('v3_report_content'),
-          value: false,
-          child: ListTile(
-            leading: const Icon(Icons.flag_outlined),
-            title: Text(context.uiCopy(zh: '檢舉內容', en: 'Report content')),
-          ),
+      style: IconButton.styleFrom(
+        minimumSize: Size.square(
+          Theme.of(context).platform == TargetPlatform.android ? 48 : 44,
         ),
-        PopupMenuItem(
-          key: const Key('v3_block_user'),
-          value: true,
-          child: ListTile(
-            leading: const Icon(Icons.block),
-            title: Text(
-              context.uiCopy(zh: '封鎖並檢舉使用者', en: 'Block and report user'),
+      ),
+      onSelected: (action) {
+        if (action == 'info') {
+          showV3ContentInfo(
+            context,
+            contentId: contentId,
+            sigVerified: item.signatureVerified,
+            isExternal: isExternalTimelineItem(item),
+          );
+        } else {
+          _choose(context, action == 'block');
+        }
+      },
+      itemBuilder: (context) => [
+        v3ContentInfoMenuItem(context, 'info'),
+        if (canReport) ...[
+          PopupMenuItem(
+            key: const Key('v3_report_content'),
+            value: 'report',
+            child: ListTile(
+              leading: const Icon(Icons.flag_outlined),
+              title: Text(context.uiCopy(zh: '檢舉內容', en: 'Report content')),
             ),
           ),
-        ),
+          PopupMenuItem(
+            key: const Key('v3_block_user'),
+            value: 'block',
+            child: ListTile(
+              leading: const Icon(Icons.block),
+              title: Text(
+                context.uiCopy(zh: '封鎖並檢舉使用者', en: 'Block and report user'),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

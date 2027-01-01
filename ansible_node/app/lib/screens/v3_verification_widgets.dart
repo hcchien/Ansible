@@ -16,13 +16,37 @@ import 'v3_editorial_widgets.dart';
 import 'v3_reply_composer.dart';
 import 'v3_terms_gate.dart';
 
+import '../l10n/trust_copy.dart';
+
+import 'v3_board_requirements.dart';
+
 /// Compatibility name; presentation uses verification rather than person labels.
 class V3HumanBadge extends StatelessWidget {
-  const V3HumanBadge({super.key, required this.tier});
+  const V3HumanBadge({
+    super.key,
+    required this.tier,
+    this.board,
+    this.interactive = true,
+  });
   final V3TrustTier tier;
+  final Map<String, dynamic>? board;
+  final bool interactive;
 
   @override
-  Widget build(BuildContext context) => V3VerificationBadge(tier: tier);
+  Widget build(BuildContext context) {
+    if (!interactive && board != null) {
+      return Text(
+        V3BoardRequirements(board!).summary(context),
+        key: const Key('v3_board_requirements'),
+        style: Theme.of(context).textTheme.labelSmall,
+      );
+    }
+    return V3VerificationBadge(
+      tier: tier,
+      surface: V3TrustSurface.boardHeader,
+      board: board,
+    );
+  }
 }
 
 /// Phase 2 intuitive 3-tier board creation dialog:
@@ -67,7 +91,10 @@ Future<bool?> showV3CreateBoardDialog({
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    context.uiCopy(zh: '發言防禦等級', en: 'Posting defense tier'),
+                    context.uiCopy(
+                      zh: '誰可以回覆與發文',
+                      en: 'Who can reply and post',
+                    ),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 6),
@@ -84,12 +111,15 @@ Future<bool?> showV3CreateBoardDialog({
                           contentPadding: EdgeInsets.zero,
                           value: 0,
                           title: Text(
-                            context.uiCopy(zh: '完全開放（Lv.0）', en: 'Open (Lv.0)'),
+                            context.uiCopy(
+                              zh: '回覆與發文：登入即可',
+                              en: 'Reply & post: sign in',
+                            ),
                           ),
                           subtitle: Text(
                             context.uiCopy(
-                              zh: '一般訪客與所有帳號皆可留言',
-                              en: 'Guests and all signed-in users',
+                              zh: '登入任何等級的帳號即可回覆與發文；未登入訪客只能閱讀',
+                              en: 'Any signed-in account can reply and post; visitors who are not signed in can only read',
                             ),
                           ),
                         ),
@@ -100,14 +130,14 @@ Future<bool?> showV3CreateBoardDialog({
                           value: 1,
                           title: Text(
                             context.uiCopy(
-                              zh: '一般討論版（Lv.1 預設・防刷）',
-                              en: 'Verified Accounts (Lv.1 Default)',
+                              zh: '一般討論版（預設）・回覆與發文需 Lv.1 帳號驗證',
+                              en: 'General discussion (default) · Replying and posting require Lv.1 Account check',
                             ),
                           ),
                           subtitle: Text(
                             context.uiCopy(
-                              zh: 'Google / GitHub 匿名去重（\$0、10 秒，亦支援門號）',
-                              en: 'Google / GitHub OAuth deduplication (\$0, 10s)',
+                              zh: '透過 Google 或 GitHub 完成 Lv.1 帳號驗證。',
+                              en: 'Complete Lv.1 account verification with Google or GitHub.',
                             ),
                           ),
                         ),
@@ -118,15 +148,12 @@ Future<bool?> showV3CreateBoardDialog({
                           value: 2,
                           title: Text(
                             context.uiCopy(
-                              zh: '進階驗證專區（Lv.2）',
-                              en: 'High-Assurance (Lv.2)',
+                              zh: '回覆與發文需 Lv.2 證件驗證',
+                              en: 'Reply & post: Lv.2 ID check required',
                             ),
                           ),
                           subtitle: Text(
-                            context.uiCopy(
-                              zh: '晶片護照 NFC 一證一號，適用敏感議題',
-                              en: 'Passport NFC 1-doc-1-account for sensitive topics',
-                            ),
+                            trustCopy(context, 'trust.summary.lv2'),
                           ),
                         ),
                       ],
@@ -193,6 +220,8 @@ Future<bool?> showV3HumanVerificationWizard({
   required BuildContext context,
   required V3ThinClientService service,
   int initialTier = 1,
+  // SMS verification is not available. This compatibility parameter is kept
+  // false by default and no longer exposes an SMS verification flow.
   bool enableSms = false,
   bool fixedTier = false,
   NfcPassportReader? passportReader,
@@ -200,15 +229,12 @@ Future<bool?> showV3HumanVerificationWizard({
   ZkpProver? passportZkpProver,
   ZkpSrsProvider? passportSrsProvider,
 }) {
-  final phoneController = TextEditingController();
-  final codeController = TextEditingController();
   final docNumberController = TextEditingController();
   final dobController = TextEditingController();
   final expiryController = TextEditingController();
   final reader = passportReader ?? const PlatformNfcPassportReader();
   final mrzScanner = passportMrzScanner ?? const PlatformPassportMrzScanner();
   var targetTier = initialTier;
-  String? challengeId;
   String? statusMessage;
   String? errorMessage;
   var busy = false;
@@ -218,13 +244,7 @@ Future<bool?> showV3HumanVerificationWizard({
     isScrollControlled: true,
     builder: (sheetContext) {
       return _VerificationControllerScope(
-        controllers: [
-          phoneController,
-          codeController,
-          docNumberController,
-          dobController,
-          expiryController,
-        ],
+        controllers: [docNumberController, dobController, expiryController],
         child: ListenableBuilder(
           listenable: service,
           builder: (context, _) => StatefulBuilder(
@@ -250,10 +270,26 @@ Future<bool?> showV3HumanVerificationWizard({
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        context.uiCopy(
-                          zh: 'Lv.1 完成防濫用帳號驗證，不保證一人一號；Lv.2 透過證件完成進階驗證與重複帳號檢查。原始個資不會儲存，僅在隔離驗證服務保存帶有密鑰的去重指紋。',
-                          en: 'Lv.1 provides anti-abuse account verification, not a guarantee of one account per person; Lv.2 adds document verification and duplicate-account checks. Only keyed deduplication fingerprints are retained in the isolated verifier.',
+                        trustCopy(context, 'trust.explain.lv1'),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AnsibleDesign.inkMuted,
                         ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        trustCopy(context, 'trust.explain.lv2'),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AnsibleDesign.inkMuted,
+                        ),
+                      ),
+                      Text(
+                        context.uiCopy(
+                          zh: '原始個資不會儲存，僅在隔離驗證服務保存帶有密鑰的去重指紋。',
+                          en: 'Only keyed deduplication fingerprints are retained in the isolated verifier.',
+                        ),
+                        key: const Key('v3_verification_retention_details'),
                         style: const TextStyle(
                           fontSize: 12,
                           color: AnsibleDesign.inkMuted,
@@ -267,8 +303,8 @@ Future<bool?> showV3HumanVerificationWizard({
                               value: 1,
                               label: Text(
                                 context.uiCopy(
-                                  zh: 'Lv.1 帳號去重',
-                                  en: 'Lv.1 OAuth',
+                                  zh: 'Lv.1 帳號驗證',
+                                  en: 'Lv.1 Account check',
                                 ),
                               ),
                             ),
@@ -276,8 +312,8 @@ Future<bool?> showV3HumanVerificationWizard({
                               value: 2,
                               label: Text(
                                 context.uiCopy(
-                                  zh: 'Lv.2 護照 NFC',
-                                  en: 'Lv.2 Passport',
+                                  zh: 'Lv.2 證件驗證',
+                                  en: 'Lv.2 ID check',
                                 ),
                               ),
                             ),
@@ -293,12 +329,13 @@ Future<bool?> showV3HumanVerificationWizard({
                       if (targetTier == 1 && service.trustTier.level >= 1)
                         Text(
                           context.uiCopy(
-                            zh: '已完成帳號驗證，無須再次驗證 Lv.1 資格。',
-                            en: 'Account verified. No further verification is needed for Lv.1.',
+                            zh: '已完成 Lv.1 帳號驗證。',
+                            en: 'Lv.1 account verification is complete.',
                           ),
                           key: const Key('v3_oauth_verified'),
                         ),
-                      if (targetTier == 1 && service.trustTier.level >= targetTier)
+                      if (targetTier == 1 &&
+                          service.trustTier.level >= targetTier)
                         TextButton(
                           key: const Key('v3_verify_return'),
                           onPressed: () => Navigator.of(sheetContext).pop(true),
@@ -307,6 +344,14 @@ Future<bool?> showV3HumanVerificationWizard({
                           ),
                         ),
                       if (targetTier == 1 && service.trustTier.level < 1) ...[
+                        Text(
+                          context.uiCopy(
+                            zh: '使用 Google 或 GitHub 完成 Lv.1 帳號驗證',
+                            en: 'Use Google or GitHub to complete Lv.1 account verification',
+                          ),
+                          key: const Key('v3_lv1_oauth_only'),
+                        ),
+                        const SizedBox(height: 8),
                         Text(
                           context.uiCopy(
                             zh: '前往 Google 或 GitHub 授權確認帳號。已驗證電子郵件會用於跨平台去重（包含 Gmail 別名）；僅保留帶有密鑰的指紋，不保存原始 email 或個人檔案。這不會新增登入方式。',
@@ -420,33 +465,6 @@ Future<bool?> showV3HumanVerificationWizard({
                           ],
                         ),
                         const SizedBox(height: 10),
-                        if (enableSms)
-                          TextField(
-                            key: const Key('v3_verify_phone_input'),
-                            controller: phoneController,
-                            keyboardType: TextInputType.phone,
-                            decoration: InputDecoration(
-                              labelText: context.uiCopy(
-                                zh: '或改用台灣手機門號（選配）',
-                                en: 'Or mobile number (optional)',
-                              ),
-                              hintText: '0912345678',
-                            ),
-                          ),
-                        if (challengeId != null) ...[
-                          const SizedBox(height: 10),
-                          TextField(
-                            key: const Key('v3_verify_otp_input'),
-                            controller: codeController,
-                            keyboardType: TextInputType.number,
-                            decoration: InputDecoration(
-                              labelText: context.uiCopy(
-                                zh: '6 位數簡訊驗證碼',
-                                en: '6-digit SMS code',
-                              ),
-                            ),
-                          ),
-                        ],
                       ] else if (targetTier == 2) ...[
                         Text(
                           context.uiCopy(
@@ -548,7 +566,8 @@ Future<bool?> showV3HumanVerificationWizard({
                         ),
                       ],
                       if (statusMessage != null &&
-                          (targetTier == 2 || service.trustTier.level < targetTier)) ...[
+                          (targetTier == 2 ||
+                              service.trustTier.level < targetTier)) ...[
                         const SizedBox(height: 8),
                         Text(
                           statusMessage!,
@@ -559,7 +578,8 @@ Future<bool?> showV3HumanVerificationWizard({
                         ),
                       ],
                       if (errorMessage != null &&
-                          (targetTier == 2 || service.trustTier.level < targetTier)) ...[
+                          (targetTier == 2 ||
+                              service.trustTier.level < targetTier)) ...[
                         const SizedBox(height: 8),
                         Text(
                           errorMessage!,
@@ -571,97 +591,7 @@ Future<bool?> showV3HumanVerificationWizard({
                         ),
                       ],
                       const SizedBox(height: 14),
-                      if (targetTier == 1 &&
-                          service.trustTier.level < 1 &&
-                          enableSms &&
-                          challengeId == null)
-                        FilledButton(
-                          key: const Key('v3_verify_sms_send_button'),
-                          onPressed: busy
-                              ? null
-                              : () async {
-                                  setState(() {
-                                    busy = true;
-                                    errorMessage = null;
-                                  });
-                                  try {
-                                    final res = await service
-                                        .startSmsVerification(
-                                          phone: phoneController.text.trim(),
-                                        );
-                                    setState(() {
-                                      challengeId = res.challengeId;
-                                      statusMessage = context.uiCopy(
-                                        zh: '驗證碼已寄出，請在 5 分鐘內輸入。',
-                                        en: 'OTP sent. Enter it within 5 minutes.',
-                                      );
-                                      busy = false;
-                                    });
-                                  } on V3RelayException catch (error) {
-                                    setState(() {
-                                      errorMessage =
-                                          error.error == 'voip_carrier_blocked'
-                                          ? context.uiCopy(
-                                              zh: '不支援虛擬門號／VoIP，請使用實體電信門號。',
-                                              en: 'VoIP/virtual numbers are blocked. Use a physical carrier SIM.',
-                                            )
-                                          : error.toString();
-                                      busy = false;
-                                    });
-                                  } catch (error) {
-                                    if (!context.mounted) return;
-                                    setState(() {
-                                      errorMessage = v3VerificationErrorMessage(
-                                        context,
-                                        error,
-                                      );
-                                      busy = false;
-                                    });
-                                  }
-                                },
-                          child: Text(
-                            context.uiCopy(zh: '發送簡訊驗證碼', en: 'Send SMS Code'),
-                          ),
-                        )
-                      else if (targetTier == 1 &&
-                          service.trustTier.level < 1 &&
-                          enableSms)
-                        FilledButton(
-                          key: const Key('v3_verify_sms_confirm_button'),
-                          onPressed: busy
-                              ? null
-                              : () async {
-                                  setState(() {
-                                    busy = true;
-                                    errorMessage = null;
-                                  });
-                                  try {
-                                    await service.completeSmsVerification(
-                                      challengeId: challengeId!,
-                                      code: codeController.text.trim(),
-                                    );
-                                    if (sheetContext.mounted) {
-                                      Navigator.of(sheetContext).pop(true);
-                                    }
-                                  } catch (error) {
-                                    if (!context.mounted) return;
-                                    setState(() {
-                                      errorMessage = v3VerificationErrorMessage(
-                                        context,
-                                        error,
-                                      );
-                                      busy = false;
-                                    });
-                                  }
-                                },
-                          child: Text(
-                            context.uiCopy(
-                              zh: '完成 Lv.1 帳號驗證',
-                              en: 'Complete Lv.1',
-                            ),
-                          ),
-                        )
-                      else if (targetTier == 2)
+                      if (targetTier == 2)
                         FilledButton(
                           key: const Key('v3_verify_passport_button'),
                           onPressed: busy
@@ -754,8 +684,8 @@ Future<bool?> showV3HumanVerificationWizard({
                                 },
                           child: Text(
                             context.uiCopy(
-                              zh: '開始 NFC 護照感應認證',
-                              en: 'Scan ePassport NFC',
+                              zh: '開始用手機讀取護照',
+                              en: 'Start reading your passport with your phone',
                             ),
                           ),
                         ),
@@ -777,10 +707,12 @@ class V3ThreadDetailScreen extends StatefulWidget {
     super.key,
     required this.service,
     required this.thread,
+    this.board,
   });
 
   final V3ThinClientService service;
   final AppViewTimelineItem thread;
+  final Map<String, dynamic>? board;
 
   @override
   State<V3ThreadDetailScreen> createState() => _V3ThreadDetailScreenState();
@@ -810,6 +742,8 @@ class _V3ThreadDetailScreenState extends State<V3ThreadDetailScreen> {
   void initState() {
     super.initState();
     _root = widget.thread;
+    _replyBoard = widget.board;
+    _loadReplyBoard();
     if (AppEnvironment.showDiscussionPilots) {
       final key =
           (widget.thread.boardId ??
@@ -828,6 +762,38 @@ class _V3ThreadDetailScreenState extends State<V3ThreadDetailScreen> {
     }
     widget.service.addListener(_safetyChanged);
     _loadReplies();
+  }
+
+  Map<String, dynamic>? _replyBoard;
+
+  Future<void> _loadReplyBoard() async {
+    final id =
+        (widget.thread.boardId ??
+                widget.thread.payload['boardId'] ??
+                widget.thread.payload['board_id'])
+            ?.toString();
+    if (id == null || id.trim().isEmpty) return;
+    _replyBoard ??= widget.service.cachedPublicBoard(id);
+    if (widget.board != null) return;
+    try {
+      final boards = await widget.service.fetchPublicBoards();
+      if (!mounted) return;
+      final refreshed = V3ThinClientService.matchPublicBoard(boards, id);
+      if (refreshed != null) {
+        setState(() => _replyBoard = refreshed);
+      }
+    } catch (_) {
+      // The server still enforces the board's reply requirements.
+    }
+  }
+
+  Future<void> _verifyForReply(int tier) async {
+    await showV3HumanVerificationWizard(
+      context: context,
+      service: widget.service,
+      initialTier: tier,
+    );
+    if (mounted) setState(() {});
   }
 
   void _safetyChanged() {
@@ -942,7 +908,18 @@ class _V3ThreadDetailScreenState extends State<V3ThreadDetailScreen> {
   Future<void> _replyTo(AppViewTimelineItem target) async {
     final published = await showDialog<bool>(
       context: context,
-      builder: (_) => V3ReplyComposer(service: widget.service, target: target),
+      builder: (_) => V3ReplyComposer(
+        service: widget.service,
+        target: target,
+        board: _replyBoard,
+        onVerify: (tier) async {
+          await showV3HumanVerificationWizard(
+            context: context,
+            service: widget.service,
+            initialTier: tier,
+          );
+        },
+      ),
     );
     if (published == true && mounted) await _loadReplies();
   }
@@ -1050,6 +1027,8 @@ class _V3ThreadDetailScreenState extends State<V3ThreadDetailScreen> {
                       ),
                       service: widget.service,
                       target: widget.thread,
+                      board: _replyBoard,
+                      onVerify: _verifyForReply,
                       inline: true,
                       focusNode: _replyFocus,
                       onPublished: _loadReplies,

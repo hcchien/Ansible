@@ -542,7 +542,8 @@ class _RecoveryReadinessRow extends StatefulWidget {
 class _RecoveryReadinessRowState extends State<_RecoveryReadinessRow> {
   late Future<(bool, bool)> _hasBackup;
 
-  Future<(bool, bool)> _loadReadiness() async => (await widget.store.hasBackup(), await widget.store.hasSavedBackup());
+  Future<(bool, bool)> _loadReadiness() async =>
+      (await widget.store.hasBackup(), await widget.store.hasSavedBackup());
 
   @override
   void initState() {
@@ -576,7 +577,10 @@ class _RecoveryReadinessRowState extends State<_RecoveryReadinessRow> {
           glyph: '⌷',
           label: widget.text.backupRestore,
           en: 'RECOVERY',
-          sub: context.uiCopy(zh: '保存狀態與復原步驟；筆記、附件需另外備份', en: 'Saving status and recovery steps; notes and attachments need a separate backup'),
+          sub: context.uiCopy(
+            zh: '保存狀態與復原步驟；筆記、附件需另外備份',
+            en: 'Saving status and recovery steps; notes and attachments need a separate backup',
+          ),
           value: saved
               ? context.uiCopy(zh: '已確認保存，尚未演練', en: 'Saved, recovery untested')
               : hasBackup
@@ -796,9 +800,8 @@ class _FediversePublishingSettingsRowState
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(_message(error))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_message(error))));
     }
   }
 
@@ -839,8 +842,8 @@ class _FediversePublishingSettingsRowState
     }
     if (value == 'activity_pub_requires_verified_human') {
       return context.uiCopy(
-        zh: '需要先通過真人驗證，才能開啟 Fediverse 發布。',
-        en: 'Verified-human status is required to enable Fediverse publishing.',
+        zh: '需要先完成 Lv.2 證件驗證，才能開啟 Fediverse 發布。',
+        en: 'Complete Lv.2 ID verification before enabling Fediverse publishing.',
       );
     }
     return value;
@@ -1049,9 +1052,8 @@ class _FediversePublishingSettingsRowState
         );
       } catch (error) {
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(_message(error))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_message(error))));
       }
       return;
     }
@@ -1061,9 +1063,8 @@ class _FediversePublishingSettingsRowState
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(_message(error))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_message(error))));
     }
   }
 
@@ -1104,10 +1105,8 @@ class _FediversePublishingSettingsRowState
                       ),
                       Text(
                         context.uiCopy(
-                          zh: '僅限真人驗證；點此設定允許與封鎖站台',
-                          en:
-                              'Verified humans only; tap to configure allowed '
-                              'and blocked sites',
+                          zh: '僅限 Lv.2 證件驗證；點此設定允許與封鎖站台',
+                          en: 'Lv.2 ID verification only; tap to manage allowed and blocked sites',
                         ),
                         style: const TextStyle(
                           fontFamily: AnsibleDesign.serif,

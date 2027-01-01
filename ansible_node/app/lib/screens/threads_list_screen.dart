@@ -815,7 +815,10 @@ class _ThreadsListScreenState extends State<ThreadsListScreen> {
       floatingActionButton: FloatingActionButton(
         onPressed: _postingBlocked ? null : _showCreateMenu,
         tooltip: _postingBlocked
-            ? context.uiCopy(zh: '需通過真人驗證才能發文', en: 'Verified humans only')
+            ? context.uiCopy(
+                zh: '回覆與發文需 Lv.2 證件驗證',
+                en: 'Reply & post: Lv.2 ID check required',
+              )
             : context.uiCopy(zh: '新增內容', en: 'Create content'),
         backgroundColor: _postingBlocked ? _deep : _fg,
         foregroundColor: _postingBlocked ? _faint : _bg,
@@ -952,7 +955,10 @@ class _ThreadsListScreenState extends State<ThreadsListScreen> {
     );
     switch (policy.mode) {
       case BoardAudienceMode.taiwanCitizenPost:
-        return context.uiCopy(zh: '限台灣國籍發文', en: 'TAIWAN CITIZENS ONLY');
+        return context.uiCopy(
+          zh: '發文另需台灣國籍',
+          en: 'Posting also requires Taiwanese nationality',
+        );
       case BoardAudienceMode.adultPost:
         return context.uiCopy(zh: '限成年資格發文', en: 'ADULTS ONLY');
       case BoardAudienceMode.memberPost:
@@ -971,9 +977,15 @@ class _ThreadsListScreenState extends State<ThreadsListScreen> {
       return context.uiCopy(zh: '公開 · 可發文', en: 'OPEN · POST FREELY');
     }
     if (_postingBlocked) {
-      return context.uiCopy(zh: '需真人驗證 · 暫不可發文', en: 'VERIFIED ONLY · LOCKED');
+      return context.uiCopy(
+        zh: '發文需 Lv.2 · 你目前還不能發文',
+        en: "Post: Lv.2 required · You can't post yet",
+      );
     }
-    return context.uiCopy(zh: '需真人驗證 · 可發文', en: 'VERIFIED · CAN POST');
+    return context.uiCopy(
+      zh: '發文需 Lv.2 · 你可以發文',
+      en: 'Post: Lv.2 required · You can post',
+    );
   }
 
   Widget _emptyHint(BuildContext context) {

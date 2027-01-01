@@ -148,8 +148,8 @@ class _OnboardingIntroScreenState extends State<OnboardingIntroScreen> {
                       // Benefit-led, not mechanism-led (UX review P1 + 行銷策略書:
                       // 「不要賣機制，要賣機制帶來的感受」).
                       context.uiCopy(
-                        zh: '掌握自己的身分與內容，選擇想參與的討論。部分社群會要求真人資格驗證，減少濫用。',
-                        en: 'Control your identity and content, and choose your communities. Some communities require human verification to reduce abuse.',
+                        zh: '掌握自己的身分與內容，選擇想參與的討論。部分社群會要求帳號驗證或證件驗證，以減少濫用。',
+                        en: 'Manage your identity and content, and choose which discussions to join. Some communities require account or ID verification to reduce abuse.',
                       ),
                       style: TextStyle(
                         fontFamily: AnsibleDesign.serif,

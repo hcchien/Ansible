@@ -396,9 +396,8 @@ class _AndroidPassportNfcReaderTestPanelState
             en: 'Android Passport NFC Reader Test',
           ),
           textAlign: TextAlign.center,
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
         Text(
@@ -683,8 +682,8 @@ class _PassportNfcCredentialPanelState
         if (!data.countrySigningCertificateVerified) {
           throw StateError(
             _copy(
-              zh: '已讀取護照晶片，但簽發國憑證不在目前受信任清單中，因此未建立真人憑證。',
-              en: 'The passport chip was read, but its country certificate is not in the current trust list. No humanity credential was created.',
+              zh: '已讀取護照晶片，但尚不支援此簽發國，因此未完成證件驗證。',
+              en: 'The passport chip was read, but its issuing country is not supported yet, so ID verification was not completed.',
             ),
           );
         }
@@ -1030,9 +1029,8 @@ class _PassportNfcCredentialPanelState
         Text(
           'Passport NFC',
           textAlign: TextAlign.center,
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         if (_buildLabel != null) ...[
           const SizedBox(height: 4),
@@ -1053,9 +1051,8 @@ class _PassportNfcCredentialPanelState
             en: 'The passport number is never sent or stored as raw text. Only a local identifier and an irreversible server deduplication UID are derived.',
           ),
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 24),
         OutlinedButton.icon(
@@ -1079,9 +1076,8 @@ class _PassportNfcCredentialPanelState
             en: 'MRZ recognition stays on device and is used only to unlock the chip. Enter the fields below only if scanning is unavailable.',
           ),
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 8),
         Text(
@@ -1090,9 +1086,8 @@ class _PassportNfcCredentialPanelState
             en: 'Creating the one-time passport proof downloads about 128 MB of public cryptographic parameters. They are hash-verified, kept temporarily on this device, and deleted after success or failure.',
           ),
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 16),
         TextField(
@@ -1567,9 +1562,8 @@ class _EmailOtpCredentialPanelState extends State<EmailOtpCredentialPanel> {
         Text(
           _copy(zh: 'Email 聯絡方式驗證', en: 'Email Contact Verification'),
           textAlign: TextAlign.center,
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
         Text(
@@ -1577,9 +1571,8 @@ class _EmailOtpCredentialPanelState extends State<EmailOtpCredentialPanel> {
             zh: '驗證 Email 後可取得聯絡方式驗證狀態',
             en: 'Verify email to receive contact verification status.',
           ),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 32),
@@ -1644,9 +1637,8 @@ class _EmailOtpCredentialPanelState extends State<EmailOtpCredentialPanel> {
             en: 'The email address is not stored in server records.\nCredentials are encrypted on this device.',
           ),
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ],
     );
@@ -1727,7 +1719,7 @@ class _EmailOtpCredentialPanelState extends State<EmailOtpCredentialPanel> {
         phase: _EmailOtpPhase.presenting,
       ),
       (
-        label: _copy(zh: '✅ 信任等級升級', en: '✅ Trust tier updated'),
+        label: _copy(zh: '驗證等級已更新', en: 'Verification level updated'),
         phase: _EmailOtpPhase.done,
       ),
     ];

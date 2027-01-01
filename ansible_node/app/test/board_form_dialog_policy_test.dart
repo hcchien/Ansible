@@ -167,7 +167,7 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('board_audience_mode')));
       await tester.tap(find.byKey(const Key('board_audience_mode')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('所有人可閱讀，台灣公民才能發文').last);
+      await tester.tap(find.text('所有人可閱讀；發文另需台灣國籍').last);
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('hosted_issuer_manifest_url')), findsNothing);

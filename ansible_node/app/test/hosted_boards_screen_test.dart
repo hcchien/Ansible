@@ -125,7 +125,7 @@ void main() {
 
     expect(find.text('FIFA2026'), findsOneWidget);
     expect(find.textContaining('World cup talk'), findsOneWidget);
-    expect(find.textContaining('僅限真人驗證發文'), findsOneWidget);
+    expect(find.textContaining('發文需 Lv.2'), findsOneWidget);
   });
 
   testWidgets('shows a retry error state when every host fails', (
@@ -147,9 +147,7 @@ void main() {
     tester,
   ) async {
     await seedHost();
-    final effectiveAt = DateTime.now()
-        .toUtc()
-        .add(const Duration(hours: 25));
+    final effectiveAt = DateTime.now().toUtc().add(const Duration(hours: 25));
     await pumpScreen(
       tester,
       httpClientFactory: () => MockClient((request) async {
@@ -227,9 +225,9 @@ void main() {
             );
           }
           expect(request.url.path, '/api/v1/forum-host/boards/fifa2026/update');
-          final body =
-              jsonDecode(utf8.decode(request.bodyBytes))
-                  as Map<String, dynamic>;
+          final body = jsonDecode(
+            utf8.decode(request.bodyBytes),
+          ) as Map<String, dynamic>;
           updateBodies.add(body);
           return http.Response.bytes(
             utf8.encode(

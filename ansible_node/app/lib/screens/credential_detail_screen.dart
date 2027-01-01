@@ -448,8 +448,8 @@ String _claimLabel(BuildContext context, String key) {
     'ageOver18' ||
     'over18' => context.uiCopy(zh: '年滿 18 歲', en: 'Age 18 or older'),
     'humanVerified' ||
-    'verifiedHuman' => context.uiCopy(zh: '真人驗證', en: 'Verified human'),
-    'humanAssurance' => context.uiCopy(zh: '真人保證等級', en: 'Human assurance'),
+    'verifiedHuman' => context.uiCopy(zh: 'Lv.2 證件驗證', en: 'Lv.2 ID check'),
+    'humanAssurance' => context.uiCopy(zh: '驗證等級', en: 'Verification level'),
     'uniquenessAssurance' => context.uiCopy(
       zh: '唯一性保證',
       en: 'Uniqueness assurance',
@@ -476,8 +476,8 @@ String _localizedCredentialName(
       en: 'Age 18 or Older',
     ),
     'TrisAuraHumanityCredential' => context.uiCopy(
-      zh: '真人驗證',
-      en: 'Verified Human',
+      zh: 'Lv.2 證件驗證',
+      en: 'Lv.2 ID check',
     ),
     _ => credential.displayName,
   };

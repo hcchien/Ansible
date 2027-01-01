@@ -1,11 +1,15 @@
 import 'dart:convert';
+
 import 'package:ansible_domain/ansible_domain.dart';
+
 import 'app_view_timeline_client.dart';
 
 import 'package:http/http.dart' as http;
 
 import '../config/protocol.dart';
 import '../config/app_environment.dart';
+
+import 'content_signature_source.dart';
 
 /// An actor surfaced by discovery (suggestions or people search).
 class DiscoveredActor {
@@ -127,6 +131,7 @@ class DiscoveredPost {
   final String authorDid;
   final String? visibility;
   final bool? signatureVerified;
+  final bool isExternal;
   final String? reputationTier;
 
   /// Forum routing context (present for `post` entities; null for note/murmur),
@@ -142,6 +147,7 @@ class DiscoveredPost {
     required this.payload,
     this.visibility,
     this.signatureVerified,
+    this.isExternal = false,
     this.reputationTier,
     this.boardId,
     this.threadId,
@@ -155,6 +161,7 @@ class DiscoveredPost {
       (boardId != null && boardId!.isNotEmpty);
 
   factory DiscoveredPost.fromJson(Map<String, dynamic> m) {
+    ServerContentSignatures.record(m);
     final payload = Map<String, dynamic>.from(
       (m['payload'] as Map?) ?? const {},
     );
@@ -169,6 +176,7 @@ class DiscoveredPost {
       authorDid: m['author_did'] as String? ?? '',
       visibility: m['visibility'] as String?,
       signatureVerified: m['sig_verified'] as bool?,
+      isExternal: isExternalServerRow(m),
       reputationTier: m['reputation_tier'] as String?,
       // Top-level board_id/thread_id, falling back to the payload's camelCase.
       boardId: str(m['board_id']) ?? str(payload['boardId']),

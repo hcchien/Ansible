@@ -7,6 +7,9 @@ import '../services/v3_thin_client_service.dart';
 import 'v3_discard_draft.dart';
 import 'v3_terms_gate.dart';
 
+import '../l10n/trust_copy.dart';
+import 'v3_board_requirements.dart';
+
 /// The draft stays in memory until the user explicitly publishes it.
 class V3ReplyComposer extends StatefulWidget {
   const V3ReplyComposer({
@@ -16,9 +19,13 @@ class V3ReplyComposer extends StatefulWidget {
     this.inline = false,
     this.onPublished,
     this.focusNode,
+    this.board,
+    this.onVerify,
   });
   final V3ThinClientService service;
   final AppViewTimelineItem target;
+  final Map<String, dynamic>? board;
+  final Future<void> Function(int tier)? onVerify;
   final bool inline;
   final Future<void> Function()? onPublished;
   final FocusNode? focusNode;
@@ -36,6 +43,36 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
   void initState() {
     super.initState();
     _author = widget.service.account?.did;
+    widget.service.addListener(_serviceChanged);
+  }
+
+  void _serviceChanged() {
+    if (mounted) setState(() {});
+  }
+
+  bool _verifying = false;
+
+  int? get _blockedTier {
+    final account = widget.service.account;
+    final board = widget.board;
+    if (account == null || board == null) return null;
+    final requirements = V3BoardRequirements(board);
+    if (requirements.moderatorsOnly) return null;
+    final required = requirements.level;
+    if (required == null || required <= 0) return null;
+    return account.trustTier.level < required ? required : null;
+  }
+
+  Future<void> _verify() async {
+    final tier = _blockedTier;
+    if (tier == null || _verifying || widget.onVerify == null) return;
+    _verifying = true;
+    try {
+      await widget.onVerify!(tier);
+    } finally {
+      _verifying = false;
+      if (mounted) setState(() {});
+    }
   }
 
   bool _busy = false;
@@ -56,12 +93,13 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
   String? _error;
   @override
   void dispose() {
+    widget.service.removeListener(_serviceChanged);
     _body.dispose();
     super.dispose();
   }
 
   Future<void> _publish() async {
-    if (_busy || _body.text.trim().isEmpty) return;
+    if (_busy || _body.text.trim().isEmpty || _blockedTier != null) return;
     if (_author == null || widget.service.account?.did != _author) {
       setState(
         () => _error = context.uiCopy(
@@ -136,31 +174,74 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final blockedTier = _blockedTier;
+    final blockedHint = blockedTier == null
+        ? null
+        : trustCopy(context, 'reply.blocked.lv' + blockedTier.toString());
+    final field = TextField(
+      key: const Key('v3_reply_body'),
+      controller: _body,
+      onChanged: (text) {
+        final hasText = text.trim().isNotEmpty;
+        if (_hasText != hasText || _error != null) {
+          setState(() {
+            _hasText = hasText;
+            _error = null;
+          });
+        }
+      },
+      focusNode: widget.focusNode,
+      minLines: widget.inline ? 2 : 3,
+      maxLines: 8,
+      maxLength: 5000,
+      enabled: !_busy && blockedTier == null,
+      readOnly: blockedTier != null,
+      decoration: InputDecoration(
+        hintText:
+            blockedHint ?? context.uiCopy(zh: '寫下你的回覆', en: 'Write a reply'),
+        hintMaxLines: blockedTier == null ? null : 4,
+      ),
+    );
     final editor = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          key: const Key('v3_reply_body'),
-          controller: _body,
-          onChanged: (text) {
-            final hasText = text.trim().isNotEmpty;
-            if (_hasText != hasText || _error != null) {
-              setState(() {
-                _hasText = hasText;
-                _error = null;
-              });
-            }
-          },
-          focusNode: widget.focusNode,
-          minLines: widget.inline ? 2 : 3,
-          maxLines: 8,
-          maxLength: 5000,
-          enabled: !_busy,
-          decoration: InputDecoration(
-            hintText: context.uiCopy(zh: '寫下你的回覆', en: 'Write a reply'),
+        if (blockedTier != null) ...[
+          Semantics(
+            key: const Key('v3_reply_blocked'),
+            container: true,
+            button: widget.onVerify != null,
+            enabled: false,
+            textField: true,
+            label: blockedHint,
+            onTap: widget.onVerify == null ? null : _verify,
+            excludeSemantics: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onVerify == null ? null : _verify,
+              child: AbsorbPointer(child: field),
+            ),
           ),
-        ),
+        ] else
+          field,
+        if (blockedTier != null && widget.onVerify != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton(
+                key: const Key('v3_reply_verify'),
+                onPressed: _verify,
+                style: FilledButton.styleFrom(minimumSize: const Size(44, 44)),
+                child: Text(
+                  trustCopy(
+                    context,
+                    'reply.blocked.lv' + blockedTier.toString() + '.action',
+                  ),
+                ),
+              ),
+            ),
+          ),
         if (_error != null)
           Text(
             _error!,
@@ -170,7 +251,7 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
     );
     final publish = FilledButton(
       key: const Key('v3_publish_reply'),
-      onPressed: _busy || !_hasText ? null : _publish,
+      onPressed: _busy || !_hasText || blockedTier != null ? null : _publish,
       child: Text(
         context.uiCopy(
           zh: _busy ? '發布中…' : '發布',

@@ -1,4 +1,5 @@
 import '../../widgets/content_trust_badge.dart';
+
 import 'dart:async';
 
 import 'package:ansible_store/ansible_store.dart';
@@ -20,6 +21,9 @@ import '../../widgets/author_label.dart';
 import '../../widgets/reaction_bar.dart';
 import '../../widgets/report_dialog.dart';
 import '../posts_view_screen.dart';
+
+import '../v3_content_info.dart';
+import '../../services/content_signature_source.dart';
 
 typedef PostShareSheet = Future<void> Function(
   String text, {
@@ -72,6 +76,8 @@ class PostCardData {
     this.authorDisplayName,
     this.authorHandle,
     this.signatureVerified = false,
+    this.serverSigVerified,
+    this.serverExternal = false,
     this.openableThread = true,
     this.contentKind,
     this.replyPreviews = const [],
@@ -96,6 +102,8 @@ class PostCardData {
   /// True when the post's authoring op is signature-verified — drives the
   /// "signed" badge.
   final bool signatureVerified;
+  final bool? serverSigVerified;
+  final bool serverExternal;
 
   /// Whether this card backs a real thread that can be opened. Forum posts set
   /// this true; standalone murmur/note feed items have only a synthetic thread,
@@ -138,6 +146,8 @@ class PostCardData {
     authorDisplayName: authorDisplayName,
     authorHandle: authorHandle,
     signatureVerified: signatureVerified,
+    serverSigVerified: serverSigVerified,
+    serverExternal: serverExternal,
     openableThread: openableThread,
     contentKind: contentKind,
     replyPreviews: replyPreviews ?? this.replyPreviews,
@@ -153,6 +163,7 @@ class ThreadReplyPreview {
     this.authorDisplayName,
     this.authorHandle,
     this.signatureVerified = false,
+    this.serverSigVerified,
   });
 
   final String id;
@@ -162,6 +173,7 @@ class ThreadReplyPreview {
   final String? authorDisplayName;
   final String? authorHandle;
   final bool signatureVerified;
+  final bool? serverSigVerified;
 }
 
 /// A board's chosen reading style owns its card surface. The system theme is
@@ -569,10 +581,7 @@ class _PostCardState extends State<PostCard> {
                   : () => widget.onOpenAuthor!(data.author),
               child: Row(
                 children: [
-                  _avatar(
-                    style,
-                    data.signatureVerified || data.author == widget.authorDid,
-                  ),
+                  _avatar(style, data.author == widget.authorDid),
                   const SizedBox(width: 11),
                   Expanded(
                     child: Column(
@@ -594,19 +603,11 @@ class _PostCardState extends State<PostCard> {
                                 ),
                               ),
                             ),
-                            if (data.signatureVerified) ...[
-                              const SizedBox(width: 5),
-                              ContentTrustBadge(
-                                human: false,
-                                color: style.accent,
-                              ),
-                            ],
                           ],
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${data.timeAgo}'
-                          '${data.signatureVerified ? context.uiCopy(zh: ' · 已簽署', en: ' · signed') : ''}',
+                          data.timeAgo,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -625,30 +626,50 @@ class _PostCardState extends State<PostCard> {
                     ),
                     const SizedBox(width: 8),
                   ],
-                  if (data.author != widget.authorDid)
-                    PopupMenuButton<String>(
-                      key: Key('post_safety_menu_${thread.id}'),
-                      tooltip: context.uiCopy(zh: '安全選項', en: 'Safety options'),
-                      icon: Icon(Icons.more_horiz, color: style.muted),
-                      onSelected: (value) {
-                        if (value == 'open_board') {
-                          widget.onOpenBoard?.call(data.thread.boardId);
-                        }
-                        if (value == 'report') _reportContent();
-                        if (value == 'block') _blockAndReport();
-                      },
-                      itemBuilder: (context) => [
-                        if (widget.onOpenBoard != null &&
-                            data.board.trim().isNotEmpty)
-                          PopupMenuItem(
-                            value: 'open_board',
-                            child: Text(
-                              context.uiCopy(
-                                zh: '前往看板 · ${data.board}',
-                                en: 'Open board · ${data.board}',
-                              ),
+                  PopupMenuButton<String>(
+                    key: Key('post_safety_menu_${thread.id}'),
+                    tooltip: context.uiCopy(zh: '更多選項', en: 'More options'),
+                    icon: Icon(Icons.more_horiz, color: style.muted),
+                    onSelected: (value) {
+                      if (value == 'content_info') {
+                        final cached = ServerContentSignatures.lookup(
+                          id: data.reactionTargetId,
+                          authorDid: data.author,
+                          content: data.openableThread
+                              ? data.openingPost?.content ?? data.content
+                              : data.content,
+                        );
+                        showV3ContentInfo(
+                          context,
+                          contentId: data.reactionTargetId,
+                          sigVerified:
+                              data.serverSigVerified ?? cached?.verified,
+                          isExternal: data.serverSigVerified != null
+                              ? data.serverExternal
+                              : cached?.external ?? data.serverExternal,
+                        );
+                      }
+                      if (value == 'open_board') {
+                        widget.onOpenBoard?.call(data.thread.boardId);
+                      }
+                      if (value == 'report') _reportContent();
+                      if (value == 'block') _blockAndReport();
+                    },
+                    itemBuilder: (context) => [
+                      v3ContentInfoMenuItem<String>(context, 'content_info'),
+                      if (data.author != widget.authorDid &&
+                          widget.onOpenBoard != null &&
+                          data.board.trim().isNotEmpty)
+                        PopupMenuItem(
+                          value: 'open_board',
+                          child: Text(
+                            context.uiCopy(
+                              zh: '前往看板 · ${data.board}',
+                              en: 'Open board · ${data.board}',
                             ),
                           ),
+                        ),
+                      if (data.author != widget.authorDid) ...[
                         PopupMenuItem(
                           value: 'report',
                           child: Text(context.uiCopy(zh: '檢舉', en: 'Report')),
@@ -663,7 +684,8 @@ class _PostCardState extends State<PostCard> {
                           ),
                         ),
                       ],
-                    ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -860,10 +882,20 @@ class _ThreadReplyPreviewRow extends StatelessWidget {
                 fontSize: 11.5,
               ),
             ),
-            if (reply.signatureVerified) ...[
-              const SizedBox(width: 5),
-              Icon(Icons.verified_user_outlined, size: 12, color: style.faint),
-            ],
+            Builder(
+              builder: (context) {
+                final cached = ServerContentSignatures.lookup(
+                  id: reply.id,
+                  authorDid: reply.author,
+                  content: reply.content,
+                );
+                return V3ContentInfoMenu(
+                  contentId: reply.id,
+                  sigVerified: reply.serverSigVerified ?? cached?.verified,
+                  isExternal: cached?.external ?? false,
+                );
+              },
+            ),
           ],
         ),
         if (reply.content.trim().isNotEmpty) ...[

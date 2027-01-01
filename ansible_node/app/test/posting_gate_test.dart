@@ -88,7 +88,7 @@ void main() {
       const MaterialApp(home: Scaffold(body: BoardGateBadge())),
     );
 
-    expect(find.text('真人版'), findsOneWidget);
+    expect(find.text('回覆與發文需 Lv.2 證件驗證'), findsOneWidget);
     final badge = tester.widget<Container>(
       find.byKey(const Key('board_gate_badge')),
     );
@@ -155,10 +155,10 @@ void main() {
 
       await pumpThreads(tester, db, board);
 
-      expect(find.text('此看板僅限通過真人驗證的成員發文'), findsOneWidget);
+      expect(find.text('回覆與發文需 Lv.2 證件驗證'), findsOneWidget);
       // No reachable issuer in tests → the CTA shows the honest interim
       // state (UX review P1: never a wizard that cannot finish).
-      expect(find.text('真人驗證即將開放'), findsOneWidget);
+      expect(find.text('Lv.2 證件驗證即將開放'), findsOneWidget);
       final fab = tester.widget<FloatingActionButton>(
         find.byType(FloatingActionButton),
       );
@@ -171,13 +171,12 @@ void main() {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(() => db.close());
       final board = await seedBoard(db, postingPolicy: gatedPolicy);
-      await DriftDidReputationRepository(
-        db,
-      ).put(localDid, PostingGate.verifiedHumanTier);
+      await DriftDidReputationRepository(db)
+          .put(localDid, PostingGate.verifiedHumanTier);
 
       await pumpThreads(tester, db, board);
 
-      expect(find.text('此看板僅限通過真人驗證的成員發文'), findsNothing);
+      expect(find.text('回覆與發文需 Lv.2 證件驗證'), findsNothing);
       final fab = tester.widget<FloatingActionButton>(
         find.byType(FloatingActionButton),
       );
@@ -193,7 +192,7 @@ void main() {
 
       await pumpThreads(tester, db, board);
 
-      expect(find.text('此看板僅限通過真人驗證的成員發文'), findsNothing);
+      expect(find.text('回覆與發文需 Lv.2 證件驗證'), findsNothing);
       final fab = tester.widget<FloatingActionButton>(
         find.byType(FloatingActionButton),
       );
@@ -223,7 +222,7 @@ void main() {
 
       await pumpThreads(tester, db, board);
 
-      expect(find.text('限台灣國籍發文'), findsOneWidget);
+      expect(find.text('發文另需台灣國籍'), findsOneWidget);
       expect(find.text('公開 · 可發文'), findsNothing);
     });
   });
@@ -254,7 +253,7 @@ void main() {
       ),
     );
 
-    expect(message, contains('真人驗證'));
+    expect(message, contains('Lv.2 證件驗證'));
     expect(message, isNot(contains('posting_requires_tier')));
     expect(message, isNot(contains('403')));
   });

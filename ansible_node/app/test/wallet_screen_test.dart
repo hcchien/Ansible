@@ -66,7 +66,7 @@ void main() {
 
     expect(find.text('皮夾'), findsWidgets);
     await _scrollWallet(tester);
-    expect(find.text('真人驗證'), findsOneWidget);
+    expect(find.text('Lv.2 證件驗證'), findsOneWidget);
     expect(find.text('有效'), findsOneWidget);
     expect(find.text('到期 2026-08-02'), findsOneWidget);
   });

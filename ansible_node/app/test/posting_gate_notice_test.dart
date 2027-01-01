@@ -41,24 +41,26 @@ void main() {
     expect(find.byKey(const Key('posting_gate_coming_soon')), findsNothing);
   });
 
-  testWidgets('fail-closed issuer → 即將開放 interim state, disabled',
-      (tester) async {
+  testWidgets('fail-closed issuer → 即將開放 interim state, disabled', (
+    tester,
+  ) async {
     await pumpNotice(tester, probeWith(ready: false));
     final button = tester.widget<FilledButton>(
       find.byKey(const Key('posting_gate_coming_soon')),
     );
     expect(button.onPressed, isNull);
-    expect(find.text('真人驗證即將開放'), findsOneWidget);
+    expect(find.text('Lv.2 證件驗證即將開放'), findsOneWidget);
     expect(find.byKey(const Key('posting_gate_upgrade')), findsNothing);
   });
 
-  testWidgets('unreachable issuer → interim state (never a dead-end wizard)',
-      (tester) async {
+  testWidgets('unreachable issuer → interim state (never a dead-end wizard)', (
+    tester,
+  ) async {
     final probe = IssuerReadinessProbe(
       issuerBaseUrl: 'https://issuer.test',
       client: MockClient((_) async => throw Exception('down')),
     );
     await pumpNotice(tester, probe);
-    expect(find.text('真人驗證即將開放'), findsOneWidget);
+    expect(find.text('Lv.2 證件驗證即將開放'), findsOneWidget);
   });
 }

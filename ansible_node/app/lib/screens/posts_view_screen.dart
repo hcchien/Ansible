@@ -34,6 +34,9 @@ import '../widgets/report_dialog.dart';
 import 'user_profile_screen.dart';
 import 'sync_settings_screen.dart';
 
+import 'v3_content_info.dart';
+import '../services/content_signature_source.dart';
+
 /// Seam for invoking the platform share sheet. Defaults to share_plus; tests
 /// inject a fake to assert the constructed URL without a real share sheet.
 typedef ShareSheet = Future<void> Function(
@@ -984,11 +987,7 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
                   onTap: () => _openAuthorProfile(post.authorId),
                   child: Row(
                     children: [
-                      _avatar(
-                        post.authorId,
-                        size: 40,
-                        signed: post.signatureVerified,
-                      ),
+                      _avatar(post.authorId, size: 40, signed: false),
                       const SizedBox(width: 11),
                       Expanded(
                         child: Column(
@@ -1008,14 +1007,6 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
                                     ),
                                   ),
                                 ),
-                                if (post.signatureVerified) ...[
-                                  const SizedBox(width: 5),
-                                  Icon(
-                                    Icons.verified,
-                                    size: 14,
-                                    color: _accent,
-                                  ),
-                                ],
                               ],
                             ),
                             const SizedBox(height: 2),
@@ -1474,11 +1465,7 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
   /// merely from local signing. Remote authors have already passed Relay's
   /// verification boundary before they reach this local projection.
   (String, Color)? _publicationLabel(BuildContext context, Post post) {
-    if (post.authorId != _authorDid) {
-      return post.signatureVerified
-          ? (context.uiCopy(zh: 'Relay 已驗證', en: 'Relay verified'), _accent)
-          : null;
-    }
+    if (post.authorId != _authorDid) return null;
 
     switch (_relayStatusByEntityId[post.id]) {
       case 'synced':
@@ -1499,9 +1486,7 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
           AnsibleDesign.danger,
         );
       default:
-        return post.signatureVerified
-            ? (context.uiCopy(zh: '僅本機已簽署', en: 'Signed locally only'), _muted)
-            : null;
+        return null;
     }
   }
 
@@ -1592,11 +1577,7 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _avatar(
-                    post.authorId,
-                    size: 34,
-                    signed: post.signatureVerified,
-                  ),
+                  _avatar(post.authorId, size: 34, signed: false),
                   const SizedBox(width: 11),
                   Expanded(
                     child: Column(
@@ -1615,10 +1596,6 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
                                 ),
                               ),
                             ),
-                            if (post.signatureVerified) ...[
-                              const SizedBox(width: 4),
-                              Icon(Icons.verified, size: 13, color: _accent),
-                            ],
                           ],
                         ),
                         const SizedBox(height: 3),
@@ -1713,12 +1690,15 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
   Widget _postMenu(BuildContext context, Post post) {
     final isOpeningPost = _posts.isNotEmpty && _posts.first.id == post.id;
     return SizedBox(
-      height: 22,
-      width: 28,
+      height: 44,
+      width: 44,
       child: PopupMenuButton<String>(
+        key: Key('post_menu_${post.id}'),
+        tooltip: context.uiCopy(zh: '更多選項', en: 'More options'),
         padding: EdgeInsets.zero,
         icon: Icon(Icons.more_horiz, size: 18, color: _faint),
         itemBuilder: (context) => [
+          v3ContentInfoMenuItem<String>(context, 'content_info'),
           if (post.authorId == _authorDid) ...[
             PopupMenuItem(
               value: 'edit',
@@ -1746,7 +1726,20 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
             ),
         ],
         onSelected: (value) {
-          if (value == 'edit') {
+          if (value == 'content_info') {
+            // Local signing must not be presented as server proof.
+            final report = ServerContentSignatures.lookup(
+              id: post.id,
+              authorDid: post.authorId,
+              content: post.content,
+            );
+            showV3ContentInfo(
+              context,
+              contentId: post.id,
+              sigVerified: report?.verified,
+              isExternal: report?.external ?? false,
+            );
+          } else if (value == 'edit') {
             if (isOpeningPost) {
               _editOpeningPost(post);
             } else {

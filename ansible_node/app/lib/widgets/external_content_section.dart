@@ -4,6 +4,8 @@ import '../l10n/app_l10n.dart';
 import '../services/app_view_timeline_client.dart';
 import '../theme/ansible_design.dart';
 
+import '../screens/v3_content_info.dart';
+
 /// Renders curated external (fediverse) content for an external-inclusive board
 /// in a clearly-separated, labeled section, visually DISTINCT from native
 /// posts. Per the inbound-federation constitution review, every item carries a
@@ -103,6 +105,11 @@ class _ExternalCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 _ComplianceBadge(item: item),
+                V3ContentInfoMenu(
+                  contentId: item.opId,
+                  sigVerified: false,
+                  isExternal: true,
+                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -117,8 +124,8 @@ class _ExternalCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               context.uiCopy(
-                zh: '站外·未驗證 · ${item.externalInstance}',
-                en: 'External · unverified · ${item.externalInstance}',
+                zh: '站外內容 · ${item.externalInstance}',
+                en: 'External content · ${item.externalInstance}',
               ),
               style: const TextStyle(
                 fontFamily: AnsibleDesign.mono,

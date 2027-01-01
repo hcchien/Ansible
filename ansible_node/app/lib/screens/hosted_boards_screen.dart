@@ -15,6 +15,8 @@ import '../theme/ansible_design.dart';
 import '../widgets/ansible_screen_chrome.dart';
 import '../widgets/board_form_dialog.dart';
 
+import 'v3_board_requirements.dart';
+
 /// A board this user's DID created on a Forum Host, paired with the host it
 /// lives on (board management is per-host; the host is the write target).
 class HostedBoardEntry {
@@ -363,7 +365,7 @@ class _HostedBoardsScreenState extends State<HostedBoardsScreen> {
               const SizedBox(height: 12),
               Text(
                 context.uiCopy(
-                  zh: '存取與散佈政策預計於 ${effectiveAt.toLocal()} 後生效。政策歷史不可變更；送出後可在生效前查看 pending 狀態。${postingPolicyChanged ? '發文真人驗證門檻會立即套用。' : ''}',
+                  zh: '存取與散佈政策預計於 ${effectiveAt.toLocal()} 後生效。政策歷史不可變更；送出後可在生效前查看 pending 狀態。${postingPolicyChanged ? '發文條件會立即套用。' : ''}',
                   en: 'Access and distribution policy is scheduled to take effect after ${effectiveAt.toLocal()}. Policy history is immutable; the pending version remains visible before activation.${postingPolicyChanged ? ' The verified-human posting gate is applied immediately.' : ''}',
                 ),
               ),
@@ -636,8 +638,9 @@ class _HostedBoardsScreenState extends State<HostedBoardsScreen> {
               [
                 if (entry.description?.isNotEmpty ?? false) entry.description!,
                 entry.host.name,
-                if (entry.minPostTier != null)
-                  context.uiCopy(zh: '僅限真人驗證發文', en: 'Verified humans only'),
+                if (entry.board['posting_policy'] is Map ||
+                    entry.board['access_policy'] is Map)
+                  V3BoardRequirements(entry.board).summary(context),
                 if (pendingAt != null)
                   context.uiCopy(
                     zh: '政策變更待生效：${pendingAt.toLocal()}',
