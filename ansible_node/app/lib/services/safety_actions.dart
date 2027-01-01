@@ -8,6 +8,7 @@ import '../config/app_environment.dart';
 import '../config/protocol.dart';
 import 'blocked_author_store.dart';
 import 'forum_host_client.dart';
+import 'v3_report_categories.dart';
 
 typedef SafetyPayloadSigner = Future<String> Function(List<int> payload);
 
@@ -34,14 +35,30 @@ class HttpSafetyReportTransport implements SafetyReportTransport {
       body: jsonEncode(body),
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw SafetyReportException(response.statusCode);
+      String? error;
+      try {
+        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+        if (decoded is Map && decoded['error'] is String) {
+          error = decoded['error'] as String;
+        }
+      } on FormatException {
+        // Keep the status code when a gateway returns a non-JSON response.
+      }
+      throw SafetyReportException(response.statusCode, error: error);
     }
   }
 }
 
 class SafetyReportException implements Exception {
-  const SafetyReportException(this.statusCode);
+  const SafetyReportException(this.statusCode, {this.error});
   final int statusCode;
+  final String? error;
+
+  String? get detailsError =>
+      statusCode == 422 &&
+          (error == 'invalid_source_url' || error == 'invalid_signals')
+      ? error
+      : null;
 }
 
 /// Explicit report/block orchestration. Blocking is persisted locally first so
@@ -84,6 +101,8 @@ class SafetyActions {
     required String targetRef,
     required String reasonCode,
     String? note,
+    String? sourceUrl,
+    List<String>? signals,
   }) {
     return _send(
       eventType: 'report_content',
@@ -93,6 +112,8 @@ class SafetyActions {
       targetRef: targetRef,
       reasonCode: reasonCode,
       note: note,
+      sourceUrl: sourceUrl,
+      signals: signals,
     );
   }
 
@@ -103,7 +124,14 @@ class SafetyActions {
     required String targetRef,
     required String reasonCode,
     String? note,
+    String? sourceUrl,
+    List<String>? signals,
   }) async {
+    V3ReportCategories.detailFields(
+      reasonCode,
+      sourceUrl: sourceUrl,
+      signals: signals,
+    );
     await _blockedAuthors.block(reporterDid, subjectDid);
     await _send(
       eventType: 'block_user',
@@ -113,6 +141,8 @@ class SafetyActions {
       targetRef: targetRef,
       reasonCode: reasonCode,
       note: note,
+      sourceUrl: sourceUrl,
+      signals: signals,
     );
   }
 
@@ -124,6 +154,8 @@ class SafetyActions {
     required String targetRef,
     required String reasonCode,
     String? note,
+    String? sourceUrl,
+    List<String>? signals,
   }) async {
     final createdAt = DateTime.now().toUtc();
     final payload = canonicalPayload(
@@ -136,6 +168,8 @@ class SafetyActions {
       targetRef: targetRef,
       reasonCode: reasonCode,
       note: note,
+      sourceUrl: sourceUrl,
+      signals: signals,
       createdAt: createdAt,
       expiresAt: createdAt.add(const Duration(minutes: 5)),
     );
@@ -157,7 +191,14 @@ class SafetyActions {
     required DateTime createdAt,
     required DateTime expiresAt,
     String? note,
+    String? sourceUrl,
+    List<String>? signals,
   }) {
+    final fields = V3ReportCategories.detailFields(
+      reasonCode,
+      sourceUrl: sourceUrl,
+      signals: signals,
+    );
     return {
       'action': eventType,
       'author_did': reporterDid,
@@ -167,6 +208,9 @@ class SafetyActions {
       'report': {
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
         'reason_code': reasonCode,
+        if (fields.containsKey('signals')) 'signals': fields['signals'],
+        if (fields.containsKey('source_url'))
+          'source_url': fields['source_url'],
         'subject_did': subjectDid,
         'target_kind': targetKind,
         'target_ref': targetRef,

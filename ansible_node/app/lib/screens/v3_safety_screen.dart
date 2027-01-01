@@ -245,6 +245,20 @@ class _PendingReportTile extends StatelessWidget {
             const SizedBox(height: 4),
             Text(l.v3rBlockDone, style: TextStyle(color: style.muted)),
           ],
+          if (report.signals.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              report.signals.map((s) => v3ReportSignalLabel(l, s)).join(' · '),
+              style: TextStyle(color: style.foreground),
+            ),
+          ],
+          if (report.sourceUrl != null && report.sourceUrl!.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            SelectableText(
+              report.sourceUrl!,
+              style: TextStyle(color: style.foreground),
+            ),
+          ],
           if (report.note != null && report.note!.isNotEmpty) ...[
             const SizedBox(height: 6),
             SelectableText(report.note!, style: TextStyle(color: style.foreground)),

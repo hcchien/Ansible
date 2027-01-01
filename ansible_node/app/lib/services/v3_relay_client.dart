@@ -602,7 +602,7 @@ class V3RelayClient {
             'content-type': 'application/json',
             ..._headers(sessionToken: sessionToken),
           },
-          body: jsonEncode(report),
+          body: jsonEncode(_validatedReport(report)),
         )
         .timeout(const Duration(seconds: 15));
     final result = _decodeOrThrow(response);
@@ -624,6 +624,14 @@ class V3RelayClient {
           : null,
       reviewer: V3ReportReviewer.parse(result),
     );
+  }
+
+  Map<String, dynamic> _validatedReport(Map<String, dynamic> report) {
+    try {
+      return V3ReportCategories.validateQueued(report);
+    } on V3ReportDetailsException catch (e) {
+      throw V3RelayException(statusCode: 422, error: e.code);
+    }
   }
 
   Future<String> communityAuthorization(String sessionToken,String commitment,ClientIntegrityProof proof) async {

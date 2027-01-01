@@ -317,48 +317,57 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
     final draft = await showReportDialog(context);
     if (draft == null || !mounted) return;
 
-    final intentId = const Uuid().v4();
-    final createdAt = DateTime.now().toUtc();
-    final expiresAt = createdAt.add(const Duration(minutes: 5));
-    final canonicalPayload = ReportContentIntent.canonicalPayload(
-      intentId: intentId,
-      authorDid: _authorDid,
-      targetForumHost: host.url,
-      targetKind: post == null ? 'thread' : 'post',
-      targetRef: post?.id ?? widget.thread.id,
-      boardId: projection.hostedBoardId,
-      reasonCode: draft.reasonCode,
-      note: draft.note,
-      createdAt: createdAt,
-      expiresAt: expiresAt,
-    );
     try {
-      final signature = await _signReportPayload(
-        utf8.encode(forumHostCanonicalJson(canonicalPayload)),
-      );
-      final client =
-          (widget.reportClientFactory ??
-          (baseUrl) => ForumHostClient(baseUrl: baseUrl))(host.url);
-      final ReportSubmission submission;
-      try {
-        submission = await client.submitReport(
-          ReportContentIntent(
+      final submission = await sendLegacyReport<ReportSubmission>(
+        context,
+        draft,
+        (draft) async {
+          final intentId = const Uuid().v4();
+          final createdAt = DateTime.now().toUtc();
+          final expiresAt = createdAt.add(const Duration(minutes: 5));
+          final canonicalPayload = ReportContentIntent.canonicalPayload(
             intentId: intentId,
             authorDid: _authorDid,
             targetForumHost: host.url,
-            signature: signature,
             targetKind: post == null ? 'thread' : 'post',
             targetRef: post?.id ?? widget.thread.id,
             boardId: projection.hostedBoardId,
             reasonCode: draft.reasonCode,
             note: draft.note,
+            sourceUrl: draft.sourceUrl,
+            signals: draft.signals,
             createdAt: createdAt,
             expiresAt: expiresAt,
-          ),
-        );
-      } finally {
-        client.close();
-      }
+          );
+          final signature = await _signReportPayload(
+            utf8.encode(forumHostCanonicalJson(canonicalPayload)),
+          );
+          final client =
+              (widget.reportClientFactory ??
+              (baseUrl) => ForumHostClient(baseUrl: baseUrl))(host.url);
+          try {
+            return await client.submitReport(
+              ReportContentIntent(
+                intentId: intentId,
+                authorDid: _authorDid,
+                targetForumHost: host.url,
+                signature: signature,
+                targetKind: post == null ? 'thread' : 'post',
+                targetRef: post?.id ?? widget.thread.id,
+                boardId: projection.hostedBoardId,
+                reasonCode: draft.reasonCode,
+                note: draft.note,
+                sourceUrl: draft.sourceUrl,
+                signals: draft.signals,
+                createdAt: createdAt,
+                expiresAt: expiresAt,
+              ),
+            );
+          } finally {
+            client.close();
+          }
+        },
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -397,13 +406,20 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
 
     var notified = true;
     try {
-      await _safetyActions.blockAndReport(
-        reporterDid: _authorDid,
-        subjectDid: subjectDid,
-        targetKind: post == null ? 'thread' : 'post',
-        targetRef: post?.id ?? widget.thread.id,
-        reasonCode: draft.reasonCode,
-        note: draft.note,
+      await sendLegacyReport<void>(
+        context,
+        draft,
+        (draft) => _safetyActions.blockAndReport(
+          reporterDid: _authorDid,
+          subjectDid: subjectDid,
+          targetKind: post == null ? 'thread' : 'post',
+          targetRef: post?.id ?? widget.thread.id,
+          reasonCode: draft.reasonCode,
+          note: draft.note,
+          sourceUrl: draft.sourceUrl,
+          signals: draft.signals,
+        ),
+        blockUser: true,
       );
     } catch (_) {
       notified = false;

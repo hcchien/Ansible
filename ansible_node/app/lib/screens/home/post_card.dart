@@ -302,13 +302,19 @@ class _PostCardState extends State<PostCard> {
     final draft = await showReportDialog(context);
     if (draft == null || !mounted) return;
     try {
-      await _safetyActions.reportContent(
-        reporterDid: widget.authorDid,
-        subjectDid: widget.data.author,
-        targetKind: _safetyTargetKind,
-        targetRef: widget.data.thread.id,
-        reasonCode: draft.reasonCode,
-        note: draft.note,
+      await sendLegacyReport<void>(
+        context,
+        draft,
+        (draft) => _safetyActions.reportContent(
+          reporterDid: widget.authorDid,
+          subjectDid: widget.data.author,
+          targetKind: _safetyTargetKind,
+          targetRef: widget.data.thread.id,
+          reasonCode: draft.reasonCode,
+          note: draft.note,
+          sourceUrl: draft.sourceUrl,
+          signals: draft.signals,
+        ),
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -338,13 +344,20 @@ class _PostCardState extends State<PostCard> {
     if (draft == null || !mounted) return;
     var notified = true;
     try {
-      await _safetyActions.blockAndReport(
-        reporterDid: widget.authorDid,
-        subjectDid: widget.data.author,
-        targetKind: _safetyTargetKind,
-        targetRef: widget.data.thread.id,
-        reasonCode: draft.reasonCode,
-        note: draft.note,
+      await sendLegacyReport<void>(
+        context,
+        draft,
+        (draft) => _safetyActions.blockAndReport(
+          reporterDid: widget.authorDid,
+          subjectDid: widget.data.author,
+          targetKind: _safetyTargetKind,
+          targetRef: widget.data.thread.id,
+          reasonCode: draft.reasonCode,
+          note: draft.note,
+          sourceUrl: draft.sourceUrl,
+          signals: draft.signals,
+        ),
+        blockUser: true,
       );
     } catch (_) {
       notified = false;

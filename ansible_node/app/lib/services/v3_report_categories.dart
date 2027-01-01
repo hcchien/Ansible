@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart' show StringCharacters;
 
 /// V3 report category wire values.
-/// Contract: docs/protocol/report-reasons-api.md (B1).
+/// Contract: docs/protocol/report-reasons-api.md (B1, B1c).
 /// Display order: UX U3.
 abstract final class V3ReportCategories {
   static const spam = 'spam';
@@ -90,9 +90,11 @@ abstract final class V3ReportCategories {
   static bool validSource(String value) {
     final source = value.trim();
     if (source.isEmpty) return true;
-    if (source.length > maxSourceLength ||
+    if (source.characters.length > maxSourceLength ||
+        source.contains(String.fromCharCode(92)) ||
+        source.codeUnits.any((c) => c < 32 || c == 127) ||
         RegExp(r'\s').hasMatch(source) ||
-        !RegExp(r'^https?://', caseSensitive: false).hasMatch(source)) {
+        !RegExp(r'^https?://[^/?#]', caseSensitive: false).hasMatch(source)) {
       return false;
     }
     final uri = Uri.tryParse(source);
@@ -100,10 +102,73 @@ abstract final class V3ReportCategories {
         (uri.scheme == 'http' || uri.scheme == 'https') &&
         uri.host.isNotEmpty;
   }
+
+  /// Returns only the optional wire fields accepted for [reason].
+  static Map<String, dynamic> detailFields(
+    String reason, {
+    String? sourceUrl,
+    List<String>? signals,
+  }) {
+    final source = reason == suspectedMisinformation
+        ? (sourceUrl ?? '').trim()
+        : '';
+    if (!validSource(source)) {
+      throw const V3ReportDetailsException('invalid_source_url');
+    }
+    final selected = signals ?? const <String>[];
+    final allowed = signalsFor(reason);
+    if (selected.any((signal) => !allowed.contains(signal))) {
+      throw const V3ReportDetailsException('invalid_signals');
+    }
+    return {
+      if (source.isNotEmpty) 'source_url': source,
+      if (selected.isNotEmpty)
+        'signals': [
+          for (final signal in allowed)
+            if (selected.contains(signal)) signal,
+        ],
+    };
+  }
+
+  /// Validates either a V3 report or the signed legacy report object.
+  /// Older queued reports omit both fields and are returned unchanged.
+  static Map<String, dynamic> validateQueued(Map<String, dynamic> report) {
+    if (!report.containsKey('source_url') && !report.containsKey('signals')) {
+      return report;
+    }
+    final reason = report['reason_code']?.toString() ?? '';
+    final source = report['source_url'];
+    final signals = report['signals'];
+    if (source != null && source is! String) {
+      throw const V3ReportDetailsException('invalid_source_url');
+    }
+    if (signals != null &&
+        (signals is! List || signals.any((s) => s is! String))) {
+      throw const V3ReportDetailsException('invalid_signals');
+    }
+    final fields = detailFields(
+      reason,
+      sourceUrl: source as String?,
+      signals: signals == null ? null : List<String>.from(signals as List),
+    );
+    return {
+      for (final entry in report.entries)
+        if (entry.key != 'source_url' && entry.key != 'signals')
+          entry.key: entry.value,
+      ...fields,
+    };
+  }
 }
 
-/// Stable labels make queued reports readable to reviewers and preserve
-/// separate fields for restoring an edited report.
+class V3ReportDetailsException implements Exception {
+  const V3ReportDetailsException(this.code);
+  final String code;
+
+  @override
+  String toString() => 'V3ReportDetailsException($code)';
+}
+
+/// The user's free text and the separate fields used to restore a report.
 class V3ReportDetails {
   const V3ReportDetails({
     required this.text,
@@ -115,60 +180,11 @@ class V3ReportDetails {
   final List<String> signals;
   final String source;
 
-  static const signalText = <String, String>{
-    'inaccurate': 'Does not match the facts',
-    'outdated': 'Outdated information',
-    'misleading': 'Out of context or misleading',
-    'unsourced': 'Lacks supporting sources',
-    'high_frequency': 'Lots of posts in a short time',
-    'repeated_content': 'Repeated content',
-    'irrelevant_replies': 'Irrelevant replies',
-    'similar_across_accounts': 'Similar content across multiple accounts',
-    'external_link_flood': 'Frequent links to external sites',
-    'appears_automated':
-        'Claims to be human but seems to post automatically',
-  };
-
-  String encode(String reason) {
-    final body = text.trim();
-    if (!V3ReportCategories.isNew(reason)) return body;
-    final selected = V3ReportCategories.signalsFor(
-      reason,
-    ).where(signals.contains).toList();
-    final url = reason == V3ReportCategories.suspectedMisinformation
-        ? source.trim()
-        : '';
-    if (selected.isEmpty && url.isEmpty) return body;
-    final nl = String.fromCharCode(10);
-    final out = StringBuffer('[Elix report details v1]');
-    if (selected.isNotEmpty) {
-      out.write(nl);
-      out.write('Signals: ');
-      for (var i = 0; i < selected.length; i++) {
-        if (i > 0) out.write('; ');
-        final signal = selected[i];
-        out
-          ..write(signal)
-          ..write(' (')
-          ..write(signalText[signal])
-          ..write(')');
-      }
-    }
-    if (url.isNotEmpty) {
-      out
-        ..write(nl)
-        ..write('Source: ')
-        ..write(url);
-    }
-    if (body.isNotEmpty) {
-      out
-        ..write(nl)
-        ..write('Details:')
-        ..write(nl)
-        ..write(body);
-    }
-    return out.toString();
-  }
+  Map<String, dynamic> fields(String reason) => V3ReportCategories.detailFields(
+    reason,
+    sourceUrl: source,
+    signals: signals,
+  );
 
   Map<String, dynamic> toJson() => {
     'text': text,

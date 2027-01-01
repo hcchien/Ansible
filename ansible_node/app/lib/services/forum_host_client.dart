@@ -329,10 +329,14 @@ class ReportContentIntent {
   final String boardId; // hosted board id (host-side identity)
   final String reasonCode;
   final String? note;
+  final String? sourceUrl;
+  final List<String>? signals;
   final DateTime createdAt;
   final DateTime expiresAt;
 
   const ReportContentIntent({
+    this.sourceUrl,
+    this.signals,
     required this.intentId,
     required this.authorDid,
     required this.targetForumHost,
@@ -360,7 +364,14 @@ class ReportContentIntent {
     required DateTime createdAt,
     required DateTime expiresAt,
     String? note,
+    String? sourceUrl,
+    List<String>? signals,
   }) {
+    final fields = V3ReportCategories.detailFields(
+      reasonCode,
+      sourceUrl: sourceUrl,
+      signals: signals,
+    );
     return {
       'action': 'report_content',
       'author_did': authorDid,
@@ -371,6 +382,9 @@ class ReportContentIntent {
         'board_id': boardId,
         if (note != null && note.isNotEmpty) 'note': note,
         'reason_code': reasonCode,
+        if (fields.containsKey('signals')) 'signals': fields['signals'],
+        if (fields.containsKey('source_url'))
+          'source_url': fields['source_url'],
         'target_kind': targetKind,
         'target_ref': targetRef,
       },
@@ -391,6 +405,8 @@ class ReportContentIntent {
         boardId: boardId,
         reasonCode: reasonCode,
         note: note,
+        sourceUrl: sourceUrl,
+        signals: signals,
         createdAt: createdAt,
         expiresAt: expiresAt,
       ),

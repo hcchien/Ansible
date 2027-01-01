@@ -78,6 +78,12 @@ class V3ThinClientService extends ChangeNotifier {
             V3ReportFailure.contentUnavailable,
           );
         }
+        if (error.statusCode == 422 && error.error == 'invalid_source_url') {
+          return const V3ReportDeliveryError(V3ReportFailure.invalidSourceUrl);
+        }
+        if (error.statusCode == 422 && error.error == 'invalid_signals') {
+          return const V3ReportDeliveryError(V3ReportFailure.invalidSignals);
+        }
         if (error.statusCode == 400 || error.statusCode == 422) {
           return V3ReportDeliveryError(
             error.error == 'invalid_reason_code'

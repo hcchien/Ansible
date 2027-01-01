@@ -436,13 +436,19 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
     final draft = await showReportDialog(context);
     if (draft == null || !mounted) return;
     try {
-      await _safetyActions.reportContent(
-        reporterDid: widget.localDid,
-        subjectDid: subjectDid,
-        targetKind: comment == null ? 'content' : 'comment',
-        targetRef: comment?.id ?? widget.contentId,
-        reasonCode: draft.reasonCode,
-        note: draft.note,
+      await sendLegacyReport<void>(
+        context,
+        draft,
+        (draft) => _safetyActions.reportContent(
+          reporterDid: widget.localDid,
+          subjectDid: subjectDid,
+          targetKind: comment == null ? 'content' : 'comment',
+          targetRef: comment?.id ?? widget.contentId,
+          reasonCode: draft.reasonCode,
+          note: draft.note,
+          sourceUrl: draft.sourceUrl,
+          signals: draft.signals,
+        ),
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -474,13 +480,20 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
     if (draft == null || !mounted) return;
     var notified = true;
     try {
-      await _safetyActions.blockAndReport(
-        reporterDid: widget.localDid,
-        subjectDid: subjectDid,
-        targetKind: comment == null ? 'content' : 'comment',
-        targetRef: comment?.id ?? widget.contentId,
-        reasonCode: draft.reasonCode,
-        note: draft.note,
+      await sendLegacyReport<void>(
+        context,
+        draft,
+        (draft) => _safetyActions.blockAndReport(
+          reporterDid: widget.localDid,
+          subjectDid: subjectDid,
+          targetKind: comment == null ? 'content' : 'comment',
+          targetRef: comment?.id ?? widget.contentId,
+          reasonCode: draft.reasonCode,
+          note: draft.note,
+          sourceUrl: draft.sourceUrl,
+          signals: draft.signals,
+        ),
+        blockUser: true,
       );
     } catch (_) {
       notified = false;

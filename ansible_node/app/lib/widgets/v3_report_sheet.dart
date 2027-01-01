@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:ansible_domain/ansible_domain.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MaxLengthEnforcement;
 
@@ -90,6 +91,34 @@ class _V3ReportSheetState extends State<V3ReportSheet> {
   final Map<String, TextEditingController> _sources = {};
   final Map<String, Set<String>> _signals = {};
   String? _sourceError;
+  String? _signalsError;
+  final Set<String> _dismissedServerErrors = {};
+
+  V3ReportFailure? get _detailsFailure {
+    if (!_saved) return null;
+    final failure = _safety.pendingReport(_id)?.failure;
+    return failure == V3ReportFailure.invalidSourceUrl ||
+            failure == V3ReportFailure.invalidSignals
+        ? failure
+        : null;
+  }
+
+  static V3ReportDetails _restore(V3PendingReport report) {
+    if (report.details != null) {
+      return V3ReportDetails.restore(
+        report.details,
+        report.reasonCode,
+        report.note,
+      );
+    }
+    return V3ReportDetails(
+      text: report.note ?? '',
+      source: report.sourceUrl ?? '',
+      signals: report.signals
+          .where(V3ReportCategories.signalsFor(report.reasonCode).contains)
+          .toList(),
+    );
+  }
 
   TextEditingController _source(String reason) =>
       _sources.putIfAbsent(reason, TextEditingController.new);
@@ -125,11 +154,7 @@ class _V3ReportSheetState extends State<V3ReportSheet> {
     if (restored != null) {
       _reason = restored.reasonCode;
       _activeId = restored.id;
-      final details = V3ReportDetails.restore(
-        restored.details,
-        restored.reasonCode,
-        restored.note,
-      );
+      final details = _restore(restored);
       _controller(restored.reasonCode).text = details.text;
       _source(restored.reasonCode).text = details.source;
       _signals[restored.reasonCode] = {...details.signals};
@@ -208,6 +233,7 @@ class _V3ReportSheetState extends State<V3ReportSheet> {
     setState(() {
       _reason = code;
       _sourceError = null;
+      _signalsError = null;
       _step = _Step.details;
       _validation = null;
       _error = null;
@@ -245,34 +271,36 @@ class _V3ReportSheetState extends State<V3ReportSheet> {
       signals: (_signals[reason] ?? <String>{}).toList(),
       source: _source(reason).text.trim(),
     );
-    final encoded = details.encode(reason);
-    if (!_saved) {
+    final correcting = _detailsFailure != null;
+    if (!_saved || correcting) {
       final invalid = V3ReportCategories.validate(
         reason,
         note,
         entityType: widget.item.entityType,
         accountReport: widget.accountReport,
       );
-      if (reason == V3ReportCategories.suspectedMisinformation &&
-          !V3ReportCategories.validSource(details.source)) {
-        setState(() {
-          _sourceError = 'source';
-          _validation = invalid;
-        });
-        return;
-      }
-      if (encoded.characters.length > V3ReportCategories.maxNoteLength) {
-        setState(() => _validation = 'combined_too_long');
-        return;
-      }
+      final signals = details.signals;
+      final badSignals = signals.any(
+        (signal) => !V3ReportCategories.signalsFor(reason).contains(signal),
+      );
+      final badSource =
+          reason == V3ReportCategories.suspectedMisinformation &&
+          !V3ReportCategories.validSource(details.source);
       final limit = V3ReportCategories.isNew(reason)
           ? V3ReportCategories.newCategoryNoteLength
           : V3ReportCategories.maxNoteLength;
-      if (invalid != null || note.characters.length > limit) {
-        setState(() => _validation = invalid ?? 'note_too_long');
+      final noteError =
+          invalid ?? (note.characters.length > limit ? 'note_too_long' : null);
+      if (badSource || badSignals || noteError != null) {
+        setState(() {
+          _sourceError = badSource ? 'source' : null;
+          _signalsError = badSignals ? 'signals' : null;
+          _validation = noteError;
+        });
         return;
       }
-    } else {
+    }
+    if (_saved) {
       final p = _safety.pendingReport(_id);
       if (p != null && !p.canRetry(_safety.now)) return;
     }
@@ -282,22 +310,41 @@ class _V3ReportSheetState extends State<V3ReportSheet> {
       _error = null;
       _validation = null;
       _sourceError = null;
+      _signalsError = null;
+      _dismissedServerErrors.clear();
     });
     FocusScope.of(context).unfocus();
     try {
       final bool sent;
-      if (_saved) {
+      if (_saved && correcting) {
+        sent = await _safety.correctRejectedReport(
+          _id,
+          expectedGeneration: _generation,
+          details: details,
+        );
+      } else if (_saved) {
         sent = await _safety.retryReport(_id, expectedGeneration: _generation);
       } else {
+        final fields = details.fields(reason);
         sent = await _safety.report(
           authorDid: widget.item.authorDid,
           entityType: widget.item.entityType,
           entityId: widget.item.entityId,
           reasonCode: reason,
-          note: encoded.isEmpty ? null : encoded,
+          note: note.isEmpty ? null : note,
+          sourceUrl: fields['source_url'] as String?,
+          signals: fields['signals'] as List<String>?,
           block: widget.blockUser,
           accountReport: widget.accountReport,
-          details: V3ReportCategories.isNew(reason) ? details.toJson() : null,
+          details: V3ReportCategories.isNew(reason)
+              ? V3ReportDetails(
+                  text: note,
+                  signals: List<String>.from(
+                    fields['signals'] as List? ?? const <String>[],
+                  ),
+                  source: fields['source_url'] as String? ?? '',
+                ).toJson()
+              : null,
           preserveExisting: true,
           onSaved: () {
             _saved = true;
@@ -345,7 +392,7 @@ class _V3ReportSheetState extends State<V3ReportSheet> {
       }
       setState(() {
         _busy = false;
-        if (!_saved) _error = 'save';
+        if (!_saved || correcting) _error = 'save';
       });
     }
   }
@@ -368,6 +415,9 @@ class _V3ReportSheetState extends State<V3ReportSheet> {
           _saved = false;
           _activeId = null;
           _error = null;
+          _sourceError = null;
+          _signalsError = null;
+          _dismissedServerErrors.clear();
           _step = _Step.details;
         }
       });
@@ -380,8 +430,23 @@ class _V3ReportSheetState extends State<V3ReportSheet> {
     }
   }
 
+  bool _hasUnsavedCorrections() {
+    final reason = _reason;
+    if (reason == null || _detailsFailure == null) return false;
+    final pending = _safety.pendingReport(_id);
+    if (pending == null) return false;
+    final saved = _restore(pending);
+    return _controller(reason).text.trim() != saved.text.trim() ||
+        !setEquals(_signals[reason] ?? <String>{}, saved.signals.toSet()) ||
+        _source(reason).text.trim() != saved.source.trim();
+  }
+
   Future<void> _close() async {
     if (_closing || _confirming) return;
+    if (_sameAccount && !_completed && _saved && _hasUnsavedCorrections()) {
+      if (!_busy) await _confirmDiscard(V3ReportResult.done);
+      return;
+    }
     if (!_sameAccount || _completed || _saved) {
       _finish(V3ReportResult.done);
       return;
@@ -807,7 +872,7 @@ class _V3ReportSheetState extends State<V3ReportSheet> {
     final style = ElixScreenStyleData.of(context);
     final colors = Theme.of(context).colorScheme;
     final reason = _reason!;
-    final locked = _busy || _saved;
+    final locked = _busy || (_saved && _detailsFailure == null);
     final pending = _saved ? _safety.pendingReport(_id) : null;
     final limit = V3ReportCategories.isNew(reason)
         ? V3ReportCategories.newCategoryNoteLength
@@ -825,7 +890,9 @@ class _V3ReportSheetState extends State<V3ReportSheet> {
               ? l.v3rPendingFailed
               : l.v3rPendingTitle,
         );
-        messages.add(v3ReportPendingMessage(l, pending));
+        if (_detailsFailure == null) {
+          messages.add(v3ReportPendingMessage(l, pending));
+        }
         if (pending.failure != null &&
             pending.failure != V3ReportFailure.network) {
           messages.add(l.v3rQueuedSaved);
@@ -879,7 +946,7 @@ class _V3ReportSheetState extends State<V3ReportSheet> {
             onPressed: _busy
                 ? null
                 : () {
-                    if (_error == 'conflict') {
+                    if (_error == 'conflict' || _hasUnsavedCorrections()) {
                       _confirmDiscard(V3ReportResult.viewPending);
                     } else {
                       _finish(V3ReportResult.viewPending);
@@ -961,6 +1028,8 @@ class _V3ReportSheetState extends State<V3ReportSheet> {
                     ? null
                     : (selected) {
                         setState(() {
+                          _signalsError = null;
+                          _dismissedServerErrors.add('signals');
                           final set = _signals.putIfAbsent(
                             reason,
                             () => <String>{},
@@ -977,6 +1046,21 @@ class _V3ReportSheetState extends State<V3ReportSheet> {
         ),
         const SizedBox(height: 16),
       ],
+      if (V3ReportCategories.isNew(reason) &&
+          (_signalsError != null ||
+              (pending?.failure == V3ReportFailure.invalidSignals &&
+                  !_dismissedServerErrors.contains('signals'))))
+        Padding(
+          key: const Key('v3_report_signals_error'),
+          padding: const EdgeInsets.only(top: 6),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              v3ReportSignalsError(l),
+              style: TextStyle(color: colors.error),
+            ),
+          ),
+        ),
       if (reason == V3ReportCategories.suspectedMisinformation) ...[
         TextField(
           key: const Key('v3_report_source'),
@@ -988,7 +1072,12 @@ class _V3ReportSheetState extends State<V3ReportSheet> {
           decoration: InputDecoration(
             labelText: l.v3rMisinfoUrl,
             hintText: 'https://',
-            errorText: _sourceError == null ? null : l.v3rMisinfoUrlError,
+            errorText: _sourceError != null
+                ? v3ReportSourceError(l)
+                : pending?.failure == V3ReportFailure.invalidSourceUrl &&
+                      !_dismissedServerErrors.contains('source')
+                ? v3ReportSourceError(l, server: true)
+                : null,
             errorMaxLines: 4,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(
@@ -997,10 +1086,11 @@ class _V3ReportSheetState extends State<V3ReportSheet> {
             ),
           ),
           onChanged: (_) {
-            if (_sourceError != null || _validation == 'combined_too_long') {
+            if (_sourceError != null ||
+                pending?.failure == V3ReportFailure.invalidSourceUrl) {
               setState(() {
                 _sourceError = null;
-                if (_validation == 'combined_too_long') _validation = null;
+                _dismissedServerErrors.add('source');
               });
             }
           },
@@ -1028,7 +1118,7 @@ class _V3ReportSheetState extends State<V3ReportSheet> {
           errorText: switch (_validation) {
             'note_required' => l.v3rOtherError,
             'note_too_long' => limit == 300 ? l.v3rNoteError : l.v3rInvalid,
-            'combined_too_long' => l.v3rCombinedError,
+
             null => null,
             'invalid_reason_code' => v3ReportInvalidCategory(l, reason,
                 widget.item.entityType),
@@ -1061,13 +1151,21 @@ class _V3ReportSheetState extends State<V3ReportSheet> {
     final style = ElixScreenStyleData.of(context);
     final receipt = _receipt;
     final duplicate = receipt?.duplicate == true;
-    final note = _reason == null
-        ? ''
-        : V3ReportDetails(
-            text: _controller(_reason!).text,
-            signals: (_signals[_reason!] ?? <String>{}).toList(),
-            source: _source(_reason!).text,
-          ).encode(_reason!);
+    final l10n = context.l10n;
+    final reason = _reason;
+    final details = <String>[];
+    if (reason != null) {
+      for (final signal in _signals[reason] ?? <String>{}) {
+        details.add(v3ReportSignalLabel(l10n, signal));
+      }
+      if (reason == V3ReportCategories.suspectedMisinformation &&
+          _source(reason).text.trim().isNotEmpty) {
+        details.add(_source(reason).text.trim());
+      }
+      final text = _controller(reason).text.trim();
+      if (text.isNotEmpty) details.add(text);
+    }
+    final note = details.join(String.fromCharCode(10));
     return [
       Semantics(
         liveRegion: true,

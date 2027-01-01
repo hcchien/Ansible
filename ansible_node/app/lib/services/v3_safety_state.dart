@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
@@ -12,6 +13,8 @@ enum V3ReportFailure {
   rateLimited,
   contentUnavailable,
   categoryMismatch,
+  invalidSourceUrl,
+  invalidSignals,
 }
 
 enum V3ReportReviewer {
@@ -95,7 +98,11 @@ class V3PendingReport {
     this.authorDid = '',
     this.accountReport = false,
     this.details,
+    this.sourceUrl,
+    this.signals = const [],
   });
+  final String? sourceUrl;
+  final List<String> signals;
   final String authorDid;
   final bool accountReport;
   final Map<String, dynamic>? details;
@@ -199,6 +206,14 @@ class V3SafetyState extends ChangeNotifier {
         authorDid: _contexts[entry.key]?['author_did'] as String? ?? '',
         accountReport: _contexts[entry.key]?['account_report'] == true ||
             entry.value['entity_type'] == 'profile',
+        sourceUrl: entry.value['source_url'] is String
+            ? entry.value['source_url'] as String
+            : null,
+        signals: entry.value['signals'] is List
+            ? List<String>.unmodifiable(
+                (entry.value['signals'] as List).whereType<String>(),
+              )
+            : const <String>[],
         details: _contexts[entry.key]?['details'] is Map
             ? Map<String, dynamic>.unmodifiable(
                 Map<String, dynamic>.from(
@@ -342,6 +357,8 @@ class V3SafetyState extends ChangeNotifier {
     bool accountReport = false,
     bool preserveExisting = false,
     Map<String, dynamic>? details,
+    String? sourceUrl,
+    List<String>? signals,
     void Function()? onSaved,
   }) async {
     if (authorDid.isEmpty || authorDid == owner) {
@@ -354,6 +371,11 @@ class V3SafetyState extends ChangeNotifier {
       accountReport: accountReport,
     );
     if (invalid != null) throw ArgumentError(invalid);
+    final fields = V3ReportCategories.detailFields(
+      reasonCode,
+      sourceUrl: sourceUrl,
+      signals: signals,
+    );
     final generation = _generation;
     final event = block ? 'block_user' : 'report_content';
     final id = reportId(entityType, entityId, block, reasonCode);
@@ -362,8 +384,7 @@ class V3SafetyState extends ChangeNotifier {
       final existing = pending[id];
       if (preserveExisting &&
           existing != null &&
-          (existing['reason_code'] != reasonCode ||
-              (existing['note'] ?? '') != (note ?? ''))) {
+          !_sameReport(existing, _contexts[id], reasonCode, note, fields)) {
         throw const V3PendingReportConflict();
       }
       if (block) blocked.add(authorDid);
@@ -382,6 +403,7 @@ class V3SafetyState extends ChangeNotifier {
           'entity_id': entityId,
           'reason_code': reasonCode,
           if (note != null) 'note': note,
+          ...fields,
         },
       );
     });
@@ -397,6 +419,120 @@ class V3SafetyState extends ChangeNotifier {
     }
     await flush();
     return generation == _generation && !_pending.containsKey(id);
+  }
+
+  static bool _sameReport(
+    Map<String, dynamic> existing,
+    Map<String, dynamic>? context,
+    String reason,
+    String? note,
+    Map<String, dynamic> fields,
+  ) {
+    if (existing['reason_code'] != reason) return false;
+    var existingNote = (existing['note'] ?? '').toString();
+    final existingFields = <String, dynamic>{
+      if (existing['source_url'] != null) 'source_url': existing['source_url'],
+      if (existing['signals'] is List &&
+          (existing['signals'] as List).isNotEmpty)
+        'signals': existing['signals'],
+    };
+    // An older entry may keep its details in the note. Compare for conflict
+    // detection only; the stored entry itself is sent unchanged.
+    final previous = context?['details'];
+    if (existingFields.isEmpty &&
+        previous is Map &&
+        existingNote.startsWith('[Elix report details v1]')) {
+      final old = V3ReportDetails.restore(
+        Map<String, dynamic>.from(previous),
+        reason,
+        existingNote,
+      );
+      try {
+        existingFields.addAll(old.fields(reason));
+        existingNote = old.text.trim();
+      } on V3ReportDetailsException {
+        return false;
+      }
+    }
+    return existingNote == (note ?? '') &&
+        jsonEncode(existingFields) == jsonEncode(fields);
+  }
+
+  /// Atomically replaces details rejected by the server, retaining the
+  /// original queued entry and its target, then retries delivery.
+  Future<bool> correctRejectedReport(
+    String id, {
+    required int expectedGeneration,
+    required V3ReportDetails details,
+  }) async {
+    void check() {
+      if (_disposed || expectedGeneration != _generation) {
+        throw StateError('safety_account_unavailable');
+      }
+    }
+
+    check();
+    final active = _flushing == _generation ? _activeFlush : null;
+    if (active != null) await active;
+    check();
+    final current = _pending[id];
+    if (current == null) return true;
+    final reason = current['reason_code']?.toString() ?? '';
+    final context = _contexts[id];
+    final note = details.text.trim();
+    final invalid = V3ReportCategories.validate(
+      reason,
+      note,
+      entityType: current['entity_type']?.toString(),
+      accountReport:
+          context?['account_report'] == true ||
+          current['entity_type'] == 'profile',
+    );
+    if (invalid != null) throw ArgumentError(invalid);
+    final fields = details.fields(reason);
+    Map<String, dynamic>? previousContext;
+    var changed = false;
+    try {
+      await _change((_, pending) {
+        check();
+        final existing = pending[id];
+        final failure = _failures[id]?.failure;
+        if (existing == null ||
+            _inFlight == id ||
+            (failure != V3ReportFailure.invalidSourceUrl &&
+                failure != V3ReportFailure.invalidSignals)) {
+          throw StateError('report_not_editable');
+        }
+        final next = Map<String, dynamic>.from(existing)
+          ..remove('note')
+          ..remove('source_url')
+          ..remove('signals');
+        if (note.isNotEmpty) next['note'] = note;
+        next.addAll(fields);
+        pending[id] = next;
+        previousContext = _contexts[id];
+        _contexts[id] = {
+          ...?previousContext,
+          'details': V3ReportDetails(
+            text: note,
+            signals: List<String>.from(fields['signals'] as List? ?? const []),
+            source: fields['source_url'] as String? ?? '',
+          ).toJson(),
+        };
+        changed = true;
+      });
+    } catch (_) {
+      if (changed && !_disposed && expectedGeneration == _generation) {
+        if (previousContext == null) {
+          _contexts.remove(id);
+        } else {
+          _contexts[id] = previousContext!;
+        }
+      }
+      rethrow;
+    }
+    check();
+    return retryReport(id, expectedGeneration: expectedGeneration);
   }
 
   /// Manually retry one saved report without changing its contents.

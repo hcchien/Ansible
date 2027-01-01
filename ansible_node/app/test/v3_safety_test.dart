@@ -210,7 +210,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.service.safety.pendingCount, 1);
       expect(find.text('Not delivered yet'), findsOneWidget);
-      expect(find.text('Retry'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('block_and_report_submit_button')),
+          matching: find.text(
+            lookupAppLocalizations(const Locale('en')).v3rRetry,
+          ),
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(const Key('v3_report_close')));
       await tester.pumpAndSettle();
       final request = h.requests.singleWhere(

@@ -250,13 +250,21 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     setState(() => _busy = true);
     var notified = true;
     try {
-      await _safetyActions.blockAndReport(
-        reporterDid: widget.followerDid,
-        subjectDid: widget.did,
-        targetKind: 'profile',
-        targetRef: widget.did,
-        reasonCode: draft.reasonCode,
-        note: draft.note,
+      await sendLegacyReport<void>(
+        context,
+        draft,
+        (draft) => _safetyActions.blockAndReport(
+          reporterDid: widget.followerDid,
+          subjectDid: widget.did,
+          targetKind: 'profile',
+          targetRef: widget.did,
+          reasonCode: draft.reasonCode,
+          note: draft.note,
+          sourceUrl: draft.sourceUrl,
+          signals: draft.signals,
+        ),
+        blockUser: true,
+        profile: true,
       );
     } catch (_) {
       notified = false;
