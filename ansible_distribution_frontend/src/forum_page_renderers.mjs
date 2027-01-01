@@ -480,9 +480,7 @@ function renderDeliberationDetail(viewModel, uiState = {}) {
           ${canParticipate
             ? `<button class="btn" data-action="add-deliberation-statement" data-board-id="${escapeAttribute(boardId)}" data-deliberation-id="${escapeAttribute(deliberation.id)}">${escapeHtml(t('deliberation.addStatement'))}</button>`
             : viewModel.session?.authenticated
-              ? `<div class="gate-blocked" role="note"><button class="btn" type="button" disabled>${escapeHtml(t('deliberation.addStatement'))}</button><p>${escapeHtml(gate.kind === 'credential'
-                ? t('board.credentialBlockedMessage')
-                : t('board.gateBlockedMessage', { tier: trustTierLabel(viewModel.session?.trustTier ?? TRUST_TIERS.anonymous) }))}</p></div>`
+              ? `<div class="gate-blocked" role="note"><button class="btn" type="button" disabled>${escapeHtml(t('deliberation.addStatement'))}</button><p>${escapeHtml(gate.blockedMessage)}</p></div>`
               : `<a class="btn" href="#/login">${escapeHtml(t('deliberation.signIn'))}</a>`}
         </header>
         <section class="opinion-voting-stage" aria-label="${escapeAttribute(t('deliberation.statements'))}">
@@ -1166,7 +1164,9 @@ function renderThreadContextRail(viewModel, board = {}) {
 }
 
 function renderGateBadge(gate = {}) {
-  const label = gate.tierLevel === 1
+  const label = gate.kind === 'credential' && gate.credentialMessage
+    ? gate.credentialMessage
+    : gate.tierLevel === 1
     ? t('board.lv1GateBadge')
     : gate.kind === 'credential'
       ? t('board.credentialGateBadge')
@@ -1190,9 +1190,7 @@ function renderBoardPostAction(viewModel, gate) {
       <div class="gate-blocked" role="note">
         <button class="primary-action" type="button" disabled>${escapeHtml(t('common.newThread'))}</button>
         ${renderLocalDraft(viewModel, gate)}
-        <p>${escapeHtml(gate.kind === 'credential'
-          ? t('board.credentialBlockedMessage')
-          : t('board.gateBlockedMessage', { tier: trustTierLabel(viewModel.session?.trustTier ?? TRUST_TIERS.anonymous) }))}</p>
+        <p>${escapeHtml(gate.blockedMessage)}</p>
       </div>
     `;
   }

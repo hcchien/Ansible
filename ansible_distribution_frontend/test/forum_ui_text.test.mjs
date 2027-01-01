@@ -15,7 +15,7 @@ assert.equal(shortIdentity('did:plc:fixtureabcdef'), 'did:plc...abcdef');
 assert.equal(trustTierLabel('self_custody_did'), '自持有 DID');
 assert.equal(trustTierLabel('anonymous'), '匿名訪客');
 assert.equal(trustTierLabel('sms_verified'), 'Lv.1 帳號驗證');
-assert.equal(trustTierLabel('verified_human'), 'Lv.2 強驗證真人');
+assert.equal(trustTierLabel('verified_human'), 'Lv.2 證件驗證');
 assert.equal(formatScope('forum:post'), '發布討論串');
 assert.equal(formatScope('identity:display'), '顯示身分');
 assert.equal(formatExpiry('2026-05-12T01:00:00Z'), '2026-05-12 01:00 UTC');
@@ -48,8 +48,8 @@ assert.deepEqual(
   }),
   {
     tone: 'warning',
-    title: '需要真人驗證',
-    message: '這個看板需要「Lv.2 強驗證真人」資格才能發文；請先完成匿名真人驗證後再試一次。',
+    title: '需要符合看板的發言條件',
+    message: '這個看板需要「Lv.2 證件驗證」資格才能發文；請先完成匿名真人驗證後再試一次。',
   },
 );
 
@@ -57,8 +57,8 @@ assert.deepEqual(
   describeError({ type: ERROR_TYPES.postingRequiresTier }),
   {
     tone: 'warning',
-    title: '需要真人驗證',
-    message: '這個看板需要「Lv.2 強驗證真人」資格才能發文；請先完成匿名真人驗證後再試一次。',
+    title: '需要符合看板的發言條件',
+    message: '這個看板需要「Lv.2 證件驗證」資格才能發文；請先完成匿名真人驗證後再試一次。',
   },
 );
 
