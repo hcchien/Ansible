@@ -36,8 +36,15 @@ const topic = {
   board: 'elix:public', id, status: 'collecting', title: '公民參與 <討論>',
   prompt: '我們如何一起參與公共討論？', source_urls: [], statements: [],
   report: { cohort: 'verified_human', status: 'insufficient', items: [], reason_codes: [] },
-  all: { status: 'ready', participant_count: 42, threshold: 25, items: [] },
-  verified: { status: 'insufficient', participant_count: 7, threshold: 20, items: [], agree: 99 },
+  reports: {
+    all_accounts: {
+      status: 'ready', cohort: 'all_accounts', participant_count: 42, threshold: 25,
+      mode: 'consensus_v1', algorithm_version: '1.1', as_of: '2027-01-01T00:00:00Z',
+      reason_codes: [], items: [{ statement_id: 's1', classification: 'common', different: false,
+        reason_codes: [], agree_ratio: 0.6, disagree_ratio: 0.4 }],
+    },
+    verified_human: { status: 'below_threshold', participant_count: 7, threshold: 20 },
+  },
 };
 
 const relay = createServer((req, res) => {
@@ -151,13 +158,20 @@ try {
   contentVisible = false;
   assert.equal((await fetch(base + '/og/content/comment/c1.png')).status, 404);
   assert.equal((await fetch(base + '/og/content/comment/c1.svg', { redirect: 'manual' })).status, 404);
-  topic.report = { ...topic.report, status: 'under_review' };
-  topic.last_safe = { ...topic.all, participant_count: 999 };
-  const hidden = buildDeliberationCard(topic);
-  for (const output of [renderDynamicOgSvg(hidden), buildOgImageAlt(hidden)]) {
-    assert.match(output, /暫時無法顯示/);
-    assert.doesNotMatch(output, /999|42 個帳號|7\/20/);
+  const savedReports = topic.reports;
+  topic.last_safe = { ...savedReports.all_accounts, participant_count: 999 };
+  for (const status of ['under_review', 'review', 'recomputing', 'privacy_suppressed', 'unavailable']) {
+    topic.reports = {
+      all_accounts: { status, cohort: 'all_accounts', reason_codes: [status] },
+      verified_human: { status, cohort: 'verified_human', reason_codes: [status] },
+    };
+    const hidden = buildDeliberationCard(topic);
+    for (const output of [renderDynamicOgSvg(hidden), buildOgImageAlt(hidden)]) {
+      assert.match(output, /暫時無法顯示/);
+      assert.doesNotMatch(output, /999|42 個帳號|7\/20/);
+    }
   }
+  topic.reports = savedReports;
   topicStatus = 404;
   assert.equal((await fetch(base + '/og/deliberations/' + id + '.png')).status, 404);
   topicStatus = 200;
@@ -183,13 +197,15 @@ try {
   assertPng(chinese);
   assert.notDeepEqual(chinese, empty);
 
-  topic.report.status = 'insufficient';
-  topic.verified = { status: 'insufficient', participant_count: 0, threshold: 12 };
+  topic.reports.verified_human = { status: 'below_threshold', participant_count: 0, threshold: 12 };
   assert.match(renderDynamicOgSvg(buildDeliberationCard(topic)), /已驗證參與者 0\/12/);
-  topic.verified = { status: 'insufficient', participant_count: null, threshold: 12 };
-  assert.match(buildOgImageAlt(buildDeliberationCard(topic)), /已驗證參與者暫時無法顯示/);
-  topic.verified = { status: 'ready', participant_count: 50, threshold: 12, suppressed: true };
-  assert.match(buildOgImageAlt(buildDeliberationCard(topic)), /已驗證參與者暫時無法顯示/);
+  topic.reports.verified_human = { status: 'below_threshold', threshold: 12 };
+  const beforeSnapshot = await checkShare('/deliberations/' + id, '已驗證參與者尚未公開比例');
+  assert.doesNotMatch(meta(beforeSnapshot.html, 'og:image:alt'), /已驗證參與者 0|已驗證參與者 \d+|%/);
+  for (const output of [renderDynamicOgSvg(buildDeliberationCard(topic)), buildOgImageAlt(buildDeliberationCard(topic))]) {
+    assert.match(output, /尚未公開比例/);
+    assert.doesNotMatch(output, /已驗證參與者 \d+|0\/12|undefined|null/);
+  }
 
   let calls = 0;
   let time = 0;

@@ -1,5 +1,6 @@
 import { escapeHtml } from './og_meta.mjs';
 import { OG_THEME } from './og_theme.mjs';
+import { deliberationCohortLabel, parseDeliberationReports } from './deliberation_reports.mjs';
 
 /**
  * Dynamic Open Graph preview image template (1200x630 SVG, internal) & SSR
@@ -152,47 +153,26 @@ function labelFor({ kind, tierBadge, typeLabel }) {
   return '社群討論區';
 }
 
-function suppressed(r) {
-  return Boolean(r.suppressed || r.privacy_suppressed || r.privacy_suppression ||
-    r.public === false || r.published === false || r.is_public === false);
-}
-
 function sampleState(r, label) {
   const unavailable = { state: 'unavailable', text: '暫時無法顯示', alt: label + '暫時無法顯示' };
-  if (!r || typeof r !== 'object' || suppressed(r)) return unavailable;
-  if (!['ready', 'insufficient'].includes(r.status)) return unavailable;
-  const n = r.participant_count;
-  const t = r.threshold;
-  if (!Number.isSafeInteger(n) || n < 0 || !Number.isSafeInteger(t) || t <= 0) return unavailable;
-  if (n < t) {
-    const text = `${label} ${n}/${t}`;
-    return { state: 'progress', text, alt: `${text}，${label}尚未公開比例` };
+  if (!r || !['ready', 'below_threshold', 'pending'].includes(r.status)) return unavailable;
+  const n = r.participantCount;
+  if (r.status === 'below_threshold') {
+    if (n == null) {
+      return { state: 'waiting', text: '尚未公開比例', alt: label + '尚未公開比例' };
+    }
+    const text = label + ' ' + n + '/' + r.threshold;
+    return { state: 'progress', text, alt: text + '，' + label + '尚未公開比例' };
   }
-  if (r.status === 'insufficient') {
-    const text = `已有 ${n} 人回應，目前尚未公開比例`;
-    return { state: 'pending', text, alt: `${label} ${text}` };
+  if (r.status === 'pending') {
+    const text = '已有 ' + n + ' 人回應，目前尚未公開比例';
+    return { state: 'pending', text, alt: label + ' ' + text };
   }
-  return { state: 'ready', n, alt: `${label} ${n} 個帳號` };
+  return { state: 'ready', n, alt: label + ' ' + n + ' 個帳號' };
 }
 
 export function buildDeliberationCard(data) {
-  const container = [data.compare, data.comparison, data.cohorts, data.reports]
-    .find((v) => v && typeof v === 'object');
-  const source = container ?? data;
-  let all = source.all ?? source.all_accounts ?? null;
-  let verified = source.verified_human ?? source.verified ?? null;
-  // Until B7 is available, use only the cohort already present in this response.
-  if (!container && !all && !verified) {
-    if (data.report?.cohort === 'all_accounts') all = data.report;
-    if (data.report?.cohort === 'verified_human') verified = data.report;
-  }
-  const blocked = [data.report, all, verified].some(
-    (r) => r && ['under_review', 'recomputing'].includes(r.status),
-  );
-  if (blocked) {
-    all = { status: 'under_review' };
-    verified = { status: 'under_review' };
-  }
+  const reports = parseDeliberationReports(data);
   const parts = [];
   if (Array.isArray(data.source_urls) && data.source_urls.length) {
     parts.push(`參考報導 ${data.source_urls.length} 篇`);
@@ -206,15 +186,15 @@ export function buildDeliberationCard(data) {
     subtitle: parts.join(' · '),
     boardLabel: data.board === 'elix:public' ? '大家怎麼看' : (clean(data.board_title) || '大家怎麼看'),
     typeLabel: stage ? '審議話題 · ' + stage : '審議話題',
-    samples: { all, verified },
+    samples: { all: reports.all_accounts, verified: reports.verified_human },
   };
 }
 
 export function buildOgImageAlt(card) {
   const title = clean(card.title ?? 'Elix');
   if (card.kind === 'deliberation') {
-    const a = sampleState(card.samples?.all, '全體意見');
-    const v = sampleState(card.samples?.verified, '已驗證參與者');
+    const a = sampleState(card.samples?.all, deliberationCohortLabel('all_accounts'));
+    const v = sampleState(card.samples?.verified, deliberationCohortLabel('verified_human'));
     return `${title}：${a.alt}，${v.alt}。結果不代表全體民意。`;
   }
   return `${labelFor(card)}：${title}。${OG_FOOTER}`;
@@ -256,7 +236,7 @@ export function renderDynamicOgSvg(card, theme = OG_THEME) {
 
     for (const [index, key] of ['all', 'verified'].entries()) {
       const x = index === 0 ? 80 : 620;
-      const label = index === 0 ? '全體意見' : '已驗證參與者';
+      const label = deliberationCohortLabel(index === 0 ? 'all_accounts' : 'verified_human');
       const s = sampleState(samples?.[key], label);
       body += '\n  ' + (index === 0
         ? `<rect x="${x}" y="270" width="500" height="170" rx="16" fill="${c.tile}"/>`
