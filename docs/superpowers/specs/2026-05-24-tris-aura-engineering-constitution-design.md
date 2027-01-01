@@ -217,7 +217,7 @@ business-data replication).
 
 Private or restricted user data MUST remain local or user-controlled unless the
 user explicitly chooses a specific publication, sync, backup, presentation, or
-handoff path.
+handoff path, except for the end-to-end encrypted sync allowed below.
 
 First-party systems MUST:
 
@@ -240,8 +240,11 @@ First-party systems MUST NOT:
 - treat unlisted, staged, or federated content as private,
 - send private content to relays, external hosts, analytics, logs, crash
   reports, or AI services without explicit user intent and a matching privacy
-  boundary,
-- make backup, sync, or federation opt-out when the data is sensitive.
+  boundary, except for default end-to-end encrypted sync to relays as allowed below,
+- make backup, sync, or federation opt-out when the data is sensitive, except
+  for end-to-end encrypted sync.
+
+端對端加密的同步可以預設開啟，使用者可以關閉。私密資料離開裝置前必須加密。
 
 ## Base Rule 3: Minimal-Disclosure Verification
 
