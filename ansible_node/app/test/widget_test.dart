@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:ansible_node/services/canonical_identity_store.dart';
 
 import 'package:ansible_did/ansible_did.dart';
@@ -96,9 +97,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text(
-        'You control your account and content · protected by device keys',
-      ),
+      find.text("Your self-managed account's key is stored on this device"),
       findsOneWidget,
     );
   });
