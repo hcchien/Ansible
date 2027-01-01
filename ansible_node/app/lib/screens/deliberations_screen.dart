@@ -7,6 +7,8 @@ import 'package:uuid/uuid.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_l10n.dart';
+import '../services/consensus_dual_reports.dart';
+import 'consensus_dual_reports_view.dart';
 import '../services/board_access_presentation_service.dart';
 import '../services/deliberation_export_cache_service.dart';
 import '../services/forum_host_client.dart';
@@ -1001,9 +1003,12 @@ class _DeliberationDetailScreenState extends State<DeliberationDetailScreen> {
         .whereType<Map>()
         .map((value) => Map<String, dynamic>.from(value))
         .toList();
-    final report = Map<String, dynamic>.from(
-      deliberation['report'] as Map? ?? const {},
-    );
+    final dual = DualCohortReports.fromTopic(deliberation);
+    final report = dual != null
+        ? <String, dynamic>{}
+        : Map<String, dynamic>.from(
+            deliberation['report'] as Map? ?? const {},
+          );
 
     return Scaffold(
       appBar: AppBar(
@@ -1040,7 +1045,26 @@ class _DeliberationDetailScreenState extends State<DeliberationDetailScreen> {
             deliberation,
             statements,
           );
-          final results = _results(context, deliberation, report);
+          final Widget results = dual != null
+              ? Padding(
+                  key: const Key('deliberation_results'),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                  child: ConsensusDualResultsPanel(
+                    topic: <String, dynamic>{
+                      ...deliberation,
+                      // The older screen only displays status for participation;
+                      // treat statements without a kind as ordinary viewpoints.
+                      'status': deliberation['status'] ?? '',
+                      'statements': [
+                        for (final s in statements)
+                          s.containsKey('kind') ? s : {...s, 'kind': 'ordinary'},
+                      ],
+                    },
+                    reports: dual,
+                    onRetry: _load,
+                  ),
+                )
+              : _results(context, deliberation, report);
           if (constraints.maxWidth >= 900) {
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1491,6 +1515,7 @@ class _DeliberationDetailScreenState extends State<DeliberationDetailScreen> {
     Map<String, dynamic> deliberation,
     Map<String, dynamic> report,
   ) {
+    // Legacy fallback only: callers use the B7 panel when reports is present.
     final aggregate = report['cluster_status'] == 'aggregate_only';
     final consensus = (report['consensus'] as List? ?? const [])
         .whereType<Map>()
