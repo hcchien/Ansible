@@ -13,3 +13,8 @@ export * from './page_routes.mjs';
 export * from './v3_client_integrity.mjs';
 export * from './v3_hosted_auth_client.mjs';
 export * from './v3_verification_client.mjs';
+export * from './v3_draft_crypto.mjs';
+export * from './v3_draft_storage.mjs';
+export * from './v3_drafts_client.mjs';
+export * from './v3_draft_controller.mjs';
+export * from './v3_draft_ui.mjs';

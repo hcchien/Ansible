@@ -5394,3 +5394,359 @@ elix-consensus[featured] { display: block; margin-block: 12px; }
 .safety-case summary { cursor: pointer; font-weight: 600; }
 .safety-case blockquote { margin: 1rem 0; white-space: pre-wrap; max-height: 16rem; overflow: auto; }
 .safety-case textarea, .safety-case select { display: block; box-sizing: border-box; width: 100%; margin-block: .5rem; padding: .6rem; font: inherit; color: inherit; background: inherit; border: 1px solid currentColor; border-radius: .5rem; }
+
+/* U3 report dialog */
+.report-control {
+  display: inline-flex;
+  margin-top: 0;
+}
+.report-control .report-trigger,
+.profile-report-menu > .report-trigger {
+  width: auto;
+  min-width: 44px;
+  min-height: 44px;
+  gap: 6px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 500 14px/1.4 var(--sans);
+}
+.report-trigger .thread-action-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.profile-report-menu { position: relative; }
+.profile-report-menu > button { margin-top: 4px; }
+
+dialog.forum-shell.report-dialog {
+  display: none;
+  box-sizing: border-box;
+  width: min(880px, calc(100% - 32px));
+  max-width: none;
+  min-height: 0;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+dialog.forum-shell.report-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog.forum-shell.report-dialog::backdrop {
+  background: color-mix(in srgb, var(--text) 40%, transparent);
+}
+.report-dialog-content,
+.report-dialog-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: inherit;
+}
+.report-dialog-content { max-height: calc(100dvh - 34px); }
+.report-dialog-header,
+.report-dialog-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px;
+  flex: none;
+}
+.report-dialog-header {
+  border-bottom: 1px solid var(--border-soft);
+  padding-block: 12px;
+}
+.report-dialog-header h2 { margin: 0; font-size: 20px; line-height: 1.35; }
+.report-dialog-footer {
+  justify-content: flex-end;
+  border-top: 1px solid var(--border-soft);
+  padding-block: 12px;
+}
+.report-dialog .report-dialog-body {
+  padding: 20px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.report-dialog button,
+.report-dialog summary { min-height: 44px; }
+.report-dialog :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.report-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 20px;
+  border-radius: 12px;
+  background: var(--surface-raised);
+}
+.report-summary > div { min-width: 0; }
+.report-summary small,
+.report-option small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  margin-top: 2px;
+}
+.report-summary p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.report-summary-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+}
+.report-dialog-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 24px;
+}
+.report-dialog-grid.is-mobile { grid-template-columns: minmax(0, 1fr); }
+.report-dialog fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.report-dialog .report-group + .report-group { margin-top: 16px; }
+.report-dialog legend {
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.report-options {
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.report-option {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.report-option + .report-option { border-top: 1px solid var(--border-soft); }
+.report-option input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.report-option:has(input:checked) {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+.report-option-copy { flex: 1 1 140px; }
+.report-details h3 { margin: 0 0 16px; font-size: 18px; }
+.report-detail-fields {
+  display: grid;
+  gap: 14px;
+}
+.report-dialog .report-signals legend,
+.report-input label {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+.report-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.report-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: pointer;
+  font-size: 14px;
+}
+.report-chip input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.report-chip:has(input:checked) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--text);
+  font-weight: 600;
+}
+.report-chip:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.report-chip-check:empty { display: none; }
+.report-input { display: flex; flex-direction: column; gap: 6px; }
+.report-dialog .report-input input,
+.report-dialog .report-input textarea,
+.report-dialog .report-copy {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--background);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.report-dialog [aria-invalid="true"] { border-color: var(--danger); }
+.report-counter { align-self: flex-end; color: var(--muted); font-size: 13px; }
+.report-hint,
+.report-prompt { margin: 0; color: var(--muted); }
+.report-hint { font-size: 13px; }
+.report-prompt { padding: 32px 0; text-align: center; }
+.report-field-error { color: var(--danger); font-size: 13px; margin: 0; }
+.report-error {
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border: 1px solid var(--danger);
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--surface-raised);
+}
+.report-error p { margin: 0; }
+.report-error strong + p { margin-top: 4px; }
+.report-dialog .report-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-top: 8px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.report-context { margin-top: 16px; }
+.report-context button { width: 100%; }
+.report-dialog .report-assurances {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  list-style: none;
+  margin: 0;
+  padding: 10px 24px;
+  border-top: 1px solid var(--border-soft);
+  color: var(--muted);
+  font-size: 13px;
+}
+.report-result p { margin: 0 0 12px; }
+.report-result .report-context { margin-bottom: 12px; }
+.report-combined-preview { white-space: pre-wrap; }
+.report-dialog fieldset:disabled { opacity: .65; }
+.forum-shell.report-return,
+.forum-shell.report-toast {
+  position: fixed;
+  z-index: 1000;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  min-height: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+}
+.report-moderation-reason {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
+}
+.report-moderation-reason select {
+  min-height: 44px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 8px;
+}
+@media (max-width: 720px) {
+  dialog.forum-shell.report-dialog {
+    width: 100%;
+    max-height: 100dvh;
+    height: 100%;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .report-dialog-content { height: 100%; max-height: 100dvh; }
+  .report-dialog-form { flex: 1; }
+  .report-dialog .report-dialog-body { flex: 1; padding: 16px; }
+  .report-dialog-header { padding: 10px 16px; }
+  .report-dialog-footer {
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 720px) {
+  .report-dialog .report-assurances {
+    gap: 2px 12px;
+    padding: 8px 16px;
+    font-size: 12px;
+  }
+}
+@media (max-height: 500px) {
+  .report-dialog .report-assurances {
+    padding: 4px 16px;
+    gap: 2px 12px;
+    font-size: 12px;
+  }
+}
+.draft-status-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.82rem;color:var(--ink-secondary,#6e6e73);margin:6px 0}.draft-status-pill{padding:2px 8px;border-radius:999px;background:var(--surface-subtle,rgba(0,0,0,.05))}.draft-status-warn{color:#b45309}.draft-link-btn{background:none;border:0;color:var(--accent,#0071e3);cursor:pointer;padding:0 4px;font-size:inherit}.draft-dialog{border:1px solid var(--border,rgba(0,0,0,.12));border-radius:14px;padding:16px;background:var(--surface,#fff);margin:12px 0}.draft-conflict-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.draft-conflict-col{border:1px solid var(--border,rgba(0,0,0,.1));border-radius:10px;padding:10px}.draft-conflict-body{white-space:pre-wrap;font:inherit;margin:6px 0 0;max-height:200px;overflow:auto}.draft-modal-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}@media(max-width:640px){.draft-conflict-grid{grid-template-columns:1fr}}

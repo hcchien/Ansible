@@ -68,6 +68,9 @@ class V3ContentReceipt {
     this.publicKeyHex = '',
     this.keyVersion = 0,
     this.signedDocument = const {},
+    this.draftDeleted,
+    this.draftConflict,
+    this.idempotencyReplayed = false,
   });
 
   final bool accepted;
@@ -84,9 +87,18 @@ class V3ContentReceipt {
   final String publicKeyHex;
   final int keyVersion;
   final Map<String, dynamic> signedDocument;
+  final bool? draftDeleted;
+  final bool? draftConflict;
+  final bool idempotencyReplayed;
 
-  factory V3ContentReceipt.fromJson(Map<String, dynamic> json) {
+  factory V3ContentReceipt.fromJson(
+    Map<String, dynamic> json, {
+    bool idempotencyReplayed = false,
+  }) {
     return V3ContentReceipt(
+      draftDeleted: json['draft_deleted'] as bool?,
+      draftConflict: json['draft_conflict'] as bool?,
+      idempotencyReplayed: idempotencyReplayed,
       revision: (json['revision'] as num?)?.toInt() ?? 0,
       deleted: json['deleted'] == true,
       signature: json['signature'] as String? ?? '',
@@ -274,6 +286,10 @@ class V3RelayClient {
     required Map<String, dynamic> payload,
     String? entityId,
     Object? expectedRevision,
+    String? idempotencyKey,
+    String? expectedAuthorDid,
+    String? draftId,
+    int? draftRevision,
   }) async {
     if (payload.containsKey('visibility') &&
         !['public', 'unlisted'].contains(payload['visibility'])) {
@@ -289,6 +305,12 @@ class V3RelayClient {
         error: 'invalid_content_action',
       );
     }
+    // The current Relay also enforces uniqueness by entity ID.
+    if (action == 'insert' &&
+        idempotencyKey != null &&
+        idempotencyKey.isNotEmpty) {
+      entityId ??= 'e_$idempotencyKey';
+    }
     final path = action == 'insert'
         ? '/api/v3/content'
         : '/api/v3/content/${Uri.encodeComponent(entityType)}/${Uri.encodeComponent(entityId!)}';
@@ -297,6 +319,12 @@ class V3RelayClient {
       if (action == 'insert' && entityId != null) 'entity_id': entityId,
       'payload': payload,
       if (expectedRevision != null) 'expected_revision': expectedRevision,
+      if (expectedAuthorDid != null && expectedAuthorDid.isNotEmpty)
+        'expected_author_did': expectedAuthorDid,
+      if (action == 'insert' && draftId != null && draftRevision != null) ...{
+        'draft_id': draftId.toLowerCase(),
+        'draft_revision': draftRevision,
+      },
     };
     final request =
         http.Request(
@@ -310,12 +338,26 @@ class V3RelayClient {
           ..headers.addAll({
             'content-type': 'application/json',
             ..._headers(sessionToken: sessionToken),
+            if (action == 'insert' &&
+                idempotencyKey != null &&
+                idempotencyKey.isNotEmpty)
+              'idempotency-key': idempotencyKey,
           })
           ..body = jsonEncode(body);
     final response = await http.Response.fromStream(
-      await _client.send(request),
+      await _client.send(request).timeout(const Duration(seconds: 25)),
     );
-    return V3ContentReceipt.fromJson(_decodeOrThrow(response));
+    final replayed =
+        response.headers.entries
+            .where((e) => e.key.toLowerCase() == 'idempotency-replayed')
+            .firstOrNull
+            ?.value
+            .toLowerCase() ==
+        'true';
+    return V3ContentReceipt.fromJson(
+      _decodeOrThrow(response),
+      idempotencyReplayed: replayed,
+    );
   }
 
   @Deprecated(
@@ -403,11 +445,14 @@ class V3RelayClient {
   }
 
   Future<Map<String, dynamic>> legacyClaim(
-    String token, Map<String, dynamic>? body,
+    String token,
+    Map<String, dynamic>? body,
   ) => _boardRequest('/api/v3/legacy-claim', token, body, 'POST');
 
   Future<String> profileDid(String did) async {
-    final result = await _getJson('/api/v1/profiles/${Uri.encodeComponent(did)}');
+    final result = await _getJson(
+      '/api/v1/profiles/${Uri.encodeComponent(did)}',
+    );
     final resolved = result['did'];
     return resolved is String && resolved.startsWith('did:') ? resolved : did;
   }
@@ -608,9 +653,11 @@ class V3RelayClient {
     final result = _decodeOrThrow(response);
     final event = result['event'];
     final id = event is Map ? event['id'] : null;
-    if (id is! int || id <= 0 ||
+    if (id is! int ||
+        id <= 0 ||
         event['event_type'] != report['event_type'] ||
-        event['target_ref'] != "${report['entity_type']}:${report['entity_id']}") {
+        event['target_ref'] !=
+            "${report['entity_type']}:${report['entity_id']}") {
       throw const V3RelayException(
         statusCode: 502,
         error: 'invalid_safety_receipt',
@@ -634,11 +681,15 @@ class V3RelayClient {
     }
   }
 
-  Future<String> communityAuthorization(String sessionToken,String commitment,ClientIntegrityProof proof) async {
-    final json = await _postJson('/api/v3/auth/community-authorization',{
-      'commitment':commitment,
-      'client_integrity':proof.toJson(),
-    },sessionToken:sessionToken);
+  Future<String> communityAuthorization(
+    String sessionToken,
+    String commitment,
+    ClientIntegrityProof proof,
+  ) async {
+    final json = await _postJson('/api/v3/auth/community-authorization', {
+      'commitment': commitment,
+      'client_integrity': proof.toJson(),
+    }, sessionToken: sessionToken);
     return json['authorization'] as String;
   }
 

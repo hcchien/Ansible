@@ -24,6 +24,7 @@ import '../services/v3_notifications.dart';
 import 'v3_notifications_screen.dart';
 import '../theme/ansible_design.dart';
 import 'v3_verification_widgets.dart';
+import 'v3_discard_draft.dart';
 import 'v3_public_composer.dart';
 import 'v3_editorial_widgets.dart';
 import 'v3_terms_gate.dart';
@@ -764,9 +765,6 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
 
   Future<void> _openAuthSheet() async {
     if (!await ensureV3Terms(context, beforeAuth: true) || !mounted) return;
-    final testSite =
-        Uri.parse(widget.service.relayClient.baseUrl).host ==
-        'relay-dev.elix.cool';
     final handleController = TextEditingController();
     var isRegister = true;
     String? errorMessage;
@@ -793,16 +791,12 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                     Text(
                       isRegister
                           ? context.uiCopy(
-                              zh: testSite ? '建立開發站測試帳號' : '建立你的 Elix 帳號',
-                              en: testSite
-                                  ? 'Create a test account'
-                                  : 'Passkey Sign Up',
+                              zh: '建立你的 Elix 帳號',
+                              en: 'Passkey Sign Up',
                             )
                           : context.uiCopy(
-                              zh: testSite ? '登入開發站測試帳號' : '用 Passkey 登入',
-                              en: testSite
-                                  ? 'Sign in to the test site'
-                                  : 'Passkey Sign In',
+                              zh: '用 Passkey 登入',
+                              en: 'Passkey Sign In',
                             ),
                       style: const TextStyle(
                         fontSize: 18,
@@ -811,15 +805,10 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      testSite
-                          ? context.uiCopy(
-                              zh: '開發站 dev.elix.cool｜僅限測試帳號。正式站的 Passkey 請到 elix.cool 使用。首次測試請另建帳號，保留原本的 Passkey。',
-                              en: 'Test site dev.elix.cool uses separate accounts. Use your existing passkey at elix.cool. For your first test, create a test account and keep your original passkey.',
-                            )
-                          : context.uiCopy(
-                              zh: '使用 Face ID、Touch ID 或其他裝置的 Passkey 登入。帳號由伺服器代管，你的 Passkey 控制登入；不同裝置可登入同一個帳號。',
-                              en: 'Sign in with Face ID, Touch ID, or a passkey from another device. This is a server-managed account controlled by your passkey; you can use the same account across devices.',
-                            ),
+                      context.uiCopy(
+                        zh: '使用 Face ID、Touch ID 或其他裝置的 Passkey 登入。帳號由伺服器代管，你的 Passkey 控制登入；不同裝置可登入同一個帳號。',
+                        en: 'Sign in with Face ID, Touch ID, or a passkey from another device. This is a server-managed account controlled by your passkey; you can use the same account across devices.',
+                      ),
                       style: const TextStyle(
                         fontSize: 12.5,
                         color: AnsibleDesign.inkMuted,
@@ -1123,18 +1112,6 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                                   en: 'Your ideas, notes, and public conversations.',
                                 ),
                               }, style: theme.textTheme.bodySmall),
-                            if (_tabIndex == 0 &&
-                                Uri.tryParse(widget.service.relayClient.baseUrl)
-                                        ?.host ==
-                                    'relay-dev.elix.cool')
-                              Text(
-                                context.uiCopy(
-                                  zh: '測試環境：不會顯示正式站的貼文。',
-                                  en: 'Test environment: production posts are not shown.',
-                                ),
-                                key: const Key('v3_feed_test_environment'),
-                                style: theme.textTheme.bodySmall,
-                              ),
                           ],
                         ),
                       ),
@@ -2185,9 +2162,41 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
           ],
         ),
         const SizedBox(height: 12),
+        if (widget.service.isServerDraftsFlagEnabled) ...[
+          SwitchListTile(
+            key: const Key('v3_server_drafts_opt_in'),
+            title: Text(context.l10n.draftSyncSettingTitle),
+            subtitle: Text(context.l10n.draftSyncSettingSubtitle),
+            value: widget.service.serverDraftsOptedIn,
+            onChanged: (value) async {
+              try {
+                await widget.service.setServerDraftsOptIn(value);
+              } catch (_) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(context.l10n.draftStatusSaveFailed)),
+                );
+              }
+            },
+          ),
+        ],
         OutlinedButton(
           key: const Key('v3_logout_button'),
-          onPressed: widget.service.logout,
+          onPressed: () async {
+            await widget.service.flushActiveDrafts();
+            if (!context.mounted) return;
+            final unsynced = await widget.service.hasUnsyncedLocalDrafts();
+            if (!context.mounted) return;
+            if (!unsynced) {
+              await widget.service.logout();
+              return;
+            }
+            final choice = await showV3LogoutDraftsDialog(context);
+            if (choice == null || choice == V3LogoutDraftAction.cancel) return;
+            await widget.service.logout(
+              keepEncryptedDrafts: choice == V3LogoutDraftAction.keepEncrypted,
+            );
+          },
           child: Text(context.uiCopy(zh: '登出', en: 'Sign out')),
         ),
       ],

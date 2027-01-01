@@ -2,6 +2,13 @@ import { createRelayApiClient } from './relay_api_client.mjs';
 
 const encoder = new TextEncoder();
 
+export function createPublicationIdentity({ entityType = 'thread', cryptoImpl = globalThis.crypto } = {}) {
+  return {
+    entityId: `${entityType}_${randomId(cryptoImpl)}`,
+    operationId: `wop_${randomId(cryptoImpl)}`,
+  };
+}
+
 export async function createPasskeySignedThread({
   relayBaseUrl,
   storage,
@@ -12,6 +19,8 @@ export async function createPasskeySignedThread({
   targetForumHost,
   boardId,
   boardPolicyVersion,
+  entityId,
+  operationId,
   title,
   content = '',
   poll = null,
@@ -31,6 +40,8 @@ export async function createPasskeySignedThread({
     boardPolicyVersion,
     action: 'forum.publish',
     entityType: 'thread',
+    entityId,
+    operationId,
     payload: { title: String(title).trim(), ...(content ? { content } : {}), ...(poll ? { poll } : {}) },
     visibility,
     federate,
@@ -51,6 +62,7 @@ export async function createPasskeySignedOperation({
   action,
   entityType,
   entityId,
+  operationId,
   parentId = null,
   expectedPreviousRevision = null,
   payload,
@@ -62,6 +74,8 @@ export async function createPasskeySignedOperation({
     throw publicationError('webauthn_unavailable');
   }
 
+  const stableEntityId = entityId || `${entityType}_${randomId(cryptoImpl)}`;
+  const stableOperationId = operationId || `wop_${randomId(cryptoImpl)}`;
   const operation = await buildWebPublicationOperation({
     cryptoImpl,
     authorDid,
@@ -70,7 +84,8 @@ export async function createPasskeySignedOperation({
     boardPolicyVersion,
     action,
     entityType,
-    entityId,
+    entityId: stableEntityId,
+    operationId: stableOperationId,
     parentId,
     expectedPreviousRevision,
     payload,
@@ -111,6 +126,9 @@ export async function createPasskeySignedOperation({
       { authenticated: true },
     );
   } catch (error) {
+    if (error && typeof error === 'object') {
+      error.publicationIdentity = { entityId: stableEntityId, operationId: stableOperationId };
+    }
     if (!isAmbiguousTransportError(error)) throw error;
 
     try {
@@ -133,6 +151,7 @@ export async function buildWebPublicationOperation({
   action = 'forum.publish',
   entityType = 'thread',
   entityId,
+  operationId,
   parentId = null,
   expectedPreviousRevision = null,
   payload,
@@ -149,7 +168,7 @@ export async function buildWebPublicationOperation({
   return {
     type: 'io.trisaura.webPublicationOperation',
     version: 1,
-    operation_id: `wop_${randomId(cryptoImpl)}`,
+    operation_id: operationId || `wop_${randomId(cryptoImpl)}`,
     author_did: authorDid,
     action,
     target_forum_host: normalizeOrigin(targetForumHost),

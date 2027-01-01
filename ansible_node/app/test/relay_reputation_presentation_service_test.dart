@@ -10,7 +10,7 @@ void main() {
     final relayClient = _RecordingAtProtoClient();
     final now = DateTime.utc(2026, 7, 21, 3);
     final node = RemoteNode(
-      id: 'relay-dev',
+      id: 'relay',
       name: 'Relay dev',
       url: 'https://relay.example',
       createdAt: now,
@@ -48,7 +48,7 @@ void main() {
   test('absence of a Humanity VC leaves the account at basic tier', () async {
     final reputation = InMemoryDidReputationRepository();
     final node = RemoteNode(
-      id: 'relay-dev',
+      id: 'relay',
       name: 'Relay dev',
       url: 'https://relay.example',
       createdAt: DateTime.utc(2026, 7, 21),

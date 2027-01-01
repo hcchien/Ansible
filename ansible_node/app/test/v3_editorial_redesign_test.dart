@@ -1,3 +1,4 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ansible_node/services/terms_acceptance_store.dart';
 
@@ -553,6 +554,7 @@ void main() {
     'guest draft survives login and verification, requires separate confirmation',
     (tester) async {
       h.tier = 0;
+      FlutterSecureStorage.setMockInitialValues({});
       final signedIn = Completer<void>();
       final verified = Completer<void>();
       await tester.pumpWidget(
@@ -577,9 +579,7 @@ void main() {
       );
       Future<void> next() async {
         await tester.ensureVisible(find.byKey(const Key('v3_compose_submit')));
-        await tester.runAsync(() async {
-          await tester.tap(find.byKey(const Key('v3_compose_submit')));
-        });
+        await tester.tap(find.byKey(const Key('v3_compose_submit')));
         await tester.pumpAndSettle();
       }
 

@@ -33,6 +33,6 @@ defmodule AnsibleRelay.Db.ForumHostModerationAction do
     |> cast(attrs, [:action, :target_ref, :board_id, :moderator_did, :reason_code, :report_id])
     |> validate_required([:action, :target_ref, :board_id, :moderator_did, :reason_code])
     |> validate_inclusion(:action, @actions)
-    |> validate_inclusion(:reason_code, AnsibleRelay.ForumHost.ReportReason.codes())
+    |> validate_inclusion(:reason_code, AnsibleRelay.ForumHost.ReportReason.public_codes())
   end
 end

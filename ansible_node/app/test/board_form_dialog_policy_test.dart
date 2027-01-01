@@ -13,9 +13,9 @@ void main() {
     Map<String, String?>? result;
     final now = DateTime.utc(2026, 7, 22);
     final host = RemoteNode(
-      id: 'relay-dev',
+      id: 'relay',
       name: 'Elix Relay',
-      url: 'https://relay-dev.elix.cool',
+      url: 'https://relay.elix.cool',
       createdAt: now,
       updatedAt: now,
     );
@@ -67,9 +67,9 @@ void main() {
     Map<String, String?>? result;
     final now = DateTime.utc(2026, 7, 22);
     final host = RemoteNode(
-      id: 'relay-dev',
+      id: 'relay',
       name: 'Elix Relay',
-      url: 'https://relay-dev.elix.cool',
+      url: 'https://relay.elix.cool',
       createdAt: now,
       updatedAt: now,
     );
@@ -133,9 +133,9 @@ void main() {
       Map<String, String?>? result;
       final now = DateTime.utc(2026, 7, 24);
       final host = RemoteNode(
-        id: 'relay-dev',
+        id: 'relay',
         name: 'Elix Relay',
-        url: 'https://relay-dev.elix.cool',
+        url: 'https://relay.elix.cool',
         createdAt: now,
         updatedAt: now,
       );

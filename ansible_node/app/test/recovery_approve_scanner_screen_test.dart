@@ -15,7 +15,7 @@ void main() {
         home: RecoveryApproveScannerScreen(
           localDid: 'did:plc:abc23456789',
           allowLocalHttp: false,
-          allowedWebSessionRelayOrigins: const {'https://relay-dev.elix.cool'},
+          allowedWebSessionRelayOrigins: const {'https://relay.elix.cool'},
           scannerBuilder: (context, onDetect) {
             return Center(
               child: ElevatedButton(
@@ -25,8 +25,7 @@ void main() {
                     const BarcodeCapture(
                       barcodes: [
                         Barcode(
-                          rawValue:
-                              'trisaura://web-session/approve?challenge_id=wsc_abc&relay_origin=https%3A%2F%2Frelay-dev.elix.cool',
+                          rawValue: 'trisaura://web-session/approve?challenge_id=wsc_abc&relay_origin=https%3A%2F%2Frelay.elix.cool',
                         ),
                       ],
                     ),
@@ -48,7 +47,7 @@ void main() {
     await tester.tap(find.byKey(const Key('scan_web_session_qr')));
     await tester.pumpAndSettle();
 
-    expect(find.text('wsc_abc https://relay-dev.elix.cool'), findsOneWidget);
+    expect(find.text('wsc_abc https://relay.elix.cool'), findsOneWidget);
   });
 
   testWidgets('returns to settings after approving web login QR', (
@@ -68,7 +67,7 @@ void main() {
                       localDid: 'did:plc:abc23456789',
                       allowLocalHttp: false,
                       allowedWebSessionRelayOrigins: const {
-                        'https://relay-dev.elix.cool',
+                        'https://relay.elix.cool',
                       },
                       scannerBuilder: (context, onDetect) {
                         return Center(
@@ -79,8 +78,7 @@ void main() {
                                 const BarcodeCapture(
                                   barcodes: [
                                     Barcode(
-                                      rawValue:
-                                          'trisaura://web-session/approve?challenge_id=wsc_abc&relay_origin=https%3A%2F%2Frelay-dev.elix.cool',
+                                      rawValue: 'trisaura://web-session/approve?challenge_id=wsc_abc&relay_origin=https%3A%2F%2Frelay.elix.cool',
                                     ),
                                   ],
                                 ),
@@ -132,7 +130,7 @@ Widget _scannerWithNoopCamera({required String localDid}) {
     home: RecoveryApproveScannerScreen(
       localDid: localDid,
       allowLocalHttp: false,
-      allowedWebSessionRelayOrigins: const {'https://relay-dev.elix.cool'},
+      allowedWebSessionRelayOrigins: const {'https://relay.elix.cool'},
       scannerBuilder: (context, onDetect) => const SizedBox.expand(),
     ),
   );

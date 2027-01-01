@@ -176,7 +176,7 @@ void main() {
       await wallet.saveCredential(
         metadata: WalletCredential(
           credentialId: 'tw-citizen',
-          issuerDid: 'did:web:issuer-dev.elix.cool',
+          issuerDid: 'did:web:issuer.elix.cool',
           holderDid: 'did:plc:citizen',
           credentialType: 'TaiwanCitizenshipCredential',
           status: WalletCredentialStatus.active,
@@ -190,7 +190,7 @@ void main() {
           '@context': ['https://www.w3.org/ns/credentials/v2'],
           'id': 'urn:uuid:tw-citizen',
           'type': ['VerifiableCredential', 'TaiwanCitizenshipCredential'],
-          'issuer': 'did:web:issuer-dev.elix.cool',
+          'issuer': 'did:web:issuer.elix.cool',
           'validFrom': now
               .subtract(const Duration(minutes: 1))
               .toIso8601String(),
@@ -226,7 +226,7 @@ void main() {
                   'requirements': {
                     'member': {
                       'credential_type': 'TaiwanCitizenshipCredential',
-                      'trusted_issuers': ['did:web:issuer-dev.elix.cool'],
+                      'trusted_issuers': ['did:web:issuer.elix.cool'],
                       'claims': [
                         {
                           'path': 'citizenshipVerified',
@@ -289,7 +289,7 @@ void main() {
       await wallet.saveCredential(
         metadata: WalletCredential(
           credentialId: 'tw-citizen',
-          issuerDid: 'did:web:issuer-dev.elix.cool',
+          issuerDid: 'did:web:issuer.elix.cool',
           holderDid: 'did:plc:citizen',
           credentialType: 'TaiwanCitizenshipCredential',
           status: WalletCredentialStatus.active,
@@ -321,7 +321,7 @@ void main() {
                   'requirements': {
                     'member': {
                       'credential_type': 'TaiwanCitizenshipCredential',
-                      'trusted_issuers': ['did:web:issuer-dev.elix.cool'],
+                      'trusted_issuers': ['did:web:issuer.elix.cool'],
                       'claims': [
                         {
                           'path': 'citizenshipVerified',
@@ -376,7 +376,7 @@ Map<String, Object?> _citizenshipVc(DateTime now) => {
   '@context': ['https://www.w3.org/ns/credentials/v2'],
   'id': 'urn:uuid:tw-citizen',
   'type': ['VerifiableCredential', 'TaiwanCitizenshipCredential'],
-  'issuer': 'did:web:issuer-dev.elix.cool',
+  'issuer': 'did:web:issuer.elix.cool',
   'validFrom': now.subtract(const Duration(minutes: 1)).toIso8601String(),
   'validUntil': now.add(const Duration(days: 30)).toIso8601String(),
   'credentialSubject': {'id': 'did:plc:citizen', 'citizenshipVerified': true},

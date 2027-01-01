@@ -79,8 +79,7 @@ void main() {
     },
   );
 
-  for (final host in ['relay.elix.cool', 'relay-dev.elix.cool']) {
-    final staging = host == 'relay-dev.elix.cool';
+  for (final host in ['relay.elix.cool']) {
     testWidgets(
       '$host sign-in ignores hidden registration handle and cancellation allows retry',
       (tester) async {
@@ -93,7 +92,7 @@ void main() {
               jsonEncode({
                 'challenge_id': 'login-${loginBodies.length}',
                 'publicKey': {
-                  'rpId': staging ? 'dev.elix.cool' : 'elix.cool',
+                  'rpId': 'elix.cool',
                   'challenge': 'challenge',
                   'allowCredentials': [],
                 },
@@ -142,10 +141,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('accept_terms_continue')));
         await tester.pumpAndSettle();
-        expect(
-          find.textContaining('dev.elix.cool'),
-          staging ? findsOneWidget : findsNothing,
-        );
+        expect(find.textContaining('Test site'), findsNothing);
         await tester.enterText(
           find.byKey(const Key('v3_auth_handle_input')),
           'unrelated_draft',
@@ -154,10 +150,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('v3_auth_passkey_button')));
         await tester.pumpAndSettle();
-        expect(
-          find.textContaining('dev.elix.cool'),
-          staging ? findsOneWidget : findsNothing,
-        );
+        expect(find.textContaining('Test site'), findsNothing);
         expect(loginBodies.single['handle'], isNull);
         expect(webAuthn.attempts.length, 1);
         expect(

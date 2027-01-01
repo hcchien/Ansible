@@ -45,6 +45,7 @@ const PROXY_UPSTREAM_TIMEOUT_MS = Number(process.env.PROXY_UPSTREAM_TIMEOUT_MS ?
 const DEFAULT_APPVIEW_BASE_URL = process.env.APPVIEW_URL ?? DEFAULT_RELAY_BASE_URL;
 // Requests on these paths are read-only timeline/feed content and route to the AppView
 // rather than the relay.
+const DRAFT_API_PATH = /^\/api\/v3\/drafts(?:\/|$)/;
 const APPVIEW_PROXY_PATH = /^\/api\/v1\/(content\/(?:murmur|note)\/[^/]+|boards\/[^/]+\/external|board-feed|thread\/[^/]+|profiles\/[^/]+|timeline|engagement|home|suggest\/follows|explore|search|search\/actors)$/;
 const SERVER_ROOT = dirname(fileURLToPath(import.meta.url));
 
@@ -507,7 +508,7 @@ async function serveContentLink(request, response, context, type, id, image) {
   let body;
   if (image) {
     if (!content) {response.writeHead(404,headers);response.end();return;}
-    body = renderDynamicOgSvg({title:content.title, subtitle:buildDescription(content.text), boardLabel:'Elix'});
+    body = renderDynamicOgSvg({title:content.title, subtitle:buildDescription(content.text), boardLabel:'Elix', tierBadge:type === 'thread' ? '討論串' : type === 'comment' ? '回覆' : '貼文'});
     headers['content-type']='image/svg+xml; charset=utf-8';
   } else {
     body = (await readFile(resolve(context.rootDir,'index.html'),'utf8')).replace('<head>', '<head><base href="/">');
@@ -592,6 +593,7 @@ async function serveDynamicOgImage(response, descriptor, context) {
     title,
     subtitle,
     boardLabel: boardTitle,
+    tierBadge: descriptor.kind === 'thread' ? '討論串' : '看板',
   });
   const body = Buffer.from(svg, 'utf8');
 
@@ -862,9 +864,14 @@ function proxyRelayRequest(clientRequest, clientResponse, url, { relayBaseUrl })
           metrics.inc('frontend_upstream_errors_total', 'upstream_5xx');
         }
         // Merge security headers last so they cannot be overridden by relay.
+        // Draft endpoints must never be cached by browsers, proxies, or CDNs,
+        // and request/response bodies are never logged. Strong ETag, Retry-After,
+        // Idempotency-Replayed, Origin, If-Match, Idempotency-Key, and
+        // x-ansible-protocol pass through filterProxyHeaders untouched.
         const proxiedHeaders = {
           ...filterProxyHeaders(relayResponse.headers),
           ...SECURITY_HEADERS,
+          ...(DRAFT_API_PATH.test(url.pathname) ? { 'cache-control': 'private, no-store' } : {}),
           'server-timing': `upstream;dur=${(performance.now() - upstreamStartedAt).toFixed(1)}`,
         };
         clientResponse.writeHead(status, proxiedHeaders);

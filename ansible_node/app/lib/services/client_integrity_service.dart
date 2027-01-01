@@ -124,10 +124,20 @@ class NativeClientIntegrityAdapter implements ClientIntegrityPlatformAdapter {
     try {
       final supported = await _channel.invokeMethod<bool>('isSupported');
       return supported ?? false;
-    } on PlatformException {
-      return false;
+    } on PlatformException catch (error) {
+      // Surface the native reason instead of reporting "unsupported".
+      throw ClientIntegrityException(
+        reasonCode: error.code.isEmpty
+            ? 'client_integrity_platform_error'
+            : error.code,
+        message:
+            error.message ?? 'Native client integrity support check failed.',
+      );
     } on MissingPluginException {
-      return false;
+      throw const ClientIntegrityException(
+        reasonCode: 'client_integrity_plugin_unavailable',
+        message: 'Native client integrity channel is unavailable.',
+      );
     }
   }
 

@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:ansible_domain/ansible_domain.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_l10n.dart';
+import '../services/v3_draft_payload_codec.dart';
+import '../services/v3_draft_sync_controller.dart';
 import '../services/v3_relay_client.dart';
 import '../services/v3_thin_client_service.dart';
 import 'v3_discard_draft.dart';
@@ -10,7 +14,8 @@ import 'v3_terms_gate.dart';
 import '../l10n/trust_copy.dart';
 import 'v3_board_requirements.dart';
 
-/// The draft stays in memory until the user explicitly publishes it.
+/// V3 reply composer with encrypted local draft cache, optional opt-in E2EE
+/// server sync, and idempotent publishing.
 class V3ReplyComposer extends StatefulWidget {
   const V3ReplyComposer({
     super.key,
@@ -39,15 +44,40 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
   bool get wantKeepAlive => widget.inline;
   final _body = TextEditingController();
   late final String? _author;
+  late final V3DraftSyncController _draft;
+  bool _busy = false;
+  bool _confirming = false;
+  bool _hasText = false;
+  bool _restoringText = false;
+  String? _error;
+
+  String get _threadId => widget.target.threadId ?? widget.target.entityId;
+  String? get _parentPostId =>
+      const ['post', 'comment'].contains(widget.target.entityType)
+      ? widget.target.entityId
+      : null;
+
   @override
   void initState() {
     super.initState();
     _author = widget.service.account?.did;
-    widget.service.addListener(_serviceChanged);
-  }
-
-  void _serviceChanged() {
-    if (mounted) setState(() {});
+    widget.service.addListener(_checkAuthor);
+    _draft = V3DraftSyncController(
+      kind: V3DraftKind.reply,
+      initialBoardId: widget.target.boardId,
+      initialThreadId: _threadId,
+      initialParentPostId: _parentPostId,
+      accountDidProvider: () => widget.service.account?.did,
+      sessionTokenProvider: () => widget.service.session?.sessionToken,
+      serverSyncEnabledProvider: () => widget.service.isServerDraftsActive,
+      draftsClient: widget.service.draftsClient,
+      localStore: widget.service.localDraftStore,
+      codec: widget.service.draftPayloadCodec,
+      keyStore: widget.service.draftKeyStore,
+    );
+    widget.service.registerDraftController(_draft);
+    _draft.addListener(_onDraftChanged);
+    unawaited(_restoreDraft());
   }
 
   bool _verifying = false;
@@ -213,25 +243,90 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
     if (!_verifying) await _credentialInfo(infoOnly: !_knownMissingCredential);
   }
 
-  bool _busy = false;
-  bool _confirming = false;
-  bool _hasText = false;
+  void _checkAuthor() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _restoreDraft() async {
+    final restored = await _draft.restore();
+    if (!mounted || restored == null || !restored.hasUserText || _hasText) {
+      return;
+    }
+    _restoringText = true;
+    setState(() {
+      _body.text = restored.body;
+      _hasText = restored.body.trim().isNotEmpty;
+    });
+    _restoringText = false;
+  }
+
+  void _onDraftChanged() {
+    if (!mounted) return;
+    if (_draft.state == V3DraftSyncState.conflict) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _draft.state == V3DraftSyncState.conflict) {
+          unawaited(_openConflictDialog());
+        }
+      });
+    }
+    setState(() {});
+  }
+
+  Future<void> _openConflictDialog() async {
+    final serverText = _draft.conflictServerPlaintext;
+    final choice = await showV3DraftConflictDialog(
+      context,
+      localPreview: _body.text,
+      serverPreview: serverText?.body ?? '',
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case V3DraftConflictChoice.keepBoth:
+        await _draft.resolveConflictKeepBoth();
+      case V3DraftConflictChoice.useServer:
+        await _draft.resolveConflictUseServer();
+        if (mounted) {
+          _restoringText = true;
+          setState(() {
+            _body.text = _draft.plaintext.body;
+            _hasText = _body.text.trim().isNotEmpty;
+          });
+          _restoringText = false;
+        }
+      case V3DraftConflictChoice.keepLocal:
+        await _draft.resolveConflictKeepLocal();
+    }
+  }
 
   Future<void> _close() async {
     if (_busy || _confirming) return;
     if (_body.text.trim().isNotEmpty) {
       _confirming = true;
-      final discard = await confirmDiscardDraft(context);
+      final action = await confirmCloseDraft(context);
       _confirming = false;
-      if (!mounted || discard != true) return;
+      if (!mounted ||
+          action == null ||
+          action == V3DraftCloseAction.keepWriting) {
+        return;
+      }
+      if (action == V3DraftCloseAction.keepDraftAndClose) {
+        await _draft.flush();
+        if (!_draft.localPersisted) return;
+      } else if (action == V3DraftCloseAction.discard) {
+        await _draft.discard();
+      }
     }
-    if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.pop(context);
+    }
   }
 
-  String? _error;
   @override
   void dispose() {
-    widget.service.removeListener(_serviceChanged);
+    widget.service.removeListener(_checkAuthor);
+    widget.service.unregisterDraftController(_draft);
+    _draft.removeListener(_onDraftChanged);
+    _draft.dispose();
     _body.dispose();
     super.dispose();
   }
@@ -264,23 +359,44 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
         return;
       }
       final target = widget.target;
-      final result = await widget.service.publishContent(
+      final payload = {
+        'content': _body.text.trim(),
+        'threadId': _threadId,
+        if (target.boardId != null) 'boardId': target.boardId,
+        if (_parentPostId != null) 'parentPostId': _parentPostId,
+      };
+      final result = await _draft.publish(
         entityType: 'post',
-        payload: {
-          'content': _body.text.trim(),
-          'threadId': target.threadId ?? target.entityId,
-          if (target.boardId != null) 'boardId': target.boardId,
-          if (const ['post', 'comment'].contains(target.entityType))
-            'parentPostId': target.entityId,
-        },
+        payload: payload,
+        submit:
+            ({
+              required entityType,
+              required payload,
+              required idempotencyKey,
+              draftId,
+              draftRevision,
+            }) => widget.service.publishContent(
+              entityType: entityType,
+              payload: payload,
+              idempotencyKey: idempotencyKey,
+              draftId: draftId,
+              draftRevision: draftRevision,
+            ),
       );
+      if (!mounted) return;
+      if (result == null) {
+        setState(() => _error = context.l10n.draftPublishUnknown);
+        return;
+      }
       if (!result.accepted) {
         throw StateError('reply_not_accepted');
       }
       if (!mounted || widget.service.account?.did != _author) return;
       if (widget.inline) {
+        _restoringText = true;
         _body.clear();
         _hasText = false;
+        _restoringText = false;
         widget.focusNode?.unfocus();
         try {
           await widget.onPublished?.call();
@@ -312,6 +428,19 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    if (widget.service.account?.did != _author) {
+      if (widget.inline) return const SizedBox.shrink();
+      return AlertDialog(
+        content: Text(context.uiCopy(zh: '登入帳號已變更', en: 'Account changed')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(context.uiCopy(zh: '關閉', en: 'Close')),
+          ),
+        ],
+      );
+    }
+    final locked = _busy || _draft.isLockedForPublish;
     final blockedTier = _blockedTier;
     final credentialBlocked = blockedTier == null && _knownMissingCredential;
     final blocked = blockedTier != null || credentialBlocked;
@@ -328,7 +457,15 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
     final field = TextField(
       key: const Key('v3_reply_body'),
       controller: _body,
+      focusNode: widget.focusNode,
+      enabled: !locked && !blocked,
+      readOnly: blocked,
+      minLines: widget.inline ? 2 : 4,
+      maxLines: widget.inline ? 6 : 10,
       onChanged: (text) {
+        if (_restoringText) return;
+        _draft.setComposing(_body.value.composing.isValid);
+        _draft.update(body: text);
         final hasText = text.trim().isNotEmpty;
         if (_hasText != hasText || _error != null) {
           setState(() {
@@ -337,15 +474,9 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
           });
         }
       },
-      focusNode: widget.focusNode,
-      minLines: widget.inline ? 2 : 3,
-      maxLines: 8,
-      maxLength: 5000,
-      enabled: !_busy && !blocked,
-      readOnly: blocked,
       decoration: InputDecoration(
         hintText:
-            blockedHint ?? context.uiCopy(zh: '寫下你的回覆', en: 'Write a reply'),
+            blockedHint ?? context.uiCopy(zh: '寫下回覆…', en: 'Write a reply…'),
         hintMaxLines: !blocked ? null : 4,
       ),
     );
@@ -417,21 +548,33 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
               ),
             ),
           ),
+        V3DraftStatusStrip(
+          controller: _draft,
+          onRetrySync: () => unawaited(_draft.retrySync()),
+          onResolveConflict: () => unawaited(_openConflictDialog()),
+          onRetryPublish: _busy ? null : _publish,
+          onSaveAsNew: () => unawaited(_draft.saveAsNewDraft()),
+          onDiscardUndecryptable: () => unawaited(_draft.discard()),
+        ),
         if (_error != null)
-          Text(
-            _error!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
       ],
     );
     final publish = FilledButton(
       key: const Key('v3_publish_reply'),
-      onPressed: _busy || !_hasText || blocked ? null : _publish,
+      onPressed: (_busy || !_hasText || blocked) ? null : _publish,
       child: Text(
-        context.uiCopy(
-          zh: _busy ? '發布中…' : '發布',
-          en: _busy ? 'Publishing…' : 'Publish',
-        ),
+        _busy
+            ? context.uiCopy(zh: '發布中…', en: 'Publishing…')
+            : _draft.state == V3DraftSyncState.publishUnknown
+            ? context.l10n.draftRetryPublish
+            : context.uiCopy(zh: '發布', en: 'Publish'),
       ),
     );
     return PopScope(

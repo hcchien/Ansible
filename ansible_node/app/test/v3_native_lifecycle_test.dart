@@ -512,7 +512,7 @@ void main() {
       expect(await h.service.loadSilentCredentials(), isEmpty);
       expect(
         await h.wallet.loadAll(
-          coreOrigin: 'https://relay-dev.elix.cool',
+          coreOrigin: 'https://other-relay.example.com',
           accountDid: alice,
         ),
         isEmpty,
@@ -521,7 +521,7 @@ void main() {
       final prod = V3SessionStore(storage: memory, coreOrigin: origin);
       final dev = V3SessionStore(
         storage: memory,
-        coreOrigin: 'https://relay-dev.elix.cool',
+        coreOrigin: 'https://other-relay.example.com',
       );
       await prod.save(h.service.session!);
       expect(await dev.load(), isNull);

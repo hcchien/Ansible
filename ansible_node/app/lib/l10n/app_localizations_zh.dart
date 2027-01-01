@@ -537,6 +537,88 @@ class AppLocalizationsZh extends AppLocalizations {
   String get addBoard => '新增看板';
 
   @override
+  String get draftStatusSaving => 'Saving draft…';
+
+  @override
+  String get draftStatusSaved => 'Draft saved';
+
+  @override
+  String get draftStatusLocalOnly => 'Saved on this device only';
+
+  @override
+  String get draftStatusOffline => 'Offline · saved on this device';
+
+  @override
+  String get draftStatusSaveFailed => 'Could not sync draft';
+
+  @override
+  String get draftStatusLocked => 'Drafts locked · unlock to sync';
+
+  @override
+  String get draftStatusUndecryptable => 'Unable to decrypt this draft';
+
+  @override
+  String get draftStatusPublished => 'This draft has already been published';
+
+  @override
+  String get draftStatusNearLimit => 'Draft is close to the size limit';
+
+  @override
+  String get draftRetryAction => 'Retry';
+
+  @override
+  String get draftSaveAsNew => 'Save as new draft';
+
+  @override
+  String get draftKeepAndClose => 'Keep draft & close';
+
+  @override
+  String get draftConflictTitle => 'Newer draft on another device';
+
+  @override
+  String get draftConflictBody =>
+      'This draft was updated elsewhere. Choose which version to keep.';
+
+  @override
+  String get draftConflictKeepBoth => 'Keep both';
+
+  @override
+  String get draftConflictUseServer => 'Use server version';
+
+  @override
+  String get draftConflictKeepLocal => 'Keep this device\'s version';
+
+  @override
+  String get draftPublishUnknown =>
+      'Could not confirm whether your post was published. Retry with the same request?';
+
+  @override
+  String get draftRetryPublish => 'Retry publish';
+
+  @override
+  String get draftSyncSettingTitle => 'Sync encrypted drafts';
+
+  @override
+  String get draftSyncSettingSubtitle =>
+      'Encrypt drafts on this device before syncing across devices.';
+
+  @override
+  String get draftResetKeyTitle => 'Reset draft key';
+
+  @override
+  String get draftLogoutUnsyncedTitle => 'Unsynced drafts on this device';
+
+  @override
+  String get draftLogoutUnsyncedBody =>
+      'Some drafts have not finished syncing. Choose what to do before signing out.';
+
+  @override
+  String get draftLogoutKeepEncrypted => 'Keep encrypted copy & sign out';
+
+  @override
+  String get draftLogoutDiscard => 'Discard & sign out';
+
+  @override
   String get v3rEntryPost => '檢舉這則貼文';
 
   @override
@@ -1427,6 +1509,84 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get addBoard => '新增看板';
+
+  @override
+  String get draftStatusSaving => '草稿儲存中…';
+
+  @override
+  String get draftStatusSaved => '草稿已儲存';
+
+  @override
+  String get draftStatusLocalOnly => '僅儲存在這台裝置';
+
+  @override
+  String get draftStatusOffline => '離線 · 已保存在這台裝置';
+
+  @override
+  String get draftStatusSaveFailed => '草稿同步失敗';
+
+  @override
+  String get draftStatusLocked => '草稿已鎖定 · 解鎖後同步';
+
+  @override
+  String get draftStatusUndecryptable => '無法解密此草稿';
+
+  @override
+  String get draftStatusPublished => '這份草稿已發布';
+
+  @override
+  String get draftStatusNearLimit => '草稿接近大小上限';
+
+  @override
+  String get draftRetryAction => '重試';
+
+  @override
+  String get draftSaveAsNew => '另存為新草稿';
+
+  @override
+  String get draftKeepAndClose => '保留草稿並關閉';
+
+  @override
+  String get draftConflictTitle => '另一台裝置上有較新的草稿';
+
+  @override
+  String get draftConflictBody => '這份草稿在另一台裝置上有更新。請選擇要保留的版本。';
+
+  @override
+  String get draftConflictKeepBoth => '兩份都保留';
+
+  @override
+  String get draftConflictUseServer => '使用伺服器版本';
+
+  @override
+  String get draftConflictKeepLocal => '保留這台裝置的版本';
+
+  @override
+  String get draftPublishUnknown => '無法確認是否已發布。要以同一次請求重試嗎？';
+
+  @override
+  String get draftRetryPublish => '重試發布';
+
+  @override
+  String get draftSyncSettingTitle => '同步加密草稿';
+
+  @override
+  String get draftSyncSettingSubtitle => '草稿在此裝置加密後才同步至其他裝置。';
+
+  @override
+  String get draftResetKeyTitle => '重設草稿金鑰';
+
+  @override
+  String get draftLogoutUnsyncedTitle => '這台裝置上有尚未同步的草稿';
+
+  @override
+  String get draftLogoutUnsyncedBody => '部分草稿尚未同步完成。請選擇登出前的處理方式。';
+
+  @override
+  String get draftLogoutKeepEncrypted => '保留加密副本後登出';
+
+  @override
+  String get draftLogoutDiscard => '捨棄並登出';
 
   @override
   String get v3rEntryPost => '檢舉這則貼文';

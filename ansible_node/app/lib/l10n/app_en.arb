@@ -10,7 +10,13 @@
   "wallet": "Wallet",
   "walletSubtitleEmpty": "No credentials",
   "walletSubtitleCount": "{count} credentials",
-  "@walletSubtitleCount": {"placeholders": {"count": {"type": "int"}}},
+  "@walletSubtitleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "empty": "Empty",
   "sync": "Sync",
   "syncSubtitle": "Elix Relay settings",
@@ -57,14 +63,38 @@
   "searchScopeCircle": "Circle",
   "searchScopePublic": "Public",
   "searchResultCount": "Found {count} mentions",
-  "@searchResultCount": {"placeholders": {"count": {"type": "int"}}},
+  "@searchResultCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "searchSortRelevant": "↓ Relevant",
   "notesSectionCount": "Notes · {count}",
-  "@notesSectionCount": {"placeholders": {"count": {"type": "int"}}},
+  "@notesSectionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "murmursSectionCount": "Ideas · {count}",
-  "@murmursSectionCount": {"placeholders": {"count": {"type": "int"}}},
+  "@murmursSectionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "threadsSectionCount": "Threads · {count}",
-  "@threadsSectionCount": {"placeholders": {"count": {"type": "int"}}},
+  "@threadsSectionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "noNotesYet": "No notes yet",
   "noMatchingNotes": "No matching notes",
   "noMurmursYet": "No ideas yet",
@@ -87,7 +117,13 @@
   "deletedMurmur": "Idea deleted",
   "unused": "Unused",
   "referenceCount": "{count} references",
-  "@referenceCount": {"placeholders": {"count": {"type": "int"}}},
+  "@referenceCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "search": "Search",
   "settingsNav": "Settings",
   "publicIdentity": "Public identity",
@@ -139,22 +175,58 @@
   "uncategorized": "Uncategorized",
   "addForumHostFirst": "Add an Elix Relay in Sync settings first. Discussion boards are created by Elix Relays.",
   "syncedPublicCount": "Synced {count} public items",
-  "@syncedPublicCount": {"placeholders": {"count": {"type": "int"}}},
+  "@syncedPublicCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "publicQueuedRelayFailed": "Public content was queued, but relay publishing failed",
   "noWritableNostrRelay": "No writable Nostr relay is configured",
   "syncFailedMessage": "Sync failed: {error}",
-  "@syncFailedMessage": {"placeholders": {"error": {"type": "String"}}},
+  "@syncFailedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "justNow": "Just now",
   "minutesAgo": "{count} minutes ago",
-  "@minutesAgo": {"placeholders": {"count": {"type": "int"}}},
+  "@minutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "hoursAgo": "{count} hours ago",
-  "@hoursAgo": {"placeholders": {"count": {"type": "int"}}},
+  "@hoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "daysAgo": "{count} days ago",
-  "@daysAgo": {"placeholders": {"count": {"type": "int"}}},
+  "@daysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "circleSection": "Circle",
   "allActivity": "All Activity",
   "boardCount": "{count} boards",
-  "@boardCount": {"placeholders": {"count": {"type": "int"}}},
+  "@boardCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "manageSubscriptions": "Manage Subscriptions",
   "newPost": "New Post",
   "addBoardTooltip": "Add Board",
@@ -171,15 +243,53 @@
   "publicOpen": "People + Boards",
   "noContentYet": "(No content yet)",
   "commentsCount": "{count} comments",
-  "@commentsCount": {"placeholders": {"count": {"type": "int"}}},
+  "@commentsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "manageBoards": "Manage Boards",
   "noBoardsYet": "No boards yet",
   "deleteBoard": "Delete Board",
   "deleteBoardConfirm": "Delete \"{title}\"? This cannot be undone.",
-  "@deleteBoardConfirm": {"placeholders": {"title": {"type": "String"}}},
+  "@deleteBoardConfirm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "delete": "Delete",
   "close": "Close",
   "addBoard": "Add Board",
+  "draftStatusSaving": "Saving draft…",
+  "draftStatusSaved": "Draft saved",
+  "draftStatusLocalOnly": "Saved on this device only",
+  "draftStatusOffline": "Offline · saved on this device",
+  "draftStatusSaveFailed": "Could not sync draft",
+  "draftStatusLocked": "Drafts locked · unlock to sync",
+  "draftStatusUndecryptable": "Unable to decrypt this draft",
+  "draftStatusPublished": "This draft has already been published",
+  "draftStatusNearLimit": "Draft is close to the size limit",
+  "draftRetryAction": "Retry",
+  "draftSaveAsNew": "Save as new draft",
+  "draftKeepAndClose": "Keep draft & close",
+  "draftConflictTitle": "Newer draft on another device",
+  "draftConflictBody": "This draft was updated elsewhere. Choose which version to keep.",
+  "draftConflictKeepBoth": "Keep both",
+  "draftConflictUseServer": "Use server version",
+  "draftConflictKeepLocal": "Keep this device's version",
+  "draftPublishUnknown": "Could not confirm whether your post was published. Retry with the same request?",
+  "draftRetryPublish": "Retry publish",
+  "draftSyncSettingTitle": "Sync encrypted drafts",
+  "draftSyncSettingSubtitle": "Encrypt drafts on this device before syncing across devices.",
+  "draftResetKeyTitle": "Reset draft key",
+  "draftLogoutUnsyncedTitle": "Unsynced drafts on this device",
+  "draftLogoutUnsyncedBody": "Some drafts have not finished syncing. Choose what to do before signing out.",
+  "draftLogoutKeepEncrypted": "Keep encrypted copy & sign out",
+  "draftLogoutDiscard": "Discard & sign out",
   "v3rEntryPost": "Report this post",
   "v3rEntryReply": "Report this reply",
   "v3rEntryAccount": "Report this account",
@@ -210,7 +320,13 @@
   "v3rOtherError": "Add details when you choose Other.",
   "v3rPrivacyInput": "Don't include ID documents, passwords, or other personal information.",
   "v3rAiTarget": "Reporting this account: {name}",
-  "@v3rAiTarget": {"placeholders": {"name": {"type": "String"}}},
+  "@v3rAiTarget": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "v3rAiFromPost": "Started from this post",
   "v3rAiFromReply": "Started from this reply",
   "v3rAiHint": "You don't need to provide proof. Using AI to help with writing isn't a violation in itself.",
@@ -219,7 +335,13 @@
   "v3rReviewerBoard": "the moderators of this board",
   "v3rBeforePrivate": "Visible only to reviewers",
   "v3rBeforeManual": "Reviewed by {reviewer}",
-  "@v3rBeforeManual": {"placeholders": {"reviewer": {"type": "String"}}},
+  "@v3rBeforeManual": {
+    "placeholders": {
+      "reviewer": {
+        "type": "String"
+      }
+    }
+  },
   "v3rBeforeNoaction": "No automatic removal or penalty",
   "v3rBeforePlatform": "Elix platform administrators will manually review your report. Reporting won't automatically remove content or penalize anyone.",
   "v3rBeforeBoard": "The moderators of this board will manually review your report. Reporting won't automatically remove content or penalize anyone.",
@@ -238,13 +360,31 @@
   "v3rSuccessPublic": "This report won't be made public to the reported user or other users.",
   "v3rSuccessFeedback": "To protect everyone's privacy, we don't share the outcome of individual reports. Thank you for helping look after the community.",
   "v3rSuccessId": "Report #{id}",
-  "@v3rSuccessId": {"placeholders": {"id": {"type": "String"}}},
+  "@v3rSuccessId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "v3rBlockDone": "Blocked: this user's content won't appear on this device.",
   "v3rDuplicateTitle": "You've already reported this",
   "v3rDuplicatePlatform": "You've already reported this as \"{category}\". Elix platform administrators have received this report. This won't be submitted again.",
-  "@v3rDuplicatePlatform": {"placeholders": {"category": {"type": "String"}}},
+  "@v3rDuplicatePlatform": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rDuplicateBoard": "You've already reported this as \"{category}\". The moderators of this board have received this report. This won't be submitted again.",
-  "@v3rDuplicateBoard": {"placeholders": {"category": {"type": "String"}}},
+  "@v3rDuplicateBoard": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rDuplicateExtra": "The additional details you entered this time weren't sent.",
   "v3rDuplicateOther": "Choose another reason",
   "v3rErrorUnknown": "We couldn't confirm whether your report was sent. Your details are still here.",
@@ -260,7 +400,13 @@
   "v3rErrorCategory": "This report reason is temporarily unavailable. Choose another reason or try again later.",
   "v3rErrorNoaccount": "This account can't be reported right now.",
   "v3rLimitBody": "To prevent mass or abusive reporting, there's a limit on how many reports you can send in a short time. Try again in {minutes} min. Your details are still here.",
-  "@v3rLimitBody": {"placeholders": {"minutes": {"type": "int"}}},
+  "@v3rLimitBody": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "v3rLimitBodyUnknown": "To prevent mass or abusive reporting, there's a limit on how many reports you can send in a short time. Try again later. Your details are still here.",
   "v3rSupport": "Contact support",
   "v3rDiscardTitle": "Discard this report?",
@@ -281,7 +427,13 @@
   "v3rCancelFailed": "Could not cancel the queued report. Your details are still here.",
   "v3rRejected": "The server did not accept these report details. Check them and try again.",
   "v3rMismatch": "An existing report for this target uses a different reason: {category}. This report was not added.",
-  "@v3rMismatch": {"placeholders": {"category": {"type": "String"}}},
+  "@v3rMismatch": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rInvalid": "Check the selected reason and the length of your details.",
   "v3rDeleteConfirm": "Delete this queued report?",
   "v3rOffline": "Your account, the content reference, the reason and your details will be sent privately for review.",

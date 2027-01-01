@@ -14,6 +14,12 @@ import 'community_ios.dart';
 import 'forum_host_client.dart';
 import 'webauthn_platform.dart';
 import 'zkpassport_srs_service.dart';
+
+import '../config/app_environment.dart';
+import 'composer_draft_store.dart';
+import 'v3_draft_payload_codec.dart';
+import 'v3_draft_sync_controller.dart';
+import 'v3_drafts_client.dart';
 import 'v3_relay_client.dart';
 import 'v3_session_store.dart';
 import 'v3_safety_state.dart';
@@ -42,6 +48,10 @@ class V3ThinClientService extends ChangeNotifier {
     V3VerificationClient? verificationClient,
     WebAuthnPlatform? webAuthnPlatform,
     V3SilentWalletStore? silentWalletStore,
+    V3DraftsClient? draftsClient,
+    V3LocalDraftStore? localDraftStore,
+    V3DraftKeyStore? draftKeyStore,
+    DraftPayloadCodec? draftPayloadCodec,
     this.communitySession,
     String? clientTypeOverride,
     Future<bool> Function(Uri)? openExternalUrl,
@@ -52,6 +62,15 @@ class V3ThinClientService extends ChangeNotifier {
            V3VerificationClient(baseUrl: relayClient.baseUrl),
        _webAuthnPlatform = webAuthnPlatform ?? NativeWebAuthnPlatform(),
        silentWalletStore = silentWalletStore ?? V3SilentWalletStore(),
+       draftsClient =
+           draftsClient ?? V3DraftsClient(baseUrl: relayClient.baseUrl),
+       localDraftStore = localDraftStore ?? V3LocalDraftStore.shared,
+       draftKeyStore = draftKeyStore ?? V3DraftKeyStore.shared,
+       draftPayloadCodec =
+           draftPayloadCodec ??
+           E2eDraftPayloadCodec(
+             keyStore: draftKeyStore ?? V3DraftKeyStore.shared,
+           ),
        _clientTypeOverride = clientTypeOverride,
        _openExternalUrl =
            openExternalUrl ??
@@ -107,6 +126,92 @@ class V3ThinClientService extends ChangeNotifier {
   }
 
   final V3RelayClient relayClient;
+  final V3DraftsClient draftsClient;
+  final V3LocalDraftStore localDraftStore;
+  final V3DraftKeyStore draftKeyStore;
+  final DraftPayloadCodec draftPayloadCodec;
+
+  final Set<V3DraftSyncController> _activeDraftControllers = {};
+  bool _serverDraftsOptedIn = false;
+
+  bool get isServerDraftsFlagEnabled => AppEnvironment.enableServerDrafts;
+  bool get serverDraftsOptedIn => _serverDraftsOptedIn;
+  bool get isServerDraftsActive =>
+      isServerDraftsFlagEnabled && _serverDraftsOptedIn && isAuthenticated;
+
+  void registerDraftController(V3DraftSyncController controller) {
+    _activeDraftControllers.add(controller);
+  }
+
+  void unregisterDraftController(V3DraftSyncController controller) {
+    _activeDraftControllers.remove(controller);
+  }
+
+  Future<bool> loadServerDraftsOptIn() async {
+    final token = _session?.sessionToken;
+    final did = account?.did;
+    _serverDraftsOptedIn = false;
+    if (token == null || did == null || !isServerDraftsFlagEnabled) {
+      return false;
+    }
+    try {
+      final settings = await draftsClient.getDraftSync(sessionToken: token);
+      if (_disposed || _session?.sessionToken != token) return false;
+      _serverDraftsOptedIn = settings.enabled;
+      _notify();
+      return settings.enabled;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> setServerDraftsOptIn(
+    bool enabled, {
+    bool deleteEnvelopes = false,
+  }) async {
+    final did = account?.did;
+    final token = _session?.sessionToken;
+    if (did == null || token == null || !isServerDraftsFlagEnabled) return;
+    if (!enabled) {
+      _serverDraftsOptedIn = false;
+      _notify();
+    }
+    final settings = await draftsClient.putDraftSync(
+      sessionToken: token,
+      enabled: enabled,
+      expectedAuthorDid: did,
+      deleteEnvelopes: deleteEnvelopes,
+    );
+    _assertCurrent(token);
+    if (settings.enabled != enabled) {
+      throw StateError('draft_consent_not_confirmed');
+    }
+    _serverDraftsOptedIn = enabled;
+    _notify();
+  }
+
+  /// Flushes active draft controllers up to [timeout] before logout.
+  Future<void> flushActiveDrafts({
+    Duration timeout = const Duration(seconds: 3),
+  }) async {
+    if (_activeDraftControllers.isEmpty) return;
+    try {
+      await Future.wait(_activeDraftControllers.toList().map((c) => c.flush()))
+          .timeout(timeout);
+    } catch (_) {}
+  }
+
+  Future<bool> hasUnsyncedLocalDrafts() async {
+    final did = account?.did;
+    if (did == null) return false;
+    try {
+      return await localDraftStore.hasUnsynced(did);
+    } catch (_) {
+      // An unavailable keystore cannot establish that there is nothing to keep.
+      return true;
+    }
+  }
+
   final AppViewTimelineClient appViewClient;
   final ClientIntegrityService integrityService;
   final V3SessionStore sessionStore;
@@ -398,6 +503,7 @@ class V3ThinClientService extends ChangeNotifier {
   Future<void> _clearSession() async {
     _epoch++;
     _session = null;
+    _serverDraftsOptedIn = false;
     _resetSubscriptions();
     lastSafetyReceipt = null;
     await safety.activate(null, null);
@@ -480,6 +586,12 @@ class V3ThinClientService extends ChangeNotifier {
   }
 
   Future<V3SessionState> _acceptSession(V3SessionState next, int epoch) async {
+    if (!_disposed &&
+        epoch == _epoch &&
+        account != null &&
+        account?.did != next.account.did) {
+      await flushActiveDrafts();
+    }
     if (_disposed || epoch != _epoch) {
       // Do not leave an orphan login active after a cancelled/switched login.
       try {
@@ -500,6 +612,7 @@ class V3ThinClientService extends ChangeNotifier {
     }
     _accountVersion++;
     _session = next;
+    _serverDraftsOptedIn = false;
     qualificationsCurrent = true;
     walletStorageWarning = null;
     try {
@@ -527,6 +640,7 @@ class V3ThinClientService extends ChangeNotifier {
     await reloadSafety();
     _checkEpoch(epoch);
     _scheduleExpiry();
+    unawaited(loadServerDraftsOptIn());
     _notify();
     return next;
   }
@@ -547,6 +661,7 @@ class V3ThinClientService extends ChangeNotifier {
     }
     if (_disposed || epoch != _epoch) return _session;
     _session = stored;
+    unawaited(loadServerDraftsOptIn());
     _resetSubscriptions();
     unawaited(reloadSubscriptions());
     await reloadSafety();
@@ -691,8 +806,9 @@ class V3ThinClientService extends ChangeNotifier {
     return _acceptSession(loggedIn, epoch);
   }
 
-  Future<void> logout() async {
+  Future<void> logout({bool keepEncryptedDrafts = false}) async {
     final current = _session;
+    final did = current?.account.did;
     if (current != null) {
       try {
         await beforeLogout?.call(current.sessionToken);
@@ -707,6 +823,18 @@ class V3ThinClientService extends ChangeNotifier {
         } catch (_) {}
       }
     }
+    if (did != null) {
+      try {
+        if (keepEncryptedDrafts) {
+          // Keep DK + unsynced encrypted drafts so the same account can recover on re-login.
+          await localDraftStore.clearSyncedForAccount(did);
+        } else {
+          await localDraftStore.clearAllForAccount(did);
+          await draftKeyStore.delete(did);
+        }
+      } catch (_) {}
+    }
+    _serverDraftsOptedIn = false;
     // Credentials belong to the account, not to this login's lifetime.
   }
 
@@ -849,6 +977,9 @@ class V3ThinClientService extends ChangeNotifier {
     required String type,
     required String content,
     String title = '',
+    String? idempotencyKey,
+    String? draftId,
+    int? draftRevision,
   }) {
     if (!const {'murmur', 'note'}.contains(type) ||
         content.trim().isEmpty ||
@@ -862,6 +993,12 @@ class V3ThinClientService extends ChangeNotifier {
         sessionToken: token,
         entityType: type,
         action: 'insert',
+        idempotencyKey: idempotencyKey,
+        expectedAuthorDid: (idempotencyKey != null || draftId != null)
+            ? account?.did
+            : null,
+        draftId: draftId,
+        draftRevision: draftRevision,
         payload: {
           'content': content,
           if (type == 'note') 'title': title,
@@ -877,6 +1014,9 @@ class V3ThinClientService extends ChangeNotifier {
     required String title,
     required String content,
     String? threadId,
+    String? idempotencyKey,
+    String? draftId,
+    int? draftRevision,
   }) {
     return _authenticated((token) async {
       return relayClient.writeContent(
@@ -884,6 +1024,12 @@ class V3ThinClientService extends ChangeNotifier {
         entityType: 'thread',
         entityId: threadId,
         action: 'insert',
+        idempotencyKey: idempotencyKey,
+        expectedAuthorDid: (idempotencyKey != null || draftId != null)
+            ? account?.did
+            : null,
+        draftId: draftId,
+        draftRevision: draftRevision,
         payload: {
           'boardId': boardId,
           'title': title,
@@ -899,6 +1045,9 @@ class V3ThinClientService extends ChangeNotifier {
     required String threadId,
     required String content,
     String? postId,
+    String? idempotencyKey,
+    String? draftId,
+    int? draftRevision,
   }) {
     return _authenticated((token) async {
       return relayClient.writeContent(
@@ -906,6 +1055,12 @@ class V3ThinClientService extends ChangeNotifier {
         entityType: 'post',
         entityId: postId,
         action: 'insert',
+        idempotencyKey: idempotencyKey,
+        expectedAuthorDid: (idempotencyKey != null || draftId != null)
+            ? account?.did
+            : null,
+        draftId: draftId,
+        draftRevision: draftRevision,
         payload: {
           'boardId': boardId,
           'threadId': threadId,
@@ -946,12 +1101,21 @@ class V3ThinClientService extends ChangeNotifier {
     required String entityType,
     required Map<String, dynamic> payload,
     String? entityId,
+    String? idempotencyKey,
+    String? draftId,
+    int? draftRevision,
   }) => _authenticated(
     (token) => relayClient.writeContent(
       sessionToken: token,
       entityType: entityType,
       entityId: entityId,
       action: 'insert',
+      idempotencyKey: idempotencyKey,
+      expectedAuthorDid: (idempotencyKey != null || draftId != null)
+          ? account?.did
+          : null,
+      draftId: draftId,
+      draftRevision: draftRevision,
       payload: payload,
     ),
   );

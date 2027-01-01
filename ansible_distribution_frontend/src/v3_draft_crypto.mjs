@@ -1,0 +1,369 @@
+// V3 End-to-End Encrypted Drafts — DraftCipher & DraftKeyProvider.
+// Uses WebCrypto AES-256-GCM with random 12-byte nonces and AAD binding
+// purpose prefix + ownerDid + draftId + keyId (never server revision).
+// Cross-device DK management (Passkey PRF / Recovery Code Argon2id via
+// /api/v3/draft-keys) is stubbed behind DraftKeyProvider pending v0.3 sign-off.
+
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder('utf-8', { fatal: true });
+
+export const DRAFT_CIPHER_ALG = 'A256GCM';
+export const DRAFT_AAD_PREFIX = 'elix-draft-v1';
+export const LOCAL_DRAFT_AAD_PREFIX = 'elix-local-draft-v1';
+export const LOCAL_PENDING_AAD_PREFIX = 'elix-local-pending-v1';
+
+export class DraftCryptoError extends Error {
+  constructor(code, message, options = {}) {
+    super(message ?? code);
+    this.name = 'DraftCryptoError';
+    this.code = code;
+    if (options.cause) this.cause = options.cause;
+    if (options.keyId) this.keyId = options.keyId;
+  }
+}
+
+export function buildDraftAad({ prefix = DRAFT_AAD_PREFIX, ownerDid, draftId, keyId }) {
+  const normalizedOwner = String(ownerDid ?? '').trim();
+  const normalizedDraftId = String(draftId ?? '').trim().toLowerCase();
+  const normalizedKeyId = String(keyId ?? '').trim();
+  if (!normalizedOwner || !normalizedDraftId) {
+    throw new DraftCryptoError('invalid_aad_inputs', 'ownerDid and draftId are required');
+  }
+  const parts = [prefix, normalizedOwner, normalizedDraftId];
+  if (normalizedKeyId) parts.push(normalizedKeyId);
+  return textEncoder.encode(parts.join('|'));
+}
+
+export function toBase64Url(bytes) {
+  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (typeof Buffer === 'function') {
+    return Buffer.from(view).toString('base64url');
+  }
+  let binary = '';
+  for (let i = 0; i < view.length; i += 1) {
+    binary += String.fromCharCode(view[i]);
+  }
+  return globalThis.btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export function fromBase64Url(value) {
+  const normalized = String(value ?? '').replace(/-/g, '+').replace(/_/g, '/');
+  const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), '=');
+  if (typeof Buffer === 'function') {
+    return new Uint8Array(Buffer.from(padded, 'base64'));
+  }
+  const binary = globalThis.atob(padded);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    out[i] = binary.charCodeAt(i);
+  }
+  return out;
+}
+
+export async function generateAccountAesKey({ cryptoImpl = globalThis.crypto, extractable = false } = {}) {
+  assertWebCrypto(cryptoImpl);
+  return cryptoImpl.subtle.generateKey(
+    { name: 'AES-GCM', length: 256 },
+    Boolean(extractable),
+    ['encrypt', 'decrypt'],
+  );
+}
+
+export async function encryptAesGcmJson({
+  key,
+  value,
+  aad,
+  cryptoImpl = globalThis.crypto,
+}) {
+  assertWebCrypto(cryptoImpl);
+  const nonce = new Uint8Array(12);
+  cryptoImpl.getRandomValues(nonce);
+  const plaintext = textEncoder.encode(JSON.stringify(value));
+  const encrypted = await cryptoImpl.subtle.encrypt(
+    { name: 'AES-GCM', iv: nonce, additionalData: aad },
+    key,
+    plaintext,
+  );
+  return {
+    ciphertext: toBase64Url(new Uint8Array(encrypted)),
+    nonce: toBase64Url(nonce),
+  };
+}
+
+export async function decryptAesGcmJson({
+  key,
+  ciphertext,
+  nonce,
+  aad,
+  cryptoImpl = globalThis.crypto,
+}) {
+  assertWebCrypto(cryptoImpl);
+  const iv = fromBase64Url(nonce);
+  if (iv.byteLength !== 12) {
+    throw new DraftCryptoError('invalid_nonce', 'AES-GCM nonce must be 12 bytes');
+  }
+  const ct = fromBase64Url(ciphertext);
+  let plaintext;
+  try {
+    plaintext = await cryptoImpl.subtle.decrypt(
+      { name: 'AES-GCM', iv, additionalData: aad },
+      key,
+      ct,
+    );
+  } catch (cause) {
+    throw new DraftCryptoError('decryption_failed', 'AES-GCM authentication failed', { cause });
+  }
+  try {
+    return JSON.parse(textDecoder.decode(new Uint8Array(plaintext)));
+  } catch (cause) {
+    throw new DraftCryptoError('invalid_plaintext_json', 'Decrypted draft is not valid JSON', { cause });
+  }
+}
+
+/**
+ * DraftCipher implementation using WebCrypto AES-256-GCM.
+ *
+ * Interface:
+ * - encrypt(plaintextDraft, { ownerDid, draftId }) -> { ciphertext, nonce, keyId, alg }
+ * - decrypt(encryptedPayload, { ownerDid, draftId }) -> plaintextDraft
+ */
+export function createAesGcmDraftCipher({
+  keyProvider,
+  cryptoImpl = globalThis.crypto,
+  aadPrefix = DRAFT_AAD_PREFIX,
+} = {}) {
+  if (!keyProvider || typeof keyProvider.getKey !== 'function') {
+    throw new TypeError('keyProvider with getKey(ownerDid, keyId?) is required');
+  }
+  assertWebCrypto(cryptoImpl);
+
+  async function encrypt(plaintextDraft, { ownerDid, draftId } = {}) {
+    const keyRecord = await keyProvider.getKey(ownerDid);
+    if (!keyRecord?.key || !keyRecord?.keyId) {
+      throw new DraftCryptoError('draft_key_locked', 'Draft key is not unlocked on this device');
+    }
+    const aad = buildDraftAad({
+      prefix: aadPrefix,
+      ownerDid,
+      draftId,
+      keyId: keyRecord.keyId,
+    });
+    const payload = {
+      title: String(plaintextDraft?.title ?? ''),
+      body: String(plaintextDraft?.body ?? ''),
+      metadata: clonePlainMetadata(plaintextDraft?.metadata),
+    };
+    const { ciphertext, nonce } = await encryptAesGcmJson({
+      key: keyRecord.key,
+      value: payload,
+      aad,
+      cryptoImpl,
+    });
+    return {
+      ciphertext,
+      nonce,
+      keyId: keyRecord.keyId,
+      alg: DRAFT_CIPHER_ALG,
+    };
+  }
+
+  async function decrypt(encryptedPayload, { ownerDid, draftId } = {}) {
+    if (!encryptedPayload?.ciphertext || !encryptedPayload?.nonce) {
+      throw new DraftCryptoError('invalid_encrypted_payload', 'Missing ciphertext or nonce');
+    }
+    const alg = encryptedPayload.alg ?? DRAFT_CIPHER_ALG;
+    if (alg !== DRAFT_CIPHER_ALG && alg !== 'AES-256-GCM') {
+      throw new DraftCryptoError('unsupported_cipher_alg', `Unsupported draft cipher alg: ${alg}`);
+    }
+    const requestedKeyId = encryptedPayload.keyId ?? encryptedPayload.key_id;
+    const keyRecord = await keyProvider.getKey(ownerDid, requestedKeyId);
+    if (!keyRecord?.key) {
+      if (keyRecord?.reason === 'key_generation_mismatch') {
+        throw new DraftCryptoError('undecryptable_key_mismatch', 'Draft encrypted with a reset/older key', {
+          keyId: requestedKeyId,
+        });
+      }
+      throw new DraftCryptoError('draft_key_locked', 'Draft key is locked on this device', {
+        keyId: requestedKeyId,
+      });
+    }
+    const aad = buildDraftAad({
+      prefix: aadPrefix,
+      ownerDid,
+      draftId,
+      keyId: requestedKeyId ?? keyRecord.keyId,
+    });
+    const decrypted = await decryptAesGcmJson({
+      key: keyRecord.key,
+      ciphertext: encryptedPayload.ciphertext,
+      nonce: encryptedPayload.nonce,
+      aad,
+      cryptoImpl,
+    });
+    return {
+      title: String(decrypted?.title ?? ''),
+      body: String(decrypted?.body ?? ''),
+      metadata: clonePlainMetadata(decrypted?.metadata),
+    };
+  }
+
+  return { encrypt, decrypt };
+}
+
+/**
+ * In-memory DraftKeyProvider for unit tests and local harnesses.
+ * Supports locking/unlocking and key rotation/reset simulation.
+ */
+export function createInMemoryDraftKeyProvider({ cryptoImpl = globalThis.crypto } = {}) {
+  assertWebCrypto(cryptoImpl);
+  // ownerDid -> { activeKeyId, generation, locked, keys: Map<keyId, CryptoKey> }
+  const accounts = new Map();
+
+  async function ensureAccount(ownerDid) {
+    let entry = accounts.get(ownerDid);
+    if (!entry) {
+      const key = await generateAccountAesKey({ cryptoImpl, extractable: false });
+      const keyId = `dk_mem_${randomToken(cryptoImpl)}`;
+      entry = {
+        activeKeyId: keyId,
+        generation: 1,
+        locked: false,
+        keys: new Map([[keyId, key]]),
+      };
+      accounts.set(ownerDid, entry);
+    }
+    return entry;
+  }
+
+  async function getKey(ownerDid, requestedKeyId = null) {
+    const entry = await ensureAccount(ownerDid);
+    if (entry.locked) return null;
+    if (requestedKeyId) {
+      const found = entry.keys.get(requestedKeyId);
+      if (!found) {
+        return { key: null, keyId: requestedKeyId, reason: 'key_generation_mismatch' };
+      }
+      return { keyId: requestedKeyId, key: found, generation: entry.generation };
+    }
+    return {
+      keyId: entry.activeKeyId,
+      key: entry.keys.get(entry.activeKeyId),
+      generation: entry.generation,
+    };
+  }
+
+  function setLocked(ownerDid, locked) {
+    const entry = accounts.get(ownerDid);
+    if (entry) entry.locked = Boolean(locked);
+  }
+
+  async function resetDraftKey(ownerDid) {
+    const prev = accounts.get(ownerDid);
+    const generation = (prev?.generation ?? 0) + 1;
+    const key = await generateAccountAesKey({ cryptoImpl, extractable: false });
+    const keyId = `dk_mem_g${generation}_${randomToken(cryptoImpl)}`;
+    accounts.set(ownerDid, {
+      activeKeyId: keyId,
+      generation,
+      locked: false,
+      keys: new Map([[keyId, key]]),
+    });
+    return { keyId, generation };
+  }
+
+  async function deleteLocalKey(ownerDid) {
+    accounts.delete(ownerDid);
+  }
+
+  return {
+    getKey,
+    setLocked,
+    resetDraftKey,
+    deleteLocalKey,
+    isStub: false,
+  };
+}
+
+/**
+ * Stub DraftKeyProvider for production wiring until v0.3 cross-device key
+ * envelopes (/api/v3/draft-keys, Passkey PRF separate get(), and Recovery Code
+ * Argon2id via lazy hash-wasm) are finalized by HC & Backend.
+ *
+ * Uses per-account non-extractable CryptoKey persisted in DraftStorageAdapter's
+ * `keys` store so local encryption and single-browser E2EE work immediately.
+ */
+export function createStubDraftKeyProvider({
+  storage,
+  cryptoImpl = globalThis.crypto,
+} = {}) {
+  assertWebCrypto(cryptoImpl);
+
+  async function getKey(ownerDid, requestedKeyId = null) {
+    if (!ownerDid) return null;
+    if (!storage) return null;
+    const record = await storage.getOrCreateKeyRecord(ownerDid);
+    if (!record?.key) return null;
+    if (requestedKeyId && record.keyId !== requestedKeyId) {
+      return { key: null, keyId: requestedKeyId, reason: 'key_generation_mismatch' };
+    }
+    return {
+      keyId: record.keyId,
+      key: record.key,
+      generation: record.generation ?? 1,
+    };
+  }
+
+  async function unlockWithPasskeyPrf(_ownerDid) {
+    // TODO v0.3: Separate navigator.credentials.get() with
+    // extensions.prf.eval.first = SHA-256("elix-draft-prf-v1"), HKDF-SHA256
+    // KEK derivation, and envelope unwrap via GET /api/v3/draft-keys.
+    throw new DraftCryptoError('v03_key_sync_stubbed', 'Passkey PRF unlock is pending v0.3 key-envelope API');
+  }
+
+  async function unlockWithRecoveryCode(_ownerDid, _recoveryCode) {
+    // TODO v0.3: Derive KEK via Argon2id (m=65536 KiB, t=3, p=1) in a lazy
+    // hash-wasm chunk and unwrap recovery envelope from /api/v3/draft-keys.
+    throw new DraftCryptoError('v03_key_sync_stubbed', 'Recovery Code unlock is pending v0.3 key-envelope API');
+  }
+
+  async function resetDraftKey(ownerDid) {
+    // TODO v0.3: Increment generation on /api/v3/draft-keys and purge old
+    // undecryptable server drafts before rotating local DK.
+    if (!storage) throw new DraftCryptoError('storage_unavailable', 'Draft storage is unavailable');
+    return storage.rotateKeyRecord(ownerDid);
+  }
+
+  async function deleteLocalKey(ownerDid) {
+    if (!storage || !ownerDid) return;
+    await storage.deleteKeyRecord(ownerDid);
+  }
+
+  return {
+    getKey,
+    unlockWithPasskeyPrf,
+    unlockWithRecoveryCode,
+    resetDraftKey,
+    deleteLocalKey,
+    isStub: true,
+    todo: 'v0.3 cross-device DK sync (Passkey PRF + Recovery Code Argon2id + /api/v3/draft-keys)',
+  };
+}
+
+function clonePlainMetadata(metadata) {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+    return {};
+  }
+  return structuredClone(metadata);
+}
+
+function randomToken(cryptoImpl) {
+  const bytes = new Uint8Array(8);
+  cryptoImpl.getRandomValues(bytes);
+  return toBase64Url(bytes);
+}
+
+function assertWebCrypto(cryptoImpl) {
+  if (!cryptoImpl?.subtle || !cryptoImpl?.getRandomValues) {
+    throw new DraftCryptoError('webcrypto_unavailable', 'WebCrypto AES-GCM is required for drafts');
+  }
+}

@@ -28,9 +28,10 @@ change the genesis set.
 ```bash
 cd ansible_node/app
 
-# 1. Create the founder + genesis boards + opening threads (dev relay):
-RELAY_BASE=https://relay-dev.elix.cool \
-  dart run tool/seed_genesis.dart founder
+# 1. Set RELAY_BASE to your own local test Relay before creating boards.
+: "${RELAY_BASE:?Set RELAY_BASE to your test Relay}"
+export RELAY_BASE
+dart run tool/seed_genesis.dart founder
 # → prints SEED hex. Store it in the team password manager; every future
 #   run MUST pass --seed=<hex> to keep publishing as the same founder.
 
@@ -39,11 +40,21 @@ RELAY_BASE=https://relay-dev.elix.cool \
 #      "opening_thread": ...}, ...]
 
 # 3. Verify: the boards appear in
-curl -s https://relay-dev.elix.cool/api/v1/forum-host/boards | jq '.boards[].title'
+curl -s "$RELAY_BASE/api/v1/forum-host/boards" | jq '.boards[].title'
 ```
 
-The built-in genesis set (4 boards): 大廳, 公共討論（真人版, `verified_human`
-gate — the flagship promise made visitable), 工具與工作流, 讀書會.
+The built-in genesis set (4 boards): 大廳, 公共討論（`verified_human`
+gate), 工具與工作流, 讀書會.
+
+## Existing V3 seed descriptions
+
+The manual SeedCopyFix utility and the read-only query in
+scripts/migrations/b6_verify_seed_copy_readonly.sql require a matching V3
+creation intent, seed account, signed welcome thread, public access and
+unchanged original description. Legacy Dart boards with random intent IDs
+and private boards are excluded. The repair never runs automatically. Keep
+its rollback token to undo the change while the description still matches.
+Signed threads are unchanged.
 
 ## The part tooling cannot do (owner needed)
 

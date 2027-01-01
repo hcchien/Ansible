@@ -187,8 +187,9 @@ cd ansible_distribution_frontend && npm test
   builds can stall after `Running Xcode build...` on a SwiftBuildService
   `clang -v -E -dM ... -c /dev/null` metadata probe blocked in `write()`. Use
   `ansible_node/app/scripts/install_ios_staging_release.sh
-  --watchdog-clang-probe`, which kills only the stuck probe. Standalone iOS
-  staging installs must go through that script (`flutter run --release` with
+  --watchdog-clang-probe`, which kills only the stuck probe. Local HTTP uses attached Debug.
+  For standalone staging, supply HTTPS Relay, Issuer and AT Protocol URLs
+  to that script (`flutter run --release` with
   dart-defines, incl. `ANSIBLE_USES_REAL_RUST_BRIDGE=true`) — `flutter install`
   can't pass dart-defines, and a bundle without them boots as
   `ANSIBLE_APP_ENV=dev` and fails readiness before `runApp()`.

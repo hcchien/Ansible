@@ -4,9 +4,18 @@ defmodule AnsibleRelay.HostedContentPolicy do
   alias AnsibleRelay.ForumHost.{PostingGate, Moderation}
   @gated_entity_types ~w(thread post comment)
 
-  def authorize(conn, account, entity_type, entity_id, action, payload) do
+  @rate_limited_content_types ~w(thread post comment)
+
+  @doc """
+  `surface` is `:content` only for direct content writes
+  (`HostedContentStore.write/3`: `/api/v3/content` and the `/api/v3/ops`
+  adapter). Other callers that reuse this policy as a posting gate (companion
+  activity decisions, taste review updates, poll votes) pass the default
+  `:gate` and keep the unchanged shared per-DID bucket.
+  """
+  def authorize(conn, account, entity_type, entity_id, action, payload, surface \\ :gate) do
     with :ok <- visibility(entity_type, payload),
-         :ok <- rate_limit(conn, account.did),
+         :ok <- rate_limit(conn, account, entity_type, action, surface),
          :ok <- check_posting_gate(conn, entity_type, entity_id, action, payload, account.did),
          :ok <- thread_lock(entity_type, action, payload) do
       :ok
@@ -14,8 +23,29 @@ defmodule AnsibleRelay.HostedContentPolicy do
   end
 
   # nil is used only by the operator-run seeder, never by an HTTP route.
-  defp rate_limit(nil, _), do: :ok
-  defp rate_limit(_, did), do: AbuseDetector.check_did(did)
+  defp rate_limit(nil, _, _, _, _), do: :ok
+
+  # Ordinary posts (threads), replies (posts) and comments: tier bucket + metrics.
+  # The tier is the account's effective trust tier from server-held
+  # qualifications (HostedQualifications.effective/1, already applied by
+  # HostedContentStore.write/3). Community witnessing does not change it.
+  # Deletes keep the shared DID bucket so losing a qualification or being a
+  # Lv.0 account never makes removing one's own content harder than today.
+  defp rate_limit(_conn, account, entity_type, action, :content)
+       when entity_type in @rate_limited_content_types and action != "delete" do
+    tier = AbuseDetector.content_tier(Map.get(account, :trust_tier))
+    decision = AbuseDetector.check_content(account.did, tier)
+
+    AnsibleRelay.Metrics.inc("elix_content_rate_limit_checks_total", %{
+      trust_tier: Integer.to_string(tier),
+      entity_type: entity_type,
+      result: if(decision == :ok, do: "allowed", else: "throttled")
+    })
+
+    decision
+  end
+
+  defp rate_limit(_, account, _, _, _), do: AbuseDetector.check_did(account.did)
 
   defp visibility("follow", %{"visibility" => "federated"}), do: :ok
   defp visibility(_, %{"visibility" => "private"}), do: {:error, :private_content}
