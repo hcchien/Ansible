@@ -78,7 +78,12 @@ const trustCopyTable = <String, (String, String)>{
     '用 Google 或 GitHub 驗證',
     'Verify with Google or GitHub',
   ),
-  'reply.blocked.lv2.action': ('了解證件驗證', 'About ID check'),
+  'reply.blocked.lv2.action': ('開始證件驗證', 'Start ID check'),
+  'reply.blocked.lv1.credential': (
+    '此看板需 Lv.1 帳號驗證並持有 {credential} 才能回覆',
+    'Replying on this board requires Lv.1 Account check and {credential}',
+  ),
+  'reply.blocked.credential.action': ('了解取得方式', 'How to get it'),
   'board.attribute.nationality': ('台灣國籍', 'Taiwanese nationality'),
   'common.close': ('關閉', 'Close'),
   'trust.board.lv0.summary': (

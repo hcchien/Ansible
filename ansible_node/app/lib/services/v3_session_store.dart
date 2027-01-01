@@ -64,6 +64,7 @@ class V3AccountState {
     this.reputationTier = 'basic',
     this.exported = false,
     this.trustTierKnown = true,
+    this.verifiedAttributesKnown = false,
   });
 
   final String did;
@@ -71,6 +72,9 @@ class V3AccountState {
   final String custodyClass;
   final V3TrustTier trustTier;
   final List<String> verifiedAttributes;
+
+  /// Whether the server explicitly provided the account's verified attributes.
+  final bool verifiedAttributesKnown;
   final String reputationTier;
   final bool exported;
 
@@ -98,6 +102,8 @@ class V3AccountState {
           ? V3TrustTier.fromLevel(tierInt)
           : V3TrustTier.fromReputationTier(rep),
       verifiedAttributes: attrs,
+      verifiedAttributesKnown:
+          rawAttrs is List && json['verified_attributes_known'] != false,
       reputationTier: rep,
       exported: json['exported'] as bool? ?? false,
       trustTierKnown:
@@ -120,6 +126,7 @@ class V3AccountState {
     'custody_class': custodyClass,
     'trust_tier': trustTier.level,
     'verified_attributes': verifiedAttributes,
+    'verified_attributes_known': verifiedAttributesKnown,
     'reputation_tier': reputationTier,
     'exported': exported,
     if (!trustTierKnown) 'trust_tier_known': false,

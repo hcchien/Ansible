@@ -634,7 +634,7 @@ class V3VerifiedFilter extends StatelessWidget {
       size: 18,
       color: V3VerificationBadge.color(context),
     ),
-    label: Text(context.uiCopy(zh: '僅 Lv.2', en: 'Lv.2 only')),
+    label: Text(context.uiCopy(zh: '只看 Lv.2', en: 'Lv.2 only')),
     tooltip: context.uiCopy(
       zh: '只顯示目前為 Lv.2 證件驗證的作者，不包含 Lv.1。',
       en: 'Shows only authors with current Lv.2 ID verification; Lv.1 is not included.',

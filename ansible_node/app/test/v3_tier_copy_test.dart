@@ -75,7 +75,7 @@ void main() {
         find.text(english ? 'Taiwanese nationality' : '台灣國籍'),
         findsOneWidget,
       );
-      expect(find.text(english ? 'Lv.2 only' : '僅 Lv.2'), findsOneWidget);
+      expect(find.text(english ? 'Lv.2 only' : '只看 Lv.2'), findsOneWidget);
     }
     expect(knownTrustTier(null), isNull);
     expect(knownTrustTier('unknown'), isNull);
@@ -259,7 +259,7 @@ void main() {
       isNot(contains('台灣國籍')),
     );
 
-    await tester.tap(find.text('僅 Lv.2'));
+    await tester.tap(find.text('只看 Lv.2'));
     await tester.pump();
     expect(selected, isTrue);
     expect(find.text('回覆與發文需 Lv.2 證件驗證'), findsOneWidget);
@@ -376,6 +376,17 @@ void main() {
         ),
       ),
       '你目前是 Lv.0 基本帳號。這裡需要：Lv.1 帳號驗證。',
+    );
+    expect(
+      userFacingError(
+        ctx,
+        const ForumHostException(
+          statusCode: 403,
+          error: 'posting_requires_tier',
+          body: {'error': 'posting_requires_tier'},
+        ),
+      ),
+      '此看板需要較高的驗證等級才能發文。請到「驗證等級」完成驗證後再試一次。',
     );
   });
 }

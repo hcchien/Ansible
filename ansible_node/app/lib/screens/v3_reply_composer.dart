@@ -63,9 +63,77 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
     return account.trustTier.level < required ? required : null;
   }
 
+  V3BoardRequirements? get _combinedRequirements {
+    final board = widget.board;
+    if (board == null || widget.service.account == null) return null;
+    final requirements = V3BoardRequirements(board);
+    if (requirements.moderatorsOnly || requirements.level != 1) return null;
+    if (!requirements.postNeedsCredential && requirements.attributes.isEmpty) {
+      return null;
+    }
+    return requirements;
+  }
+
+  bool get _knownMissingCredential {
+    final requirements = _combinedRequirements;
+    final account = widget.service.account;
+    if (requirements == null ||
+        account == null ||
+        !account.verifiedAttributesKnown) {
+      return false;
+    }
+    return requirements.attributes.any((a) => !account.hasAttribute(a));
+  }
+
+  bool get _unknownCredential {
+    final requirements = _combinedRequirements;
+    final account = widget.service.account;
+    if (requirements == null || account == null) return false;
+    return requirements.postNeedsCredential ||
+        (requirements.attributes.isNotEmpty &&
+            !account.verifiedAttributesKnown);
+  }
+
+  bool get _blocked => _blockedTier != null || _knownMissingCredential;
+
+  String _combinedHint(BuildContext context) {
+    final requirements = _combinedRequirements!;
+    final account = widget.service.account!;
+    final names = <String>[];
+    void add(String name) {
+      if (!names.contains(name)) names.add(name);
+    }
+
+    if (requirements.postNeedsCredential) {
+      add(
+        boardCredentialName(context, requirements.postCredential) ??
+            context.uiCopy(
+              zh: '此看板指定的憑證',
+              en: 'the credential specified by this board',
+            ),
+      );
+    }
+    for (final a in requirements.attributes) {
+      if (account.verifiedAttributesKnown && account.hasAttribute(a)) continue;
+      add(
+        a == 'twn_citizen'
+            ? context.uiCopy(zh: '台灣國籍', en: 'Taiwanese nationality')
+            : context.uiCopy(zh: '年滿 18 歲', en: '18 or older'),
+      );
+    }
+    return trustCopy(context, 'reply.blocked.lv1.credential', {
+      'credential': names.join(context.uiCopy(zh: '、', en: ' and ')),
+    });
+  }
+
   Future<void> _verify() async {
     final tier = _blockedTier;
-    if (tier == null || _verifying || widget.onVerify == null) return;
+    if (_verifying) return;
+    if (tier == null) {
+      if (_knownMissingCredential) await _credentialInfo();
+      return;
+    }
+    if (widget.onVerify == null) return;
     _verifying = true;
     try {
       await widget.onVerify!(tier);
@@ -73,6 +141,76 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
       _verifying = false;
       if (mounted) setState(() {});
     }
+  }
+
+  Future<void> _credentialInfo({bool infoOnly = false}) async {
+    final requirements = _combinedRequirements;
+    final account = widget.service.account;
+    if (requirements == null || account == null) return;
+    final paragraphs = <String>[];
+    if (requirements.postNeedsCredential) {
+      final name =
+          boardCredentialName(context, requirements.postCredential) ??
+          context.uiCopy(
+            zh: '此看板要求的憑證',
+            en: 'the credential required by this board',
+          );
+      paragraphs.addAll([
+        trustCopy(context, 'u1.BX.summary', {'credential': name}),
+        trustCopy(context, 'u1.BX.explain'),
+      ]);
+    }
+    final missing = requirements.attributes
+        .where(
+          (a) => !account.verifiedAttributesKnown || !account.hasAttribute(a),
+        )
+        .toList();
+    for (final a in missing) {
+      paragraphs.add(
+        trustCopy(context, 'u1.BA.summary', {
+          'attribute': a == 'twn_citizen'
+              ? context.uiCopy(zh: '台灣國籍', en: 'Taiwanese nationality')
+              : context.uiCopy(zh: '年滿 18 歲', en: '18 or older'),
+        }),
+      );
+    }
+    if (missing.isNotEmpty) {
+      paragraphs.add(trustCopy(context, 'u1.BA.explain'));
+      // Account attributes are obtained through the existing ID check.
+      if (widget.onVerify != null && !infoOnly) {
+        _verifying = true;
+        try {
+          await widget.onVerify!(2);
+        } finally {
+          _verifying = false;
+          if (mounted) setState(() {});
+        }
+        return;
+      }
+    }
+    if (paragraphs.isEmpty) return;
+    _verifying = true;
+    try {
+      await showTrustInfoSheet(
+        context,
+        title: trustCopy(context, 'reply.blocked.credential.action'),
+        paragraphs: paragraphs,
+        sheetKey: 'v3_reply_credential_info',
+      );
+    } finally {
+      _verifying = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  bool get _hasCredentialAction =>
+      _combinedRequirements != null &&
+      (_combinedRequirements!.attributes.isNotEmpty
+          ? true
+          : _combinedRequirements!.postNeedsCredential);
+
+  Future<void> _showCredentialAction() async {
+    if (!_verifying) await _credentialInfo(infoOnly: !_knownMissingCredential);
   }
 
   bool _busy = false;
@@ -99,7 +237,7 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
   }
 
   Future<void> _publish() async {
-    if (_busy || _body.text.trim().isEmpty || _blockedTier != null) return;
+    if (_busy || _body.text.trim().isEmpty || _blocked) return;
     if (_author == null || widget.service.account?.did != _author) {
       setState(
         () => _error = context.uiCopy(
@@ -175,9 +313,18 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
   Widget build(BuildContext context) {
     super.build(context);
     final blockedTier = _blockedTier;
-    final blockedHint = blockedTier == null
+    final credentialBlocked = blockedTier == null && _knownMissingCredential;
+    final blocked = blockedTier != null || credentialBlocked;
+    final blockedHint = !blocked
         ? null
-        : trustCopy(context, 'reply.blocked.lv' + blockedTier.toString());
+        : _knownMissingCredential
+        ? _combinedHint(context)
+        : trustCopy(context, 'reply.blocked.lv' + blockedTier!.toString());
+    final unknownCredential =
+        blockedTier == null && !credentialBlocked && _unknownCredential;
+    final VoidCallback? blockedAction = credentialBlocked
+        ? (_hasCredentialAction ? _showCredentialAction : null)
+        : (widget.onVerify == null ? null : _verify);
     final field = TextField(
       key: const Key('v3_reply_body'),
       controller: _body,
@@ -194,50 +341,78 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
       minLines: widget.inline ? 2 : 3,
       maxLines: 8,
       maxLength: 5000,
-      enabled: !_busy && blockedTier == null,
-      readOnly: blockedTier != null,
+      enabled: !_busy && !blocked,
+      readOnly: blocked,
       decoration: InputDecoration(
         hintText:
             blockedHint ?? context.uiCopy(zh: '寫下你的回覆', en: 'Write a reply'),
-        hintMaxLines: blockedTier == null ? null : 4,
+        hintMaxLines: !blocked ? null : 4,
       ),
     );
     final editor = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (blockedTier != null) ...[
+        if (blocked) ...[
           Semantics(
             key: const Key('v3_reply_blocked'),
             container: true,
-            button: widget.onVerify != null,
+            button: blockedAction != null,
             enabled: false,
             textField: true,
             label: blockedHint,
-            onTap: widget.onVerify == null ? null : _verify,
+            onTap: blockedAction,
             excludeSemantics: true,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: widget.onVerify == null ? null : _verify,
+              onTap: blockedAction,
               child: AbsorbPointer(child: field),
             ),
           ),
         ] else
           field,
-        if (blockedTier != null && widget.onVerify != null)
+        if (unknownCredential)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _combinedHint(context),
+              key: const Key('v3_reply_credential_hint'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        if (blocked && blockedAction != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Align(
               alignment: Alignment.centerLeft,
               child: FilledButton(
                 key: const Key('v3_reply_verify'),
-                onPressed: _verify,
+                onPressed: blockedAction,
                 style: FilledButton.styleFrom(minimumSize: const Size(44, 44)),
                 child: Text(
                   trustCopy(
                     context,
-                    'reply.blocked.lv' + blockedTier.toString() + '.action',
+                    credentialBlocked
+                        ? 'reply.blocked.lv2.action'
+                        : 'reply.blocked.lv' +
+                              blockedTier!.toString() +
+                              '.action',
                   ),
+                ),
+              ),
+            ),
+          )
+        else if (unknownCredential && _hasCredentialAction)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const Key('v3_reply_credential_action'),
+                onPressed: _showCredentialAction,
+                style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+                child: Text(
+                  trustCopy(context, 'reply.blocked.credential.action'),
                 ),
               ),
             ),
@@ -251,7 +426,7 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
     );
     final publish = FilledButton(
       key: const Key('v3_publish_reply'),
-      onPressed: _busy || !_hasText || blockedTier != null ? null : _publish,
+      onPressed: _busy || !_hasText || blocked ? null : _publish,
       child: Text(
         context.uiCopy(
           zh: _busy ? '發布中…' : '發布',

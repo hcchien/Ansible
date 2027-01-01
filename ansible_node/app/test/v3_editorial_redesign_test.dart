@@ -305,7 +305,7 @@ void main() {
             .join('|'),
       );
       expect(find.text('驗證優先'), findsOneWidget);
-      expect(find.text('僅 Lv.2'), findsOneWidget);
+      expect(find.text('只看 Lv.2'), findsOneWidget);
       expect(find.textContaining('真人'), findsNothing);
       expect(find.byKey(const Key('v3_nav_2')), findsOneWidget);
       expect(tester.takeException(), isNull);

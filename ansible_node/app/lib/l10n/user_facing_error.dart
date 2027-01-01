@@ -127,10 +127,10 @@ String userFacingError(BuildContext context, Object error) {
       }
     }
     return context.uiCopy(
-      zh: '此看板僅限通過真人驗證的成員發文。請先完成真人驗證（升級驗證），再試一次。',
+      zh: '此看板需要較高的驗證等級才能發文。請到「驗證等級」完成驗證後再試一次。',
       en:
-          'Only verified humans can post in this board. Complete identity '
-          'verification first, then try again.',
+          'This board requires a higher verification level to post. Complete '
+          'verification in Verification level, then try again.',
     );
   }
   if (error is SocketException || error is HttpException) {
