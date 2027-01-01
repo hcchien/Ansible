@@ -600,7 +600,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get draftSyncSettingSubtitle =>
-      'Encrypt drafts on this device before syncing across devices.';
+      'On by default. Drafts are end-to-end encrypted on this device before syncing. You can turn sync off at any time.';
 
   @override
   String get draftResetKeyTitle => 'Reset draft key';
@@ -1211,7 +1211,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get draftSyncSettingTitle => '同步加密草稿';
 
   @override
-  String get draftSyncSettingSubtitle => '草稿在此裝置加密後才同步至其他裝置。';
+  String get draftSyncSettingSubtitle => '預設開啟。草稿會先在這台裝置進行端對端加密再同步，可隨時關閉。';
 
   @override
   String get draftResetKeyTitle => '重設草稿金鑰';

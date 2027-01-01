@@ -269,6 +269,37 @@ class V3DraftKeyStore {
     await _writeRaw(_storageKey(accountDid), jsonEncode(key.toJson()));
   }
 
+  final Map<String, Future<V3DraftKeyMaterial>> _ensuring = {};
+
+  /// Loads the account DK, generating and storing one only when absent.
+  /// Concurrent composers share the same operation.
+  Future<V3DraftKeyMaterial> ensure(String accountDid) {
+    final pending = _ensuring[accountDid];
+    if (pending != null) return pending;
+    final future = () async {
+      final existing = await load(accountDid);
+      if (existing != null) return existing;
+      return generateAndSave(accountDid, generation: 1);
+    }();
+    _ensuring[accountDid] = future;
+    return future.whenComplete(() {
+      if (identical(_ensuring[accountDid], future)) {
+        _ensuring.remove(accountDid);
+      }
+    });
+  }
+
+  Future<Map<String, dynamic>?> readSyncMetadata(String accountDid) async {
+    final raw = await _readRaw('${_storageKey(accountDid)}.sync');
+    if (raw == null || raw.isEmpty) return null;
+    return Map<String, dynamic>.from(jsonDecode(raw) as Map);
+  }
+
+  Future<void> writeSyncMetadata(
+    String accountDid,
+    Map<String, dynamic> value,
+  ) => _writeRaw('${_storageKey(accountDid)}.sync', jsonEncode(value));
+
   Future<V3DraftKeyMaterial> generateAndSave(
     String accountDid, {
     int generation = 1,

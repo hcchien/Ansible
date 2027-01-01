@@ -5,6 +5,7 @@ import 'dart:io' show Platform;
 import 'package:ansible_domain/ansible_domain.dart';
 import 'package:ansible_vc/ansible_vc.dart';
 import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'app_view_timeline_client.dart';
@@ -18,6 +19,7 @@ import 'zkpassport_srs_service.dart';
 import '../config/app_environment.dart';
 import 'composer_draft_store.dart';
 import 'v3_draft_payload_codec.dart';
+import 'v3_draft_recovery.dart';
 import 'v3_draft_sync_controller.dart';
 import 'v3_drafts_client.dart';
 import 'v3_relay_client.dart';
@@ -52,6 +54,8 @@ class V3ThinClientService extends ChangeNotifier {
     V3LocalDraftStore? localDraftStore,
     V3DraftKeyStore? draftKeyStore,
     DraftPayloadCodec? draftPayloadCodec,
+    bool? serverDraftsFlagOverride,
+    this.draftRecoveryCrypto = const V3DraftRecoveryCrypto(),
     this.communitySession,
     String? clientTypeOverride,
     Future<bool> Function(Uri)? openExternalUrl,
@@ -71,6 +75,7 @@ class V3ThinClientService extends ChangeNotifier {
            E2eDraftPayloadCodec(
              keyStore: draftKeyStore ?? V3DraftKeyStore.shared,
            ),
+       _serverDraftsFlagOverride = serverDraftsFlagOverride,
        _clientTypeOverride = clientTypeOverride,
        _openExternalUrl =
            openExternalUrl ??
@@ -101,60 +106,488 @@ class V3ThinClientService extends ChangeNotifier {
   final Set<V3DraftSyncController> _activeDraftControllers = {};
   bool _serverDraftsOptedIn = false;
 
-  bool get isServerDraftsFlagEnabled => AppEnvironment.enableServerDrafts;
+  final bool? _serverDraftsFlagOverride;
+  final V3DraftRecoveryCrypto draftRecoveryCrypto;
+
+  bool get isServerDraftsFlagEnabled =>
+      _serverDraftsFlagOverride ?? AppEnvironment.enableServerDrafts;
   bool get serverDraftsOptedIn => _serverDraftsOptedIn;
   bool get isServerDraftsActive =>
       isServerDraftsFlagEnabled && _serverDraftsOptedIn && isAuthenticated;
 
   void registerDraftController(V3DraftSyncController controller) {
     _activeDraftControllers.add(controller);
+    controller.setAccountCallbacks(
+      onBlocked: (error) => _onDraftSyncBlocked(controller.ownerDid, error),
+      onRetry: retryServerDraftSync,
+    );
   }
 
   void unregisterDraftController(V3DraftSyncController controller) {
     _activeDraftControllers.remove(controller);
   }
 
-  Future<bool> loadServerDraftsOptIn() async {
+  int _draftSyncEpoch = 0;
+  String? _draftSyncLoadToken;
+  Future<bool>? _draftSyncLoad;
+  String? _serverDraftsError;
+  String? get serverDraftsError => _serverDraftsError;
+
+  V3DraftRecoveryStatus _draftRecoveryStatus = V3DraftRecoveryStatus.unknown;
+  V3DraftRecoveryStatus get draftRecoveryStatus => _draftRecoveryStatus;
+  bool _draftRecoverySkipped = false;
+  bool get draftRecoverySkipped => _draftRecoverySkipped;
+  Future<void>? _draftRecoveryCheck;
+  Future<void> _draftMetadataQueue = Future<void>.value();
+
+  Future<Map<String, dynamic>> _readDraftMetadata(String did) async {
+    await _draftMetadataQueue;
+    return await draftKeyStore.readSyncMetadata(did) ?? <String, dynamic>{};
+  }
+
+  Future<void> _updateDraftMetadata(String did, Map<String, dynamic> patch) {
+    final next = _draftMetadataQueue.then((_) async {
+      final current =
+          await draftKeyStore.readSyncMetadata(did) ?? <String, dynamic>{};
+      await draftKeyStore.writeSyncMetadata(did, {...current, ...patch});
+    });
+    _draftMetadataQueue = next.catchError((Object _) {});
+    return next;
+  }
+
+  bool _isDraftSession(String token, String did) =>
+      !_disposed && _session?.sessionToken == token && account?.did == did;
+
+  void _resetDraftSyncState() {
+    _draftSyncEpoch++;
+    _serverDraftsOptedIn = false;
+    _serverDraftsError = null;
+    _draftRecoveryStatus = V3DraftRecoveryStatus.unknown;
+    _draftRecoverySkipped = false;
+    _draftSyncLoad = null;
+    _draftSyncLoadToken = null;
+    _draftRecoveryCheck = null;
+  }
+
+  static String _draftErrorCode(Object error) =>
+      error is V3DraftsException ? error.error : 'draft_sync_unavailable';
+
+  /// Reads account settings and enables E2EE sync only when never configured.
+  /// Failures keep local drafts and are not retried automatically.
+  Future<bool> loadServerDraftsOptIn() {
     final token = _session?.sessionToken;
     final did = account?.did;
-    _serverDraftsOptedIn = false;
     if (token == null || did == null || !isServerDraftsFlagEnabled) {
-      return false;
+      _serverDraftsOptedIn = false;
+      return Future.value(false);
     }
+    if (_draftSyncLoad != null && _draftSyncLoadToken == token) {
+      return _draftSyncLoad!;
+    }
+    final future = _loadServerDrafts(token, did, _draftSyncEpoch);
+    late final Future<bool> tracked;
+    tracked = future.whenComplete(() {
+      if (identical(_draftSyncLoad, tracked)) {
+        _draftSyncLoad = null;
+        _draftSyncLoadToken = null;
+      }
+    });
+    _draftSyncLoad = tracked;
+    _draftSyncLoadToken = token;
+    return tracked;
+  }
+
+  Future<bool> _loadServerDrafts(String token, String did, int epoch) async {
+    bool current() => _isDraftSession(token, did) && epoch == _draftSyncEpoch;
     try {
-      final settings = await draftsClient.getDraftSync(sessionToken: token);
-      if (_disposed || _session?.sessionToken != token) return false;
+      final metadata = await _readDraftMetadata(did);
+      if (!current()) return false;
+      var settings = await draftsClient.getDraftSync(sessionToken: token);
+      if (!current()) return false;
+
+      if (metadata['pending_disable'] == true) {
+        // Finish a previously confirmed disable; never turn sync back on.
+        if (settings.enabled || settings.isUnset) {
+          settings = await draftsClient.putDraftSync(
+            sessionToken: token,
+            enabled: false,
+            expectedAuthorDid: did,
+            deleteEnvelopes: true,
+          );
+          if (!current()) return false;
+          if (settings.enabled) {
+            throw StateError('draft_consent_not_confirmed');
+          }
+        }
+        await _markLocalDraftsUnsynced(did);
+        await _updateDraftMetadata(did, {'pending_disable': false});
+        if (!current()) return false;
+      } else if (settings.isUnset) {
+        settings = await draftsClient.putDraftSync(
+          sessionToken: token,
+          enabled: true,
+          expectedAuthorDid: did,
+          onlyIfUnset: true,
+        );
+        if (!current()) return false;
+        if (!settings.enabled && settings.isUnset) {
+          throw StateError('draft_consent_not_confirmed');
+        }
+      }
+
+      _serverDraftsError = null;
       _serverDraftsOptedIn = settings.enabled;
       _notify();
-      return settings.enabled;
-    } catch (_) {
+      if (settings.enabled) {
+        for (final c in _activeDraftControllers.toList()) {
+          c.onAccountSyncAvailable();
+        }
+        unawaited(refreshDraftRecovery());
+      }
+      return _serverDraftsOptedIn;
+    } catch (error) {
+      if (!current()) return false;
+      _serverDraftsOptedIn = false;
+      _serverDraftsError = _draftErrorCode(error);
+      _notify();
       return false;
     }
   }
 
+  Future<bool> retryServerDraftSync() async {
+    final ok = await loadServerDraftsOptIn();
+    if (ok) {
+      for (final c in _activeDraftControllers.toList()) {
+        c.clearSyncBlock();
+      }
+    }
+    return ok;
+  }
+
+  void _onDraftSyncBlocked(String did, V3DraftsException error) {
+    if (_disposed || account?.did != did) return;
+    _draftSyncEpoch++;
+    _serverDraftsOptedIn = false;
+    _serverDraftsError = error.error;
+    _notify();
+  }
+
   Future<void> setServerDraftsOptIn(
     bool enabled, {
-    bool deleteEnvelopes = false,
+    bool deleteEnvelopes = true,
+    bool allowUndecryptableDeletion = false,
   }) async {
     final did = account?.did;
     final token = _session?.sessionToken;
     if (did == null || token == null || !isServerDraftsFlagEnabled) return;
-    if (!enabled) {
-      _serverDraftsOptedIn = false;
-      _notify();
+    final epoch = ++_draftSyncEpoch;
+    final previousLoad = _draftSyncLoad;
+    _draftSyncLoad = null;
+    _draftSyncLoadToken = null;
+    if (previousLoad != null) {
+      try {
+        await previousLoad;
+      } catch (_) {}
     }
-    final settings = await draftsClient.putDraftSync(
-      sessionToken: token,
-      enabled: enabled,
-      expectedAuthorDid: did,
-      deleteEnvelopes: deleteEnvelopes,
+    _assertCurrent(token);
+    if (epoch != _draftSyncEpoch) return;
+
+    try {
+      if (!enabled) {
+        _serverDraftsOptedIn = false;
+        _notify();
+        for (final c in _activeDraftControllers.toList()) {
+          await c.prepareForSyncDisable();
+        }
+        _assertCurrent(token);
+        await _saveServerDraftsLocally(
+          token,
+          did,
+          allowUndecryptableDeletion: allowUndecryptableDeletion,
+        );
+        _assertCurrent(token);
+        await _updateDraftMetadata(did, {'pending_disable': true});
+        _assertCurrent(token);
+      }
+      final settings = await draftsClient.putDraftSync(
+        sessionToken: token,
+        enabled: enabled,
+        expectedAuthorDid: did,
+        deleteEnvelopes: !enabled,
+      );
+      _assertCurrent(token);
+      if (epoch != _draftSyncEpoch) return;
+      if (settings.enabled != enabled) {
+        throw StateError('draft_consent_not_confirmed');
+      }
+      final metadata = await _readDraftMetadata(did);
+      if (!enabled || metadata['pending_disable'] == true) {
+        await _markLocalDraftsUnsynced(did);
+        for (final c in _activeDraftControllers.toList()) {
+          await c.onAccountSyncDisabled();
+        }
+      }
+      _assertCurrent(token);
+      await _updateDraftMetadata(did, {
+        'pending_disable': false,
+        if (!enabled) 'recovery_skipped': null,
+      });
+      _assertCurrent(token);
+      _serverDraftsError = null;
+      _serverDraftsOptedIn = enabled;
+      _draftRecoveryStatus = V3DraftRecoveryStatus.unknown;
+      if (!enabled) _draftRecoverySkipped = false;
+      _notify();
+      if (enabled) {
+        for (final c in _activeDraftControllers.toList()) {
+          c.clearSyncBlock();
+        }
+        unawaited(refreshDraftRecovery());
+      }
+    } catch (error) {
+      if (_isDraftSession(token, did) && epoch == _draftSyncEpoch) {
+        _serverDraftsOptedIn = false;
+        _serverDraftsError = error is V3UndecryptableDraftsException
+            ? 'draft_disable_undecryptable'
+            : _draftErrorCode(error);
+        _notify();
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _saveServerDraftsLocally(
+    String token,
+    String did, {
+    required bool allowUndecryptableDeletion,
+  }) async {
+    final serverDrafts = <V3ServerDraft>[];
+    String? cursor;
+    final seen = <String>{};
+    do {
+      final page = await draftsClient.listDrafts(
+        sessionToken: token,
+        limit: 50,
+        cursor: cursor,
+      );
+      _assertCurrent(token);
+      serverDrafts.addAll(page.drafts);
+      cursor = page.nextCursor;
+      if (cursor != null && !seen.add(cursor)) {
+        throw StateError('invalid_server_response');
+      }
+    } while (cursor != null && cursor.isNotEmpty);
+
+    final decoded = <({V3ServerDraft draft, V3DraftPlaintext plain})>[];
+    var undecryptable = false;
+    for (final draft in serverDrafts) {
+      try {
+        final plain = await draftPayloadCodec.decode(
+          accountDid: did,
+          draftId: draft.id,
+          kind: draft.kind,
+          envelope: draft.envelope,
+        );
+        decoded.add((draft: draft, plain: plain));
+      } catch (_) {
+        undecryptable = true;
+      }
+      _assertCurrent(token);
+    }
+    if (undecryptable && !allowUndecryptableDeletion) {
+      throw const V3UndecryptableDraftsException();
+    }
+    for (final item in decoded) {
+      final local = await localDraftStore.read(did, item.draft.id);
+      final p = item.plain;
+      var id = item.draft.id;
+      if (local != null) {
+        final same =
+            local.title == p.title &&
+            local.body == p.body &&
+            local.postType == p.postType &&
+            local.boardId == p.boardId &&
+            local.threadId == p.threadId &&
+            local.parentPostId == p.parentPostId &&
+            jsonEncode(local.metadata) == jsonEncode(p.metadata);
+        if (same) continue;
+        if (local.dirty || local.publishUnknown || local.pendingDelete) {
+          // Keep differing server content as a separate local copy.
+          id = const Uuid().v4().toLowerCase();
+        }
+      }
+      _assertCurrent(token);
+      await localDraftStore.write(
+        V3LocalDraftRecord(
+          id: id,
+          ownerDid: did,
+          kind: item.draft.kind.wire,
+          postType: p.postType,
+          boardId: p.boardId,
+          threadId: p.threadId,
+          parentPostId: p.parentPostId,
+          title: p.title,
+          body: p.body,
+          metadata: Map<String, dynamic>.from(p.metadata),
+          deviceId: p.deviceId,
+          localVersion: (local?.localVersion ?? 0) + 1,
+          dirty: true,
+          updatedAt: p.clientUpdatedAt ?? item.draft.updatedAt,
+        ),
+      );
+    }
+  }
+
+  Future<void> _markLocalDraftsUnsynced(String did) async {
+    final all = await localDraftStore.listForAccount(did);
+    for (final rec in all) {
+      if (rec.pendingDelete) {
+        await localDraftStore.delete(did, rec.id);
+      } else {
+        await localDraftStore.write(
+          rec.copyWith(
+            baseRevision: 0,
+            clearEtag: true,
+            dirty: rec.hasUserText,
+            localVersion: rec.localVersion + 1,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> refreshDraftRecovery() {
+    final pending = _draftRecoveryCheck;
+    if (pending != null) return pending;
+    final token = _session?.sessionToken;
+    final did = account?.did;
+    if (token == null || did == null || !isServerDraftsActive) {
+      return Future<void>.value();
+    }
+    late final Future<void> future;
+    future = () async {
+      try {
+        final server = await draftsClient.getDraftKeys(sessionToken: token);
+        final local = await draftKeyStore.load(did);
+        final metadata = await _readDraftMetadata(did);
+        if (!_isDraftSession(token, did) || !isServerDraftsActive) return;
+        if (server.keyId != null &&
+            (local == null || local.keyId != server.keyId)) {
+          _draftRecoveryStatus = V3DraftRecoveryStatus.locked;
+        } else if (server.keyId != null && server.envelopes.isNotEmpty) {
+          _draftRecoveryStatus = V3DraftRecoveryStatus.configured;
+        } else {
+          if (local == null) {
+            await draftKeyStore.ensure(did);
+            if (!_isDraftSession(token, did)) return;
+          }
+          _draftRecoveryStatus = V3DraftRecoveryStatus.missing;
+        }
+        final keyId = (await draftKeyStore.load(did))?.keyId;
+        if (!_isDraftSession(token, did)) return;
+        _draftRecoverySkipped =
+            keyId != null && metadata['recovery_skipped'] == keyId;
+        _notify();
+      } catch (_) {
+        // Recovery setup must never block composing or local saving.
+      } finally {
+        if (identical(_draftRecoveryCheck, future)) {
+          _draftRecoveryCheck = null;
+        }
+      }
+    }();
+    _draftRecoveryCheck = future;
+    return future;
+  }
+
+  String generateDraftRecoveryCode() => draftKeyStore.generateRecoveryCode();
+
+  Future<void> skipDraftRecovery() async {
+    final did = account?.did;
+    if (did == null) return;
+    _draftRecoverySkipped = true;
+    _notify();
+    try {
+      final key = await draftKeyStore.ensure(did);
+      await _updateDraftMetadata(did, {'recovery_skipped': key.keyId});
+    } catch (_) {
+      // The in-memory warning remains visible.
+    }
+  }
+
+  Future<void> saveDraftRecoveryCode(String code) async {
+    final token = _session?.sessionToken;
+    final did = account?.did;
+    if (token == null || did == null || !isServerDraftsActive) {
+      throw StateError('draft_sync_inactive');
+    }
+    final server = await draftsClient.getDraftKeys(sessionToken: token);
+    _assertCurrent(token);
+    final V3DraftKeyMaterial key;
+    if (server.keyId != null) {
+      final local = await draftKeyStore.load(did);
+      if (local == null || local.keyId != server.keyId) {
+        throw StateError('draft_key_locked');
+      }
+      key = local;
+    } else {
+      key = await draftKeyStore.ensure(did);
+    }
+    if (server.envelopes.any((e) => e.method == 'recovery_code')) {
+      _draftRecoveryStatus = V3DraftRecoveryStatus.configured;
+      _notify();
+      throw StateError('draft_recovery_already_configured');
+    }
+    final wrapped = await draftRecoveryCrypto.wrap(
+      did: did,
+      key: key,
+      recoveryCode: code,
+      server: server,
     );
     _assertCurrent(token);
-    if (settings.enabled != enabled) {
-      throw StateError('draft_consent_not_confirmed');
+    final epoch = _draftSyncEpoch;
+    if (!isServerDraftsActive) throw StateError('draft_sync_inactive');
+    final result = await draftsClient.putDraftKeyEnvelope(
+      sessionToken: token,
+      envelopeId: wrapped.envelopeId,
+      body: wrapped.body,
+      createOnly: server.keyId == null,
+    );
+    _assertCurrent(token);
+    if (epoch != _draftSyncEpoch || !isServerDraftsActive) {
+      throw StateError('draft_sync_inactive');
     }
-    _serverDraftsOptedIn = enabled;
+    if (result.keyId != key.keyId) {
+      throw StateError('draft_recovery_not_confirmed');
+    }
+    await _updateDraftMetadata(did, {'recovery_skipped': null});
+    _assertCurrent(token);
+    _draftRecoveryStatus = V3DraftRecoveryStatus.configured;
+    _draftRecoverySkipped = false;
     _notify();
+  }
+
+  Future<void> unlockDraftsWithRecoveryCode(String code) async {
+    final token = _session?.sessionToken;
+    final did = account?.did;
+    if (token == null || did == null || !isServerDraftsActive) {
+      throw StateError('draft_sync_inactive');
+    }
+    final server = await draftsClient.getDraftKeys(sessionToken: token);
+    final key = await draftRecoveryCrypto.unwrap(
+      did: did,
+      server: server,
+      recoveryCode: code,
+    );
+    _assertCurrent(token);
+    await draftKeyStore.save(did, key);
+    _assertCurrent(token);
+    _draftRecoveryStatus = V3DraftRecoveryStatus.configured;
+    _draftRecoverySkipped = false;
+    _notify();
+    for (final c in _activeDraftControllers.toList()) {
+      c.clearSyncBlock();
+    }
   }
 
   /// Flushes active draft controllers up to [timeout] before logout.
@@ -467,7 +900,7 @@ class V3ThinClientService extends ChangeNotifier {
   Future<void> _clearSession() async {
     _epoch++;
     _session = null;
-    _serverDraftsOptedIn = false;
+    _resetDraftSyncState();
     _resetSubscriptions();
     lastSafetyReceipt = null;
     await safety.activate(null, null);
@@ -576,7 +1009,7 @@ class V3ThinClientService extends ChangeNotifier {
     }
     _accountVersion++;
     _session = next;
-    _serverDraftsOptedIn = false;
+    _resetDraftSyncState();
     qualificationsCurrent = true;
     walletStorageWarning = null;
     try {
@@ -798,7 +1231,7 @@ class V3ThinClientService extends ChangeNotifier {
         }
       } catch (_) {}
     }
-    _serverDraftsOptedIn = false;
+    _resetDraftSyncState();
     // Credentials belong to the account, not to this login's lifetime.
   }
 
@@ -1617,3 +2050,7 @@ class V3ThinClientService extends ChangeNotifier {
 }
 
 enum V3PassportStage { scanning, preparing, proving, submitting }
+
+class V3UndecryptableDraftsException implements Exception {
+  const V3UndecryptableDraftsException();
+}

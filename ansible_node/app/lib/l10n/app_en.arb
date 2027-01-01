@@ -284,7 +284,7 @@
   "draftPublishUnknown": "Could not confirm whether your post was published. Retry with the same request?",
   "draftRetryPublish": "Retry publish",
   "draftSyncSettingTitle": "Sync encrypted drafts",
-  "draftSyncSettingSubtitle": "Encrypt drafts on this device before syncing across devices.",
+  "draftSyncSettingSubtitle": "On by default. Drafts are end-to-end encrypted on this device before syncing. You can turn sync off at any time.",
   "draftResetKeyTitle": "Reset draft key",
   "draftLogoutUnsyncedTitle": "Unsynced drafts on this device",
   "draftLogoutUnsyncedBody": "Some drafts have not finished syncing. Choose what to do before signing out.",

@@ -9,17 +9,32 @@ enum V3DraftConflictChoice { keepBoth, useServer, keepLocal }
 
 enum V3LogoutDraftAction { cancel, keepEncrypted, discard }
 
+enum V3DraftCloseSync { localOnly, active, inactive }
+
 Future<V3DraftCloseAction?> confirmCloseDraft(
   BuildContext context, {
   bool guest = false,
+  V3DraftCloseSync encryptedSync = V3DraftCloseSync.localOnly,
 }) => showDialog<V3DraftCloseAction>(
   context: context,
   builder: (context) => AlertDialog(
     title: Text(context.uiCopy(zh: '離開這份草稿？', en: 'Leave this draft?')),
     content: Text(
       context.uiCopy(
-        zh: guest ? '登入後才能保留草稿。離開會捨棄目前內容。' : '保留的草稿會加密儲存在這台裝置。捨棄後無法復原。',
-        en: guest ? 'Sign in to save drafts. Leaving discards your text.' : 'Kept drafts are encrypted on this device. Discarding a draft permanently deletes it.',
+        zh: guest
+            ? '登入後才能保留草稿。離開會捨棄目前內容。'
+            : switch (encryptedSync) {
+                V3DraftCloseSync.active => '保留的草稿會端對端加密，並自動同步。捨棄後無法復原。',
+                V3DraftCloseSync.inactive => '保留的草稿會加密儲存在這台裝置，目前未同步。捨棄後無法復原。',
+                V3DraftCloseSync.localOnly => '保留的草稿會加密儲存在這台裝置。捨棄後無法復原。',
+              },
+        en: guest
+            ? 'Sign in to save drafts. Leaving discards your text.'
+            : switch (encryptedSync) {
+                V3DraftCloseSync.active => 'Kept drafts are end-to-end encrypted and sync automatically. Discarding a draft permanently deletes it.',
+                V3DraftCloseSync.inactive => 'Kept drafts are encrypted on this device and are not currently syncing. Discarding a draft permanently deletes it.',
+                V3DraftCloseSync.localOnly => 'Kept drafts are encrypted on this device. Discarding a draft permanently deletes it.',
+              },
       ),
     ),
     actions: [

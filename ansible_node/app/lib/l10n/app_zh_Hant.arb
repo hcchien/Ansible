@@ -284,7 +284,7 @@
   "draftPublishUnknown": "無法確認是否已發布。要以同一次請求重試嗎？",
   "draftRetryPublish": "重試發布",
   "draftSyncSettingTitle": "同步加密草稿",
-  "draftSyncSettingSubtitle": "草稿在此裝置加密後才同步至其他裝置。",
+  "draftSyncSettingSubtitle": "預設開啟。草稿會先在這台裝置進行端對端加密再同步，可隨時關閉。",
   "draftResetKeyTitle": "重設草稿金鑰",
   "draftLogoutUnsyncedTitle": "這台裝置上有尚未同步的草稿",
   "draftLogoutUnsyncedBody": "部分草稿尚未同步完成。請選擇登出前的處理方式。",

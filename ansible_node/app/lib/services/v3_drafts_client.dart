@@ -200,20 +200,49 @@ class V3DraftSyncSettings {
     required this.enabled,
     this.consentedAt,
     this.consentVersion,
+    this.isUnset = false,
   });
 
   final bool enabled;
   final DateTime? consentedAt;
   final String? consentVersion;
 
-  factory V3DraftSyncSettings.fromJson(Map<String, dynamic> json) =>
-      V3DraftSyncSettings(
-        enabled: json['enabled'] == true,
-        consentedAt: json['consented_at'] is String
-            ? DateTime.tryParse(json['consented_at'] as String)
-            : null,
-        consentVersion: json['consent_version'] as String?,
+  /// True only when the account has never enabled or disabled sync.
+  final bool isUnset;
+
+  factory V3DraftSyncSettings.fromJson(Map<String, dynamic> json) {
+    if (json['configured'] != null && json['configured'] is! bool) {
+      throw const V3DraftsException(
+        statusCode: 502,
+        error: 'invalid_server_response',
       );
+    }
+    final bool unset;
+    if (json['configured'] is bool) {
+      unset = json['configured'] == false;
+    } else if (json.containsKey('enabled') && json['enabled'] == null) {
+      unset = true;
+    } else if (json['enabled'] is bool) {
+      unset =
+          json['enabled'] == false &&
+          json['consented_at'] == null &&
+          json['consent_version'] == null &&
+          json['updated_at'] == null;
+    } else {
+      throw const V3DraftsException(
+        statusCode: 502,
+        error: 'invalid_server_response',
+      );
+    }
+    return V3DraftSyncSettings(
+      isUnset: unset,
+      enabled: json['enabled'] == true,
+      consentedAt: json['consented_at'] is String
+          ? DateTime.tryParse(json['consented_at'] as String)
+          : null,
+      consentVersion: json['consent_version'] as String?,
+    );
+  }
 }
 
 /// HTTP client for V3 E2EE Drafts, Draft Keys, and Draft Sync Consent APIs.
@@ -448,6 +477,7 @@ class V3DraftsClient {
     required String expectedAuthorDid,
     String consentVersion = 'v1',
     bool deleteEnvelopes = false,
+    bool onlyIfUnset = false,
   }) async {
     final uri = Uri.parse('$_normalizedBase/api/v3/draft-sync');
     final request = http.Request('PUT', uri)
@@ -461,6 +491,7 @@ class V3DraftsClient {
           'consent_version': consentVersion,
           'expected_author_did': expectedAuthorDid,
           if (!enabled && deleteEnvelopes) 'delete_envelopes': true,
+          if (onlyIfUnset) 'only_if_unset': true,
         }),
       );
     final response = await http.Response.fromStream(

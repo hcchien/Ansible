@@ -1230,7 +1230,7 @@ abstract class AppLocalizations {
   /// No description provided for @draftSyncSettingSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Encrypt drafts on this device before syncing across devices.'**
+  /// **'On by default. Drafts are end-to-end encrypted on this device before syncing. You can turn sync off at any time.'**
   String get draftSyncSettingSubtitle;
 
   /// No description provided for @draftResetKeyTitle.

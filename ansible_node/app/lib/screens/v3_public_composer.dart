@@ -9,10 +9,11 @@ import '../services/v3_relay_client.dart';
 import '../services/v3_session_store.dart';
 import '../services/v3_thin_client_service.dart';
 import 'v3_discard_draft.dart';
+import 'v3_draft_recovery_ui.dart';
 import 'v3_terms_gate.dart';
 import 'v3_verification_widgets.dart';
 
-/// V3 public post composer with encrypted local draft cache, optional opt-in
+/// V3 public post composer with encrypted local draft cache, default
 /// E2EE server sync, and idempotent publishing.
 class V3PublicComposer extends StatefulWidget {
   const V3PublicComposer({
@@ -180,7 +181,15 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
     if (!mounted) return;
     if (_dirty) {
       _discardDialog = true;
-      final action = await confirmCloseDraft(context, guest: _draft.isGuest);
+      final action = await confirmCloseDraft(
+        context,
+        guest: _draft.isGuest,
+        encryptedSync: !widget.service.isServerDraftsFlagEnabled
+            ? V3DraftCloseSync.localOnly
+            : _draft.isServerSyncActive
+            ? V3DraftCloseSync.active
+            : V3DraftCloseSync.inactive,
+      );
       _discardDialog = false;
       if (!mounted ||
           action == null ||
@@ -515,13 +524,10 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
                             zh: '$label · 公開發佈',
                             en: '$label · Public',
                           )
-                        : context.uiCopy(
-                            zh: _draft.isGuest
-                                ? '尚未公開。登入後才能保留草稿。'
-                                : '尚未公開。草稿會加密保存在這台裝置。',
-                            en: _draft.isGuest
-                                ? 'Sign in to save this unpublished draft.'
-                                : 'Unpublished drafts are encrypted on this device.',
+                        : v3DraftPrivacyCopy(
+                            context,
+                            controller: _draft,
+                            service: widget.service,
                           ),
                     style: theme.textTheme.bodySmall,
                   ),
@@ -532,6 +538,10 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
                     onRetryPublish: _busy ? null : _submitPublish,
                     onSaveAsNew: () => unawaited(_draft.saveAsNewDraft()),
                     onDiscardUndecryptable: () => unawaited(_draft.discard()),
+                  ),
+                  V3DraftRecoveryPanel(
+                    service: widget.service,
+                    controller: _draft,
                   ),
                   const SizedBox(height: 14),
                   if (_type == 'thread') ...[

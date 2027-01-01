@@ -15,6 +15,8 @@ import 'package:ansible_node/services/v3_relay_client.dart';
 import 'package:ansible_node/services/v3_session_store.dart';
 import 'package:ansible_node/services/v3_silent_wallet_store.dart';
 import 'package:ansible_node/services/v3_thin_client_service.dart';
+import 'package:ansible_node/services/v3_drafts_client.dart';
+import 'package:ansible_node/services/v3_draft_recovery.dart';
 import 'package:ansible_node/services/v3_verification_client.dart';
 
 const origin = 'https://relay.elix.cool';
@@ -54,7 +56,11 @@ class Integrity implements ClientIntegrityPlatformAdapter {
 }
 
 class Harness {
-  Harness({String clientType = 'ios'}) {
+  Harness({
+    String clientType = 'ios',
+    bool? serverDrafts,
+    V3DraftRecoveryCrypto? draftRecoveryCrypto,
+  }) {
     client = MockClient((request) async {
       requests.add(request);
       final response = await override?.call(request);
@@ -153,6 +159,11 @@ class Harness {
       sessionStore: sessionStore,
       silentWalletStore: wallet,
       clientTypeOverride: clientType,
+      draftsClient: serverDrafts == null
+          ? null
+          : V3DraftsClient(baseUrl: origin, client: client),
+      serverDraftsFlagOverride: serverDrafts,
+      draftRecoveryCrypto: draftRecoveryCrypto ?? const V3DraftRecoveryCrypto(),
       openExternalUrl: (uri) async {
         opened = uri;
         if (!openedReady.isCompleted) openedReady.complete(uri);

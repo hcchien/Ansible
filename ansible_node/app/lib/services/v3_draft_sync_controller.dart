@@ -55,6 +55,7 @@ class V3DraftSyncController extends ChangeNotifier {
     this.initialThreadId,
     this.initialParentPostId,
     this.deviceId,
+    void Function(V3DraftsException error)? onSyncBlocked,
     DateTime Function()? now,
     Random? random,
     Uuid? uuid,
@@ -64,6 +65,7 @@ class V3DraftSyncController extends ChangeNotifier {
        _codec = codec,
        _keyStore = keyStore ?? V3DraftKeyStore.shared,
        _now = now ?? (() => DateTime.now().toUtc()),
+       _onSyncBlocked = onSyncBlocked,
        _random = random ?? Random(),
        _uuid = uuid ?? const Uuid() {
     _ownerDid = accountDidProvider() ?? _guestOwnerKey;
@@ -105,6 +107,18 @@ class V3DraftSyncController extends ChangeNotifier {
   final V3LocalDraftStore _localStore;
   final DraftPayloadCodec _codec;
   final V3DraftKeyStore _keyStore;
+  void Function(V3DraftsException error)? _onSyncBlocked;
+  Future<bool> Function()? _onAccountRetry;
+  bool _syncBlocked = false;
+
+  void setAccountCallbacks({
+    required void Function(V3DraftsException error) onBlocked,
+    required Future<bool> Function() onRetry,
+  }) {
+    _onSyncBlocked = onBlocked;
+    _onAccountRetry = onRetry;
+  }
+
   final String? initialPostType;
   final String? initialBoardId;
   final String? initialThreadId;
@@ -186,6 +200,7 @@ class V3DraftSyncController extends ChangeNotifier {
         did == _ownerDid &&
         token != null &&
         token.isNotEmpty &&
+        !_syncBlocked &&
         !isPrivateDraft;
   }
 
@@ -277,6 +292,17 @@ class V3DraftSyncController extends ChangeNotifier {
       _setState(V3DraftSyncState.idle, clearError: true);
     }
 
+    if (!_disposed &&
+        local != null &&
+        isServerSyncActive &&
+        _dirty &&
+        _serverTimer?.isActive != true &&
+        const {
+          V3DraftSyncState.saved,
+          V3DraftSyncState.editing,
+        }.contains(_state)) {
+      onAccountSyncAvailable();
+    }
     return _plaintext.hasUserText ? _plaintext : null;
   }
 
@@ -321,7 +347,7 @@ class V3DraftSyncController extends ChangeNotifier {
           return;
         }
         // First-time setup on this device: generate a local DK.
-        await _keyStore.generateAndSave(capturedOwner, generation: 1);
+        await _keyStore.ensure(capturedOwner);
       } on V3DraftsException catch (e) {
         if (_disposed || !_isCurrentAccount(capturedOwner)) return;
         _handleDraftsException(e, allowRetry: false);
@@ -650,11 +676,98 @@ class V3DraftSyncController extends ChangeNotifier {
   /// Manual retry invoked by UI "Retry" button.
   Future<void> retrySync() async {
     _consecutiveFailures = 0;
+    _syncBlocked = false;
+    if (!isServerSyncActive &&
+        !isGuest &&
+        !isPrivateDraft &&
+        _onAccountRetry != null) {
+      await _onAccountRetry!();
+      if (_disposed) return;
+    }
     _retryTimer?.cancel();
     await _persistLocal();
-    if (isServerSyncActive) {
+    if (isServerSyncActive &&
+        _state != V3DraftSyncState.conflict &&
+        _state != V3DraftSyncState.locked &&
+        _state != V3DraftSyncState.undecryptable &&
+        !isLockedForPublish) {
       await _syncToServer();
+    } else if (!_disposed) {
+      notifyListeners();
     }
+  }
+
+  /// Called when account-level sync becomes available after the composer opened.
+  void onAccountSyncAvailable() {
+    if (_disposed || !isServerSyncActive) return;
+    if (_dirty &&
+        _plaintext.hasUserText &&
+        !_composing &&
+        !isLockedForPublish &&
+        const {
+          V3DraftSyncState.idle,
+          V3DraftSyncState.editing,
+          V3DraftSyncState.saved,
+          V3DraftSyncState.offline,
+        }.contains(_state)) {
+      _scheduleServerSync();
+    }
+    notifyListeners();
+  }
+
+  /// Pauses uploads while the user turns off account sync.
+  Future<void> prepareForSyncDisable() async {
+    if (_disposed || isGuest || !_isCurrentAccount(_ownerDid)) return;
+    _cancelTimers();
+    _syncBlocked = true;
+    if (_inFlightPut) await _putCompleter?.future;
+    await _persistLocal();
+  }
+
+  /// The server copy was deleted; keep the local encrypted copy for later sync.
+  Future<void> onAccountSyncDisabled() async {
+    if (_disposed || isGuest || !_isCurrentAccount(_ownerDid)) return;
+    _cancelTimers();
+    _syncBlocked = false;
+    if (_state == V3DraftSyncState.published ||
+        _state == V3DraftSyncState.discarded) {
+      return;
+    }
+    _baseRevision = 0;
+    _etag = null;
+    _frozenEnvelope = null;
+    _frozenEnvelopeVersion = null;
+    _conflictServerDraft = null;
+    _conflictServerPlaintext = null;
+    _dirty = _plaintext.hasUserText;
+    await _persistLocal();
+    if (!isLockedForPublish) {
+      _setState(
+        _plaintext.hasUserText ? V3DraftSyncState.saved : V3DraftSyncState.idle,
+        clearError: true,
+      );
+    }
+  }
+
+  /// Unblocks a controller after the user manually re-enables or retries sync.
+  void clearSyncBlock() {
+    if (_disposed) return;
+    _syncBlocked = false;
+    if (_state == V3DraftSyncState.locked ||
+        _state == V3DraftSyncState.undecryptable) {
+      if (isServerSyncActive) {
+        _setState(
+          _plaintext.hasUserText
+              ? V3DraftSyncState.editing
+              : V3DraftSyncState.idle,
+          clearError: true,
+        );
+      }
+    }
+    if (_state == V3DraftSyncState.saveFailed && isServerSyncActive) {
+      _setState(V3DraftSyncState.editing, clearError: true);
+    }
+    onAccountSyncAvailable();
   }
 
   Future<void> _syncToServer() async {
@@ -695,7 +808,15 @@ class V3DraftSyncController extends ChangeNotifier {
         envelope = _frozenEnvelope!;
       } else {
         if (!await _codec.hasKey(capturedOwner)) {
-          await _keyStore.generateAndSave(capturedOwner, generation: 1);
+          final keyState = await _draftsClient.getDraftKeys(
+            sessionToken: token,
+          );
+          if (_disposed || !_isCurrentAccount(capturedOwner)) return;
+          if (keyState.generation > 0 && keyState.keyId != null) {
+            _setState(V3DraftSyncState.locked, errorCode: 'missing_key');
+            return;
+          }
+          await _keyStore.ensure(capturedOwner);
         }
         envelope = await _codec.encode(
           accountDid: capturedOwner,
@@ -799,9 +920,17 @@ class V3DraftSyncController extends ChangeNotifier {
       _setState(V3DraftSyncState.saveFailed, errorCode: 'invalid_origin');
       return;
     }
-    if (e.isSyncNotEnabled) {
+    if (e.isSyncNotEnabled || e.statusCode == 403 || e.statusCode == 404) {
+      if (e.statusCode == 404 && e.error == 'draft_not_found') {
+        _cancelTimers();
+        _setState(V3DraftSyncState.saveFailed, errorCode: e.error);
+        return;
+      }
+      _syncBlocked = true;
       _cancelTimers();
-      _setState(V3DraftSyncState.editing, errorCode: 'draft_sync_not_enabled');
+      unawaited(_persistLocal());
+      _setState(V3DraftSyncState.saveFailed, errorCode: e.error);
+      _onSyncBlocked?.call(e);
       return;
     }
     if (e.isRevisionConflict || e.isBaseRevisionRequired) {

@@ -63,7 +63,10 @@ class AppEnvironment {
     ),
   );
 
-  /// Gates V3 E2EE server-side draft sync (must also be opted in by user).
+  /// Build-time kill switch for V3 E2EE server-side draft sync.
+  /// When this build flag is on, sync is on by default for signed-in accounts
+  /// and each user can turn it off in settings. Keep off until the Relay
+  /// provides /api/v3/drafts, /api/v3/draft-keys and /api/v3/draft-sync.
   static const enableServerDrafts = bool.fromEnvironment(
     'ELIX_SERVER_DRAFTS',
     defaultValue: false,

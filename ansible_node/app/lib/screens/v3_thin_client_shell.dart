@@ -25,6 +25,7 @@ import 'v3_notifications_screen.dart';
 import '../theme/ansible_design.dart';
 import 'v3_verification_widgets.dart';
 import 'v3_discard_draft.dart';
+import 'v3_draft_recovery_ui.dart';
 import 'v3_public_composer.dart';
 import 'v3_editorial_widgets.dart';
 import 'v3_terms_gate.dart';
@@ -2093,24 +2094,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
           ],
         ),
         const SizedBox(height: 12),
-        if (widget.service.isServerDraftsFlagEnabled) ...[
-          SwitchListTile(
-            key: const Key('v3_server_drafts_opt_in'),
-            title: Text(context.l10n.draftSyncSettingTitle),
-            subtitle: Text(context.l10n.draftSyncSettingSubtitle),
-            value: widget.service.serverDraftsOptedIn,
-            onChanged: (value) async {
-              try {
-                await widget.service.setServerDraftsOptIn(value);
-              } catch (_) {
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(context.l10n.draftStatusSaveFailed)),
-                );
-              }
-            },
-          ),
-        ],
+        if (widget.service.isServerDraftsFlagEnabled)
+          V3DraftSyncSettingsSection(service: widget.service),
         OutlinedButton(
           key: const Key('v3_logout_button'),
           onPressed: () async {

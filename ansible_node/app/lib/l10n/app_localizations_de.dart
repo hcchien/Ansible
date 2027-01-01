@@ -617,7 +617,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get draftSyncSettingSubtitle =>
-      'Encrypt drafts on this device before syncing across devices.';
+      'On by default. Drafts are end-to-end encrypted on this device before syncing. You can turn sync off at any time.';
 
   @override
   String get draftResetKeyTitle => 'Reset draft key';
