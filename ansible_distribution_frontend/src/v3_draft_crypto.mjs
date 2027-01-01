@@ -170,6 +170,30 @@ export async function decryptAesGcmJson({
  * - encrypt(plaintextDraft, { ownerDid, draftId }) -> { ciphertext, nonce, keyId, alg }
  * - decrypt(encryptedPayload, { ownerDid, draftId }) -> plaintextDraft
  */
+export const DRAFT_ROUTING_FIELDS = Object.freeze([
+  'post_type', 'board_id', 'thread_id', 'parent_post_id',
+]);
+
+// Same field order and null-omission as Flutter V3DraftPlaintext.toJson().
+export function buildDraftPlaintextV03(d) {
+  const out = {};
+  for (const f of DRAFT_ROUTING_FIELDS) {
+    if (d?.[f] != null) out[f] = d[f];
+  }
+  out.title = String(d?.title ?? '');
+  out.body = String(d?.body ?? '');
+  out.metadata = clonePlainMetadata(d?.metadata);
+  if (d?.client_updated_at != null && d.client_updated_at !== '') {
+    const date = new Date(d.client_updated_at);
+    if (Number.isNaN(date.getTime())) {
+      throw new DraftCryptoError('invalid_plaintext_json', 'Invalid client_updated_at');
+    }
+    out.client_updated_at = date.toISOString();
+  }
+  if (d?.device_id != null) out.device_id = d.device_id;
+  return out;
+}
+
 export function createAesGcmDraftCipher({
   keyProvider,
   cryptoImpl = globalThis.crypto,
@@ -186,11 +210,7 @@ export function createAesGcmDraftCipher({
       throw new DraftCryptoError('draft_key_locked', 'Draft key is not unlocked on this device');
     }
     const aad = buildDraftAadV03({ ownerDid, draftId, keyId: keyRecord.keyId, kind });
-    const payload = {
-      title: String(plaintextDraft?.title ?? ''),
-      body: String(plaintextDraft?.body ?? ''),
-      metadata: clonePlainMetadata(plaintextDraft?.metadata),
-    };
+    const payload = buildDraftPlaintextV03(plaintextDraft);
     const nonceBytes = new Uint8Array(12);
     cryptoImpl.getRandomValues(nonceBytes);
     const padded = padDraftPlaintext(textEncoder.encode(JSON.stringify(payload)));
@@ -263,7 +283,12 @@ export function createAesGcmDraftCipher({
         throw new DraftCryptoError('invalid_plaintext_json', 'Decrypted draft is not valid JSON', { cause });
       }
     }
+    const routing = {};
+    for (const f of [...DRAFT_ROUTING_FIELDS, 'client_updated_at', 'device_id']) {
+      if (decrypted && Object.prototype.hasOwnProperty.call(decrypted, f)) routing[f] = decrypted[f];
+    }
     return {
+      ...routing,
       title: String(decrypted?.title ?? ''),
       body: String(decrypted?.body ?? ''),
       metadata: clonePlainMetadata(decrypted?.metadata),

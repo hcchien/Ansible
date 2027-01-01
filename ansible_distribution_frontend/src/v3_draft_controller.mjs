@@ -383,6 +383,7 @@ export function createV3DraftController({
           updatedAt: serverDraft.updated_at,
           dirty: false,
         });
+        markLegacyForMigration(active, serverDraft);
         await persistLocal(active);
         return getSnapshot();
       }
@@ -425,6 +426,7 @@ export function createV3DraftController({
           serverEtag: etag,
         };
       }
+      markLegacyForMigration(active, serverDraft);
       emit();
       return getSnapshot();
     } catch (error) {
@@ -605,6 +607,13 @@ export function createV3DraftController({
     return syncAllowed;
   }
 
+  function markLegacyForMigration(session, serverDraft) {
+    if (!session || !serverDraft?.legacyCiphertext) return;
+    session.legacyCiphertext = true;
+    if (session.state === DRAFT_STATES.conflict || session.readOnlyLock) return;
+    scheduleServerSave();
+  }
+
   async function draftKeyAvailable(ownerDid) {
     if (!keyProvider || typeof keyProvider.getKey !== 'function') return true;
     try {
@@ -644,7 +653,7 @@ export function createV3DraftController({
     }
 
     // Client-side content equality skip (server stores E2EE ciphertext only).
-    if (active.lastSyncedContent && draftContentEqual(active.draft, active.lastSyncedContent)) {
+    if (!active.legacyCiphertext && active.lastSyncedContent && draftContentEqual(active.draft, active.lastSyncedContent)) {
       active.dirty = false;
       active.state = DRAFT_STATES.saved;
       emit();
@@ -719,6 +728,7 @@ export function createV3DraftController({
         session.draft.expires_at = result.draft?.expires_at ?? session.draft.expires_at;
         session.draft.updated_at = result.draft?.updated_at ?? session.draft.updated_at;
         session.lastSyncedContent = structuredClone(frozenDraft);
+        session.legacyCiphertext = false;
         session.frozenRetryWireBody = null;
         session.retryAttempt = 0;
         session.errorUi = null;

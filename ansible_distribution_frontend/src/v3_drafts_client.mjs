@@ -471,20 +471,33 @@ export function createV3DraftsClient({
 
   async function toWireDraftPayload({ ownerDid, draft, baseRevision, deviceId }) {
     const draftId = String(draft.id).toLowerCase();
+    const isReply = draft.kind === 'reply';
+    const postType = isReply ? null : (draft.post_type ?? 'thread');
+    const threadId = isReply ? (draft.thread_id ?? null) : null;
+    const parentPostId = isReply ? (draft.parent_post_id ?? null) : null;
     const encrypted = await cipher.encrypt(
       {
+        ...(postType != null ? { post_type: postType } : {}),
+        ...(draft.board_id != null ? { board_id: draft.board_id } : {}),
+        ...(threadId != null ? { thread_id: threadId } : {}),
+        ...(parentPostId != null ? { parent_post_id: parentPostId } : {}),
         title: String(draft.title ?? ''),
         body: String(draft.body ?? ''),
         metadata: draft.metadata && typeof draft.metadata === 'object' ? draft.metadata : {},
+        ...(draft.client_updated_at ? { client_updated_at: draft.client_updated_at } : {}),
+        ...(deviceId ? { device_id: String(deviceId).slice(0, 128) } : {}),
       },
-      { ownerDid, draftId, kind: draft.kind === 'reply' ? 'reply' : 'post' },
+      { ownerDid, draftId, kind: isReply ? 'reply' : 'post' },
     );
+    if (!encrypted?.ciphertext || !encrypted?.nonce || !encrypted?.keyId) {
+      throw new DraftCryptoError('draft_key_locked', 'Draft key is not unlocked on this device');
+    }
+    const rev = Number(baseRevision ?? 0);
+    // v0.3 §5.1 + Flutter: only kind, envelope, expected_author_did and
+    // base_revision (new drafts) are cleartext. Backend creates key state from
+    // envelope.key_id on the first PUT; no recovery envelope is required.
     return {
       kind: draft.kind ?? 'post',
-      post_type: draft.kind === 'reply' ? null : (draft.post_type ?? 'thread'),
-      board_id: draft.board_id ?? null,
-      thread_id: draft.kind === 'reply' ? (draft.thread_id ?? null) : null,
-      parent_post_id: draft.kind === 'reply' ? (draft.parent_post_id ?? null) : null,
       envelope: {
         v: 1,
         alg: encrypted.alg ?? DRAFT_CIPHER_ALG,
@@ -492,10 +505,8 @@ export function createV3DraftsClient({
         nonce: encrypted.nonce,
         ct: encrypted.ciphertext,
       },
-      ...(draft.client_updated_at ? { client_updated_at: draft.client_updated_at } : {}),
-      ...(deviceId ? { device_id: String(deviceId).slice(0, 128) } : {}),
-      base_revision: Number(baseRevision ?? 0),
       expected_author_did: ownerDid,
+      ...(rev >= 1 ? {} : { base_revision: 0 }),
     };
   }
 
@@ -509,6 +520,10 @@ export function createV3DraftsClient({
       : {};
     let decryptError = null;
     let legacyCiphertext = false;
+    const routingFields = ['post_type', 'board_id', 'thread_id', 'parent_post_id', 'client_updated_at', 'device_id'];
+    const routing = {};
+    for (const f of routingFields) routing[f] = wire[f] ?? null;
+    const outerRouting = routingFields.some((f) => Object.prototype.hasOwnProperty.call(wire, f));
 
     const env = wire.envelope ?? (wire.ciphertext && wire.nonce
       ? { ct: wire.ciphertext, nonce: wire.nonce, key_id: wire.key_id, alg: wire.alg }
@@ -526,9 +541,13 @@ export function createV3DraftsClient({
           { ownerDid, draftId, kind: wire.kind === 'reply' ? 'reply' : 'post' },
         );
         title = plain.title;
-        legacyCiphertext = plain.legacyCiphertext === true;
         body = plain.body;
         metadata = plain.metadata;
+        legacyCiphertext = plain.legacyCiphertext === true || outerRouting;
+        // Authenticated ciphertext takes precedence over cleartext outer fields.
+        for (const f of routingFields) {
+          if (Object.prototype.hasOwnProperty.call(plain, f)) routing[f] = plain[f] ?? null;
+        }
       } catch (error) {
         decryptError = error;
       }
@@ -537,16 +556,16 @@ export function createV3DraftsClient({
     return {
       id: draftId,
       kind: wire.kind ?? 'post',
-      post_type: wire.post_type ?? null,
-      board_id: wire.board_id ?? null,
-      thread_id: wire.thread_id ?? null,
-      parent_post_id: wire.parent_post_id ?? null,
+      post_type: routing.post_type,
+      board_id: routing.board_id,
+      thread_id: routing.thread_id,
+      parent_post_id: routing.parent_post_id,
       title,
       body,
       metadata,
       revision: Number(wire.revision ?? 1),
-      client_updated_at: wire.client_updated_at ?? null,
-      device_id: wire.device_id ?? null,
+      client_updated_at: routing.client_updated_at,
+      device_id: routing.device_id,
       created_at: wire.created_at ?? null,
       updated_at: wire.updated_at ?? null,
       expires_at: wire.expires_at ?? null,
@@ -590,13 +609,12 @@ export function createV3DraftsClient({
     cursor = null,
     signal,
   }) {
+    // Routing fields are encrypted: send only pagination and filter locally.
     const params = new URLSearchParams();
-    if (kind) params.set('kind', kind);
-    if (postType) params.set('post_type', postType);
-    if (boardId) params.set('board_id', boardId);
-    if (threadId) params.set('thread_id', threadId);
-    if (parentPostId) params.set('parent_post_id', parentPostId);
-    if (limit) params.set('limit', String(Math.min(50, Math.max(1, Number(limit)))));
+    const filtered = Boolean(kind || postType || boardId || threadId || parentPostId);
+    if (limit || filtered) {
+      params.set('limit', String(filtered ? 50 : Math.min(50, Math.max(1, Number(limit) || 20))));
+    }
     if (cursor) params.set('cursor', String(cursor));
     const query = params.toString();
     const response = await relay.getJson(`/api/v3/drafts${query ? `?${query}` : ''}`, {
@@ -604,13 +622,39 @@ export function createV3DraftsClient({
       headers: baseHeaders(),
       ...(signal ? { signal } : {}),
     });
-    const drafts = await Promise.all(
+    let drafts = (await Promise.all(
       (response?.drafts ?? []).map((item) => fromWireDraftSummary(item, { ownerDid })),
-    );
-    return {
-      drafts: drafts.filter(Boolean),
-      nextCursor: response?.next_cursor ?? null,
-    };
+    )).filter(Boolean);
+    let nextCursor = response?.next_cursor ?? null;
+    if (!filtered) return { drafts, nextCursor };
+
+    // An account holds at most 100 drafts; read further pages only when needed
+    // so local filtering does not miss matches.
+    const seen = new Set(cursor ? [String(cursor)] : []);
+    for (let pages = 0; nextCursor && pages < 10; pages += 1) {
+      if (seen.has(String(nextCursor))) break;
+      seen.add(String(nextCursor));
+      params.set('cursor', String(nextCursor));
+      const page = await relay.getJson('/api/v3/drafts?' + params.toString(), {
+        authenticated: true,
+        headers: baseHeaders(),
+        ...(signal ? { signal } : {}),
+      });
+      const more = await Promise.all(
+        (page?.drafts ?? []).map((item) => fromWireDraftSummary(item, { ownerDid })),
+      );
+      drafts.push(...more.filter(Boolean));
+      nextCursor = page?.next_cursor ?? null;
+    }
+    // Keep undecryptable entries so the caller can surface locked/undecryptable.
+    drafts = drafts.filter((d) => d.decryptError || (
+      (!kind || d.kind === kind)
+      && (!postType || d.post_type === postType)
+      && (!boardId || d.board_id === boardId)
+      && (!threadId || d.thread_id === threadId)
+      && (!parentPostId || d.parent_post_id === parentPostId)
+    ));
+    return { drafts, nextCursor };
   }
 
   async function getDraft({ ownerDid, draftId, signal }) {
@@ -649,6 +693,14 @@ export function createV3DraftsClient({
       baseRevision,
       deviceId,
     });
+    // Never send a prebuilt or retried body that still carries cleartext routing fields.
+    const allowed = new Set(['kind', 'envelope', 'expected_author_did', 'base_revision']);
+    if (Object.keys(wireBody).some((k) => !allowed.has(k))) {
+      const error = new Error('invalid_draft');
+      error.status = 422;
+      error.code = 'invalid_draft';
+      throw error;
+    }
     const size = measureDraftSize(draft, wireBody);
     if (!size.valid) {
       const error = new Error(size.exceedsBytes ? 'draft_too_large' : 'invalid_draft');

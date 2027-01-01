@@ -273,14 +273,14 @@ test('legacy phase-1 Web ciphertext still decrypts via old-AAD fallback and is f
 
 test('copy: FAQ says drafts sync end-to-end encrypted by default; settings copy offers turn off; legal pages untouched', () => {
   const faq = readFileSync(new URL('../src/faq_page.mjs', import.meta.url), 'utf8');
-  assert.ok(faq.includes('登入後，草稿預設會以端對端加密同步到你的帳號'));
-  assert.ok(faq.includes('drafts sync end-to-end encrypted to your account by default'));
+  assert.ok(faq.includes('登入後，草稿的內容和所在的看板或討論串預設會以端對端加密同步到你的帳號'));
+  assert.ok(faq.includes('your draft content and the board or thread it belongs to sync end-to-end encrypted to your account by default'));
   assert.ok(!faq.includes('草稿、私密內容與身分相關資料預設留在你的載具上'));
   assert.ok(!faq.includes('Drafts, private content, and identity-related data stay on your device by default'));
   const zh = draftSyncCopy('zh-TW');
   const en = draftSyncCopy('en');
   assert.ok(zh.settingBody.includes('預設') && zh.turnOff === '關閉同步');
-  assert.ok(en.settingBody.includes('by default') && en.turnOff === 'Turn off sync');
+  assert.ok(en.settingBody.toLowerCase().includes('by default') && en.turnOff === 'Turn off sync');
   assert.ok(zh.locked.includes('本機加密副本'));
 });
 
