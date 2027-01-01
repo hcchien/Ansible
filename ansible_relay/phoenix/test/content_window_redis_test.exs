@@ -71,6 +71,7 @@ defmodule AnsibleRelay.ContentWindowRedisTest do
         auth_subject: "wr-#{id}@example.test"
       })
 
+    if tier == 1, do: {:ok, _} = HostedQualifications.grant(account.did, "sms_otp", 1)
     if tier == 2, do: {:ok, _} = HostedQualifications.grant(account.did, "passport_nfc", 2)
     {:ok, session} = HostedCustody.create_session(account, "ios", "test")
     {account, session.token}
@@ -153,6 +154,61 @@ defmodule AnsibleRelay.ContentWindowRedisTest do
 
     Agent.update(clock, &(&1 + 3_600_000 - 15 * 61_000))
     assert insert_thread(token, b).status == 201
+  end
+
+  test "Redis backend enforces minute and hour caps for every tier over HTTP", %{clock: clock} do
+    for {tier, minute, hour} <- [{0, 5, 30}, {1, 10, 120}, {2, 20, 300}] do
+      now = Agent.get(clock, & &1)
+
+      for {window, cap} <- [{"minute", minute}, {"hour", hour}] do
+        {account, token} = account(tier)
+        b = board(account)
+        key = "rl:contentwin:" <> account.did
+
+        # Seed all but one earlier insert. Minute entries are current; hour
+        # entries are two minutes old so only the hour cap applies.
+        score = if window == "minute", do: now, else: now - 120_000
+        args = Enum.flat_map(1..(cap - 1), fn n -> [to_string(score), "seed-#{n}"] end)
+        {:ok, _} = Redix.command(:relay_redis, ["ZADD", key | args])
+
+        assert insert_thread(token, b).status == 201
+        c = insert_thread(token, b)
+        assert c.status == 429
+        detail = Jason.decode!(c.resp_body)["detail"]
+        assert detail["reason"] == "content_#{window}_limit"
+        assert detail["window"] == window
+        expected = if window == "minute", do: 60_000, else: 3_600_000 - 120_000
+        assert detail["retry_after_ms"] == expected
+        assert get_resp_header(c, "retry-after") == [to_string(div(expected, 1000))]
+      end
+    end
+  end
+
+  test "Redis default burst limits still apply alongside long-window caps" do
+    Application.put_env(:ansible_relay, :content_rate_limits, %{
+      0 => %{capacity: 3, refill_per_second: 3, suspension_ms: 60_000},
+      2 => %{capacity: 8, refill_per_second: 8, suspension_ms: 60_000}
+    })
+
+    {account, token} = account(0)
+    b = board(account)
+    for _ <- 1..3, do: assert(insert_thread(token, b).status == 201)
+    c = insert_thread(token, b)
+    assert c.status == 429
+    assert Jason.decode!(c.resp_body)["detail"]["reason"] == "did_rate_limited"
+
+    lines =
+      AnsibleRelay.Metrics.render()
+      |> String.split("\n")
+      |> Enum.filter(&String.starts_with?(&1, "elix_content_rate_limit_checks_total{"))
+
+    assert Enum.any?(lines, fn line ->
+             String.contains?(line, ~s(trust_tier="0")) and
+               String.contains?(line, ~s(result="throttled")) and
+               String.contains?(line, ~s(window="burst"))
+           end)
+
+    assert {:ok, 3} = Redix.command(:relay_redis, ["ZCARD", "rl:contentwin:" <> account.did])
   end
 
   test "Redis window state is shared: counts persist across local ETS resets" do
