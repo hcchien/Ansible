@@ -537,82 +537,82 @@ class AppLocalizationsZh extends AppLocalizations {
   String get addBoard => '新增看板';
 
   @override
-  String get draftStatusSaving => '草稿保存中…';
+  String get draftStatusSaving => '草稿儲存中…';
 
   @override
-  String get draftStatusSaved => '草稿已保存';
+  String get draftStatusSaved => '草稿已儲存';
 
   @override
-  String get draftStatusLocalOnly => '仅保存在此设备';
+  String get draftStatusLocalOnly => '僅儲存在這台裝置';
 
   @override
-  String get draftStatusOffline => '离线 · 已保存在此设备';
+  String get draftStatusOffline => '離線 · 已保存在這台裝置';
 
   @override
-  String get draftStatusSaveFailed => '草稿同步失败';
+  String get draftStatusSaveFailed => '草稿同步失敗';
 
   @override
-  String get draftStatusLocked => '草稿已锁定 · 解锁后同步';
+  String get draftStatusLocked => '草稿已鎖定 · 解鎖後同步';
 
   @override
-  String get draftStatusUndecryptable => '无法解密此草稿';
+  String get draftStatusUndecryptable => '無法解密此草稿';
 
   @override
-  String get draftStatusPublished => '这份草稿已发布';
+  String get draftStatusPublished => '這份草稿已發布';
 
   @override
   String get draftStatusNearLimit => '草稿接近大小上限';
 
   @override
-  String get draftRetryAction => '重试';
+  String get draftRetryAction => '重試';
 
   @override
-  String get draftSaveAsNew => '另存为新草稿';
+  String get draftSaveAsNew => '另存為新草稿';
 
   @override
-  String get draftKeepAndClose => '保留草稿并关闭';
+  String get draftKeepAndClose => '保留草稿並關閉';
 
   @override
-  String get draftConflictTitle => '另一台设备上有较新的草稿';
+  String get draftConflictTitle => '另一台裝置上有較新的草稿';
 
   @override
-  String get draftConflictBody => '这份草稿已在其他地方更新。请选择要保留的版本。';
+  String get draftConflictBody => '這份草稿在另一台裝置上有更新。請選擇要保留的版本。';
 
   @override
-  String get draftConflictKeepBoth => '两份都保留';
+  String get draftConflictKeepBoth => '兩份都保留';
 
   @override
-  String get draftConflictUseServer => '使用服务器版本';
+  String get draftConflictUseServer => '使用伺服器版本';
 
   @override
-  String get draftConflictKeepLocal => '保留此设备的版本';
+  String get draftConflictKeepLocal => '保留這台裝置的版本';
 
   @override
-  String get draftPublishUnknown => '无法确认你的内容是否已发布。要使用同一请求重试吗？';
+  String get draftPublishUnknown => '無法確認是否已發布。要以同一次請求重試嗎？';
 
   @override
-  String get draftRetryPublish => '重试发布';
+  String get draftRetryPublish => '重試發布';
 
   @override
   String get draftSyncSettingTitle => '同步加密草稿';
 
   @override
-  String get draftSyncSettingSubtitle => '草稿在此设备上加密后，才会同步到其他设备。';
+  String get draftSyncSettingSubtitle => '草稿在此裝置加密後才同步至其他裝置。';
 
   @override
-  String get draftResetKeyTitle => '重置草稿密钥';
+  String get draftResetKeyTitle => '重設草稿金鑰';
 
   @override
-  String get draftLogoutUnsyncedTitle => '此设备上有尚未同步的草稿';
+  String get draftLogoutUnsyncedTitle => '這台裝置上有尚未同步的草稿';
 
   @override
-  String get draftLogoutUnsyncedBody => '部分草稿尚未同步完成。请选择退出登录前的处理方式。';
+  String get draftLogoutUnsyncedBody => '部分草稿尚未同步完成。請選擇登出前的處理方式。';
 
   @override
-  String get draftLogoutKeepEncrypted => '保留加密副本并退出登录';
+  String get draftLogoutKeepEncrypted => '保留加密副本後登出';
 
   @override
-  String get draftLogoutDiscard => '放弃并退出登录';
+  String get draftLogoutDiscard => '捨棄並登出';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
