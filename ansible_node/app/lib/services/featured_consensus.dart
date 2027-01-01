@@ -42,6 +42,12 @@ Map<String, dynamic>? featuredConsensus(
         'scope': b['scope'] == 'public' ? 'public' : 'board',
         'count': count,
         'created': t['created'] is int ? t['created'] : 0,
+        if (t.containsKey('reports')) ...{
+          'reports': t['reports'],
+          'status': t['status'],
+          'statements': t['statements'],
+          'min_post_tier': t['min_post_tier'],
+        },
       });
     }
   }

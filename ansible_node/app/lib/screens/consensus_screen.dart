@@ -10,7 +10,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
+import '../l10n/app_l10n.dart';
 import '../services/consensus_crypto.dart';
+import '../services/consensus_dual_reports.dart';
+import 'consensus_dual_reports_view.dart';
 import 'v3_editorial_widgets.dart';
 import 'deliberation_highlights.dart';
 
@@ -114,7 +117,9 @@ class ConsensusScreen extends StatefulWidget {
     this.topic,
     this.source,
     this.navigation,
+    this.initialResults = false,
   });
+  final bool initialResults;
   final ConsensusNavigation? navigation;
   final V3ThinClientService service;
   final String? board, topic, source;
@@ -151,10 +156,12 @@ class _ConsensusState extends State<ConsensusScreen> {
   final expanded = <String>{};
   Timer? timer;
   final scroll = ScrollController();
+  ConsensusComparisonMode comparisonMode = ConsensusComparisonMode.compare;
   @override
   void initState() {
     super.initState();
     field('來源討論串 ID').text = widget.source ?? '';
+    if (widget.initialResults) pane = 1;
     run(loadEntry);
     timer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (!busy && topic != null && queue.isEmpty) {
@@ -233,6 +240,7 @@ class _ConsensusState extends State<ConsensusScreen> {
   void bindTopicConsent() {
     final owner = service.isAuthenticated ? service.account?.did : null;
     if (owner != ballotOwner) {
+      comparisonMode = ConsensusComparisonMode.compare;
       consent = witnessConsent = false;
       pending = null;
       completion = null;
@@ -283,9 +291,15 @@ class _ConsensusState extends State<ConsensusScreen> {
       return;
     }
     try {
-      final data = await service.relayClient.consensus(
-        '$path?cohort=${all ? "all_accounts" : "verified_human"}',
-      );
+      // A B7 response already contains both cohorts, so request the topic once.
+      final wasDual = topic != null && topic!.containsKey('reports');
+      final request = wasDual
+          ? path
+          : '$path?cohort=${all ? "all_accounts" : "verified_human"}';
+      var data = await service.relayClient.consensus(request);
+      if (DualCohortReports.fromTopic(data)?.snapshotsMismatch == true) {
+        data = await service.relayClient.consensus(path);
+      }
       if (completion != null &&
           (data['statements'] as List).any(
             (s) => !items.any((old) => old['id'] == s['id']),
@@ -293,6 +307,7 @@ class _ConsensusState extends State<ConsensusScreen> {
         completion = null;
       }
       topic = data;
+      if (data.containsKey('reports')) all = false;
       final ordinary = items.where((s) => s['kind'] == 'ordinary');
       if (ordinary.isNotEmpty) {
         if (!ordinary.any((s) => s['id'] == target)) {
@@ -388,7 +403,7 @@ class _ConsensusState extends State<ConsensusScreen> {
         ),
       ) ??
       false;
-  void openTopic(String b, String id) => Navigator.push(
+  void openTopic(String b, String id, {bool results = false}) => Navigator.push(
     context,
     MaterialPageRoute(
       builder: (_) => ConsensusScreen(
@@ -397,9 +412,58 @@ class _ConsensusState extends State<ConsensusScreen> {
         topic: id,
         source: b == widget.board ? widget.source : null,
         navigation: widget.navigation,
+        initialResults: results,
       ),
     ),
   );
+  Future<void> openThread(Map t, String threadId) async {
+    final base = Uri.tryParse(t['canonical_url']?.toString() ?? '');
+    final board = t['board'] ?? widget.board;
+    if (base == null || board == null) return;
+    await launchUrl(
+      base.resolve(
+        '/#/boards/${Uri.encodeComponent(board.toString())}/threads/${Uri.encodeComponent(threadId)}',
+      ),
+    );
+  }
+
+  Future<void> readViewpoints(
+    Map t, {
+    String? board,
+    bool fromDirectory = false,
+  }) async {
+    final offset = scroll.hasClients ? scroll.offset : null;
+    final b = <String, dynamic>{
+      ...Map<String, dynamic>.from(t),
+      if (board != null && t['board'] == null) 'board': board,
+    };
+    final respond = await openConsensusViewpoints(
+      context,
+      b,
+      requirement: t['min_post_tier'] == null
+          ? null
+          : context.uiCopy(
+              zh: 'Lv.${t['min_post_tier']} 可參與',
+              en: 'Lv.${t['min_post_tier']} can participate',
+            ),
+      onThread: openThread,
+    );
+    if (!mounted) return;
+    if (respond) {
+      if (fromDirectory || widget.topic == null) {
+        openTopic((board ?? t['board']).toString(), t['id'].toString());
+      } else {
+        setState(() => selectPane(0));
+      }
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && offset != null && scroll.hasClients) {
+        scroll.jumpTo(offset.clamp(0.0, scroll.position.maxScrollExtent));
+      }
+    });
+  }
+
   String ruleText(dynamic b) {
     final r = b['rules'];
     final role =
@@ -420,16 +484,36 @@ class _ConsensusState extends State<ConsensusScreen> {
         (r) => r['board_id'] == widget.board && r['thread_id'] == widget.source,
       );
 
-  Widget directoryTopic(dynamic b, dynamic t) => Column(
+  Widget directoryTopic(dynamic b, dynamic t) {
+    final dual = t is Map ? DualCohortReports.fromTopic(t) : null;
+    return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       ListTile(
         title: Text(t['title']),
         subtitle: Text(
-          '${b["title"]} · ${_stage[t["status"]]} · ${_states[t["report"]["status"]]}${related(t) ? " · 已關聯" : ""}',
+          dual != null
+              ? '${b["title"]} · ${_stage[t["status"]]}${related(t) ? " · 已關聯" : ""}'
+              : '${b["title"]} · ${_stage[t["status"]]} · ${_states[t["report"]["status"]]}${related(t) ? " · 已關聯" : ""}',
         ),
         onTap: () => openTopic(b['id'], t['id']),
       ),
+      if (dual != null)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: ConsensusDualListSummary(
+            reports: dual,
+            onResults: () =>
+                openTopic(b['id'], t['id'], results: true),
+            onReadViewpoints: consensusHasViewpoints(t)
+                ? () => readViewpoints(
+                    t as Map,
+                    board: b['id'] as String,
+                    fromDirectory: true,
+                  )
+                : null,
+          ),
+        ),
       if (widget.source != null && widget.board != null)
         TextButton(
           onPressed: busy
@@ -444,10 +528,11 @@ class _ConsensusState extends State<ConsensusScreen> {
                   );
                   await load();
                 }),
-          child: Text(related(t) ? '取消關聯' : '關聯此話題'),
+                child: Text(related(t) ? '取消關聯' : '關聯此話題'),
         ),
     ],
   );
+  }
 
   List<Widget> threadDirectory() => [
     if (boards.isEmpty && !busy) const Text('目前沒有開放的試辦看板。'),
@@ -534,6 +619,24 @@ class _ConsensusState extends State<ConsensusScreen> {
                               style: Theme.of(context).textTheme.bodyLarge,
                             ),
                             const SizedBox(height: 14),
+                            if (t is Map)
+                              if (DualCohortReports.fromTopic(t)
+                                  case final DualCohortReports dual)
+                                ConsensusDualListSummary(
+                                  reports: dual,
+                                  onResults: () => openTopic(
+                                    b['id'],
+                                    t['id'],
+                                    results: true,
+                                  ),
+                                  onReadViewpoints: consensusHasViewpoints(t)
+                                      ? () => readViewpoints(
+                                          t,
+                                          board: b['id'] as String,
+                                          fromDirectory: true,
+                                        )
+                                      : null,
+                                ),
                             Text(
                               open ? '看看話題 →' : '查看結果 →',
                               style: Theme.of(context).textTheme.titleMedium
@@ -978,7 +1081,7 @@ class _ConsensusState extends State<ConsensusScreen> {
           value: witnessConsent,
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
-          title: const Text('（選填）若我有有效社群見證，同意將本話題的回答納入高信任性意見的匿名彙總。'),
+          title: const Text('（選填）若我有有效社群見證，同意將本話題的回答納入「已驗證參與者」的匿名彙總。'),
           onChanged: busy
               ? null
               : (value) => setState(() => witnessConsent = value == true),
@@ -1238,7 +1341,8 @@ class _ConsensusState extends State<ConsensusScreen> {
   }
 
   Widget topicInfo(Json t) {
-    final report = t['last_safe'] ?? t['report'];
+    final dual = DualCohortReports.fromTopic(t);
+    final report = dual == null ? (t['last_safe'] ?? t['report']) : const {};
     return V3Surface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1248,10 +1352,18 @@ class _ConsensusState extends State<ConsensusScreen> {
           Text('截止 ${deliberationTime(t["closes_at"])}'),
           if (pane == 1 || (pane == 0 && t['status'] != 'collecting')) ...[
             const Divider(height: 32),
-            Text(
-              '${all ? "全體意見" : "高信任性意見"} · ${_states[t["report"]["status"]]}',
-            ),
-            if (report['participant_count'] != null)
+            if (dual != null)
+              for (final c in ConsensusCohort.values)
+                ConsensusCohortStatus(
+                  cohort: c,
+                  report: dual[c],
+                  compact: true,
+                )
+            else
+              Text(
+                '${all ? "全體意見" : "已驗證參與者"} · ${_states[t["report"]["status"]]}',
+              ),
+            if (dual == null && report['participant_count'] != null)
               Text(
                 '${t["last_safe"] == null ? "" : "上次安全結果 · "}${report["participant_count"]} 個帳號',
               ),
@@ -1267,10 +1379,23 @@ class _ConsensusState extends State<ConsensusScreen> {
   }
 
   List<Widget> detail({required bool split}) {
-    final t = topic!, r = t['report'], shown = t['last_safe'] ?? r;
+    final t = topic!;
+    final dual = DualCohortReports.fromTopic(t);
+    // Legacy counts are read only when the server did not send B7 reports.
+    final dynamic r = dual == null ? t['report'] : const <String, dynamic>{};
+    final dynamic shown = dual == null
+        ? (t['last_safe'] ?? r)
+        : <String, dynamic>{
+            'algorithm_version': dual.ready.isEmpty
+                ? null
+                : dual.ready.first.algorithmVersion,
+          };
     final open = t['status'] == 'collecting',
         mod = viewer?['moderator'] == true;
-    final byId = {for (final i in shown['items']) i['statement_id']: i};
+    final byId = <dynamic, dynamic>{
+      if (dual == null)
+        for (final i in shown['items']) i['statement_id']: i,
+    };
     final comments = (t['replies'] as List)
         .where((x) => sort != '只看強驗證作者' || x['verified'] == true)
         .toList();
@@ -1314,7 +1439,7 @@ class _ConsensusState extends State<ConsensusScreen> {
                 ),
             if (i['different'] == true)
               Text(
-                '兩組樣本結果不同，相差至少 15 個百分點。高信任性及全體有效回答數 ${(i["denominators"] ?? []).join(" / ")}',
+                '兩組樣本結果不同　同意率相差至少 15 個百分點。已驗證參與者及全體意見有效回答數 ${(i["denominators"] ?? []).join(" / ")}',
               ),
             if (i['reason_codes'].isNotEmpty) const Text('跨立場比較未涵蓋所有人。'),
           ],
@@ -1355,8 +1480,8 @@ class _ConsensusState extends State<ConsensusScreen> {
       ],
     };
     final qualification = shown['algorithm_version'] == '1.0'
-        ? '這份報告的高信任性意見僅納入作答與統計時均具有效 Lv.2 資格的帳號。'
-        : '高信任性意見納入作答與統計時均具有效 Lv.2 資格，或已同意且兩個時間點均有有效社群見證的帳號。';
+        ? '這份報告的已驗證參與者僅納入作答與統計時均具有效 Lv.2 資格的帳號。'
+        : '已驗證參與者納入作答與統計時均具有效 Lv.2 資格，或已同意且兩個時間點均有有效社群見證的帳號。';
     final examples = <Widget>[];
     for (final kind in ['cross_group_', 'polarized']) {
       final found = ranked.where(
@@ -1463,70 +1588,99 @@ class _ConsensusState extends State<ConsensusScreen> {
       ),
       if (pane == 1 || (!open && pane == 0)) ...[
         title('目前的回應'),
-        Wrap(
-          children: [
-            for (final v in [false, true])
-              ChoiceChip(
-                selected: all == v,
-                label: Text(v ? '全體意見' : '高信任性意見'),
-                onSelected: busy
-                    ? null
-                    : (_) => run(() async {
-                        all = v;
-                        await load();
-                      }),
+        if (dual != null)
+          ConsensusDualResults(
+            topic: t,
+            reports: dual,
+            mode: comparisonMode,
+            onModeChanged: (v) => setState(() => comparisonMode = v),
+            chronological: chronological,
+            onChronologicalChanged: (v) => setState(() => chronological = v),
+            busy: busy,
+            onRetry: () => run(load),
+            onReadViewpoints: () => readViewpoints(t),
+            onDiscussion: () => setState(() => selectPane(2)),
+            onBack: () {
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              }
+            },
+            answers: answers,
+            seen: seen,
+            threadAction: (s) => TextButton(
+              onPressed: () =>
+                  openThread(t, s['source_thread_id'].toString()),
+              child: Text(
+                context.uiCopy(zh: '原討論串', en: 'Original thread'),
               ),
-          ],
-        ),
-        Text(
-          '${!all && r["status"] == "insufficient" ? "高信任性意見樣本不足" : _states[r["status"]]}'
-          '${shown["participant_count"] == null ? "" : " · ${shown["participant_count"]} 個帳號"}',
-        ),
-        Text(
-          '${t["last_safe"] != null ? "上次安全結果" : "統計時間"} ${deliberationTime(shown["as_of"])} · v${shown["algorithm_version"]}',
-        ),
-        if (shown['reason_codes'].contains('pending_changes'))
-          const Text('未含最後一批變動'),
-        if (ranked.isNotEmpty)
-          group(examples)
-        else if (r['status'] == 'insufficient')
-          const Text('為了保護參與者，達到公開門檻後才會顯示比例。現在可以先閱讀下方觀點。'),
-        const Text('結果來自主動參與這場討論的帳號。驗證可減少重複參與，無法排除集體動員。結果不代表全體民意。'),
-        title('觀點分析'),
-        SwitchListTile(
-          value: chronological,
-          onChanged: (v) => setState(() => chronological = v),
-          title: const Text('按時間查看全部觀點'),
-        ),
-        if (!chronological)
-          for (final section in sections.entries)
-            if (section.value.isNotEmpty)
-              group([
-                title(
-                  section.key,
-                  color: switch (section.key) {
-                    '不同立場的共識' => agreement,
-                    '看法分歧' => division,
-                    _ => null,
-                  },
+            ),
+          )
+        else ...[
+          Wrap(
+            children: [
+              for (final v in [false, true])
+                ChoiceChip(
+                  selected: all == v,
+                  label: Text(v ? '全體意見' : '已驗證參與者'),
+                  onSelected: busy
+                      ? null
+                      : (_) => run(() async {
+                          all = v;
+                          await load();
+                        }),
                 ),
-                for (final s in section.value.take(
-                  expanded.contains(section.key) ? section.value.length : 3,
-                ))
-                  resultCard(s),
-                if (section.value.length > 3)
-                  action(
-                    expanded.contains(section.key) ? '收合' : '查看全部',
-                    () async {
-                      if (!expanded.add(section.key)) {
-                        expanded.remove(section.key);
-                      }
+            ],
+          ),
+          Text(
+            '${!all && r["status"] == "insufficient" ? "已驗證參與者樣本不足" : _states[r["status"]]}'
+            '${shown["participant_count"] == null ? "" : " · ${shown["participant_count"]} 個帳號"}',
+          ),
+          Text(
+            '${t["last_safe"] != null ? "上次安全結果" : "統計時間"} ${deliberationTime(shown["as_of"])} · v${shown["algorithm_version"]}',
+          ),
+          if (shown['reason_codes'].contains('pending_changes'))
+            const Text('未含最後一批變動'),
+          if (ranked.isNotEmpty)
+            group(examples)
+          else if (r['status'] == 'insufficient')
+            const Text('為了保護參與者，達到公開門檻後才會顯示比例。現在可以先閱讀下方觀點。'),
+          const Text('結果來自主動參與這場討論的帳號。驗證可減少重複參與，無法排除集體動員。結果不代表全體民意。'),
+          title('觀點分析'),
+          SwitchListTile(
+            value: chronological,
+            onChanged: (v) => setState(() => chronological = v),
+            title: const Text('按時間查看全部觀點'),
+          ),
+          if (!chronological)
+            for (final section in sections.entries)
+              if (section.value.isNotEmpty)
+                group([
+                  title(
+                    section.key,
+                    color: switch (section.key) {
+                      '不同立場的共識' => agreement,
+                      '看法分歧' => division,
+                      _ => null,
                     },
                   ),
-              ]),
-        if (chronological)
-          for (final s in items)
-            if (s['kind'] != 'anchor') resultCard(s),
+                  for (final s in section.value.take(
+                    expanded.contains(section.key) ? section.value.length : 3,
+                  ))
+                    resultCard(s),
+                  if (section.value.length > 3)
+                    action(
+                      expanded.contains(section.key) ? '收合' : '查看全部',
+                      () async {
+                        if (!expanded.add(section.key)) {
+                          expanded.remove(section.key);
+                        }
+                      },
+                    ),
+                ]),
+          if (chronological)
+            for (final s in items)
+              if (s['kind'] != 'anchor') resultCard(s),
+        ],
         ExpansionTile(
           key: PageStorageKey('responses-${widget.topic}'),
           title: const Text('我的回應'),

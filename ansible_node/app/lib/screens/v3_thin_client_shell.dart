@@ -29,6 +29,8 @@ import 'v3_editorial_widgets.dart';
 import 'v3_terms_gate.dart';
 import 'v3_safety_screen.dart';
 import 'consensus_screen.dart';
+import 'consensus_dual_reports_view.dart';
+import '../services/consensus_dual_reports.dart';
 import 'deliberation_highlights.dart';
 
 import '../services/featured_consensus.dart';
@@ -1186,8 +1188,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
             Text(
               topic['count'] != null
                   ? context.uiCopy(
-                      zh: '精選話題 · 依公開高信任性意見參與數',
-                      en: 'Popular deliberation · published high-trust participation',
+                      zh: '精選話題 · 依公開的已驗證參與者人數',
+                      en: 'Popular deliberation · based on published verified participant counts',
                     )
                   : context.uiCopy(zh: '近期話題', en: 'Recent deliberation'),
             ),
@@ -1202,6 +1204,32 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
             ),
             if ((topic['prompt'] as String).isNotEmpty)
               Text(topic['prompt'] as String),
+            if (DualCohortReports.fromTopic(topic)
+                case final DualCohortReports dual)
+              ConsensusDualListSummary(
+                reports: dual,
+                onResults: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ConsensusScreen(
+                      service: widget.service,
+                      navigation: _consensusNavigation,
+                      board: topic['board'] as String?,
+                      topic: topic['id'] as String?,
+                      initialResults: true,
+                    ),
+                  ),
+                ),
+                onReadViewpoints: consensusHasViewpoints(topic)
+                    ? () async {
+                        final respond = await openConsensusViewpoints(
+                          context,
+                          topic,
+                        );
+                        if (respond && context.mounted) open();
+                      }
+                    : null,
+              ),
             TextButton(
               onPressed: () => open(),
               child: Text(

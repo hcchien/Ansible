@@ -296,7 +296,7 @@ void main() {
     h.override = (r) async => fixture.jsonResponse(t);
     await tester.pumpWidget(screen());
     await tester.pumpAndSettle();
-    expect(find.textContaining('高信任性意見樣本不足'), findsNothing);
+    expect(find.textContaining('已驗證參與者樣本不足'), findsNothing);
     expect(find.text('所有觀點'), findsNothing);
     expect(find.text('公布時段'), findsOneWidget);
     expect(find.text('說說你的看法'), findsNothing);
@@ -304,7 +304,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('先看看目前結果'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('高信任性意見樣本不足'), findsOneWidget);
+    expect(find.textContaining('已驗證參與者樣本不足'), findsOneWidget);
     await tester.tap(find.text('全體意見'));
     await tester.pumpAndSettle();
     expect(h.requests.last.url.queryParameters['cohort'], 'all_accounts');
@@ -448,7 +448,7 @@ void main() {
 
       final toggle = find.widgetWithText(
         CheckboxListTile,
-        '（選填）若我有有效社群見證，同意將本話題的回答納入高信任性意見的匿名彙總。',
+        '（選填）若我有有效社群見證，同意將本話題的回答納入「已驗證參與者」的匿名彙總。',
       );
       await tester.ensureVisible(toggle);
       expect(tester.widget<CheckboxListTile>(toggle).value, isFalse);
