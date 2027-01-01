@@ -7,6 +7,7 @@ import { renderPageBody } from './forum_page_renderers.mjs';
 import { renderAppShell } from './forum_shell_renderer.mjs';
 import { moderationActionLabel, publicReasonLabel } from './forum_ui_text.mjs';
 import { buildAppViewModel, initialAppState, PAGE_IDS } from './state_model.mjs';
+import { parseRoute, routeToHash, withoutFeedChoices } from './page_routes.mjs';
 import { createComposerCache } from './v3_composer_cache.mjs';
 import { getCurrentLocale, t } from './web_i18n.mjs';
 import { buildRecaptchaProof } from './v3_client_integrity.mjs';
@@ -126,6 +127,22 @@ export function createForumUiApp({
   });
 
   const handleClick = async (event) => {
+    if (!event.defaultPrevented && (!event.button || event.button === 0) &&
+        !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+      const control = event.target?.closest?.('[data-feed-control]');
+      if (control && isWithinRoot(control, root)) {
+        try {
+          const target = control.getAttribute?.('href') ?? control.href;
+          const current = routeToHash(parseRoute(windowLike?.location?.hash || '#/'));
+          if (target && routeToHash(parseRoute(target)) === current) {
+            event.preventDefault?.();
+            return;
+          }
+        } catch {
+          // Let the browser follow the link if either hash cannot be parsed.
+        }
+      }
+    }
     const actionElement = findActionElement(event.target, root);
     const action = actionElement?.dataset?.action;
     if (!action) return;
@@ -347,7 +364,7 @@ export function createForumUiApp({
         });
       }
       loginState = null;
-      const target = storage?.getItem?.('elix.login.return_route');
+      const target = withoutFeedChoices(storage?.getItem?.('elix.login.return_route'));
       storage?.removeItem?.('elix.login.return_route');
       await navigate(typeof target === 'string' && target.startsWith('#/') && !target.startsWith('#/login') ? target : '#/');
     } catch (error) {
@@ -385,7 +402,7 @@ export function createForumUiApp({
         });
       }
       loginState = null;
-      const target = storage?.getItem?.('elix.login.return_route');
+      const target = withoutFeedChoices(storage?.getItem?.('elix.login.return_route'));
       storage?.removeItem?.('elix.login.return_route');
       await navigate(typeof target === 'string' && target.startsWith('#/') && !target.startsWith('#/login') ? target : '#/');
     } catch (error) {
@@ -577,7 +594,7 @@ export function createForumUiApp({
     try {
       const routeHash = windowLike?.location?.hash ?? '#/';
       if (!currentSessionViewModel()?.authenticated && routeHash.startsWith('#/') && !routeHash.startsWith('#/login')) {
-        storage?.setItem?.('elix.login.return_route', routeHash);
+        storage?.setItem?.('elix.login.return_route', withoutFeedChoices(routeHash));
       }
       const loaded = await pageController.loadCurrentRoute();
       state = pageController.getState?.() ?? loaded;
@@ -610,7 +627,7 @@ export function createForumUiApp({
     try {
       loginState = await sessionLifecycle.pollLoginChallenge();
       if (loginState?.viewModel?.authenticated || loginState?.status === 'authenticated') {
-        const target = storage?.getItem?.('elix.login.return_route');
+        const target = withoutFeedChoices(storage?.getItem?.('elix.login.return_route'));
         storage?.removeItem?.('elix.login.return_route');
         await navigate(typeof target === 'string' && target.startsWith('#/') && !target.startsWith('#/login') ? target : '#/');
         return loginState;
@@ -1384,7 +1401,7 @@ export function createForumUiApp({
       throw { code: 'report_unavailable', status: 501 };
     },
     requestLogin: async (origin) => {
-      storage?.setItem?.('elix.login.return_route', origin || '#/');
+      storage?.setItem?.('elix.login.return_route', withoutFeedChoices(origin || '#/'));
       await navigate('#/login');
     },
     route: () => windowLike?.location?.hash ?? '',

@@ -125,6 +125,7 @@ export function createPageController({
   initialPublicFeed,
   notificationTimeoutMs = 5000,
   progressive = true,
+  historyLike = null,
 }) {
   let state = initialAppState();
   let routeRequest = 0;
@@ -134,13 +135,67 @@ export function createPageController({
   let snapshotCursor = null;
   let notificationRequest = 0;
 
-  async function loadCurrentRoute() {
-    return loadRoute(parseRoute(getCurrentHash()));
+  let feedAccountKnown = false;
+  let feedAccount = null;
+  let feedEpoch = 0;
+  let feedResetPending = false;
+  let feedAbort = null;
+  const feedInstance = Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+  function cancelFeed() {
+    feedAbort?.abort();
+    feedAbort = null;
   }
 
-  async function loadRoute(route) {
+  function observeFeedAccount(session) {
+    const next = session?.authenticated ? String(session.subjectDid ?? '') : null;
+    if (!feedAccountKnown) {
+      feedAccountKnown = true;
+      feedAccount = next;
+      return;
+    }
+    if (next === feedAccount) return;
+    feedAccount = next;
+    feedEpoch++;
+    feedResetPending = true;
+    cancelFeed();
+  }
+
+  // Feed choices are never persisted; any account change returns to the defaults.
+  sessionLifecycle.onAccountChange?.(() => {
+    const current = sessionLifecycle.getState?.();
+    if (current?.viewModel && current.status !== 'login_pending') observeFeedAccount(current.viewModel);
+  });
+
+  function writeFeedHistory(epoch, hash = null) {
+    if (!historyLike?.replaceState) return;
+    try {
+      const previous = historyLike.state;
+      const base = previous && typeof previous === 'object' && !Array.isArray(previous) ? previous : {};
+      const next = {...base, elixFeed:{instance:feedInstance, epoch}};
+      if (hash != null) historyLike.replaceState(next, '', hash);
+      else historyLike.replaceState(next, '', null);
+    } catch {
+      // The route state is still reset if the browser refuses to rewrite history.
+    }
+  }
+
+  async function loadCurrentRoute() {
+    const hash = getCurrentHash();
+    const route = parseRoute(hash);
+    let entry = null;
+    try { entry = historyLike?.state?.elixFeed ?? null; } catch {}
+    const owned = entry?.instance === feedInstance;
+    const epoch = owned ? entry.epoch : feedEpoch;
+    if (hasFeedChoice(route) && !owned) writeFeedHistory(epoch);
+    return loadRoute(route, {hash, epoch});
+  }
+
+  async function loadRoute(route, historyEntry = null) {
     const request = ++routeRequest;
+    cancelFeed();
     const seed = initialPublicFeed;
+    const startedEpoch = feedEpoch;
     initialPublicFeed = undefined;
     if (route.pageId === PAGE_IDS.login) {
       return setState(route, DEFAULT_SESSION_VIEW_MODEL, null);
@@ -153,6 +208,21 @@ export function createPageController({
     // A superseded URL must not start another page's API fan-out after a slow
     // session check finishes. Every active route still restores its session.
     if (request !== routeRequest) return state;
+
+    observeFeedAccount(session);
+    const routeEpoch = feedEpoch;
+    const stale = startedEpoch !== feedEpoch || feedResetPending ||
+      (historyEntry != null && historyEntry.epoch !== feedEpoch);
+    feedResetPending = false;
+    if (hasFeedChoice(route)) {
+      const sameLocation = historyEntry != null && getCurrentHash() === historyEntry.hash;
+      if (stale) {
+        route = resetFeedRoute(route);
+        if (sameLocation) writeFeedHistory(feedEpoch, routeToHash(route));
+      } else if (sameLocation) {
+        writeFeedHistory(feedEpoch);
+      }
+    }
 
     if (route.pageId === PAGE_IDS.sessions && session.authenticated && session.authRail === 'v3_hosted' &&
         session.subjectDid && forumDataAdapter.loadLegacyClaims) {
@@ -167,7 +237,10 @@ export function createPageController({
     }
 
     if (route.pageId === PAGE_IDS.home || route.pageId === PAGE_IDS.boards) {
+      const abort = route.pageId === PAGE_IDS.home && typeof AbortController === 'function' ? new AbortController() : null;
+      feedAbort = abort;
       const forum = await forumDataAdapter.loadForumHome({
+        ...(abort ? {signal:abort.signal} : {}),
         sessionViewModel: session,
         progressive,
         includePublicFeed: route.pageId === PAGE_IDS.home,
@@ -175,6 +248,13 @@ export function createPageController({
           ? { initialPublicFeed: seed } : {}),
         ...timelineOptions(route.params),
       });
+      if (request === routeRequest && routeEpoch !== feedEpoch) {
+        // Wait for the account action's own navigation, then reload only if
+        // that action did not already start one.
+        await new Promise(resolve => setTimeout(resolve, 0));
+        if (request !== routeRequest) return state;
+        return historyEntry ? loadCurrentRoute() : loadRoute(route);
+      }
       return setStateWithNotifications(route, session, forum, request);
     }
 
@@ -253,10 +333,14 @@ export function createPageController({
     if (request !== routeRequest) return state;
     const tasks = forum?.deferred ?? [];
     const snapshot = setState(route, session, forum ? {...forum, deferred:undefined} : forum);
+    const epoch = feedEpoch;
     function runDeferred(tasks) {
       for (const task of tasks) {
-        void Promise.resolve().then(task).then(patch => {
-          if (request !== routeRequest) return;
+        void Promise.resolve().then(() => {
+          if (epoch !== feedEpoch) return null;
+          return task();
+        }).then(patch => {
+          if (request !== routeRequest || epoch !== feedEpoch) return;
           const next = typeof patch === 'function' ? patch(state.forum) : {...state.forum, ...patch};
           const nested = next.deferred ?? [];
           const updated = setState(route, session, {...next, deferred:undefined});
@@ -349,6 +433,33 @@ function normalizeHashPath(hash) {
   const withoutHash = value.startsWith('#') ? value.slice(1) : value;
   const path = withoutHash.startsWith('/') ? withoutHash : `/${withoutHash}`;
   return path.replace(/\/+$/, '') || '/';
+}
+
+function hasFeedChoice(route) {
+  const params = route?.params ?? {};
+  if (route?.pageId === PAGE_IDS.home || route?.pageId === PAGE_IDS.discover) {
+    return params.sort === 'human_weighted' || params.minTrustTier === 2 || params.cursor != null;
+  }
+  return (route?.pageId === PAGE_IDS.thread || route?.pageId === PAGE_IDS.content) &&
+    (params.minTrustTier === 2 || params.sort === 'human_weighted');
+}
+
+function resetFeedRoute(route) {
+  const params = {...route.params};
+  delete params.sort;
+  delete params.minTrustTier;
+  delete params.cursor;
+  return {...route, params};
+}
+
+export function withoutFeedChoices(hash) {
+  if (typeof hash !== 'string' || !hash.startsWith('#/')) return hash;
+  try {
+    const route = parseRoute(hash);
+    return hasFeedChoice(route) ? routeToHash(resetFeedRoute(route)) : hash;
+  } catch {
+    return hash;
+  }
 }
 
 function feedParams(queryString) {
