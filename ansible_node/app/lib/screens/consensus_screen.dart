@@ -1437,7 +1437,7 @@ class _ConsensusState extends State<ConsensusScreen> {
                 Text(
                   '${g["side"] == "agree" ? "甲" : "乙"} ${ratio(g["agree"], g["decisive"])}',
                 ),
-            if (i['different'] == true)
+            if (legacyConsensusDiffers(t, shown, i))
               Text(
                 '兩組樣本結果不同　同意率相差至少 15 個百分點。已驗證參與者及全體意見有效回答數 ${(i["denominators"] ?? []).join(" / ")}',
               ),

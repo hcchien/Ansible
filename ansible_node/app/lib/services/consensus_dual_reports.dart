@@ -204,6 +204,7 @@ class DualCohortReports {
     required this.verifiedHuman,
     required this.allAccounts,
     this.snapshotsMismatch = false,
+    this.comparisonBlocked = false,
   });
 
   /// Null only when the server did not send the B7 field (legacy server).
@@ -233,18 +234,30 @@ class DualCohortReports {
             (v.algorithmVersion != null &&
                 a.algorithmVersion != null &&
                 v.algorithmVersion != a.algorithmVersion));
+    final legacy = topic['report'];
+    final blocked =
+        (legacy is Map &&
+            const ['under_review', 'recomputing'].contains(legacy['status'])) ||
+        _private(raw['verified_human']) ||
+        _private(raw['all_accounts']);
     if (mismatch) {
       return DualCohortReports(
         verifiedHuman: v,
         allAccounts: const ConsensusSyncingCohort(),
         snapshotsMismatch: true,
+        comparisonBlocked: blocked,
       );
     }
-    return DualCohortReports(verifiedHuman: v, allAccounts: a);
+    return DualCohortReports(
+      verifiedHuman: v,
+      allAccounts: a,
+      comparisonBlocked: blocked,
+    );
   }
 
   final ConsensusCohortReport verifiedHuman, allAccounts;
   final bool snapshotsMismatch;
+  final bool comparisonBlocked;
 
   ConsensusCohortReport operator [](ConsensusCohort c) =>
       c == ConsensusCohort.verifiedHuman ? verifiedHuman : allAccounts;
@@ -254,10 +267,16 @@ class DualCohortReports {
     return r is ConsensusReadyCohort ? r.item(id) : null;
   }
 
+  // Matches Web W6: both cohorts must publish this item before comparing it.
   bool differs(String id) {
+    if (verifiedHuman is! ConsensusReadyCohort ||
+        allAccounts is! ConsensusReadyCohort) {
+      return false;
+    }
     final v = item(ConsensusCohort.verifiedHuman, id);
     final a = item(ConsensusCohort.allAccounts, id);
     return !snapshotsMismatch &&
+        !comparisonBlocked &&
         v != null &&
         a != null &&
         v.comparable &&
@@ -271,6 +290,61 @@ class DualCohortReports {
     if (allAccounts is ConsensusReadyCohort)
       allAccounts as ConsensusReadyCohort,
   ];
+}
+
+bool _private(Object? value) {
+  if (value is! Map) return false;
+  final reasons = value['reason_codes'];
+  return value['suppressed'] == true ||
+      value['privacy_suppressed'] == true ||
+      value['privacy_suppression'] == true ||
+      value['public'] == false ||
+      value['published'] == false ||
+      value['is_public'] == false ||
+      value['status'] == 'privacy_suppressed' ||
+      (reasons is List && reasons.contains('privacy_suppressed'));
+}
+
+/// Legacy responses contain one cohort. The server publishes different == true
+/// only when both cohorts published that item in the same snapshot.
+bool legacyConsensusDiffers(Map topic, Object? report, Object? item) {
+  if (topic.containsKey('reports') || report is! Map || item is! Map) {
+    return false;
+  }
+  final current = topic['report'];
+  if (current is! Map || current['status'] != 'ready') return false;
+  if (report['status'] != 'ready' || _private(current) || _private(report)) {
+    return false;
+  }
+  for (final r in [current, report]) {
+    final n = r['participant_count'];
+    if (n != null && (n is! int || n <= 0)) return false;
+    final threshold = r['threshold'];
+    if (threshold != null) {
+      if (threshold is! int || threshold <= 0 || n is! int || n < threshold) {
+        return false;
+      }
+    }
+  }
+  if (_private(item) || item['different'] != true) return false;
+  final reasons = item['reason_codes'];
+  if (reasons is List && reasons.contains('insufficient_n')) return false;
+  if (ConsensusClassification.parse(item['classification']) == null) {
+    return false;
+  }
+  final agree = _count(item['agree']), disagree = _count(item['disagree']);
+  if (agree == null || disagree == null || agree + disagree == 0) {
+    return false;
+  }
+  final denominators = item['denominators'];
+  if (denominators != null) {
+    if (denominators is! List ||
+        denominators.length != 2 ||
+        denominators.any((d) => d is! int || d <= 0)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 bool _differentTime(String a, String b) {

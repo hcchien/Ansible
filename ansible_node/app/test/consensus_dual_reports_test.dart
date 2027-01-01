@@ -565,6 +565,194 @@ void main() {
       );
     }
 
+    testWidgets(
+      'difference notice requires both cohorts and items to be publishable',
+      (tester) async {
+        Map<String, dynamic> baseItem() => {
+          'statement_id': 's',
+          'classification': 'cross_group_agree',
+          'different': true,
+          'reason_codes': <String>[],
+          'agree_ratio': 0.8,
+          'disagree_ratio': 0.2,
+        };
+
+        Future<void> check(
+          Map<String, dynamic> reports,
+          bool visible, {
+          Map<String, dynamic>? legacy,
+        }) async {
+          await tester.pumpWidget(const SizedBox());
+          data = topic(reports);
+          if (legacy != null) data['report'] = legacy;
+          await pump(tester);
+          expect(
+            inNew(find.text('≠ 兩組樣本結果不同　同意率相差至少 15 個百分點')),
+            visible ? findsOneWidget : findsNothing,
+          );
+          expect(
+            inNew(find.textContaining('項觀點：兩組樣本結果不同')),
+            visible ? findsOneWidget : findsNothing,
+          );
+        }
+
+        final variants = <Map<String, dynamic>>[
+          {'privacy_suppressed': true},
+          {
+            'reason_codes': ['privacy_suppressed'],
+          },
+          {'status': 'privacy_suppressed'},
+          {
+            'reason_codes': ['insufficient_n'],
+          },
+          {'classification': null},
+          {'classification': 'unknown'},
+          {'agree_ratio': null},
+          {'disagree_ratio': null},
+        ];
+        for (final changed in variants) {
+          for (final c in ['verified_human', 'all_accounts']) {
+            final otherCohort = c == 'verified_human'
+                ? 'all_accounts'
+                : 'verified_human';
+            final guarded = ready(
+              c,
+              items: [
+                {...baseItem(), ...changed},
+              ],
+            );
+            final open = ready(otherCohort, different: true);
+            await check(
+              c == 'verified_human' ? pair(guarded, open) : pair(open, guarded),
+              false,
+            );
+            expect(inItem(otherCohort, '同意 80%'), findsOneWidget);
+          }
+        }
+
+        for (final c in ['verified_human', 'all_accounts']) {
+          final private = {
+            ...ready(c, different: true),
+            'privacy_suppressed': true,
+          };
+          await check(
+            pair(
+              c == 'verified_human'
+                  ? private
+                  : ready('verified_human', different: true),
+              c == 'all_accounts'
+                  ? private
+                  : ready('all_accounts', different: true),
+            ),
+            false,
+          );
+          expect(inItem(c, '同意 80%'), findsOneWidget);
+
+          final insufficient = {
+            ...ready(c, different: true),
+            'participant_count': 10,
+          };
+          await check(
+            pair(
+              c == 'verified_human'
+                  ? insufficient
+                  : ready('verified_human', different: true),
+              c == 'all_accounts'
+                  ? insufficient
+                  : ready('all_accounts', different: true),
+            ),
+            false,
+          );
+        }
+
+        await check(
+          pair(
+            ready('verified_human', different: true),
+            ready('all_accounts', different: true),
+          ),
+          false,
+          legacy: {'status': 'under_review'},
+        );
+        await check(
+          pair(ready('verified_human'), ready('all_accounts')),
+          false,
+        );
+        await check(
+          pair(
+            ready('verified_human', different: true),
+            ready('all_accounts', agree: 0.4, disagree: 0.6),
+          ),
+          true,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('legacy difference notice requires a current public result', (
+      tester,
+    ) async {
+      final publishedItem = <String, dynamic>{
+        ...Map<String, dynamic>.from(
+          (legacyReport['items'] as List).single as Map,
+        ),
+        'different': true,
+        'denominators': [40, 80],
+      };
+
+      Future<void> check(
+        bool visible, {
+        Map<String, dynamic> itemChanges = const {},
+        Map<String, dynamic> reportChanges = const {},
+        String? currentStatus,
+      }) async {
+        await tester.pumpWidget(const SizedBox());
+        final report = <String, dynamic>{
+          ...legacyReport,
+          ...reportChanges,
+          'items': [
+            {...publishedItem, ...itemChanges},
+          ],
+        };
+        data = topic(null, false);
+        data['report'] = currentStatus == null
+            ? report
+            : {...report, 'status': currentStatus};
+        data['last_safe'] = currentStatus == null ? null : report;
+        await pump(tester);
+        expect(
+          find.textContaining('兩組樣本結果不同'),
+          visible ? findsOneWidget : findsNothing,
+        );
+        expect(find.text('公布時段'), findsOneWidget);
+      }
+
+      await check(true);
+      await check(false, itemChanges: {'different': false});
+      await check(false, itemChanges: {'different': null});
+      await check(false, itemChanges: {'privacy_suppressed': true});
+      await check(
+        false,
+        itemChanges: {
+          'reason_codes': ['privacy_suppressed'],
+        },
+      );
+      await check(false, reportChanges: {'status': 'insufficient'});
+      await check(false, reportChanges: {'privacy_suppressed': true});
+      await check(
+        false,
+        itemChanges: {
+          'denominators': [40, 0],
+        },
+      );
+      await check(
+        false,
+        reportChanges: {'participant_count': 30, 'threshold': 40},
+      );
+      await check(false, currentStatus: 'under_review');
+      await check(false, currentStatus: 'recomputing');
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('absent reports keeps legacy single-cohort behavior', (
       tester,
     ) async {
