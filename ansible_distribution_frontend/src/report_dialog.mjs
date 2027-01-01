@@ -1,17 +1,18 @@
 import { escapeHtml as e } from './forum_shell_renderer.mjs';
+import { reportSignalLabel } from './report_signals.mjs';
+
 import { reasonCodeLabel, targetKindLabel } from './forum_ui_text.mjs';
 import { t } from './web_i18n.mjs';
 import { normalizeFrontendError } from './error_taxonomy.mjs';
 import {
-  AUTOMATED, MISINFO, PLATFORM_REPORT_REASONS, REPORT_SIGNALS,
+  AUTOMATED, MISINFO, REPORT_SIGNALS,
   buildReportRequest, noteLimit, parseReportRetryAfter,
-  reportLength, reportGroups, validateReportInput, serializeReportNote, REPORT_TOTAL_NOTE_LIMIT, expectedReportReviewer,
+  reportLength, reportGroups, validateReportInput, expectedReportReviewer, setReportSubmitGuard,
 } from './report_client.mjs';
 
+export { reportSignalLabel };
+
 const r = (key, params) => t('report.u3.' + key, params);
-export function reportSignalLabel(code, signal) {
-  return r((code === MISINFO ? 'misinfo.' : 'ai.') + signal);
-}
 export function reportAccount(session) {
   return session?.authenticated ? String(session.subjectDid ?? session.did ?? '') : null;
 }
@@ -43,6 +44,13 @@ function classify(error) {
   const code = error?.code ?? error?.message;
   const n = normalizeFrontendError(error);
   const status = error?.status ?? n?.status;
+  if (status === 422 && code === 'invalid_source_url') {
+    return { kind: 'fields', fields: { sourceUrl: true }, messages: { sourceUrl: 'misinfo.url.error' } };
+  }
+  if (status === 422 && code === 'invalid_signals') {
+    return { kind: 'fields', fields: { signals: true }, messages: { signals: 'error.signals' } };
+  }
+  if (code === 'legacy_report_details_too_long') return { kind: 'legacyTooLong' };
   if (code === 'platform_report_unavailable') return { kind: 'unavailable' };
   if (status === 401 || (!status && n?.type === 'unauthenticated') || n?.type === 'session_expired') return { kind: 'auth' };
   if (status === 404 || status === 410 || code === 'unknown_target' || code === 'content_not_found') return { kind: 'gone' };
@@ -387,7 +395,6 @@ export function createReportDialog({
       else delete m.errors[code][field];
     }
     updateField(code, field);
-    updateCombined();
     if (field === 'note') {
       const counter = dialog.querySelector('[data-report-counter]');
       if (counter) counter.textContent = reportLength(draft.note.trim()) + '/' + noteLimit(code);
@@ -416,26 +423,20 @@ export function createReportDialog({
       : draft.signals.filter((item) => item !== signal);
     const check = el.parentElement?.querySelector('.report-chip-check');
     if (check) check.textContent = el.checked ? '✓' : '';
-    updateCombined();
-  }
-
-  function combinedHtml() {
-    const code = mode(s).selected;
-    if (!PLATFORM_REPORT_REASONS.includes(code)) return '';
-    const combined = serializeReportNote(buildReportRequest(targetOf(s), code, draftOf(s, code)));
-    if (!combined.length) return '';
-    let html = '<p class="report-hint">' + e(r('serial.total', { count: combined.length, max: REPORT_TOTAL_NOTE_LIMIT })) + '</p>';
-    if (combined.truncated) {
-      html += '<p class="report-field-error">' + e(r('serial.truncated', { max: REPORT_TOTAL_NOTE_LIMIT })) + '</p>' +
-        '<details><summary>' + e(r('serial.preview')) + '</summary><p class="report-combined-preview">' +
-        e(combined.note) + '</p></details>';
+    const m = mode(s);
+    const errors = m.errors[m.selected];
+    if (errors?.signals) {
+      const next = validateReportInput(targetOf(s), m.selected, draft);
+      if (next.signals) errors.signals = next.signals;
+      else delete errors.signals;
+      const error = dialog.querySelector('[data-report-error="signals"]');
+      if (error) error.textContent = errors.signals ? fieldError(m.selected, 'signals', errors.signals) : '';
+      const group = el.closest?.('.report-signals');
+      if (group) {
+        if (errors.signals) group.setAttribute('aria-invalid', 'true');
+        else group.removeAttribute('aria-invalid');
+      }
     }
-    return html;
-  }
-
-  function updateCombined() {
-    const el = dialog?.querySelector('[data-report-combined]');
-    if (el) el.innerHTML = combinedHtml();
   }
 
   function summary() {
@@ -533,6 +534,7 @@ export function createReportDialog({
       origin: r('error.origin'),
       category: r('error.category'),
       invalid: r('error.field'),
+      legacyTooLong: r('error.legacyTooLong'),
       unknown: r('error.unknown'),
       receipt: r('error.receipt'),
       duplicateOther: r('error.duplicateOther', { category: reasonCodeLabel(failure.category) }),
@@ -571,7 +573,7 @@ export function createReportDialog({
     if (REPORT_SIGNALS[code]) {
       const question = code === MISINFO ? 'misinfo.question' : 'ai.question';
       html += '<fieldset class="report-signals" aria-describedby="report-error-signals' +
-        (code === MISINFO ? ' report-opinion' : '') + '"><legend>' + e(r(question)) + '</legend>';
+        (code === MISINFO ? ' report-opinion' : '') + '"' + (errors.signals ? ' aria-invalid="true"' : '') + '"><legend>' + e(r(question)) + '</legend>';
       if (code === MISINFO) html += '<p class="report-hint" id="report-opinion">' + e(r('misinfo.opinion')) + '</p>';
       html += '<div class="report-chips">';
       for (const signal of REPORT_SIGNALS[code]) {
@@ -599,7 +601,6 @@ export function createReportDialog({
       aria('note', ' report-counter report-privacy') + '>' + e(draft.note) + '</textarea>' +
       '<span class="report-counter" id="report-counter" data-report-counter>' + reportLength(draft.note.trim()) + '/' + noteLimit(code) + '</span>' +
       error('note') + '</div>';
-    html += '<div data-report-combined>' + combinedHtml() + '</div>';
     html += '<p class="report-hint" id="report-privacy">' + e(r('privacy.input')) + '</p></fieldset>';
     html += contextButton();
 
@@ -800,6 +801,11 @@ export function createReportDialog({
       m.attempts[code] = { fingerprint, id: submissionId() };
     }
     request.submissionId = m.attempts[code].id;
+    setReportSubmitGuard(request, () => {
+      if (startedEpoch !== epoch || currentAccount() !== state.owner) {
+        throw { code: 'account_changed', status: 401 };
+      }
+    });
     const retrying = Boolean(m.attempts[code].sent);
     m.attempts[code].sent = true;
 
@@ -865,8 +871,14 @@ export function createReportDialog({
       }
       if (outcome.kind === 'fields') {
         m.errors[code] = {};
+        if (outcome.fields.signals && !REPORT_SIGNALS[code]) {
+          // No signals control exists for this category; still show a clear message.
+          outcome.kind = 'invalid';
+        }
+        if (narrow()) m.step = 'details';
         for (const field of Object.keys(outcome.fields)) {
-          m.errors[code][field] = field === 'sourceUrl' ? 'misinfo.url.error' : 'error.field';
+          m.errors[code][field] = outcome.messages?.[field] ??
+            (field === 'sourceUrl' ? 'misinfo.url.error' : field === 'signals' ? 'error.signals' : 'error.field');
         }
       }
       if (outcome.kind === 'gone') m.view = 'gone';

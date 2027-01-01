@@ -8,7 +8,7 @@ import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHomeFeedReader, streamHome } from './src/home_ssr.mjs';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 import {
   buildDescription,
@@ -180,7 +180,14 @@ const HOP_BY_HOP_HEADERS = new Set([
 // localized HTML, runtime configuration or user data in this map.
 function loadBundles(root) {
   const bundles = new Map();
-  for (const path of ['/src/main.mjs', '/src/styles.css']) {
+  const paths = ['/src/main.mjs', '/src/styles.css'];
+  const chunkDir = resolve(root, 'src/chunks');
+  if (existsSync(chunkDir)) {
+    for (const name of readdirSync(chunkDir)) {
+      if (/^[\w-]+\.[a-f0-9]{24}\.mjs$/.test(name)) paths.push('/src/chunks/' + name);
+    }
+  }
+  for (const path of paths) {
     const file = resolve(root, '.' + path);
     if (!existsSync(file + '.br')) continue;
     const identity = readFileSync(file);
@@ -326,7 +333,10 @@ async function handleRequest(request, response, context) {
     const body = bundle[encoding];
     // A URL from another revision may still reach us during a rollout.
     // Only cache when the actual bytes match the requested version.
-    const current = url.search === '?v=' + bundle.version;
+    const current = url.pathname.startsWith('/src/chunks/')
+      ? url.pathname.endsWith('.' + bundle.version + '.mjs') &&
+        (url.search === '' || /^\?retry=[a-z0-9-]+$/.test(url.search))
+      : url.search === '?v=' + bundle.version;
     response.writeHead(200, {
       ...SECURITY_HEADERS,
       'content-type': MIME_TYPES[extname(url.pathname)],
@@ -753,7 +763,8 @@ async function serveFrontendAsset(request, response, url, { rootDir }) {
 
   const resolvedFilePath = await resolveStaticFile(filePath, rootDir, pathname);
   if (!resolvedFilePath) {
-    response.writeHead(404, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8' });
+    response.writeHead(404, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8',
+      ...(pathname.startsWith('/src/chunks/') ? { 'cache-control': 'no-store' } : {}) });
     response.end('Not found');
     return;
   }

@@ -57,6 +57,75 @@ export function isReportHttpUrl(value) {
   }
 }
 
+// Match B1c, which uses Erlang's URI parser rather than the browser URL parser.
+// Keep isReportHttpUrl unchanged for displaying existing moderation links.
+function serverSourceUrlError(code, value) {
+  if (value == null) return null;
+  if (typeof value !== 'string') return 'misinfo.url.error';
+  const url = value.trim();
+  if (!url) return null;
+  if (code !== MISINFO) return 'misinfo.url.error';
+  if (/[\s\\\u0000-\u001f\u007f]/.test(url)) return 'misinfo.url.error';
+  const match = /^https?:\/\/([^/?#]*)([^?#]*)(?:\?[^#]*)?(?:#.*)?$/i.exec(url);
+  if (!match) return 'misinfo.url.error';
+  const authority = match[1];
+  const rest = url.slice(url.indexOf('://') + 3 + authority.length);
+  const part = /^[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*$/;
+  if (rest.split('#').length > 2 || !part.test(rest.replace('#', ''))) return 'misinfo.url.error';
+  const at = authority.split('@');
+  if (at.length > 2) return 'misinfo.url.error';
+  if (at.length === 2 && !/^[A-Za-z0-9._~!$&'()*+,;=:%-]*$/.test(at[0])) return 'misinfo.url.error';
+  const hostPort = at[at.length - 1];
+  if (hostPort.startsWith('[')) {
+    const ipv6 = /^\[([0-9A-Fa-f:.]+)\](?::[0-9]*)?$/.exec(hostPort);
+    if (!ipv6 || !ipv6[1].includes(':')) return 'misinfo.url.error';
+    try {
+      if (!new URL('http://[' + ipv6[1] + ']/').hostname) return 'misinfo.url.error';
+    } catch {
+      return 'misinfo.url.error';
+    }
+  } else {
+    const host = /^([A-Za-z0-9._~!$&'()*+,;=%-]+)(?::[0-9]*)?$/.exec(hostPort);
+    if (!host) return 'misinfo.url.error';
+  }
+  if (reportLength(url) > 2048) return 'url.long';
+  return null;
+}
+
+// International links are converted to the ASCII form accepted by B1c.
+// The dialog keeps the text exactly as the user entered it.
+function normalizedSourceUrl(value) {
+  if (typeof value !== 'string') return value;
+  const url = value.trim();
+  if (!/[^\u0000-\u007f]/.test(url) || !isReportHttpUrl(url)) return url;
+  try { return new URL(url).href; } catch { return url; }
+}
+
+export function reportSourceUrlError(code, value) {
+  if (typeof value !== 'string') return serverSourceUrlError(code, value);
+  const url = value.trim();
+  if (code !== MISINFO) return serverSourceUrlError(code, url);
+  const normalized = normalizedSourceUrl(url);
+  const error = serverSourceUrlError(code, normalized);
+  if (reportLength(url) > 2048) {
+    // Match the server: malformed URLs return the same invalid_source_url code.
+    return error ?? 'url.long';
+  }
+  return error;
+}
+
+function allowedSignals(code) {
+  return Object.prototype.hasOwnProperty.call(REPORT_SIGNALS, code) ? REPORT_SIGNALS[code] : [];
+}
+
+export function validReportSignals(code, signals) {
+  if (signals == null) return true;
+  if (!Array.isArray(signals)) return false;
+  const allowed = allowedSignals(code);
+  return signals.length <= allowed.length &&
+    signals.every((signal) => typeof signal === 'string' && allowed.includes(signal));
+}
+
 export function validateReportInput(target, code, draft = {}) {
   const errors = {};
   if (!reportGroups(target).some(([, codes]) => codes.includes(code))) {
@@ -68,13 +137,13 @@ export function validateReportInput(target, code, draft = {}) {
   else if (reportLength(note.trim()) > noteLimit(code)) {
     errors.note = PLATFORM_REPORT_REASONS.includes(code) ? 'note.error' : 'note.long';
   }
+  // Drafts are stored per category; only misinformation displays a source link.
   if (code === MISINFO) {
-    const url = String(draft.sourceUrl ?? '').trim();
-    if (url && !isReportHttpUrl(url)) errors.sourceUrl = 'misinfo.url.error';
-    else if (url.length > 2048) errors.sourceUrl = 'url.long';
+    const error = reportSourceUrlError(code, draft.sourceUrl);
+    if (error) errors.sourceUrl = error;
   }
-  if ((draft.signals ?? []).some((signal) => !(REPORT_SIGNALS[code] ?? []).includes(signal))) {
-    errors.signals = 'error.field';
+  if (!validReportSignals(code, draft.signals)) {
+    errors.signals = 'error.signals';
   }
   return errors;
 }
@@ -91,11 +160,15 @@ export function buildReportRequest(target, code, draft) {
     ...(isAccountReport(target) && !target.anonymous && target.authorDid
       ? { authorDid: target.authorDid } : {}),
   };
-  if (REPORT_SIGNALS[code]) {
-    request.signals = REPORT_SIGNALS[code].filter((signal) => (draft.signals ?? []).includes(signal));
+  const signals = draft.signals;
+  if (REPORT_SIGNALS[code] || (signals != null && (!Array.isArray(signals) || signals.length))) {
+    // Preserve invalid values so submission rejects them instead of dropping them.
+    request.signals = validReportSignals(code, signals)
+      ? allowedSignals(code).filter((signal) => (signals ?? []).includes(signal))
+      : (Array.isArray(signals) ? [...signals] : signals);
   }
   if (code === MISINFO) {
-    request.sourceUrl = String(draft.sourceUrl ?? '').trim() || null;
+    request.sourceUrl = typeof draft.sourceUrl === 'string' ? draft.sourceUrl.trim() || null : (draft.sourceUrl ?? null);
   }
   return request;
 }
@@ -106,8 +179,8 @@ export function reportError(code, status, extra = {}) {
 
 export const REPORT_TOTAL_NOTE_LIMIT = 2000;
 
-// TODO(B1c): Send source_url and signals as separate structured private fields
-// when Backend supports them. Until then, serialize them into the private note.
+// Temporary compatibility only: Backends before B1c ignore source_url and signals.
+// Remove after every deployed Backend supports structured report details.
 export function serializeReportNote(request) {
   const lines = [];
   if (request.reasonCode === MISINFO && request.sourceUrl) {
@@ -147,18 +220,53 @@ export function expectedReportReviewer(request) {
     ? 'board' : 'platform';
 }
 
+// B1c receipts and older receipts look identical. The following validation-only
+// request cannot create a report: its reason and signals are always invalid.
+// It contains none of the user's private report details.
+export const REPORT_DETAILS_PROBE = '__elix_report_details_probe__';
+
+// The lazy dialog bundles its own copy of this module, so attach the guard
+// to the request itself. Symbol properties are not included in JSON.
+const submissionGuard = Symbol.for('elix.report.submitGuard');
+
+export function setReportSubmitGuard(request, guard) {
+  Object.defineProperty(request, submissionGuard, { value: guard, configurable: true });
+}
+
+async function errorForResponse(response, data) {
+  return new RelayApiError(data?.error ?? 'request failed with HTTP ' + response.status, {
+    status: response.status,
+    code: data?.error,
+    detail: data?.detail,
+    body: data,
+    retryAfter: response.headers?.get?.('retry-after') ?? undefined,
+  });
+}
+
 export async function submitPlatformReport(request, { relayBaseUrl = '', fetchImpl = globalThis.fetch } = {}) {
   const target = wireTarget(request);
   if (target.entity_type === 'profile' && request.reasonCode === MISINFO) {
     throw reportError('invalid_reason_code', 422);
   }
+
+  const urlError = reportSourceUrlError(request.reasonCode, request.sourceUrl);
+  if (urlError) throw reportError('invalid_source_url', 422);
+  if (!validReportSignals(request.reasonCode, request.signals)) {
+    throw reportError('invalid_signals', 422);
+  }
+  const sourceUrl = typeof request.sourceUrl === 'string' ? normalizedSourceUrl(request.sourceUrl) : '';
+  const signals = allowedSignals(request.reasonCode).filter((signal) => (request.signals ?? []).includes(signal));
+  const hasDetails = Boolean(sourceUrl || signals.length);
+
   const body = {
     event_type: 'report_content',
     ...target,
     reason_code: request.reasonCode,
   };
-  const { note } = serializeReportNote(request);
-  if (note) body.note = note;
+  if (request.note) body.note = request.note;
+  if (sourceUrl) body.source_url = sourceUrl;
+  if (signals.length) body.signals = signals;
+
   const boardEntry = expectedReportReviewer(request) === 'board';
   const path = boardEntry ? '/api/v1/forum-host/web/reports' : '/api/v3/safety/reports';
   const payload = boardEntry ? {
@@ -166,7 +274,7 @@ export async function submitPlatformReport(request, { relayBaseUrl = '', fetchIm
     target_ref: target.entity_id,
     board_id: request.boardId ?? '',
     reason_code: request.reasonCode,
-    note: note || null,
+    note: request.note || null,
   } : body;
 
   const base = relayBaseUrl ? trimTrailingSlash(relayBaseUrl) : '';
@@ -175,27 +283,54 @@ export async function submitPlatformReport(request, { relayBaseUrl = '', fetchIm
     : base + path;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20000);
-  try {
+
+  async function post(data) {
     const response = await fetchImpl(url, {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(data),
       signal: controller.signal,
     });
-    let data = null;
-    try { data = await response.json(); } catch (error) {
+    let parsed = null;
+    try { parsed = await response.json(); } catch (error) {
       if (controller.signal.aborted) throw error;
     }
-    if (!response.ok) {
-      throw new RelayApiError(data?.error ?? 'request failed with HTTP ' + response.status, {
-        status: response.status,
-        code: data?.error,
-        detail: data?.detail,
-        body: data,
-        retryAfter: response.headers?.get?.('retry-after') ?? undefined,
-      });
+    return { response, data: parsed };
+  }
+
+  try {
+    if (hasDetails && !boardEntry) {
+      // Check for every detailed submission so a rollback cannot silently lose data.
+      let structured = false;
+      try {
+        const probe = await post({
+          event_type: 'report_content',
+          ...target,
+          reason_code: REPORT_DETAILS_PROBE,
+          signals: REPORT_DETAILS_PROBE,
+        });
+        structured = probe.response.status === 422 && probe.data?.error === 'invalid_signals';
+        if ([401, 403, 429].includes(probe.response.status)) {
+          throw await errorForResponse(probe.response, probe.data);
+        }
+      } catch (error) {
+        if (controller.signal.aborted || error instanceof RelayApiError) throw error;
+        // An unknown or unreachable capability falls back to the format both versions store.
+      }
+      if (!structured) {
+        const legacy = serializeReportNote({ ...request, sourceUrl, signals });
+        if (legacy.truncated) throw reportError('legacy_report_details_too_long', 422);
+        delete payload.source_url;
+        delete payload.signals;
+        if (legacy.note) payload.note = legacy.note;
+        else delete payload.note;
+      }
     }
+    request[submissionGuard]?.();
+    if (controller.signal.aborted) throw new Error('report_timeout');
+    const { response, data } = await post(payload);
+    if (!response.ok) throw await errorForResponse(response, data);
     const event = boardEntry ? data?.report : data?.event;
     if (!event || (response.status !== 201 && response.status !== 200)) return null;
     const wireKind = target.entity_type;

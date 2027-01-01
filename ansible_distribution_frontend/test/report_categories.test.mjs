@@ -7,7 +7,7 @@ import { reasonCodeLabel, publicReasonLabel } from '../src/forum_ui_text.mjs';
 import { getTranslationKeys, setCurrentLocale, t } from '../src/web_i18n.mjs';
 import {
   AUTOMATED, MISINFO, buildReportRequest, parseReportRetryAfter, reportGroups,
-  serializeReportNote, submitPlatformReport, validateReportInput,
+  REPORT_DETAILS_PROBE, submitPlatformReport, validateReportInput,
 } from '../src/report_client.mjs';
 
 setCurrentLocale('zh-Hant');
@@ -24,6 +24,9 @@ let override = null;
 const calls = [];
 const fetchImpl = async (url, options) => {
   const body = JSON.parse(options.body);
+  if (body.reason_code === REPORT_DETAILS_PROBE) {
+    return new Response(JSON.stringify({ error: 'invalid_signals' }), { status: 422 });
+  }
   calls.push({ url, options, body });
   if (override) { const response = override; override = null; return response; }
   if (url === '/api/v1/forum-host/web/reports') {
@@ -129,20 +132,16 @@ assert.deepEqual(validateReportInput(thread, MISINFO, { sourceUrl: '  https://ex
 const details = { note: '  說明  ', sourceUrl: ' https://example.com/a ', signals: ['outdated', 'inaccurate'] };
 assert.deepEqual(buildReportRequest(thread, MISINFO, details).signals, ['inaccurate', 'outdated']);
 await send(thread, MISINFO, details);
-assert.equal(calls.at(-1).body.signals, undefined);
-assert.equal(calls.at(-1).body.source_url, undefined);
-assert.match(calls.at(-1).body.note, /https:\/\/example\.com\/a/);
-assert.match(calls.at(-1).body.note, /與事實不符/);
-assert.match(calls.at(-1).body.note, /說明/);
-await send(thread, 'spam', details);
+assert.deepEqual(calls.at(-1).body.signals, ['inaccurate', 'outdated']);
+assert.equal(calls.at(-1).body.source_url, 'https://example.com/a');
+assert.equal(calls.at(-1).body.note, '說明');
+await send(thread, 'spam', { note: details.note });
 assert.equal(calls.at(-1).body.note, '說明');
 
 const long = { note: '尾端說明', sourceUrl: 'https://example.com/' + 'a'.repeat(2020), signals: ['inaccurate'] };
-const serialized = serializeReportNote(buildReportRequest(thread, MISINFO, long));
-assert.equal(serialized.truncated, true);
-assert.equal(Array.from(serialized.note).length, 2000);
 await send(thread, MISINFO, long);
-assert.equal(calls.at(-1).body.note, serialized.note);
+assert.equal(calls.at(-1).body.note, '尾端說明');
+assert.equal(calls.at(-1).body.source_url, long.sourceUrl);
 
 const vm = (page, forum, viewer = session) => buildAppViewModel({
   route: { pageId: PAGE_IDS[page], params: page === 'profile' ? { did: profile.ref } : {} },
