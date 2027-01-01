@@ -1,98 +1,108 @@
 /* ─────────────────────────────────────────────
    ELIX WEB — Apple-inspired clarity
-   Canonical source: top-level Elix Web.html in the 2026-08-31 handoff.
-   Quiet surfaces, accessible Elix green actions, adaptive system typography.
+   I4: layout B, palette C. New values live directly in the existing token blocks.
    ───────────────────────────────────────────── */
 :root {
   color-scheme: light;
-  --background: #FFFFFF;
-  --background-soft: #F2F4F0;
+  --background: #F4F5F2;
+  --background-soft: #EAECE7;
   --surface: #FFFFFF;
-  --surface-raised: #F2F4F0;
-  --surface-deep: #D0D9CD;
-  --border: #D0D9CD;
-  --border-soft: #E5EAE2;
-  --border-strong: #ADB6AA;
-  --muted-fill: #D0D9CD;
-  --accent: #526B16;
-  --lavender: #1D211C;
-  --highlight: #D94EE8;
-  --warning: #C0475C;
-  --danger: #C0475C;
-  --success: #526B16;
-  --sky: #5D645E;
-  --navy: #526B16;
-  --text: #1D211C;
-  --muted: #5D645E;
-  --faint: #636B60;
+  --surface-raised: #EAECE7;
+  --surface-deep: #DCE1DC;
+  --border: #D6DDD8;
+  --border-soft: #D6DDD8;
+  --border-strong: #64706A;
+  --accent: #1D5E4E;
+  --warning: #8A4B0F;
+  --danger: #AD2E32;
+  --success: #1D5E4E;
+  --text: #181D1B;
+  --muted: #525D58;
+  --faint: #5E6963;
   --on-accent: #FFFFFF;
-  --glow: 0 0 18px color-mix(in oklab, var(--accent) 22%, transparent);
+  --primary-hover: #174C3F;
+  --primary-pressed: #123D33;
+  --primary-soft: #E3EFEA;
+  --accent-warm: #9E462C;
+  --lavender: var(--text);
+  --highlight: var(--accent);
   --paper: var(--background);
   --rule: var(--border);
-  --rule-soft: var(--border-soft);
-  --ochre: var(--accent);
-  --ink-muted: var(--muted);
-  --serif: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
-  --serif-en: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
-  --display: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
-  --mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono",
-    Menlo, monospace;
+  --danger-soft: #F8E7E7;
+  --pressed-overlay: rgba(24,29,27,0.06);
+  --bar-material: rgba(244,245,242,0.86);
+  --sans: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", Roboto, sans-serif;
+  --display: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", Roboto, sans-serif;
+  --serif: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  --hairline: 0.5px;
+  --motion-fast: 120ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
   font-family: var(--sans);
 }
 
 /* Paper theme — explicit selection (wins inside a dark system) */
 .forum-shell[data-theme="light"] {
   color-scheme: light;
-  --background: #FFFFFF;
-  --background-soft: #F2F4F0;
+  --background: #F4F5F2;
+  --background-soft: #EAECE7;
   --surface: #FFFFFF;
-  --surface-raised: #F2F4F0;
-  --surface-deep: #D0D9CD;
-  --border: #D0D9CD;
-  --border-soft: #E5EAE2;
-  --border-strong: #ADB6AA;
-  --muted-fill: #D0D9CD;
-  --accent: #526B16;
-  --lavender: #1D211C;
-  --highlight: #D94EE8;
-  --warning: #C0475C;
-  --danger: #C0475C;
-  --success: #526B16;
-  --sky: #5D645E;
-  --navy: #526B16;
-  --text: #1D211C;
-  --muted: #5D645E;
-  --faint: #636B60;
+  --surface-raised: #EAECE7;
+  --surface-deep: #DCE1DC;
+  --border: #D6DDD8;
+  --border-soft: #D6DDD8;
+  --border-strong: #64706A;
+  --accent: #1D5E4E;
+  --warning: #8A4B0F;
+  --danger: #AD2E32;
+  --success: #1D5E4E;
+  --text: #181D1B;
+  --muted: #525D58;
+  --faint: #5E6963;
   --on-accent: #FFFFFF;
-  --glow: 0 0 18px color-mix(in oklab, var(--accent) 18%, transparent);
+  --primary-hover: #174C3F;
+  --primary-pressed: #123D33;
+  --primary-soft: #E3EFEA;
+  --accent-warm: #9E462C;
+  --lavender: var(--text);
+  --highlight: var(--accent);
+  --paper: var(--background);
+  --rule: var(--border);
+  --danger-soft: #F8E7E7;
+  --pressed-overlay: rgba(24,29,27,0.06);
+  --bar-material: rgba(244,245,242,0.86);
 }
 
 /* Ink theme — explicit selection */
 .forum-shell[data-theme="dark"] {
   color-scheme: dark;
-  --background: #1D211C;
-  --background-soft: #242823;
-  --surface: #242823;
-  --surface-raised: #242823;
-  --surface-deep: #30362E;
-  --border: #3D3F39;
-  --border-soft: #2E302B;
-  --border-strong: #51544B;
-  --muted-fill: #30362E;
-  --accent: #B2D477;
-  --lavender: #F2F4F0;
-  --highlight: #E876F0;
-  --warning: #E58C91;
-  --danger: #E58C91;
-  --success: #B2D477;
-  --sky: #ADB3A9;
-  --navy: #B2D477;
-  --text: #F2F4F0;
-  --muted: #ADB3A9;
-  --faint: #A5ACA0;
-  --on-accent: #1D211C;
-  --glow: 0 0 20px color-mix(in oklab, var(--accent) 28%, transparent);
+  --background: #131715;
+  --background-soft: #252D29;
+  --surface: #1C221F;
+  --surface-raised: #252D29;
+  --surface-deep: #2F3833;
+  --border: #303A35;
+  --border-soft: #303A35;
+  --border-strong: #909D96;
+  --accent: #6BC7AE;
+  --warning: #E8AC66;
+  --danger: #F28D90;
+  --success: #6BC7AE;
+  --text: #EFF3F0;
+  --muted: #A4B0AA;
+  --faint: #98A49E;
+  --on-accent: #0C1F1A;
+  --primary-hover: #82D3BD;
+  --primary-pressed: #57B59C;
+  --primary-soft: #1F332C;
+  --accent-warm: #E6957A;
+  --lavender: var(--text);
+  --highlight: var(--accent);
+  --paper: var(--background);
+  --rule: var(--border);
+  --danger-soft: #3D2426;
+  --pressed-overlay: rgba(239,243,240,0.08);
+  --bar-material: rgba(19,23,21,0.82);
 }
 
 /* Ink theme — auto: follow the system */
@@ -100,28 +110,33 @@
   :root,
   .forum-shell[data-theme="auto"] {
     color-scheme: dark;
-    --background: #1D211C;
-    --background-soft: #242823;
-    --surface: #242823;
-    --surface-raised: #242823;
-    --surface-deep: #30362E;
-    --border: #3D3F39;
-    --border-soft: #2E302B;
-    --border-strong: #51544B;
-    --muted-fill: #30362E;
-    --accent: #B2D477;
-    --lavender: #F2F4F0;
-    --highlight: #E876F0;
-    --warning: #E58C91;
-    --danger: #E58C91;
-    --success: #B2D477;
-    --sky: #ADB3A9;
-    --navy: #B2D477;
-    --text: #F2F4F0;
-    --muted: #ADB3A9;
-    --faint: #A5ACA0;
-    --on-accent: #1D211C;
-    --glow: 0 0 20px color-mix(in oklab, var(--accent) 28%, transparent);
+    --background: #131715;
+    --background-soft: #252D29;
+    --surface: #1C221F;
+    --surface-raised: #252D29;
+    --surface-deep: #2F3833;
+    --border: #303A35;
+    --border-soft: #303A35;
+    --border-strong: #909D96;
+    --accent: #6BC7AE;
+    --warning: #E8AC66;
+    --danger: #F28D90;
+    --success: #6BC7AE;
+    --text: #EFF3F0;
+    --muted: #A4B0AA;
+    --faint: #98A49E;
+    --on-accent: #0C1F1A;
+    --primary-hover: #82D3BD;
+    --primary-pressed: #57B59C;
+    --primary-soft: #1F332C;
+    --accent-warm: #E6957A;
+    --lavender: var(--text);
+    --highlight: var(--accent);
+    --paper: var(--background);
+    --rule: var(--border);
+    --danger-soft: #3D2426;
+    --pressed-overlay: rgba(239,243,240,0.08);
+    --bar-material: rgba(19,23,21,0.82);
   }
 }
 
@@ -861,7 +876,7 @@ p {
   border: none;
   border-radius: 50%;
   background: var(--accent);
-  color: var(--highlight);
+  color: var(--on-accent);
   box-shadow: 0 0 0 3px var(--lavender);
   font-size: 28px;
   line-height: 1;
@@ -954,7 +969,7 @@ p {
 .board-new-poll { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .board-poll { display: grid; gap: 12px; margin-top: 16px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
 .board-poll-top { display: flex; justify-content: space-between; gap: 12px; color: var(--faint); font-family: var(--sans); font-size: 12px; }
-.board-poll-live { color: var(--navy); font-weight: 700; }
+.board-poll-live { color: var(--accent); font-weight: 700; }
 .board-poll-rule, .board-poll-vote-hint { margin: 0; color: var(--faint); font-family: var(--sans); font-size: 12px; line-height: 1.5; }
 .board-poll-options { display: grid; gap: 8px; }
 .board-poll-option { position: relative; overflow: hidden; min-height: 44px; padding: 10px 13px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); cursor: pointer; text-align: left; }
@@ -1268,21 +1283,7 @@ p {
   font-weight: 600;
 }
 
-.gate-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border: 1px solid var(--highlight);
-  border-radius: 999px;
-  padding: 3px 10px;
-  background: color-mix(in srgb, var(--highlight) 14%, var(--surface));
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  color: var(--highlight);
-  vertical-align: middle;
-}
+.gate-badge { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--muted); border-radius: 6px; padding: 3px 8px; background: transparent; font-family: var(--sans); font-size: 12px; font-weight: 600; line-height: 18px; color: var(--text); vertical-align: middle; }
 
 .gate-requirement {
   font-family: var(--serif);
@@ -2009,8 +2010,8 @@ p {
 }
 
 .thread-reply-avatar {
-  background: var(--highlight);
-  color: #FFFFFF;
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 17px;
 }
 
@@ -2876,7 +2877,7 @@ p {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
-  box-shadow: var(--glow);
+  box-shadow: none;
 }
 
 .login-page h2 {
@@ -3642,8 +3643,8 @@ p {
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: var(--highlight);
-  color: #FFFFFF;
+  background: var(--accent);
+  color: var(--on-accent);
   font-family: var(--serif);
   font-size: 26px;
   font-weight: 600;
@@ -3959,7 +3960,7 @@ h2 {
 
 .session-chip .tier,
 .session-chip.is-anonymous strong {
-  color: var(--sky);
+  color: var(--muted);
 }
 
 .permission-copy {
@@ -4082,7 +4083,7 @@ h2 {
 }
 
 .mini-promise .dot.is-moss {
-  background: var(--sky);
+  background: var(--muted);
 }
 
 .mini-promise .dot.is-accent {
@@ -4213,7 +4214,7 @@ h2 {
 }
 
 .post .src .b {
-  color: var(--sky);
+  color: var(--muted);
 }
 
 .post .heading {
@@ -4367,7 +4368,7 @@ h2 {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--sky);
+  background: var(--muted);
   flex-shrink: 0;
 }
 
@@ -4519,13 +4520,13 @@ h2 {
   border: none;
   border-radius: 13px;
   background: var(--accent);
-  color: var(--highlight);
+  color: var(--on-accent);
   box-shadow: 0 0 0 3px var(--lavender);
   gap: 0;
 }
 
 .mobile-tab.center:hover {
-  color: var(--highlight);
+  color: var(--on-accent);
 }
 
 .mobile-tab.center .mobile-icon {
@@ -4880,7 +4881,7 @@ h4 {
 .discovery-page a { display: inline-block; padding: 8px 0; }
 .open-elix-app { display: inline-flex; min-height: 44px; align-items: center; padding: 10px 18px; }
 .pk-pill, .signed-pill { width: fit-content; max-width: 100%; justify-self: start; align-self: start; }
-.mobile-compose-fab { color: #17200b; }
+.mobile-compose-fab { color: var(--on-accent); }
 .mobile-tabbar { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .mobile-tabbar a, .mobile-tabbar .mobile-tab { min-height: 48px; font-size: 11px; }
 @media (max-width: 767px) {
@@ -5081,9 +5082,10 @@ h4 {
 .timeline-actions .act, .discovery-page .timeline-actions .act,
 .timeline-reply-link, .discovery-page .timeline-reply-link { min-width: 44px; min-height: 44px; }
 .forum-shell :where(a, button, input, textarea, select, summary):focus-visible {
-  outline: 3px solid var(--accent); outline-offset: 3px;
+  outline: 2px solid var(--accent); outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
+  :root { --motion-fast: 0ms; }
   .forum-shell *, .forum-shell *::before, .forum-shell *::after {
     animation: none !important; transition: none !important; scroll-behavior: auto !important;
   }
@@ -5098,8 +5100,8 @@ h4 {
 /* Page composition — content first, one shared rhythm across destinations. */
 .forum-shell {
   --page-gap: 24px;
-  --page-radius: 20px;
-  --canvas: var(--background-soft);
+  --page-radius: 18px;
+  --canvas: var(--background);
   background: var(--canvas);
 }
 .command-header { background: var(--surface); padding: 12px 24px; gap: 20px; }
@@ -5750,7 +5752,7 @@ dialog.forum-shell.report-dialog::backdrop {
     font-size: 12px;
   }
 }
-.draft-status-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.82rem;color:var(--ink-secondary,#6e6e73);margin:6px 0}.draft-status-pill{padding:2px 8px;border-radius:999px;background:var(--surface-subtle,rgba(0,0,0,.05))}.draft-status-warn{color:#b45309}.draft-link-btn{background:none;border:0;color:var(--accent,#0071e3);cursor:pointer;padding:0 4px;font-size:inherit}.draft-dialog{border:1px solid var(--border,rgba(0,0,0,.12));border-radius:14px;padding:16px;background:var(--surface,#fff);margin:12px 0}.draft-conflict-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.draft-conflict-col{border:1px solid var(--border,rgba(0,0,0,.1));border-radius:10px;padding:10px}.draft-conflict-body{white-space:pre-wrap;font:inherit;margin:6px 0 0;max-height:200px;overflow:auto}.draft-modal-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}@media(max-width:640px){.draft-conflict-grid{grid-template-columns:1fr}}
+.draft-status-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.82rem;color:var(--muted);margin:6px 0}.draft-status-pill{padding:2px 8px;border-radius:999px;background:var(--surface-subtle,rgba(0,0,0,.05))}.draft-status-warn{color:var(--warning)}.draft-link-btn{background:none;border:0;color:var(--accent,#0071e3);cursor:pointer;padding:0 4px;font-size:inherit}.draft-dialog{border:1px solid var(--border,rgba(0,0,0,.12));border-radius:14px;padding:16px;background:var(--surface,#fff);margin:12px 0}.draft-conflict-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.draft-conflict-col{border:1px solid var(--border,rgba(0,0,0,.1));border-radius:10px;padding:10px}.draft-conflict-body{white-space:pre-wrap;font:inherit;margin:6px 0 0;max-height:200px;overflow:auto}.draft-modal-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}@media(max-width:640px){.draft-conflict-grid{grid-template-columns:1fr}}
 
 /* W3 trust badge: minimal styling from existing tokens; final visuals wait for I4. */
 .trust-badge-disclosure, .content-info { display: inline-block; position: relative; vertical-align: middle; }

@@ -14,8 +14,8 @@ assert.match(
 // Palette contract — accessible Apple-inspired Elix presentation.
 assert.match(
   css,
-  /--background:\s*#FFFFFF;/,
-  'Elix Web true-white background token is required',
+  /--background:\s*#F4F5F2;/,
+  'Elix Web grouped canvas background token is required',
 );
 assert.match(
   css,
@@ -24,68 +24,58 @@ assert.match(
 );
 assert.match(
   css,
-  /--surface-raised:\s*#F2F4F0;/,
+  /--surface-raised:\s*#EAECE7;/,
   'Elix Web soft surface token is required',
 );
 assert.match(
   css,
-  /--surface-deep:\s*#D0D9CD;/,
+  /--surface-deep:\s*#DCE1DC;/,
   'Elix Web deep surface token is required',
 );
 assert.match(
   css,
-  /--border:\s*#D0D9CD;/,
+  /--border:\s*#D6DDD8;/,
   'Elix Web rule token is required',
 );
 assert.match(
   css,
-  /--muted-fill:\s*#D0D9CD;/,
-  'Elix Web muted fill token is required',
-);
-assert.match(
-  css,
-  /--accent:\s*#526B16;/,
+  /--accent:\s*#1D5E4E;/,
   'Elix lichen-green identity token is required',
 );
 assert.match(
   css,
-  /--lavender:\s*#1D211C;/,
+  /--lavender:\s*var\(--text\);/,
   'Elix true-ink compatibility token is required',
 );
 assert.match(
   css,
-  /--highlight:\s*#D94EE8;/,
-  'Elix magenta interaction token is required',
+  /--highlight:\s*var\(--accent\);/,
+  'Elix highlight compatibility token must use the primary color',
 );
 assert.match(
   css,
-  /--sky:\s*#5D645E;/,
-  'Elix sage secondary token is required',
-);
-assert.match(
-  css,
-  /--warning:\s*#C0475C;/,
+  /--warning:\s*#8A4B0F;/,
   'Elix warning token is required',
 );
 assert.match(
   css,
-  /--danger:\s*#C0475C;/,
+  /--danger:\s*#AD2E32;/,
   'Elix danger token is required',
 );
 assert.match(
   css,
-  /--text:\s*#1D211C;/,
+  /--text:\s*#181D1B;/,
   'Elix Web ink text token is required',
 );
 assert.match(
   css,
-  /--muted:\s*#5D645E;/,
+  /--muted:\s*#525D58;/,
   'Elix Web muted text token is required',
 );
 // Ink (dark) ground.
 assert.match(
   css,
-  /--background:\s*#1D211C;/,
+  /--background:\s*#131715;/,
   'Elix dark background token is required',
 );
 // Design anatomy: the post card is a lane + body grid with an icon action row.
@@ -248,8 +238,8 @@ assert.match(
 );
 assert.match(
   css,
-  /\.public-profile-avatar\s*\{[^}]*background:\s*var\(--highlight\);[^}]*color:\s*#FFFFFF;/s,
-  'public profile avatar must use the revised magenta identity highlight',
+  /\.public-profile-avatar\s*\{[^}]*background:\s*var\(--accent\);[^}]*color:\s*var\(--on-accent\);/s,
+  'public profile avatar must use the accessible primary colors',
 );
 assert.match(
   css,
@@ -263,8 +253,8 @@ assert.match(
 );
 assert.match(
   css,
-  /\.thread-reply-avatar\s*\{[^}]*background:\s*var\(--highlight\);[^}]*color:\s*#FFFFFF;/s,
-  'signed replies must use the revised magenta avatar',
+  /\.thread-reply-avatar\s*\{[^}]*background:\s*var\(--accent\);[^}]*color:\s*var\(--on-accent\);/s,
+  'signed replies must use the accessible primary colors',
 );
 assert.match(
   css,
@@ -278,8 +268,8 @@ assert.match(
 );
 assert.match(
   css,
-  /\.gate-badge\s*\{[^}]*border:\s*1px solid var\(--highlight\);[^}]*background:\s*color-mix\(in srgb, var\(--highlight\) 14%, var\(--surface\)\);/s,
-  'credential gates must use the magenta qualification badge',
+  /\.gate-badge\s*\{[^}]*border:\s*1px solid var\(--muted\);[^}]*background:\s*transparent;[^}]*color:\s*var\(--text\);/s,
+  'credential gates must use the neutral accessible badge',
 );
 assert.match(
   css,
