@@ -162,3 +162,70 @@ export function renderBoardRequirementBadge(board) {
   const { read, post } = boardRequirementLabels(board);
   return '<span class="trust-badge trust-badge--board-header" data-board-requirements>' + escapeHtml(read + ' · ' + post) + '</span>';
 }
+
+const ATTRIBUTE_CLAIMS = {
+  twn_citizen: { op: 'equals', path: 'twn_citizen', value: true },
+  age_18_plus: { op: 'equals', path: 'age_18_plus', value: true },
+};
+
+function claimAttribute(claim) {
+  if (claim?.op !== 'equals') return null;
+  if ((claim.path === 'nationality' && claim.value === 'TWN') ||
+      (claim.path === 'twn_citizen' && claim.value === true)) return 'twn_citizen';
+  if (claim.path === 'age_18_plus' && claim.value === true) return 'age_18_plus';
+  return null;
+}
+
+// U1 2.3. Display hint only; the Backend remains authoritative when submitting.
+export function replyGate(board, session) {
+  if (!board || board.missing || !session?.authenticated) return null;
+  const access = board.accessPolicy ?? null;
+  const tier = minTierLevel(board.postingPolicy?.minPostTier ?? null);
+  const required = tier.known ? tier.level : 0;
+  const viewer = ownSessionLevel(session);
+  const tierMissing = required > 0 && viewer !== null && viewer < required;
+  const held = Array.isArray(session.verifiedAttributes) ? session.verifiedAttributes : [];
+  const attributes = Array.isArray(board.postingPolicy?.requiredAttributes)
+    ? board.postingPolicy.requiredAttributes.filter(a => Object.hasOwn(ATTRIBUTE_CLAIMS, a))
+    : [];
+  const wallet = access?.credentialRequirement ?? null;
+  const postReq = access?.postRequirement ?? 'posting_policy';
+  const walletRequired = Boolean(wallet) || Boolean(postReq && !BUILT_IN.includes(postReq));
+
+  let claims = [];
+  if (walletRequired) {
+    claims = Array.isArray(wallet?.claims) ? [...wallet.claims] : [];
+    if (!claims.length && wallet?.credentialType === 'AgeOver18Credential') claims.push(ATTRIBUTE_CLAIMS.age_18_plus);
+  }
+  for (const a of attributes) {
+    if (!claims.some(c => claimAttribute(c) === a)) claims.push(ATTRIBUTE_CLAIMS[a]);
+  }
+  const attrs = claims.map(claimAttribute);
+  const hasCredentialRequirement = walletRequired || attributes.length > 0;
+  const publicCredential = hasCredentialRequirement && attrs.length > 0 && attrs.every(Boolean);
+  const credentialMissing = hasCredentialRequirement &&
+    (!publicCredential || attrs.some(a => !held.includes(a)));
+  if (!tierMissing && !credentialMissing) return null;
+
+  const credential = !credentialMissing ? ''
+    : publicCredential ? credentialName({ claims })
+    : credentialName(wallet);
+  const key = !credentialMissing ? 'thread.replyGate.tier'
+    : tierMissing ? 'thread.replyGate.tierCredential' : 'thread.replyGate.credential';
+  const hint = t(key, { level: required ? t('trust.badge.lv' + required) : '', credential });
+  let action = null;
+  if (tierMissing) {
+    action = required === 1
+      ? { type: 'account', label: t('thread.replyGate.verifyAccount') }
+      : { type: 'id', label: t('thread.replyGate.aboutId') };
+  } else if (publicCredential) {
+    action = { type: 'credential', label: t('thread.replyGate.howToGet') };
+  }
+  const kind = !credentialMissing ? 'lv' + required : tierMissing ? 'lv' + required + '-credential' : 'credential';
+  return { kind, hint, action };
+}
+
+export function safeReplyReturn(value) {
+  if (typeof value !== 'string') return '';
+  return /^#\/(?:boards\/[^\/?#]+\/threads\/[^\/?#]+|content\/(?:thread|post|comment|murmur|note)\/[^\/?#]+)(?:\?\S*)?$/.test(value) ? value : '';
+}

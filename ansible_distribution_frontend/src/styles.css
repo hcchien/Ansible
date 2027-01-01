@@ -5766,3 +5766,5 @@ dialog.forum-shell.report-dialog::backdrop {
 .content-info-result { font-weight: 600; color: var(--text); }
 .content-info-row { display: flex; justify-content: flex-end; }
 .trust-badge-disclosure > summary:focus-visible, .content-info > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.thread-reply-gated-field { cursor: not-allowed; background: var(--background-soft); resize: none; }
+.thread-reply-gated-field::placeholder { color: var(--muted); opacity: 1; }

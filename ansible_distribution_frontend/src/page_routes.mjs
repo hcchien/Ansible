@@ -45,6 +45,11 @@ export function parseRoute(hash) {
   }
 
   if (segments.length === 1 && segments[0] === 'sessions') {
+    const query = new URLSearchParams(queryString);
+    const verification = query.get('verification');
+    if (['account', 'id', 'credential'].includes(verification)) {
+      return { pageId: PAGE_IDS.sessions, params: { verification, returnTo: query.get('return') ?? '' } };
+    }
     return { pageId: PAGE_IDS.sessions, params: {} };
   }
 
@@ -96,8 +101,12 @@ export function routeToHash(route) {
     case PAGE_IDS.profile:
       return `#/profiles/${encodeURIComponent(route.params.did)}`;
 
-    case PAGE_IDS.sessions:
-      return '#/sessions';
+    case PAGE_IDS.sessions: {
+      const p = route.params ?? {};
+      return p.verification
+        ? '#/sessions?' + new URLSearchParams({ verification: p.verification, return: p.returnTo ?? '' })
+        : '#/sessions';
+    }
 
     case PAGE_IDS.notifications:
       return `#/notifications${route.params?.cursor ? `?cursor=${encodeURIComponent(route.params.cursor)}` : ''}`;

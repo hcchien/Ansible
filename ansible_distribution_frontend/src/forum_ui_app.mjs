@@ -7,6 +7,7 @@ import { renderPageBody } from './forum_page_renderers.mjs';
 import { renderAppShell } from './forum_shell_renderer.mjs';
 import { moderationActionLabel, publicReasonLabel } from './forum_ui_text.mjs';
 import { buildAppViewModel, initialAppState, PAGE_IDS } from './state_model.mjs';
+import { safeReplyReturn } from './trust_badge.mjs';
 import { createComposerCache } from './v3_composer_cache.mjs';
 import { getCurrentLocale, t } from './web_i18n.mjs';
 import { buildRecaptchaProof } from './v3_client_integrity.mjs';
@@ -498,9 +499,15 @@ export function createForumUiApp({
       render();
       try {
         await oauthVerification.complete({ accountDid: currentSessionViewModel()?.subjectDid });
-        await loadCurrentRoute();
+        const returnTo = takeVerificationReturn();
+        if (returnTo) await navigate(returnTo);
+        else await loadCurrentRoute();
         uiNotice = { tone: 'success', title: t('account.oauthSuccess'), message: t('account.oauthSuccessMessage') };
       } catch (error) {
+        const returnTo = takeVerificationReturn();
+        if (returnTo) {
+          await navigate('#/sessions?' + new URLSearchParams({ verification: 'account', return: returnTo }));
+        }
         uiError = normalizeFrontendError(error);
       } finally {
         accountBusy = false;
@@ -511,6 +518,17 @@ export function createForumUiApp({
     return state;
   }
 
+  const verificationReturnKey = 'elix.verification.return_route';
+  function takeVerificationReturn() {
+    try {
+      const target = storage?.getItem?.(verificationReturnKey);
+      storage?.removeItem?.(verificationReturnKey);
+      const saved = JSON.parse(target || 'null');
+      return saved && saved.accountDid === currentSessionViewModel()?.subjectDid
+        ? safeReplyReturn(saved.returnTo) : '';
+    } catch { return ''; }
+  }
+
   async function startOAuthVerification(provider) {
     if (accountBusy) return;
     accountBusy = true;
@@ -518,6 +536,14 @@ export function createForumUiApp({
     render();
     try {
       if (!oauthVerification) throw new Error('oauth_provider_unconfigured');
+      try {
+        storage?.removeItem?.(verificationReturnKey);
+        const returnTo = state?.route?.pageId === PAGE_IDS.sessions
+          ? safeReplyReturn(state.route.params?.returnTo) : '';
+        if (returnTo) storage?.setItem?.(verificationReturnKey, JSON.stringify({
+          returnTo, accountDid: currentSessionViewModel()?.subjectDid,
+        }));
+      } catch { /* Verification can still finish on the account page. */ }
       await oauthVerification.start({ provider,
         accountDid: currentSessionViewModel()?.subjectDid, integrityProvider });
     } catch (error) {

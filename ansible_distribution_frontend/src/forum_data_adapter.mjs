@@ -1604,6 +1604,22 @@ export function normalizeForumHost(host) {
   };
 }
 
+function requiredBoardAttributes(policy) {
+  const attrs = [];
+  const add = (value) => {
+    const attr = String(value).trim();
+    if ((attr === 'twn_citizen' || attr === 'age_18_plus') && !attrs.includes(attr)) attrs.push(attr);
+  };
+  if (Array.isArray(policy.required_attributes)) policy.required_attributes.forEach(add);
+  if (Array.isArray(policy.required_credentials)) {
+    for (const c of policy.required_credentials) {
+      if (c?.type === 'NationalityCredential' && c.claims?.nationality === 'TWN') add('twn_citizen');
+      else if (c?.type === 'AgeOver18Credential') add('age_18_plus');
+    }
+  }
+  return attrs.length ? { requiredAttributes: attrs } : {};
+}
+
 export function normalizeHostedBoard(board) {
   const permissions = board?.permissions ?? {};
   const postingPolicy = board?.posting_policy ?? {};
@@ -1638,6 +1654,7 @@ export function normalizeHostedBoard(board) {
     },
     postingPolicy: {
       minPostTier: postingPolicy.min_post_tier ?? null,
+      ...requiredBoardAttributes(postingPolicy),
       // 4a placed the host's external-content opt-in inside posting_policy.
       // Mutually exclusive with min_post_tier (enforced relay-side); this flag
       // is the public-web gate for surfacing curated federated content.

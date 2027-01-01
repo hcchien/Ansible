@@ -32,6 +32,8 @@ import {
 import { TRUST_TIERS } from './web_session_client.mjs';
 import {
   ownSessionLevel,
+  replyGate,
+  safeReplyReturn,
   boardRequirementLabels,
   renderBoardRequirementBadge,
   renderOwnTrustLevel,
@@ -646,6 +648,8 @@ function renderThreadDetail(viewModel, uiState = {}) {
   const context = {
     session: viewModel.session,
     boardId: board.id ?? boardId,
+    replyGate: locked ? null : replyGate(board, viewModel.session),
+    returnTo: threadLink + (humansOnly ? '?min_trust_tier=2' : ''),
     hasCommunityNotes: Array.isArray(viewModel.communityNotes) && viewModel.communityNotes.length > 0,
     canReply: Boolean(viewModel.actions?.canReply),
     authenticated: Boolean(viewModel.session?.authenticated),
@@ -681,7 +685,7 @@ function renderThreadDetail(viewModel, uiState = {}) {
             </div>
             <a class="button" href="${escapeAttribute(threadLink + (humansOnly ? '' : '?min_trust_tier=2'))}">${escapeHtml(t(humansOnly ? 'thread.showAll' : 'feed.humansOnly'))}</a>
             ${renderCommunityNotes(viewModel.communityNotes ?? [], context)}
-            ${locked ? '' : renderLocalDraft(viewModel, boardPostingGate(board,viewModel.session), thread.id)}
+            ${locked || context.replyGate ? '' : renderLocalDraft(viewModel, boardPostingGate(board,viewModel.session), thread.id)}
             ${renderThreadReplyComposer({ locked, context, draft: uiState.replyDraft })}
             ${viewModel.repliesLoading ? '<p aria-busy="true">…</p>' : renderThreadReplies(posts, context)}
             ${renderReplyPagination(viewModel)}
@@ -964,6 +968,22 @@ function renderThreadIconButton(kind, label) {
 
 function renderThreadReplyComposer({ locked, context = {}, draft = null } = {}) {
   const sessionIdentity = context.session?.subjectDid || context.session?.did || null;
+  if (!locked && context.session?.authenticated && context.replyGate) {
+    const gate = context.replyGate;
+    const saved = draft && draft.threadId === context.threadId ? (draft.body ?? '') : '';
+    const href = gate.action
+      ? '#/sessions?' + new URLSearchParams({ verification: gate.action.type, return: safeReplyReturn(context.returnTo) })
+      : '';
+    return '<div class="thread-reply-composer is-expanded" data-reply-gate="' + escapeAttribute(gate.kind) + '">' +
+      '<div class="thread-reply-avatar">' + escapeHtml(threadInitial(shortIdentity(sessionIdentity), sessionIdentity)) + '</div>' +
+      '<div class="thread-reply-editor">' +
+      '<textarea class="thread-reply-textarea thread-reply-gated-field" rows="2" disabled aria-disabled="true" aria-label="' +
+      escapeAttribute(t('common.reply')) + '" aria-describedby="thread-reply-gate-hint" placeholder="' + escapeAttribute(gate.hint) + '">' +
+      escapeHtml(saved) + '</textarea>' +
+      '<p id="thread-reply-gate-hint"' + (saved ? '' : ' class="visually-hidden"') + '>' + escapeHtml(gate.hint) + '</p>' +
+      (gate.action ? '<div><a class="primary-action" href="' + escapeAttribute(href) + '">' + escapeHtml(gate.action.label) + '</a></div>' : '') +
+      '</div></div>';
+  }
   const canReply = Boolean(context.session?.authenticated && context.canReply) && !locked;
   const label = canReply ? t('common.reply') : locked ? t('moderation.lockedNoReply') : t('thread.loginToReply');
   const activeDraft = draft && draft.threadId === context.threadId ? draft : {};
@@ -1301,6 +1321,24 @@ function renderLogin(viewModel, loginState = {}) {
 }
 
 function renderSessions(viewModel, uiState = {}) {
+  const params = viewModel.route?.params ?? {};
+  const returnTo = safeReplyReturn(params.returnTo);
+  const back = returnTo
+    ? '<p><a class="secondary-action" href="' + escapeAttribute(returnTo) + '">' + escapeHtml(t('thread.replyGate.return')) + '</a></p>'
+    : '';
+  if (params.verification === 'id' || params.verification === 'credential') {
+    const identity = viewModel.session?.handle || shortIdentity(viewModel.session?.subjectDid);
+    const title = params.verification === 'id' ? t('trust.badge.lv2') : t('thread.replyGate.howToGet');
+    return '<section class="settings-home account-settings" data-verification-explanation="' + escapeAttribute(params.verification) + '">' +
+      back + '<h1>' + escapeHtml(title) + '</h1>' +
+      '<p>' + escapeHtml(t('account.nfcDescription')) + '</p>' +
+      '<ol><li>' + escapeHtml(t('account.phoneStep1', { handle: identity })) + '</li>' +
+      '<li>' + escapeHtml(t('account.phoneStep2')) + '</li>' +
+      '<li>' + escapeHtml(t('account.phoneStep3')) + '</li></ol>' +
+      '<button type="button" class="primary-action" data-action="refresh-account"' + (uiState.accountBusy ? ' disabled' : '') + '>' +
+      escapeHtml(t('account.refresh')) + '</button></section>';
+  }
+  if (back) return back + renderSessions({ ...viewModel, route: { ...viewModel.route, params: {} } }, uiState);
   const session = viewModel.session ?? {};
   if (session.authRail === 'v3_hosted' || !session.authenticated) {
     return renderV3AccountSettings(viewModel, uiState);
@@ -2589,11 +2627,18 @@ function renderStandaloneContentBody(viewModel, uiState = {}) {
   const retry = `<button type="button" class="secondary-action" data-action="retry-current-page">${escapeHtml(t('content.retry'))}</button>`;
   if (!item) return `<section class="feed standalone-content"><h1>${escapeHtml(t('discover.posts'))}</h1>${renderError(viewModel.error)}${retry}</section>`;
   const payload = item.payload ?? {};
+  const contentBoardId = String(item.board_id || payload.boardId || payload.board_id || '');
+  const matchesBoard = (b) => Boolean(b) && [b.id, b.legacyHostedBoardId, b.slug].some(v => v != null && v !== '' && String(v) === contentBoardId);
+  const contentBoard = contentBoardId
+    ? (matchesBoard(viewModel.board) ? viewModel.board : (viewModel.boards ?? []).find(matchesBoard))
+    : null;
   const context = {
     session: viewModel.session,
     boardId: item.board_id || payload.boardId || '',
     threadId: item.thread_id || payload.threadId || item.entity_id,
     canReply: Boolean(viewModel.session?.capabilities?.canReply),
+    replyGate: replyGate(contentBoard, viewModel.session),
+    returnTo: '#/content/' + encodeURIComponent(item.entity_type) + '/' + encodeURIComponent(item.entity_id),
   };
   const composer = renderThreadReplyComposer({context, draft: uiState.replyDraft,
     locked: Boolean(item.locked || payload.locked)});
