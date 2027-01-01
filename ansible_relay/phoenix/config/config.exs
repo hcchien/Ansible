@@ -131,4 +131,9 @@ config :ansible_relay, :verification_service,
   base_url: "http://localhost:4002",
   service_token: "dev-verification-service-token"
 
+config :ansible_relay, :safety_overdue_check,
+  enabled: config_env() != :test,
+  interval_ms: 3_600_000,
+  jitter_ms: 0
+
 import_config "#{config_env()}.exs"

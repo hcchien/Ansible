@@ -421,3 +421,48 @@ if config_env() == :prod do
         ]
   end
 end
+
+# Hourly overdue report check. Defaults: enabled in prod/dev, disabled in test.
+# Invalid values disable only this background check, not the whole Relay.
+overdue_names = [
+  "ELIX_SAFETY_OVERDUE_CHECK_ENABLED",
+  "ELIX_SAFETY_OVERDUE_CHECK_INTERVAL_MS",
+  "ELIX_SAFETY_OVERDUE_CHECK_JITTER_MS"
+]
+
+if Enum.any?(overdue_names, fn name -> System.get_env(name) != nil end) do
+  overdue_base =
+    [enabled: config_env() != :test, interval_ms: 3_600_000, jitter_ms: 0]
+
+  overdue_int = fn name, default ->
+    case System.get_env(name) do
+      nil ->
+        default
+
+      value ->
+        case Integer.parse(String.trim(value)) do
+          {n, ""} -> n
+          _ -> :invalid
+        end
+    end
+  end
+
+  overdue_enabled =
+    case System.get_env("ELIX_SAFETY_OVERDUE_CHECK_ENABLED") do
+      nil ->
+        overdue_base[:enabled]
+
+      value ->
+        case String.downcase(String.trim(value)) do
+          v when v in ["1", "true", "yes", "on"] -> true
+          v when v in ["0", "false", "no", "off"] -> false
+          _ -> :invalid
+        end
+    end
+
+  config :ansible_relay, :safety_overdue_check,
+    enabled: overdue_enabled,
+    interval_ms:
+      overdue_int.("ELIX_SAFETY_OVERDUE_CHECK_INTERVAL_MS", overdue_base[:interval_ms]),
+    jitter_ms: overdue_int.("ELIX_SAFETY_OVERDUE_CHECK_JITTER_MS", overdue_base[:jitter_ms])
+end

@@ -160,7 +160,7 @@ signals 代碼（U3 chips）：
 - 可用 \`?overdue=true\` 或 \`?overdue=false\` 篩選；其他值回傳 422。排序維持原本的 id 順序與 \`after\` 游標。由於期限固定，未結案列表依 id 由舊到新排列時，逾期案件自然排在前面。
 - 看板管理列表 \`GET /api/v1/forum-host/web/moderation/reports\` 的每個項目新增 \`due_at\` 與 \`overdue\`。檢舉收據不變。
 - 逾期告警沿用 P12 既有的管理員通知：平台管理員呼叫 \`GET /api/v3/notifications\` 時，除了原本的 \`safety_open\`，另回傳 \`safety_overdue\`（逾期未結案數）。非管理員不會看到這兩個欄位。
-- 另外，管理員讀取通知或案件列表時，若有逾期案件，Relay 會寫入 \`ELIX_SAFETY_CASE_OVERDUE count=N\` 警告日誌，每個節點最多每小時一次，只含數量。注意：正式站既有的 Cloud Monitoring 告警只比對 \`ELIX_SAFETY_REPORT_RECEIVED\`，不會因這行日誌寄信；要寄信須另行新增告警條件。
+- 另外，管理員讀取通知或案件列表時，若有逾期案件，Relay 會寫入 \`ELIX_SAFETY_CASE_OVERDUE count=N\` 警告日誌，每個節點最多每小時一次，只含數量。注意：正式站既有的 Cloud Monitoring 告警只比對 \`ELIX_SAFETY_REPORT_RECEIVED\`，不會因這行日誌寄信；要寄信須另行新增告警條件。 B1d 起，這行日誌也由定時檢查寫入，並包含平台與看板的合計，見下方「定時逾期檢查（B1d）」。
 
 \`\`\`json
 {
@@ -181,6 +181,51 @@ signals 代碼（U3 chips）：
   ]
 }
 \`\`\`
+
+### 定時逾期檢查（B1d）
+
+Relay 沒有使用 Oban 或 Quantum。監督樹中的 `AnsibleRelay.SafetyOverdueCheck`（GenServer）在啟動後立即非同步檢查一次，之後每隔設定的時間再檢查，加上 0 到最大 jitter 之間的隨機延遲。Maintenance mode 不會啟動這個程序。B1d 沒有新增 migration，但需要先執行 B1c 的 `20270101000000`。
+
+| Application config `:safety_overdue_check` | 環境變數 | 預設值 |
+| --- | --- | --- |
+| `enabled` | `ELIX_SAFETY_OVERDUE_CHECK_ENABLED` | prod、dev 為 `true`；test 為 `false` |
+| `interval_ms` | `ELIX_SAFETY_OVERDUE_CHECK_INTERVAL_MS` | `3600000`（1 小時） |
+| `jitter_ms` | `ELIX_SAFETY_OVERDUE_CHECK_JITTER_MS` | `0`（不加 jitter） |
+
+`interval_ms` 必須是正整數，`jitter_ms` 必須是非負整數，兩者相加不可超過 4,294,967,295。設定無效時只停用這個檢查並寫入 `ELIX_SAFETY_OVERDUE_CHECK_FAILED kind=invalid_config`。修改環境變數後需重新啟動或部署新 revision。關閉定時檢查不會關閉管理員觸發的日誌。
+
+檢查沿用 B1c 的逾期定義：`status = open` 且 `due_at < now`。N 是 `safety_events` 與 `forum_host_reports` 兩類逾期案件的總和。只有 N > 0 才寫入 warning：
+
+```text
+ELIX_SAFETY_CASE_OVERDUE count=N platform=P board=B
+```
+
+日誌只含數量，不含 ID、DID、原因或內容。管理員讀取通知或案件列表時仍會觸發同一格式的日誌，兩種觸發共用每個節點每小時最多一次的限制；即使把檢查間隔設成少於一小時，日誌仍維持每小時一次。管理員 API 回應中的 `safety_overdue` 與 `overdue` 仍只代表平台案件。
+
+資料庫錯誤、exception、exit 或 throw 會被捕捉，只寫入 `ELIX_SAFETY_OVERDUE_CHECK_FAILED kind=...`，下一次定時檢查會重試，不會讓 application 停止。
+
+Cloud Run 的每個 instance 都會各自檢查並寫入日誌，重新啟動或部署時也會再檢查。告警條件應設為「1 小時內至少 1 筆符合的日誌」，重複日誌不影響告警。如果 Cloud Run 在沒有請求時限制 CPU 或縮減到 0 個 instance，定時檢查可能延後；需要準時執行時，請使用 always allocated CPU 與至少 1 個 instance。
+
+#### Cloud Monitoring 告警
+
+Relay 使用 Elixir 預設的純文字 Logger（`config/prod.exs` 只設定 level），因此日誌進入 Cloud Logging 的 `textPayload`，與既有的 `ELIX_SAFETY_REPORT_RECEIVED` 相同。Filter：
+
+```text
+resource.type="cloud_run_revision" AND resource.labels.service_name="ansible-relay-prod" AND textPayload:"ELIX_SAFETY_CASE_OVERDUE"
+```
+
+1. 在 Google Cloud console 選擇專案 `elix-498805`，開啟 Logs Explorer，貼上上述 filter 並執行。
+2. 選擇 **Actions → Create log alert**，名稱填 `Elix overdue safety cases`。任何一筆符合的日誌就會觸發。
+3. **Time between notifications** 設為 1 小時，自動關閉時間設為 1 小時。
+4. 通知管道選擇既有的 **Elix UGC safety reports**（`projects/elix-498805/notificationChannels/15323359275553875187`），然後儲存。請另外建立新告警，不要修改既有的新檢舉告警。
+
+或由 HC 自行在 repo 根目錄執行以下指令。只要案件仍逾期，通知可能每小時重複一次。
+
+```sh
+gcloud monitoring policies create --project=elix-498805 --policy-from-file=scripts/release/b1d-overdue/alert-policy.json
+```
+
+若要明確以 1 小時視窗統計，可改用 log-based counter metric，以同一個 filter 建立 metric，再建立 metric alert：跨 instance 加總、對齊期間 1 小時、條件 `sum > 0`（即至少 1 筆）。
 
 ### 檢舉人與審查結果
 

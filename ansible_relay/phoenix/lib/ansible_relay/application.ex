@@ -67,6 +67,7 @@ defmodule AnsibleRelay.Application do
           # Drives outbound ActivityPub delivery. No-op unless
           # :activity_pub_delivery_enabled is true (default off); see the module.
           AnsibleRelay.ActivityPub.DeliveryPoller,
+          AnsibleRelay.SafetyOverdueCheck,
           {Bandit,
            [plug: AnsibleRelay.Web.Router, port: port] ++
              Application.get_env(:ansible_relay, :listen_options, [])}

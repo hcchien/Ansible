@@ -12,8 +12,9 @@ defmodule AnsibleRelay.SafetyQueue do
 
   def notify(data, did) do
     if admin?(did) do
-      overdue = overdue_count()
-      if overdue > 0, do: log_overdue(overdue)
+      now = DateTime.utc_now()
+      overdue = overdue_count(now)
+      admin_log_overdue(overdue, now, now)
 
       data
       |> Map.put(:safety_open, count())
@@ -26,7 +27,16 @@ defmodule AnsibleRelay.SafetyQueue do
   @doc "Number of open platform cases past their review deadline."
   def overdue_count(now \\ DateTime.utc_now()) do
     Repo.aggregate(
-      from(e in SafetyEvent, where: e.status == "open" and e.due_at < ^now),
+      AnsibleRelay.ReportDetails.overdue_query(SafetyEvent, now),
+      :count,
+      log: false
+    )
+  end
+
+  @doc "Number of open board reports past their review deadline."
+  def board_overdue_count(now \\ DateTime.utc_now()) do
+    Repo.aggregate(
+      AnsibleRelay.ReportDetails.overdue_query(AnsibleRelay.Db.ForumHostReport, now),
       :count,
       log: false
     )
@@ -34,26 +44,62 @@ defmodule AnsibleRelay.SafetyQueue do
 
   @doc """
   Reuses the P12 operator alert channel: the same Cloud Logging signal route as
-  ELIX_SAFETY_REPORT_RECEIVED. Emits at most once per hour per node, and only a
-  count, never identities or report details.
+  ELIX_SAFETY_REPORT_RECEIVED. Emits at most once per hour per node, and only
+  counts, never identities or report details.
   """
   def check_overdue(now \\ DateTime.utc_now()) do
     overdue = overdue_count(now)
-    if overdue > 0, do: log_overdue(overdue)
+    admin_log_overdue(overdue, now, DateTime.utc_now())
     overdue
+  end
+
+  @doc "Scheduled check across platform cases and board reports."
+  def check_all_overdue(now \\ DateTime.utc_now()) do
+    platform = overdue_count(now)
+    board = board_overdue_count(now)
+    emit_overdue(now, fn -> {platform, board} end)
+    %{count: platform + board, platform: platform, board: board}
   end
 
   @overdue_log_interval_seconds 3600
 
-  defp log_overdue(overdue) do
-    now = System.system_time(:second)
-    key = {__MODULE__, :overdue_logged_at}
-    last = :persistent_term.get(key, nil)
+  defp admin_log_overdue(platform, now, log_time) do
+    # Skip the extra board query while the shared throttle window is closed.
+    if not throttled?(log_time) do
+      emit_overdue(log_time, fn -> {platform, board_overdue_count(now)} end)
+    end
 
-    if is_nil(last) or now - last >= @overdue_log_interval_seconds do
-      :persistent_term.put(key, now)
-      require Logger
-      Logger.warning("ELIX_SAFETY_CASE_OVERDUE count=#{overdue}")
+    :ok
+  end
+
+  defp throttled?(time) do
+    last = :persistent_term.get({__MODULE__, :overdue_logged_at}, nil)
+    not is_nil(last) and DateTime.to_unix(time) - last < @overdue_log_interval_seconds
+  end
+
+  defp emit_overdue(time, counts) do
+    if not throttled?(time) do
+      :global.trans(
+        {{__MODULE__, :overdue_log}, self()},
+        fn ->
+          if not throttled?(time) do
+            {platform, board} = counts.()
+            total = platform + board
+
+            if total > 0 do
+              :persistent_term.put({__MODULE__, :overdue_logged_at}, DateTime.to_unix(time))
+              require Logger
+
+              Logger.warning(
+                "ELIX_SAFETY_CASE_OVERDUE count=#{total} platform=#{platform} board=#{board}"
+              )
+            end
+          end
+
+          :ok
+        end,
+        [node()]
+      )
     end
 
     :ok

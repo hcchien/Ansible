@@ -104,6 +104,12 @@ defmodule AnsibleRelay.ReportDetails do
     }
   end
 
+  @doc "SQL equivalent of overdue?/2, shared by platform cases and board reports."
+  def overdue_query(schema, now) do
+    require Ecto.Query
+    Ecto.Query.from(c in schema, where: c.status == "open" and c.due_at < ^now)
+  end
+
   def overdue?(record, now \\ DateTime.utc_now())
 
   def overdue?(%{status: "open", due_at: %DateTime{} = due_at}, now),

@@ -1,0 +1,26 @@
+{
+  "displayName": "Elix overdue safety cases",
+  "combiner": "OR",
+  "enabled": true,
+  "conditions": [
+    {
+      "displayName": "At least one overdue safety case log",
+      "conditionMatchedLog": {
+        "filter": "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"ansible-relay-prod\" AND textPayload:\"ELIX_SAFETY_CASE_OVERDUE\""
+      }
+    }
+  ],
+  "notificationChannels": [
+    "projects/elix-498805/notificationChannels/15323359275553875187"
+  ],
+  "alertStrategy": {
+    "notificationRateLimit": {
+      "period": "3600s"
+    },
+    "autoClose": "3600s"
+  },
+  "documentation": {
+    "mimeType": "text/markdown",
+    "content": "Elix has open platform safety cases or board reports past their review deadline. Review the overdue cases in the authorized operator interface. Multiple Cloud Run instances may emit the same aggregate signal; one or more matching entries is sufficient. Logs contain only counts.\n\nRunbook: docs/protocol/report-reasons-api.md."
+  }
+}
