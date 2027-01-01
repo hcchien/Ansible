@@ -245,7 +245,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   Future<void> _blockAndReport() async {
     if (_busy || widget.did == widget.followerDid) return;
-    final draft = await showReportDialog(context, blockUser: true);
+    final draft = await showReportDialog(context, blockUser: true, profile: true);
     if (draft == null || !mounted) return;
     setState(() => _busy = true);
     var notified = true;

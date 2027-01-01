@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'v3_report_categories.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/protocol.dart';
@@ -317,14 +318,7 @@ class ReportContentIntent {
   static const version = 1;
 
   /// Reason codes accepted by the relay (one module relay-side).
-  static const reasonCodes = [
-    'spam',
-    'harassment',
-    'illegal_content',
-    'off_topic',
-    'impersonation',
-    'other',
-  ];
+  static const reasonCodes = V3ReportCategories.ordered;
 
   final String intentId;
   final String authorDid;

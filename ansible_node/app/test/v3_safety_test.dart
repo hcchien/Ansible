@@ -179,13 +179,29 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('v3_block_user')));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('report_reason_spam')));
+      await tester.tap(find.byKey(const Key('report_reason_spam')));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(
         find.byKey(const Key('block_and_report_submit_button')),
       );
       await tester.tap(find.byKey(const Key('block_and_report_submit_button')));
       await tester.pumpAndSettle();
-      expect(find.text('Reported post'), findsNothing);
-      expect(find.text('Another post by bob'), findsNothing);
+      // The open sheet retains the summary of the report being submitted.
+      expect(
+        find.descendant(
+          of: find.byType(V3PostCard),
+          matching: find.text('Reported post'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(V3PostCard),
+          matching: find.text('Another post by bob'),
+        ),
+        findsNothing,
+      );
       expect(h.service.safety.blocked, contains(fixture.bob));
       expect(h.service.safety.pendingCount, 1);
       final persisted = await h.sessionStore.loadSafety(fixture.alice);
@@ -193,7 +209,10 @@ void main() {
       delivery.complete(fixture.jsonResponse({'error': 'unavailable'}, 503));
       await tester.pumpAndSettle();
       expect(h.service.safety.pendingCount, 1);
-      expect(find.textContaining('Report queued'), findsOneWidget);
+      expect(find.text('Not delivered yet'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('v3_report_close')));
+      await tester.pumpAndSettle();
       final request = h.requests.singleWhere(
         (r) => r.url.path == '/api/v3/safety/reports',
       );
@@ -258,8 +277,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('v3_report_content')));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('report_reason_spam')));
+      await tester.tap(find.byKey(const Key('report_reason_spam')));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const Key('report_submit_button')));
       await tester.tap(find.byKey(const Key('report_submit_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('v3_report_success')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('v3_report_done')));
       await tester.pumpAndSettle();
       expect(h.service.safety.pendingCount, 0);
       expect(h.service.safety.blocked, isEmpty);

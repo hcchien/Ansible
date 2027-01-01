@@ -54,7 +54,8 @@ class Integrity implements ClientIntegrityPlatformAdapter {
 }
 
 class Harness {
-  Harness({String clientType = 'ios'}) {
+  Harness({String clientType = 'ios', InMemoryV3Store? safetyStorage})
+    : sessionStore = V3SessionStore(storage: safetyStorage ?? InMemoryV3Store()) {
     client = MockClient((request) async {
       requests.add(request);
       final response = await override?.call(request);
@@ -160,7 +161,7 @@ class Harness {
       },
     );
   }
-  final sessionStore = V3SessionStore(storage: InMemoryV3Store());
+  final V3SessionStore sessionStore;
   final wallet = V3SilentWalletStore(storage: InMemoryV3Store());
   late MockClient client;
   late V3ThinClientService service;

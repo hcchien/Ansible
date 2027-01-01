@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_l10n.dart';
+import '../l10n/v3_report_copy.dart';
+import '../services/v3_report_categories.dart';
 import '../services/forum_host_client.dart';
 
 /// The reporter's chosen reason (+ optional note, required for `other`).
@@ -17,26 +19,35 @@ Future<ReportDraft?> showReportDialog(
   BuildContext context, {
   bool blockUser = false,
   bool hostedAccount = false,
+  bool profile = false,
 }) {
   return showDialog<ReportDraft>(
     context: context,
-    builder: (context) =>
-        _ReportDialog(blockUser: blockUser, hostedAccount: hostedAccount),
+    builder: (context) => _ReportDialog(
+      blockUser: blockUser,
+      hostedAccount: hostedAccount,
+      profile: profile,
+    ),
   );
 }
 
 class _ReportDialog extends StatefulWidget {
-  const _ReportDialog({required this.blockUser, required this.hostedAccount});
+  const _ReportDialog({
+    required this.blockUser,
+    required this.hostedAccount,
+    required this.profile,
+  });
 
   final bool blockUser;
   final bool hostedAccount;
+  final bool profile;
 
   @override
   State<_ReportDialog> createState() => _ReportDialogState();
 }
 
 class _ReportDialogState extends State<_ReportDialog> {
-  String _reasonCode = ReportContentIntent.reasonCodes.first;
+  String _reasonCode = V3ReportCategories.spam;
   final _noteController = TextEditingController();
   bool _noteMissing = false;
 
@@ -53,6 +64,9 @@ class _ReportDialogState extends State<_ReportDialog> {
       'illegal_content' => context.uiCopy(zh: '不法內容', en: 'Illegal content'),
       'off_topic' => context.uiCopy(zh: '離題', en: 'Off topic'),
       'impersonation' => context.uiCopy(zh: '冒充他人', en: 'Impersonation'),
+      V3ReportCategories.suspectedMisinformation ||
+      V3ReportCategories.suspectedAutomatedAccount =>
+        v3ReportReasonLabel(context.l10n, code),
       _ => context.uiCopy(zh: '其他（請說明）', en: 'Other (explain)'),
     };
   }
@@ -118,11 +132,22 @@ class _ReportDialogState extends State<_ReportDialog> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (final code in ReportContentIntent.reasonCodes)
+                    if (!widget.profile ||
+                        V3ReportCategories.accountOrdered.contains(code))
                     RadioListTile<String>(
                       key: Key('report_reason_$code'),
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       title: Text(_reasonLabel(context, code)),
+                      subtitle: V3ReportCategories.isNew(code)
+                          ? Text(
+                              code == V3ReportCategories.suspectedMisinformation
+                                  ? context.l10n.v3rCatMisinfoDesc
+                                  : widget.profile
+                                  ? context.l10n.v3rAiProfile
+                                  : context.l10n.v3rCatAiDesc,
+                            )
+                          : null,
                       value: code,
                     ),
                 ],

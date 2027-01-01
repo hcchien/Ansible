@@ -539,4 +539,376 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get addBoard => '보드 추가';
+
+  @override
+  String get v3rEntryPost => '이 게시물 신고';
+
+  @override
+  String get v3rEntryReply => '이 답글 신고';
+
+  @override
+  String get v3rEntryAccount => '이 계정 신고';
+
+  @override
+  String get v3rEntryBlock => '사용자 차단 및 신고';
+
+  @override
+  String get v3rEntryBlockHint => '내 기기에서만 이 사용자를 숨깁니다';
+
+  @override
+  String get v3rLogin => '신고하려면 로그인하세요. 추가 인증은 필요하지 않습니다.';
+
+  @override
+  String get v3rPickerPrompt => '신고 사유를 선택하세요';
+
+  @override
+  String get v3rGroupInfo => '정보 및 계정 신뢰성';
+
+  @override
+  String get v3rGroupAccount => '계정';
+
+  @override
+  String get v3rGroupBehavior => '행동 및 커뮤니티 규칙';
+
+  @override
+  String get v3rGroupOther => '기타 상황';
+
+  @override
+  String get v3rCatMisinfo => '허위 정보 의심';
+
+  @override
+  String get v3rCatMisinfoDesc => '부정확하거나 오해를 불러일으키거나 중요한 맥락이 누락됨';
+
+  @override
+  String get v3rCatAi => '자동화 또는 AI 계정 의심';
+
+  @override
+  String get v3rCatAiDesc => '이 콘텐츠의 작성자 신고';
+
+  @override
+  String get v3rCatHarassment => '괴롭힘 또는 공격';
+
+  @override
+  String get v3rCatImpersonation => '사칭';
+
+  @override
+  String get v3rCatSpam => '스팸';
+
+  @override
+  String get v3rCatIllegal => '불법 콘텐츠';
+
+  @override
+  String get v3rCatOfftopic => '주제에서 벗어남';
+
+  @override
+  String get v3rCatOther => '기타';
+
+  @override
+  String get v3rProfileMisinfoHint => '허위 정보를 신고하려면 특정 게시물이나 답글을 신고하세요.';
+
+  @override
+  String get v3rMisinfoOpinion => '단순히 의견이 다른 것만으로는 신고할 필요가 없습니다.';
+
+  @override
+  String get v3rNote => '간단한 설명 (선택 사항)';
+
+  @override
+  String get v3rMisinfoNotePlaceholder => '어느 부분이 의심스럽나요?';
+
+  @override
+  String get v3rNoteError => '설명은 최대 300자까지 입력할 수 있습니다. 내용을 줄인 후 제출하세요.';
+
+  @override
+  String get v3rOtherNote => '설명 (필수)';
+
+  @override
+  String get v3rOtherError => '기타를 선택한 경우 설명을 입력하세요.';
+
+  @override
+  String get v3rPrivacyInput => '신분증, 비밀번호 또는 기타 개인 정보를 입력하지 마세요.';
+
+  @override
+  String v3rAiTarget(String name) {
+    return '이 계정 신고: $name';
+  }
+
+  @override
+  String get v3rAiFromPost => '이 게시물에서 시작함';
+
+  @override
+  String get v3rAiFromReply => '이 답글에서 시작함';
+
+  @override
+  String get v3rAiHint => '증거를 제시할 필요는 없습니다. 글쓰기에 AI의 도움을 받는 것 자체는 위반이 아닙니다.';
+
+  @override
+  String get v3rAiSwitch => '특정인을 사칭하나요? 사칭 선택';
+
+  @override
+  String get v3rReviewerPlatform => 'Elix 플랫폼 관리자';
+
+  @override
+  String get v3rReviewerBoard => '이 게시판의 운영자';
+
+  @override
+  String get v3rBeforePrivate => '검토자만 볼 수 있음';
+
+  @override
+  String v3rBeforeManual(String reviewer) {
+    return '$reviewer의 검토';
+  }
+
+  @override
+  String get v3rBeforeNoaction => '자동 삭제나 제재 없음';
+
+  @override
+  String get v3rBeforePlatform =>
+      'Elix 플랫폼 관리자가 신고를 직접 검토합니다. 신고로 인해 콘텐츠가 자동으로 삭제되거나 누군가 제재를 받지는 않습니다.';
+
+  @override
+  String get v3rBeforeBoard =>
+      '이 게시판의 운영자가 신고를 직접 검토합니다. 신고로 인해 콘텐츠가 자동으로 삭제되거나 누군가 제재를 받지는 않습니다.';
+
+  @override
+  String get v3rSubmit => '신고 제출';
+
+  @override
+  String get v3rSubmitBlock => '차단하고 신고 제출';
+
+  @override
+  String get v3rSending => '전송 중…';
+
+  @override
+  String get v3rBack => '뒤로';
+
+  @override
+  String get v3rCancel => '취소';
+
+  @override
+  String get v3rClose => '닫기';
+
+  @override
+  String get v3rDone => '완료';
+
+  @override
+  String get v3rSuccessTitle => '신고가 접수되었습니다';
+
+  @override
+  String get v3rSuccessPlatform =>
+      '신고로 인해 콘텐츠가 자동으로 삭제되거나 누군가 제재를 받지는 않습니다. Elix 플랫폼 관리자가 신고를 직접 검토합니다.';
+
+  @override
+  String get v3rSuccessBoard =>
+      '신고로 인해 콘텐츠가 자동으로 삭제되거나 누군가 제재를 받지는 않습니다. 이 게시판의 운영자가 신고를 직접 검토합니다.';
+
+  @override
+  String get v3rSuccessAnonymous => '신고된 사용자는 누가 신고했는지 알 수 없습니다.';
+
+  @override
+  String get v3rSuccessRecorded => '검토자는 내 계정을 볼 수 있으며 신고 처리에만 사용합니다.';
+
+  @override
+  String get v3rSuccessPublic => '이 신고는 신고된 사용자나 다른 사용자에게 공개되지 않습니다.';
+
+  @override
+  String get v3rSuccessFeedback =>
+      '관련 사용자의 개인정보를 보호하기 위해 개별 신고의 검토 결과는 알려드리지 않습니다. 커뮤니티를 지키는 데 도움을 주셔서 감사합니다.';
+
+  @override
+  String v3rSuccessId(String id) {
+    return '신고 번호 $id';
+  }
+
+  @override
+  String get v3rBlockDone => '차단됨: 이 사용자의 콘텐츠가 이 기기에 표시되지 않습니다.';
+
+  @override
+  String get v3rDuplicateTitle => '이미 신고했습니다';
+
+  @override
+  String v3rDuplicatePlatform(String category) {
+    return '\"$category\" 사유로 이미 신고했습니다. Elix 플랫폼 관리자가 이 신고를 접수했습니다. 이번에는 다시 제출되지 않습니다.';
+  }
+
+  @override
+  String v3rDuplicateBoard(String category) {
+    return '\"$category\" 사유로 이미 신고했습니다. 이 게시판의 운영자가 이 신고를 접수했습니다. 이번에는 다시 제출되지 않습니다.';
+  }
+
+  @override
+  String get v3rDuplicateExtra => '이번에 입력한 추가 내용은 전송되지 않았습니다.';
+
+  @override
+  String get v3rDuplicateOther => '다른 사유 선택';
+
+  @override
+  String get v3rErrorUnknown => '신고가 전송되었는지 확인할 수 없습니다. 입력한 내용은 여기에 남아 있습니다.';
+
+  @override
+  String get v3rErrorSave =>
+      '신고를 전송하거나 전송 대기로 저장할 수 없습니다. 입력한 내용은 이 화면에 남아 있습니다.';
+
+  @override
+  String get v3rRetry => '다시 시도';
+
+  @override
+  String get v3rPendingTitle => '아직 전송되지 않음';
+
+  @override
+  String get v3rPendingBody =>
+      '나중에 전송하도록 저장했으며 온라인 상태가 되면 다시 시도합니다. 전송되기 전까지 검토자는 이 신고를 볼 수 없습니다.';
+
+  @override
+  String get v3rPendingView => '전송 대기 중인 신고 보기';
+
+  @override
+  String get v3rPendingCancel => '전송 대기 중인 신고 취소';
+
+  @override
+  String get v3rPendingFailed => '전송하지 못함';
+
+  @override
+  String get v3rErrorAuth => '세션이 만료되었습니다. 다시 로그인한 후 제출하세요.';
+
+  @override
+  String get v3rErrorGone => '현재 이 콘텐츠를 볼 수 없어 신고할 수 없습니다.';
+
+  @override
+  String get v3rErrorCategory =>
+      '이 대상에는 이 신고 사유를 사용할 수 없습니다. 다른 사유를 선택하거나 나중에 다시 시도하세요. 입력한 내용은 여기에 남아 있습니다.';
+
+  @override
+  String get v3rErrorNoaccount => '지금은 이 계정을 신고할 수 없습니다.';
+
+  @override
+  String v3rLimitBody(int minutes) {
+    return '대량 신고나 신고 남용을 방지하기 위해 짧은 시간 동안 제출할 수 있는 신고 수가 제한됩니다. $minutes분 후 다시 시도하세요. 입력한 내용은 여기에 남아 있습니다.';
+  }
+
+  @override
+  String get v3rLimitBodyUnknown =>
+      '대량 신고나 신고 남용을 방지하기 위해 짧은 시간 동안 제출할 수 있는 신고 수가 제한됩니다. 나중에 다시 시도하세요. 입력한 내용은 여기에 남아 있습니다.';
+
+  @override
+  String get v3rSupport => '고객 지원에 문의';
+
+  @override
+  String get v3rDiscardTitle => '이 신고를 삭제할까요?';
+
+  @override
+  String get v3rDiscardKeep => '계속 편집';
+
+  @override
+  String get v3rDiscardConfirm => '삭제';
+
+  @override
+  String get v3rModerationUnknown => '기타 사유';
+
+  @override
+  String get v3rMenu => '콘텐츠 안전 작업';
+
+  @override
+  String get v3rMember => 'Elix 사용자';
+
+  @override
+  String get v3rAnonymous => '익명';
+
+  @override
+  String get v3rProfile => '프로필';
+
+  @override
+  String get v3rPost => '게시물';
+
+  @override
+  String get v3rReply => '답글';
+
+  @override
+  String get v3rAiProfile => '자동화된 계정 또는 공개되지 않은 AI 사용 의심';
+
+  @override
+  String get v3rConflict =>
+      '이 대상에 대한 다른 신고가 이미 전송 대기 중입니다. 현재 입력한 내용은 여기에 남아 있지만 저장되지 않았습니다. 전송 대기 중인 신고를 확인하여 다시 시도하거나 취소하세요.';
+
+  @override
+  String get v3rAccountChanged => '계정이 변경되었습니다. 이 창을 닫고 다시 시작하세요.';
+
+  @override
+  String get v3rQueuedSaved => '입력한 내용은 이 기기의 비공개 신고 대기열에 저장되었습니다.';
+
+  @override
+  String get v3rEdit => '취소하고 편집';
+
+  @override
+  String get v3rCancelFailed => '전송 대기 중인 신고를 취소할 수 없습니다. 입력한 내용은 여기에 남아 있습니다.';
+
+  @override
+  String get v3rRejected => '서버가 이 신고 내용을 받아들이지 않았습니다. 확인 후 다시 시도하세요.';
+
+  @override
+  String v3rMismatch(String category) {
+    return '이 대상에 다른 사유의 기존 신고가 있습니다: $category. 이번 신고는 추가되지 않았습니다.';
+  }
+
+  @override
+  String get v3rInvalid => '선택한 사유와 설명의 길이를 확인하세요.';
+
+  @override
+  String get v3rDeleteConfirm => '전송 대기 중인 이 신고를 삭제할까요?';
+
+  @override
+  String get v3rOffline => '내 계정, 콘텐츠 참조 정보, 사유 및 설명이 비공개로 검토에 전달됩니다.';
+
+  @override
+  String get v3rMisinfoQuestion => '어떤 문제가 있다고 생각하나요? (선택 사항, 복수 선택 가능)';
+
+  @override
+  String get v3rAiQuestion => '어떤 점을 발견했나요? (선택 사항, 복수 선택 가능)';
+
+  @override
+  String get v3rMisinfoUrl => '참고 링크 (선택 사항)';
+
+  @override
+  String get v3rMisinfoUrlError =>
+      'http:// 또는 https://로 시작하는 유효한 링크를 입력하거나 이 항목을 비워 두세요.';
+
+  @override
+  String get v3rCombinedError =>
+      '선택한 항목, 참고 링크 및 설명은 합계 최대 2,000자까지 입력할 수 있습니다. 내용을 줄인 후 제출하세요. 입력한 내용은 여기에 남아 있습니다.';
+
+  @override
+  String get v3rSigInaccurate => '사실과 다름';
+
+  @override
+  String get v3rSigOutdated => '오래된 정보';
+
+  @override
+  String get v3rSigMisleading => '맥락에서 벗어났거나 오해를 불러일으킴';
+
+  @override
+  String get v3rSigUnsourced => '뒷받침할 출처 부족';
+
+  @override
+  String get v3rSigHighFrequency => '짧은 시간에 많은 게시물 작성';
+
+  @override
+  String get v3rSigRepeated => '반복되는 콘텐츠';
+
+  @override
+  String get v3rSigIrrelevant => '관련 없는 답글';
+
+  @override
+  String get v3rSigSimilar => '여러 계정의 유사한 콘텐츠';
+
+  @override
+  String get v3rSigExternal => '외부 사이트로 연결되는 잦은 링크';
+
+  @override
+  String get v3rSigAutomated => '사람이라고 주장하지만 자동으로 게시하는 것처럼 보임';
+
+  @override
+  String get v3rProfileMisinfoError =>
+      '프로필은 허위 정보 의심으로 신고할 수 없습니다. 특정 게시물이나 답글을 신고하거나 다른 사유를 선택하세요. 입력한 내용은 여기에 남아 있습니다.';
+
+  @override
+  String get v3rSuccessTimeline => '신고는 보통 일주일 이내에 검토됩니다.';
 }

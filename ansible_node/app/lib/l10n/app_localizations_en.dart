@@ -544,4 +544,401 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get addBoard => 'Add Board';
+
+  @override
+  String get v3rEntryPost => 'Report this post';
+
+  @override
+  String get v3rEntryReply => 'Report this reply';
+
+  @override
+  String get v3rEntryAccount => 'Report this account';
+
+  @override
+  String get v3rEntryBlock => 'Block and report user';
+
+  @override
+  String get v3rEntryBlockHint => 'Hides this user only on your device';
+
+  @override
+  String get v3rLogin =>
+      'Sign in to report. No additional verification is required.';
+
+  @override
+  String get v3rPickerPrompt => 'Choose a reason for reporting';
+
+  @override
+  String get v3rGroupInfo => 'Information and account credibility';
+
+  @override
+  String get v3rGroupAccount => 'Account';
+
+  @override
+  String get v3rGroupBehavior => 'Behavior and community rules';
+
+  @override
+  String get v3rGroupOther => 'Other situations';
+
+  @override
+  String get v3rCatMisinfo => 'Suspected misinformation';
+
+  @override
+  String get v3rCatMisinfoDesc =>
+      'Inaccurate, misleading, or missing important context';
+
+  @override
+  String get v3rCatAi => 'Suspected automated or AI account';
+
+  @override
+  String get v3rCatAiDesc => 'Report the author of this content';
+
+  @override
+  String get v3rCatHarassment => 'Harassment or abuse';
+
+  @override
+  String get v3rCatImpersonation => 'Impersonation';
+
+  @override
+  String get v3rCatSpam => 'Spam';
+
+  @override
+  String get v3rCatIllegal => 'Illegal content';
+
+  @override
+  String get v3rCatOfftopic => 'Off topic';
+
+  @override
+  String get v3rCatOther => 'Other';
+
+  @override
+  String get v3rProfileMisinfoHint =>
+      'To report misinformation, report a specific post or reply.';
+
+  @override
+  String get v3rMisinfoOpinion =>
+      'A difference of opinion alone doesn\'t need to be reported.';
+
+  @override
+  String get v3rNote => 'Brief details (optional)';
+
+  @override
+  String get v3rMisinfoNotePlaceholder => 'Which part do you question?';
+
+  @override
+  String get v3rNoteError =>
+      'Details can be up to 300 characters. Shorten your text to submit.';
+
+  @override
+  String get v3rOtherNote => 'Details (required)';
+
+  @override
+  String get v3rOtherError => 'Add details when you choose Other.';
+
+  @override
+  String get v3rPrivacyInput =>
+      'Don\'t include ID documents, passwords, or other personal information.';
+
+  @override
+  String v3rAiTarget(String name) {
+    return 'Reporting this account: $name';
+  }
+
+  @override
+  String get v3rAiFromPost => 'Started from this post';
+
+  @override
+  String get v3rAiFromReply => 'Started from this reply';
+
+  @override
+  String get v3rAiHint =>
+      'You don\'t need to provide proof. Using AI to help with writing isn\'t a violation in itself.';
+
+  @override
+  String get v3rAiSwitch =>
+      'Pretending to be a specific person? Choose impersonation';
+
+  @override
+  String get v3rReviewerPlatform => 'Elix platform administrators';
+
+  @override
+  String get v3rReviewerBoard => 'the moderators of this board';
+
+  @override
+  String get v3rBeforePrivate => 'Visible only to reviewers';
+
+  @override
+  String v3rBeforeManual(String reviewer) {
+    return 'Reviewed by $reviewer';
+  }
+
+  @override
+  String get v3rBeforeNoaction => 'No automatic removal or penalty';
+
+  @override
+  String get v3rBeforePlatform =>
+      'Elix platform administrators will manually review your report. Reporting won\'t automatically remove content or penalize anyone.';
+
+  @override
+  String get v3rBeforeBoard =>
+      'The moderators of this board will manually review your report. Reporting won\'t automatically remove content or penalize anyone.';
+
+  @override
+  String get v3rSubmit => 'Submit report';
+
+  @override
+  String get v3rSubmitBlock => 'Block and submit report';
+
+  @override
+  String get v3rSending => 'Sending…';
+
+  @override
+  String get v3rBack => 'Back';
+
+  @override
+  String get v3rCancel => 'Cancel';
+
+  @override
+  String get v3rClose => 'Close';
+
+  @override
+  String get v3rDone => 'Done';
+
+  @override
+  String get v3rSuccessTitle => 'Report received';
+
+  @override
+  String get v3rSuccessPlatform =>
+      'Reporting won\'t automatically remove content or penalize anyone. Elix platform administrators will manually review your report.';
+
+  @override
+  String get v3rSuccessBoard =>
+      'Reporting won\'t automatically remove content or penalize anyone. The moderators of this board will manually review your report.';
+
+  @override
+  String get v3rSuccessAnonymous =>
+      'The reported user will not know who reported them.';
+
+  @override
+  String get v3rSuccessRecorded =>
+      'Reviewers can see your account and use it only to handle the report.';
+
+  @override
+  String get v3rSuccessPublic =>
+      'This report won\'t be made public to the reported user or other users.';
+
+  @override
+  String get v3rSuccessFeedback =>
+      'To protect everyone\'s privacy, we don\'t share the outcome of individual reports. Thank you for helping look after the community.';
+
+  @override
+  String v3rSuccessId(String id) {
+    return 'Report #$id';
+  }
+
+  @override
+  String get v3rBlockDone =>
+      'Blocked: this user\'s content won\'t appear on this device.';
+
+  @override
+  String get v3rDuplicateTitle => 'You\'ve already reported this';
+
+  @override
+  String v3rDuplicatePlatform(String category) {
+    return 'You\'ve already reported this as \"$category\". Elix platform administrators have received this report. This won\'t be submitted again.';
+  }
+
+  @override
+  String v3rDuplicateBoard(String category) {
+    return 'You\'ve already reported this as \"$category\". The moderators of this board have received this report. This won\'t be submitted again.';
+  }
+
+  @override
+  String get v3rDuplicateExtra =>
+      'The additional details you entered this time weren\'t sent.';
+
+  @override
+  String get v3rDuplicateOther => 'Choose another reason';
+
+  @override
+  String get v3rErrorUnknown =>
+      'We couldn\'t confirm whether your report was sent. Your details are still here.';
+
+  @override
+  String get v3rErrorSave =>
+      'Couldn\'t send or queue your report. Your details are still on this screen.';
+
+  @override
+  String get v3rRetry => 'Try again';
+
+  @override
+  String get v3rPendingTitle => 'Not delivered yet';
+
+  @override
+  String get v3rPendingBody =>
+      'Saved to send later, and we\'ll retry when you\'re online. Reviewers can\'t see this report until it\'s delivered.';
+
+  @override
+  String get v3rPendingView => 'View queued reports';
+
+  @override
+  String get v3rPendingCancel => 'Cancel queued report';
+
+  @override
+  String get v3rPendingFailed => 'Couldn\'t send';
+
+  @override
+  String get v3rErrorAuth =>
+      'Your session has expired. Sign in again to submit.';
+
+  @override
+  String get v3rErrorGone =>
+      'This content is currently unavailable and can\'t be reported.';
+
+  @override
+  String get v3rErrorCategory =>
+      'This report reason is temporarily unavailable. Choose another reason or try again later.';
+
+  @override
+  String get v3rErrorNoaccount => 'This account can\'t be reported right now.';
+
+  @override
+  String v3rLimitBody(int minutes) {
+    return 'To prevent mass or abusive reporting, there\'s a limit on how many reports you can send in a short time. Try again in $minutes min. Your details are still here.';
+  }
+
+  @override
+  String get v3rLimitBodyUnknown =>
+      'To prevent mass or abusive reporting, there\'s a limit on how many reports you can send in a short time. Try again later. Your details are still here.';
+
+  @override
+  String get v3rSupport => 'Contact support';
+
+  @override
+  String get v3rDiscardTitle => 'Discard this report?';
+
+  @override
+  String get v3rDiscardKeep => 'Keep editing';
+
+  @override
+  String get v3rDiscardConfirm => 'Discard';
+
+  @override
+  String get v3rModerationUnknown => 'Other reason';
+
+  @override
+  String get v3rMenu => 'Content safety actions';
+
+  @override
+  String get v3rMember => 'Elix member';
+
+  @override
+  String get v3rAnonymous => 'Anonymous';
+
+  @override
+  String get v3rProfile => 'Profile';
+
+  @override
+  String get v3rPost => 'Post';
+
+  @override
+  String get v3rReply => 'Reply';
+
+  @override
+  String get v3rAiProfile =>
+      'Suspected automated account or undisclosed use of AI';
+
+  @override
+  String get v3rConflict =>
+      'A different report for this target is already queued. Your current details are still here but have not been saved. View the queued report to retry or cancel it.';
+
+  @override
+  String get v3rAccountChanged =>
+      'Your account has changed. Close this panel and start again.';
+
+  @override
+  String get v3rQueuedSaved =>
+      'Your details are saved in your private report queue on this device.';
+
+  @override
+  String get v3rEdit => 'Cancel and edit';
+
+  @override
+  String get v3rCancelFailed =>
+      'Could not cancel the queued report. Your details are still here.';
+
+  @override
+  String get v3rRejected =>
+      'The server did not accept these report details. Check them and try again.';
+
+  @override
+  String v3rMismatch(String category) {
+    return 'An existing report for this target uses a different reason: $category. This report was not added.';
+  }
+
+  @override
+  String get v3rInvalid =>
+      'Check the selected reason and the length of your details.';
+
+  @override
+  String get v3rDeleteConfirm => 'Delete this queued report?';
+
+  @override
+  String get v3rOffline =>
+      'Your account, the content reference, the reason and your details will be sent privately for review.';
+
+  @override
+  String get v3rMisinfoQuestion => 'What seems wrong? (Optional, select any)';
+
+  @override
+  String get v3rAiQuestion => 'What have you noticed? (Optional, select any)';
+
+  @override
+  String get v3rMisinfoUrl => 'Source link (optional)';
+
+  @override
+  String get v3rMisinfoUrlError =>
+      'Enter a valid link starting with http:// or https://, or clear this field.';
+
+  @override
+  String get v3rCombinedError =>
+      'Your selections, source link and details together can be up to 2,000 characters. Shorten them to submit. Your input is still here.';
+
+  @override
+  String get v3rSigInaccurate => 'Doesn\'t match the facts';
+
+  @override
+  String get v3rSigOutdated => 'Outdated information';
+
+  @override
+  String get v3rSigMisleading => 'Out of context or misleading';
+
+  @override
+  String get v3rSigUnsourced => 'Lacks supporting sources';
+
+  @override
+  String get v3rSigHighFrequency => 'Lots of posts in a short time';
+
+  @override
+  String get v3rSigRepeated => 'Repeated content';
+
+  @override
+  String get v3rSigIrrelevant => 'Irrelevant replies';
+
+  @override
+  String get v3rSigSimilar => 'Similar content across multiple accounts';
+
+  @override
+  String get v3rSigExternal => 'Frequent links to external sites';
+
+  @override
+  String get v3rSigAutomated =>
+      'Claims to be human but seems to post automatically';
+
+  @override
+  String get v3rProfileMisinfoError =>
+      'Profiles can\'t be reported as suspected misinformation. Report a specific post or reply, or choose another reason. Your details are still here.';
+
+  @override
+  String get v3rSuccessTimeline =>
+      'Reports are usually reviewed within a week.';
 }

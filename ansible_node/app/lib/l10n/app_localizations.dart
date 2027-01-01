@@ -1106,6 +1106,696 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add Board'**
   String get addBoard;
+
+  /// No description provided for @v3rEntryPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Report this post'**
+  String get v3rEntryPost;
+
+  /// No description provided for @v3rEntryReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Report this reply'**
+  String get v3rEntryReply;
+
+  /// No description provided for @v3rEntryAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Report this account'**
+  String get v3rEntryAccount;
+
+  /// No description provided for @v3rEntryBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Block and report user'**
+  String get v3rEntryBlock;
+
+  /// No description provided for @v3rEntryBlockHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hides this user only on your device'**
+  String get v3rEntryBlockHint;
+
+  /// No description provided for @v3rLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to report. No additional verification is required.'**
+  String get v3rLogin;
+
+  /// No description provided for @v3rPickerPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a reason for reporting'**
+  String get v3rPickerPrompt;
+
+  /// No description provided for @v3rGroupInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Information and account credibility'**
+  String get v3rGroupInfo;
+
+  /// No description provided for @v3rGroupAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get v3rGroupAccount;
+
+  /// No description provided for @v3rGroupBehavior.
+  ///
+  /// In en, this message translates to:
+  /// **'Behavior and community rules'**
+  String get v3rGroupBehavior;
+
+  /// No description provided for @v3rGroupOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other situations'**
+  String get v3rGroupOther;
+
+  /// No description provided for @v3rCatMisinfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspected misinformation'**
+  String get v3rCatMisinfo;
+
+  /// No description provided for @v3rCatMisinfoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Inaccurate, misleading, or missing important context'**
+  String get v3rCatMisinfoDesc;
+
+  /// No description provided for @v3rCatAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspected automated or AI account'**
+  String get v3rCatAi;
+
+  /// No description provided for @v3rCatAiDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Report the author of this content'**
+  String get v3rCatAiDesc;
+
+  /// No description provided for @v3rCatHarassment.
+  ///
+  /// In en, this message translates to:
+  /// **'Harassment or abuse'**
+  String get v3rCatHarassment;
+
+  /// No description provided for @v3rCatImpersonation.
+  ///
+  /// In en, this message translates to:
+  /// **'Impersonation'**
+  String get v3rCatImpersonation;
+
+  /// No description provided for @v3rCatSpam.
+  ///
+  /// In en, this message translates to:
+  /// **'Spam'**
+  String get v3rCatSpam;
+
+  /// No description provided for @v3rCatIllegal.
+  ///
+  /// In en, this message translates to:
+  /// **'Illegal content'**
+  String get v3rCatIllegal;
+
+  /// No description provided for @v3rCatOfftopic.
+  ///
+  /// In en, this message translates to:
+  /// **'Off topic'**
+  String get v3rCatOfftopic;
+
+  /// No description provided for @v3rCatOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get v3rCatOther;
+
+  /// No description provided for @v3rProfileMisinfoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'To report misinformation, report a specific post or reply.'**
+  String get v3rProfileMisinfoHint;
+
+  /// No description provided for @v3rMisinfoOpinion.
+  ///
+  /// In en, this message translates to:
+  /// **'A difference of opinion alone doesn\'t need to be reported.'**
+  String get v3rMisinfoOpinion;
+
+  /// No description provided for @v3rNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Brief details (optional)'**
+  String get v3rNote;
+
+  /// No description provided for @v3rMisinfoNotePlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Which part do you question?'**
+  String get v3rMisinfoNotePlaceholder;
+
+  /// No description provided for @v3rNoteError.
+  ///
+  /// In en, this message translates to:
+  /// **'Details can be up to 300 characters. Shorten your text to submit.'**
+  String get v3rNoteError;
+
+  /// No description provided for @v3rOtherNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Details (required)'**
+  String get v3rOtherNote;
+
+  /// No description provided for @v3rOtherError.
+  ///
+  /// In en, this message translates to:
+  /// **'Add details when you choose Other.'**
+  String get v3rOtherError;
+
+  /// No description provided for @v3rPrivacyInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t include ID documents, passwords, or other personal information.'**
+  String get v3rPrivacyInput;
+
+  /// No description provided for @v3rAiTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Reporting this account: {name}'**
+  String v3rAiTarget(String name);
+
+  /// No description provided for @v3rAiFromPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Started from this post'**
+  String get v3rAiFromPost;
+
+  /// No description provided for @v3rAiFromReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Started from this reply'**
+  String get v3rAiFromReply;
+
+  /// No description provided for @v3rAiHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You don\'t need to provide proof. Using AI to help with writing isn\'t a violation in itself.'**
+  String get v3rAiHint;
+
+  /// No description provided for @v3rAiSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Pretending to be a specific person? Choose impersonation'**
+  String get v3rAiSwitch;
+
+  /// No description provided for @v3rReviewerPlatform.
+  ///
+  /// In en, this message translates to:
+  /// **'Elix platform administrators'**
+  String get v3rReviewerPlatform;
+
+  /// No description provided for @v3rReviewerBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'the moderators of this board'**
+  String get v3rReviewerBoard;
+
+  /// No description provided for @v3rBeforePrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Visible only to reviewers'**
+  String get v3rBeforePrivate;
+
+  /// No description provided for @v3rBeforeManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviewed by {reviewer}'**
+  String v3rBeforeManual(String reviewer);
+
+  /// No description provided for @v3rBeforeNoaction.
+  ///
+  /// In en, this message translates to:
+  /// **'No automatic removal or penalty'**
+  String get v3rBeforeNoaction;
+
+  /// No description provided for @v3rBeforePlatform.
+  ///
+  /// In en, this message translates to:
+  /// **'Elix platform administrators will manually review your report. Reporting won\'t automatically remove content or penalize anyone.'**
+  String get v3rBeforePlatform;
+
+  /// No description provided for @v3rBeforeBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'The moderators of this board will manually review your report. Reporting won\'t automatically remove content or penalize anyone.'**
+  String get v3rBeforeBoard;
+
+  /// No description provided for @v3rSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit report'**
+  String get v3rSubmit;
+
+  /// No description provided for @v3rSubmitBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Block and submit report'**
+  String get v3rSubmitBlock;
+
+  /// No description provided for @v3rSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get v3rSending;
+
+  /// No description provided for @v3rBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get v3rBack;
+
+  /// No description provided for @v3rCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get v3rCancel;
+
+  /// No description provided for @v3rClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get v3rClose;
+
+  /// No description provided for @v3rDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get v3rDone;
+
+  /// No description provided for @v3rSuccessTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report received'**
+  String get v3rSuccessTitle;
+
+  /// No description provided for @v3rSuccessPlatform.
+  ///
+  /// In en, this message translates to:
+  /// **'Reporting won\'t automatically remove content or penalize anyone. Elix platform administrators will manually review your report.'**
+  String get v3rSuccessPlatform;
+
+  /// No description provided for @v3rSuccessBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Reporting won\'t automatically remove content or penalize anyone. The moderators of this board will manually review your report.'**
+  String get v3rSuccessBoard;
+
+  /// No description provided for @v3rSuccessAnonymous.
+  ///
+  /// In en, this message translates to:
+  /// **'The reported user will not know who reported them.'**
+  String get v3rSuccessAnonymous;
+
+  /// No description provided for @v3rSuccessRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviewers can see your account and use it only to handle the report.'**
+  String get v3rSuccessRecorded;
+
+  /// No description provided for @v3rSuccessPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'This report won\'t be made public to the reported user or other users.'**
+  String get v3rSuccessPublic;
+
+  /// No description provided for @v3rSuccessFeedback.
+  ///
+  /// In en, this message translates to:
+  /// **'To protect everyone\'s privacy, we don\'t share the outcome of individual reports. Thank you for helping look after the community.'**
+  String get v3rSuccessFeedback;
+
+  /// No description provided for @v3rSuccessId.
+  ///
+  /// In en, this message translates to:
+  /// **'Report #{id}'**
+  String v3rSuccessId(String id);
+
+  /// No description provided for @v3rBlockDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked: this user\'s content won\'t appear on this device.'**
+  String get v3rBlockDone;
+
+  /// No description provided for @v3rDuplicateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve already reported this'**
+  String get v3rDuplicateTitle;
+
+  /// No description provided for @v3rDuplicatePlatform.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve already reported this as \"{category}\". Elix platform administrators have received this report. This won\'t be submitted again.'**
+  String v3rDuplicatePlatform(String category);
+
+  /// No description provided for @v3rDuplicateBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve already reported this as \"{category}\". The moderators of this board have received this report. This won\'t be submitted again.'**
+  String v3rDuplicateBoard(String category);
+
+  /// No description provided for @v3rDuplicateExtra.
+  ///
+  /// In en, this message translates to:
+  /// **'The additional details you entered this time weren\'t sent.'**
+  String get v3rDuplicateExtra;
+
+  /// No description provided for @v3rDuplicateOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another reason'**
+  String get v3rDuplicateOther;
+
+  /// No description provided for @v3rErrorUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm whether your report was sent. Your details are still here.'**
+  String get v3rErrorUnknown;
+
+  /// No description provided for @v3rErrorSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send or queue your report. Your details are still on this screen.'**
+  String get v3rErrorSave;
+
+  /// No description provided for @v3rRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get v3rRetry;
+
+  /// No description provided for @v3rPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not delivered yet'**
+  String get v3rPendingTitle;
+
+  /// No description provided for @v3rPendingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to send later, and we\'ll retry when you\'re online. Reviewers can\'t see this report until it\'s delivered.'**
+  String get v3rPendingBody;
+
+  /// No description provided for @v3rPendingView.
+  ///
+  /// In en, this message translates to:
+  /// **'View queued reports'**
+  String get v3rPendingView;
+
+  /// No description provided for @v3rPendingCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel queued report'**
+  String get v3rPendingCancel;
+
+  /// No description provided for @v3rPendingFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send'**
+  String get v3rPendingFailed;
+
+  /// No description provided for @v3rErrorAuth.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session has expired. Sign in again to submit.'**
+  String get v3rErrorAuth;
+
+  /// No description provided for @v3rErrorGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This content is currently unavailable and can\'t be reported.'**
+  String get v3rErrorGone;
+
+  /// No description provided for @v3rErrorCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'This report reason is temporarily unavailable. Choose another reason or try again later.'**
+  String get v3rErrorCategory;
+
+  /// No description provided for @v3rErrorNoaccount.
+  ///
+  /// In en, this message translates to:
+  /// **'This account can\'t be reported right now.'**
+  String get v3rErrorNoaccount;
+
+  /// No description provided for @v3rLimitBody.
+  ///
+  /// In en, this message translates to:
+  /// **'To prevent mass or abusive reporting, there\'s a limit on how many reports you can send in a short time. Try again in {minutes} min. Your details are still here.'**
+  String v3rLimitBody(int minutes);
+
+  /// No description provided for @v3rLimitBodyUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'To prevent mass or abusive reporting, there\'s a limit on how many reports you can send in a short time. Try again later. Your details are still here.'**
+  String get v3rLimitBodyUnknown;
+
+  /// No description provided for @v3rSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact support'**
+  String get v3rSupport;
+
+  /// No description provided for @v3rDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard this report?'**
+  String get v3rDiscardTitle;
+
+  /// No description provided for @v3rDiscardKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get v3rDiscardKeep;
+
+  /// No description provided for @v3rDiscardConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get v3rDiscardConfirm;
+
+  /// No description provided for @v3rModerationUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Other reason'**
+  String get v3rModerationUnknown;
+
+  /// No description provided for @v3rMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Content safety actions'**
+  String get v3rMenu;
+
+  /// No description provided for @v3rMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Elix member'**
+  String get v3rMember;
+
+  /// No description provided for @v3rAnonymous.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymous'**
+  String get v3rAnonymous;
+
+  /// No description provided for @v3rProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get v3rProfile;
+
+  /// No description provided for @v3rPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Post'**
+  String get v3rPost;
+
+  /// No description provided for @v3rReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get v3rReply;
+
+  /// No description provided for @v3rAiProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspected automated account or undisclosed use of AI'**
+  String get v3rAiProfile;
+
+  /// No description provided for @v3rConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'A different report for this target is already queued. Your current details are still here but have not been saved. View the queued report to retry or cancel it.'**
+  String get v3rConflict;
+
+  /// No description provided for @v3rAccountChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account has changed. Close this panel and start again.'**
+  String get v3rAccountChanged;
+
+  /// No description provided for @v3rQueuedSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Your details are saved in your private report queue on this device.'**
+  String get v3rQueuedSaved;
+
+  /// No description provided for @v3rEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel and edit'**
+  String get v3rEdit;
+
+  /// No description provided for @v3rCancelFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not cancel the queued report. Your details are still here.'**
+  String get v3rCancelFailed;
+
+  /// No description provided for @v3rRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not accept these report details. Check them and try again.'**
+  String get v3rRejected;
+
+  /// No description provided for @v3rMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'An existing report for this target uses a different reason: {category}. This report was not added.'**
+  String v3rMismatch(String category);
+
+  /// No description provided for @v3rInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the selected reason and the length of your details.'**
+  String get v3rInvalid;
+
+  /// No description provided for @v3rDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this queued report?'**
+  String get v3rDeleteConfirm;
+
+  /// No description provided for @v3rOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account, the content reference, the reason and your details will be sent privately for review.'**
+  String get v3rOffline;
+
+  /// No description provided for @v3rMisinfoQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'What seems wrong? (Optional, select any)'**
+  String get v3rMisinfoQuestion;
+
+  /// No description provided for @v3rAiQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'What have you noticed? (Optional, select any)'**
+  String get v3rAiQuestion;
+
+  /// No description provided for @v3rMisinfoUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Source link (optional)'**
+  String get v3rMisinfoUrl;
+
+  /// No description provided for @v3rMisinfoUrlError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid link starting with http:// or https://, or clear this field.'**
+  String get v3rMisinfoUrlError;
+
+  /// No description provided for @v3rCombinedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Your selections, source link and details together can be up to 2,000 characters. Shorten them to submit. Your input is still here.'**
+  String get v3rCombinedError;
+
+  /// No description provided for @v3rSigInaccurate.
+  ///
+  /// In en, this message translates to:
+  /// **'Doesn\'t match the facts'**
+  String get v3rSigInaccurate;
+
+  /// No description provided for @v3rSigOutdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Outdated information'**
+  String get v3rSigOutdated;
+
+  /// No description provided for @v3rSigMisleading.
+  ///
+  /// In en, this message translates to:
+  /// **'Out of context or misleading'**
+  String get v3rSigMisleading;
+
+  /// No description provided for @v3rSigUnsourced.
+  ///
+  /// In en, this message translates to:
+  /// **'Lacks supporting sources'**
+  String get v3rSigUnsourced;
+
+  /// No description provided for @v3rSigHighFrequency.
+  ///
+  /// In en, this message translates to:
+  /// **'Lots of posts in a short time'**
+  String get v3rSigHighFrequency;
+
+  /// No description provided for @v3rSigRepeated.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeated content'**
+  String get v3rSigRepeated;
+
+  /// No description provided for @v3rSigIrrelevant.
+  ///
+  /// In en, this message translates to:
+  /// **'Irrelevant replies'**
+  String get v3rSigIrrelevant;
+
+  /// No description provided for @v3rSigSimilar.
+  ///
+  /// In en, this message translates to:
+  /// **'Similar content across multiple accounts'**
+  String get v3rSigSimilar;
+
+  /// No description provided for @v3rSigExternal.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequent links to external sites'**
+  String get v3rSigExternal;
+
+  /// No description provided for @v3rSigAutomated.
+  ///
+  /// In en, this message translates to:
+  /// **'Claims to be human but seems to post automatically'**
+  String get v3rSigAutomated;
+
+  /// No description provided for @v3rProfileMisinfoError.
+  ///
+  /// In en, this message translates to:
+  /// **'Profiles can\'t be reported as suspected misinformation. Report a specific post or reply, or choose another reason. Your details are still here.'**
+  String get v3rProfileMisinfoError;
+
+  /// No description provided for @v3rSuccessTimeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports are usually reviewed within a week.'**
+  String get v3rSuccessTimeline;
 }
 
 class _AppLocalizationsDelegate

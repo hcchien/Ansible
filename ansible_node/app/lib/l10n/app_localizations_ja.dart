@@ -536,4 +536,376 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get addBoard => 'ボードを追加';
+
+  @override
+  String get v3rEntryPost => 'この投稿を通報';
+
+  @override
+  String get v3rEntryReply => 'この返信を通報';
+
+  @override
+  String get v3rEntryAccount => 'このアカウントを通報';
+
+  @override
+  String get v3rEntryBlock => 'ユーザーをブロックして通報';
+
+  @override
+  String get v3rEntryBlockHint => 'このユーザーを自分の端末でのみ非表示にします';
+
+  @override
+  String get v3rLogin => '通報するにはログインしてください。追加の認証は不要です。';
+
+  @override
+  String get v3rPickerPrompt => '通報する理由を選択してください';
+
+  @override
+  String get v3rGroupInfo => '情報とアカウントの信頼性';
+
+  @override
+  String get v3rGroupAccount => 'アカウント';
+
+  @override
+  String get v3rGroupBehavior => '行動とコミュニティのルール';
+
+  @override
+  String get v3rGroupOther => 'その他の状況';
+
+  @override
+  String get v3rCatMisinfo => '誤った情報の疑い';
+
+  @override
+  String get v3rCatMisinfoDesc => '不正確、誤解を招く、または重要な背景情報が欠けている';
+
+  @override
+  String get v3rCatAi => '自動化されたアカウントまたは AI アカウントの疑い';
+
+  @override
+  String get v3rCatAiDesc => 'このコンテンツの投稿者を通報';
+
+  @override
+  String get v3rCatHarassment => '嫌がらせまたは攻撃';
+
+  @override
+  String get v3rCatImpersonation => 'なりすまし';
+
+  @override
+  String get v3rCatSpam => 'スパム';
+
+  @override
+  String get v3rCatIllegal => '違法なコンテンツ';
+
+  @override
+  String get v3rCatOfftopic => 'オフトピック';
+
+  @override
+  String get v3rCatOther => 'その他';
+
+  @override
+  String get v3rProfileMisinfoHint => '誤った情報を通報するには、特定の投稿または返信を通報してください。';
+
+  @override
+  String get v3rMisinfoOpinion => '単に意見が異なるだけの場合、通報する必要はありません。';
+
+  @override
+  String get v3rNote => '簡単な説明（任意）';
+
+  @override
+  String get v3rMisinfoNotePlaceholder => 'どの部分に疑問がありますか？';
+
+  @override
+  String get v3rNoteError => '説明は300文字までです。短くしてから送信してください。';
+
+  @override
+  String get v3rOtherNote => '説明（必須）';
+
+  @override
+  String get v3rOtherError => '「その他」を選択した場合は説明を入力してください。';
+
+  @override
+  String get v3rPrivacyInput => '身分証明書、パスワード、その他の個人情報は入力しないでください。';
+
+  @override
+  String v3rAiTarget(String name) {
+    return 'このアカウントを通報：$name';
+  }
+
+  @override
+  String get v3rAiFromPost => 'この投稿から開始';
+
+  @override
+  String get v3rAiFromReply => 'この返信から開始';
+
+  @override
+  String get v3rAiHint => '証拠を提示する必要はありません。執筆の補助にAIを使うこと自体は違反ではありません。';
+
+  @override
+  String get v3rAiSwitch => '特定の人になりすましていますか？「なりすまし」を選択';
+
+  @override
+  String get v3rReviewerPlatform => 'Elixプラットフォーム管理者';
+
+  @override
+  String get v3rReviewerBoard => 'この掲示板のモデレーター';
+
+  @override
+  String get v3rBeforePrivate => '審査担当者のみ閲覧可能';
+
+  @override
+  String v3rBeforeManual(String reviewer) {
+    return '$reviewerが審査';
+  }
+
+  @override
+  String get v3rBeforeNoaction => '自動的な削除や処分はありません';
+
+  @override
+  String get v3rBeforePlatform =>
+      'Elixプラットフォーム管理者が通報を手動で審査します。通報によってコンテンツが自動的に削除されたり、誰かが処分されたりすることはありません。';
+
+  @override
+  String get v3rBeforeBoard =>
+      'この掲示板のモデレーターが通報を手動で審査します。通報によってコンテンツが自動的に削除されたり、誰かが処分されたりすることはありません。';
+
+  @override
+  String get v3rSubmit => '通報を送信';
+
+  @override
+  String get v3rSubmitBlock => 'ブロックして通報を送信';
+
+  @override
+  String get v3rSending => '送信中…';
+
+  @override
+  String get v3rBack => '戻る';
+
+  @override
+  String get v3rCancel => 'キャンセル';
+
+  @override
+  String get v3rClose => '閉じる';
+
+  @override
+  String get v3rDone => '完了';
+
+  @override
+  String get v3rSuccessTitle => '通報を受け付けました';
+
+  @override
+  String get v3rSuccessPlatform =>
+      '通報によってコンテンツが自動的に削除されたり、誰かが処分されたりすることはありません。Elixプラットフォーム管理者が通報を手動で審査します。';
+
+  @override
+  String get v3rSuccessBoard =>
+      '通報によってコンテンツが自動的に削除されたり、誰かが処分されたりすることはありません。この掲示板のモデレーターが通報を手動で審査します。';
+
+  @override
+  String get v3rSuccessAnonymous => '通報されたユーザーに通報者が知られることはありません。';
+
+  @override
+  String get v3rSuccessRecorded => '審査担当者はあなたのアカウントを確認でき、通報の対応にのみ使用します。';
+
+  @override
+  String get v3rSuccessPublic => 'この通報は、通報されたユーザーや他のユーザーには公開されません。';
+
+  @override
+  String get v3rSuccessFeedback =>
+      '関係者のプライバシーを保護するため、個別の通報の審査結果はお伝えしていません。コミュニティの維持にご協力いただきありがとうございます。';
+
+  @override
+  String v3rSuccessId(String id) {
+    return '通報番号 $id';
+  }
+
+  @override
+  String get v3rBlockDone => 'ブロックしました：このユーザーのコンテンツはこの端末に表示されません。';
+
+  @override
+  String get v3rDuplicateTitle => 'すでに通報済みです';
+
+  @override
+  String v3rDuplicatePlatform(String category) {
+    return '「$category」としてすでに通報済みです。Elixプラットフォーム管理者はこの通報を受け付けています。今回は再送信されません。';
+  }
+
+  @override
+  String v3rDuplicateBoard(String category) {
+    return '「$category」としてすでに通報済みです。この掲示板のモデレーターはこの通報を受け付けています。今回は再送信されません。';
+  }
+
+  @override
+  String get v3rDuplicateExtra => '今回入力した補足情報は送信されませんでした。';
+
+  @override
+  String get v3rDuplicateOther => '別の理由を選択';
+
+  @override
+  String get v3rErrorUnknown => '通報が送信されたか確認できませんでした。入力内容はここに残っています。';
+
+  @override
+  String get v3rErrorSave =>
+      '通報を送信できず、送信待ちとして保存することもできませんでした。入力内容はこの画面に残っています。';
+
+  @override
+  String get v3rRetry => '再試行';
+
+  @override
+  String get v3rPendingTitle => '未送信';
+
+  @override
+  String get v3rPendingBody =>
+      '後で送信するために保存しました。オンラインになると再試行します。送信されるまで、審査担当者はこの通報を見ることができません。';
+
+  @override
+  String get v3rPendingView => '送信待ちの通報を表示';
+
+  @override
+  String get v3rPendingCancel => '送信待ちの通報をキャンセル';
+
+  @override
+  String get v3rPendingFailed => '送信できませんでした';
+
+  @override
+  String get v3rErrorAuth => 'セッションの有効期限が切れました。再度ログインして送信してください。';
+
+  @override
+  String get v3rErrorGone => 'このコンテンツは現在表示できないため、通報できません。';
+
+  @override
+  String get v3rErrorCategory =>
+      'この対象にはこの通報理由を使用できません。別の理由を選択するか、後でもう一度お試しください。入力内容はここに残っています。';
+
+  @override
+  String get v3rErrorNoaccount => '現在、このアカウントは通報できません。';
+
+  @override
+  String v3rLimitBody(int minutes) {
+    return '大量または不正な通報を防ぐため、短時間に送信できる通報の数には制限があります。$minutes分後にもう一度お試しください。入力内容はここに残っています。';
+  }
+
+  @override
+  String get v3rLimitBodyUnknown =>
+      '大量または不正な通報を防ぐため、短時間に送信できる通報の数には制限があります。後でもう一度お試しください。入力内容はここに残っています。';
+
+  @override
+  String get v3rSupport => 'サポートに連絡';
+
+  @override
+  String get v3rDiscardTitle => 'この通報を破棄しますか？';
+
+  @override
+  String get v3rDiscardKeep => '編集を続ける';
+
+  @override
+  String get v3rDiscardConfirm => '破棄';
+
+  @override
+  String get v3rModerationUnknown => 'その他の理由';
+
+  @override
+  String get v3rMenu => 'コンテンツの安全操作';
+
+  @override
+  String get v3rMember => 'Elixメンバー';
+
+  @override
+  String get v3rAnonymous => '匿名';
+
+  @override
+  String get v3rProfile => 'プロフィール';
+
+  @override
+  String get v3rPost => '投稿';
+
+  @override
+  String get v3rReply => '返信';
+
+  @override
+  String get v3rAiProfile => '自動化されたアカウント、または開示されていないAI利用の疑い';
+
+  @override
+  String get v3rConflict =>
+      'この対象には別の通報が送信待ちとして保存されています。今回の入力内容はここに残っていますが、保存されていません。送信待ちの通報を表示して、再試行またはキャンセルしてください。';
+
+  @override
+  String get v3rAccountChanged => 'アカウントが変更されました。この画面を閉じて、最初からやり直してください。';
+
+  @override
+  String get v3rQueuedSaved => '入力内容は、この端末の非公開の通報送信待ちリストに保存されています。';
+
+  @override
+  String get v3rEdit => 'キャンセルして編集';
+
+  @override
+  String get v3rCancelFailed => '送信待ちの通報をキャンセルできませんでした。入力内容はここに残っています。';
+
+  @override
+  String get v3rRejected => 'サーバーはこの通報内容を受け付けませんでした。確認してもう一度お試しください。';
+
+  @override
+  String v3rMismatch(String category) {
+    return 'この対象には別の理由による通報がすでにあります：$category。今回の通報は追加されませんでした。';
+  }
+
+  @override
+  String get v3rInvalid => '選択した理由と説明の長さを確認してください。';
+
+  @override
+  String get v3rDeleteConfirm => 'この送信待ちの通報を削除しますか？';
+
+  @override
+  String get v3rOffline => 'あなたのアカウント、コンテンツへの参照情報、理由、説明が非公開で審査に送信されます。';
+
+  @override
+  String get v3rMisinfoQuestion => 'どのような問題があると思いますか？（任意、複数選択可）';
+
+  @override
+  String get v3rAiQuestion => 'どのようなことに気づきましたか？（任意、複数選択可）';
+
+  @override
+  String get v3rMisinfoUrl => '参考リンク（任意）';
+
+  @override
+  String get v3rMisinfoUrlError =>
+      'http://またはhttps://で始まる有効なリンクを入力するか、この欄を空にしてください。';
+
+  @override
+  String get v3rCombinedError =>
+      '選択肢、参考リンク、説明は合計2,000文字までです。短くしてから送信してください。入力内容はここに残っています。';
+
+  @override
+  String get v3rSigInaccurate => '事実と異なる';
+
+  @override
+  String get v3rSigOutdated => '古い情報';
+
+  @override
+  String get v3rSigMisleading => '文脈の切り取りまたは誤解を招く内容';
+
+  @override
+  String get v3rSigUnsourced => '根拠となる情報源がない';
+
+  @override
+  String get v3rSigHighFrequency => '短時間に大量の投稿';
+
+  @override
+  String get v3rSigRepeated => '同じ内容の繰り返し';
+
+  @override
+  String get v3rSigIrrelevant => '無関係な返信';
+
+  @override
+  String get v3rSigSimilar => '複数のアカウントで類似した内容';
+
+  @override
+  String get v3rSigExternal => '外部サイトへの頻繁なリンク';
+
+  @override
+  String get v3rSigAutomated => '人間を名乗っているが自動投稿のように見える';
+
+  @override
+  String get v3rProfileMisinfoError =>
+      'プロフィールを誤った情報の疑いとして通報することはできません。特定の投稿または返信を通報するか、別の理由を選択してください。入力内容はここに残っています。';
+
+  @override
+  String get v3rSuccessTimeline => '通報は通常1週間以内に審査されます。';
 }

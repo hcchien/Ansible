@@ -352,6 +352,21 @@ class V3PublicProfile extends StatelessWidget {
                       handle: author?.authorHandle ?? handle,
                       displayName: author?.authorDisplayName,
                     ),
+                    if (did.isNotEmpty && service.account?.did != did)
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: V3SafetyActions(
+                          service: service,
+                          item: AppViewTimelineItem(
+                            entityType: 'profile',
+                            entityId: did,
+                            authorDid: did,
+                            authorHandle: author?.authorHandle ?? handle,
+                            authorDisplayName: author?.authorDisplayName,
+                            payload: const {},
+                          ),
+                        ),
+                      ),
                     if (service.account case final owner? when owner.did != did)
                       _PrivateAuthorButton(
                         key: ValueKey((owner.did, did)),
