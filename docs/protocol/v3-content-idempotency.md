@@ -79,11 +79,26 @@ crash leaves no placeholder.
 * `AnsibleRelay.ContentIdempotencyCleanupWorker` deletes expired rows hourly in
   `FOR UPDATE SKIP LOCKED` batches of 1,000. Interval:
   `:content_idempotency_cleanup_interval_ms` (default 3,600,000).
-* When content is deleted through `DELETE /api/v3/content/:type/:id`, the same
-  transaction clears `response_status` and `response_body` (the receipt contains
-  the full `signed_document`) and sets `purged_at`. The key stays, so a retry
-  cannot republish deleted content.
-* Deleting a hosted account cascades to its records.
+* Database triggers clear `response_status` and `response_body` (the receipt
+  contains the full `signed_document`) and set `purged_at` in the same
+  transaction as the removal. The key stays, so a retry cannot republish
+  removed content. This covers:
+  * every update that marks `hosted_contents.deleted = true`, including
+    `DELETE /api/v3/content/:type/:id` and the `/api/v3/ops` adapter;
+  * every hard `DELETE` of a `hosted_contents` row, including direct SQL
+    admin or demo cleanup;
+  * `remove_post_from_board`, recorded by both board moderation and
+    `/api/v3/safety/decisions`, which hides the post without changing
+    `hosted_contents.deleted`;
+  * `hide_context_note`, for context notes.
+* For follows, only the unfollowing author's receipts are purged.
+* Locking or unlocking a thread and dismissing a report do not purge receipts.
+* Deleting a `hosted_accounts` row cascades to that account's records. The
+  ActivityPub account-deletion ceremony only hides the federated actor and
+  removes follower edges; it does not delete hosted content or the hosted
+  account.
+* `TRUNCATE hosted_contents` does not fire row triggers. The Relay has no
+  runtime path that truncates this table.
 
 ## CORS
 
@@ -92,8 +107,9 @@ and allows the `idempotency-key` request header for allowlisted origins.
 
 ## Migration
 
-`priv/repo/migrations/20270101000000_create_content_idempotency_keys.exs`
-creates `content_idempotency_keys`. **Run it before deploying the Relay build
+`priv/repo/migrations/20270101010000_create_content_idempotency_keys.exs`
+creates `content_idempotency_keys` and its purge triggers. Rollback also removes
+those triggers. **Run it before deploying the Relay build
 that uses it.** Rollback drops the table; published content is not affected.
 
 ## Example

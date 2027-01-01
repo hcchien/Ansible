@@ -164,9 +164,6 @@ defmodule AnsibleRelay.HostedContentStore do
          {:ok, saved} <- save(row, account, type, id, action, normalized) do
       update_follow(saved)
 
-      if action == "delete",
-        do: ContentIdempotency.purge_deleted(saved.entity_type, saved.entity_id)
-
       if idempotency && action == "insert" do
         ContentIdempotency.record(
           account.id,

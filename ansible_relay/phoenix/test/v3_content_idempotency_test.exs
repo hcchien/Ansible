@@ -432,6 +432,146 @@ defmodule AnsibleRelay.V3ContentIdempotencyTest do
     assert plain == [201, 201, 201, 429]
   end
 
+  defp removal_thread(ctx, board, content \\ "thread") do
+    body = %{
+      "entity_type" => "thread",
+      "expected_author_did" => ctx.account.did,
+      "payload" => %{"boardId" => board.hosted_board_id, "title" => "T", "content" => content}
+    }
+
+    k = key()
+    first = keyed(ctx.token, k, body)
+    assert first.status == 201
+    %{key: k, body: body, id: json(first)["entity_id"]}
+  end
+
+  defp stored(account, k) do
+    Enum.find(rows(account.id), fn [stored_key | _] -> stored_key == k end)
+  end
+
+  defp assert_purged(ctx, %{key: k, body: body}) do
+    assert [^k, nil, nil, purged] = stored(ctx.account, k)
+    refute is_nil(purged)
+    replay = keyed(ctx.token, k, body)
+    assert replay.status == 409
+    assert json(replay)["error"] == "content_deleted"
+  end
+
+  test "board moderation removal purges the receipt; locking a thread does not", ctx do
+    b = board(ctx.other)
+    t = removal_thread(ctx, b)
+
+    action = fn name ->
+      AnsibleRelay.ForumHost.Moderation.create_action(%{
+        moderator_did: ctx.other.did,
+        board_id: b.hosted_board_id,
+        target_ref: t.id,
+        action: name,
+        reason_code: "spam"
+      })
+    end
+
+    assert {:ok, _} = action.("lock_thread")
+    assert [_, 201, body, nil] = stored(ctx.account, t.key)
+    assert is_binary(body)
+
+    assert {:error, :rollback_removal} =
+             Repo.transaction(fn ->
+               assert {:ok, _} = action.("remove_post_from_board")
+               assert [_, nil, nil, _] = stored(ctx.account, t.key)
+               Repo.rollback(:rollback_removal)
+             end)
+
+    assert [_, 201, _, nil] = stored(ctx.account, t.key)
+    assert {:ok, _} = action.("remove_post_from_board")
+    assert_purged(ctx, t)
+  end
+
+  test "safety decision removal purges the receipt", ctx do
+    b = board(ctx.other)
+    t = removal_thread(ctx, b)
+    old = System.get_env("ELIX_SAFETY_ADMIN_DIDS")
+    System.put_env("ELIX_SAFETY_ADMIN_DIDS", ctx.other.did)
+
+    on_exit(fn ->
+      if old,
+        do: System.put_env("ELIX_SAFETY_ADMIN_DIDS", old),
+        else: System.delete_env("ELIX_SAFETY_ADMIN_DIDS")
+    end)
+
+    e =
+      Repo.insert!(%AnsibleRelay.Db.SafetyEvent{
+        event_type: "report_content",
+        reporter_did: ctx.other.did,
+        subject_did: ctx.account.did,
+        target_kind: "thread",
+        target_ref: "thread:" <> t.id,
+        reason_code: "spam",
+        status: "open"
+      })
+
+    assert {:ok, _} =
+             AnsibleRelay.SafetyQueue.decide(ctx.other.did, %{
+               "id" => e.id,
+               "decision" => "remove",
+               "reason" => "test removal",
+               "public_reason" => "spam"
+             })
+
+    assert_purged(ctx, t)
+  end
+
+  test "direct soft and hard deletes purge stored receipts", ctx do
+    for sql <- [
+          "UPDATE hosted_contents SET deleted = true WHERE entity_type = 'note' AND entity_id = $1",
+          "DELETE FROM hosted_contents WHERE entity_type = 'note' AND entity_id = $1"
+        ] do
+      k = key()
+      body = note(ctx.account, sql)
+      first = keyed(ctx.token, k, body)
+      assert first.status == 201
+      Repo.query!(sql, [json(first)["entity_id"]])
+      assert_purged(ctx, %{key: k, body: body})
+    end
+  end
+
+  test "deleting a hosted account removes its idempotency records", ctx do
+    assert keyed(ctx.token, key(), note(ctx.account)).status == 201
+    assert length(rows(ctx.account.id)) == 1
+    Repo.delete!(ctx.account)
+    assert rows(ctx.account.id) == []
+  end
+
+  test "unfollowing purges only that author's follow receipt", ctx do
+    {target, _} = account()
+
+    follow = fn author ->
+      %{
+        "entity_type" => "follow",
+        "expected_author_did" => author.did,
+        "entity_id" => target.did,
+        "payload" => %{"targetDid" => target.did}
+      }
+    end
+
+    ka = key()
+    kb = key()
+    assert keyed(ctx.token, ka, follow.(ctx.account)).status == 201
+    assert keyed(ctx.other_token, kb, follow.(ctx.other)).status == 201
+
+    assert {:ok, _} =
+             AnsibleRelay.HostedContentStore.write(nil, ctx.account, %{
+               "entity_type" => "follow",
+               "entity_id" => target.did,
+               "action" => "delete"
+             })
+
+    assert [_, nil, nil, purged] = stored(ctx.account, ka)
+    refute is_nil(purged)
+    assert [_, 201, body, nil] = stored(ctx.other, kb)
+    assert is_binary(body)
+  end
+
   defp await_flush do
     :sys.get_state(WakeScheduler)
     Process.sleep(Application.fetch_env!(:ansible_relay, :push_wake_debounce_ms) + 50)

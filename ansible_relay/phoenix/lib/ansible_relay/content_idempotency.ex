@@ -173,6 +173,12 @@ defmodule AnsibleRelay.ContentIdempotency do
     expires = DateTime.add(now, @ttl_seconds, :second)
     body = Jason.encode!(body)
 
+    # Serialize with the removal triggers so a concurrent moderation action
+    # cannot miss this receipt.
+    Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+      "content-idempotency-receipt:" <> row.entity_id
+    ])
+
     Repo.query!(
       """
       INSERT INTO content_idempotency_keys
@@ -194,23 +200,22 @@ defmodule AnsibleRelay.ContentIdempotency do
       ]
     )
 
-    :ok
-  end
-
-  @doc """
-  Called inside the delete transaction: removes the stored receipt (which
-  contains the full signed document) for the deleted entity and keeps the key,
-  so a later replay returns `409 content_deleted` instead of republishing.
-  """
-  def purge_deleted(entity_type, entity_id) do
     Repo.query!(
       """
       UPDATE content_idempotency_keys
       SET response_status = NULL, response_body = NULL,
           purged_at = (now() AT TIME ZONE 'utc')
-      WHERE entity_type = $1 AND entity_id = $2 AND purged_at IS NULL
+      WHERE account_id = $1 AND idempotency_key = $2
+        AND EXISTS (
+          SELECT 1 FROM forum_host_moderation_actions m
+          WHERE m.target_ref = $3
+            AND (
+              m.action = 'remove_post_from_board'
+              OR (m.action = 'hide_context_note' AND $4 = 'context_note')
+            )
+        )
       """,
-      [entity_type, entity_id]
+      [dump_uuid(account_id), key, row.entity_id, row.entity_type]
     )
 
     :ok
