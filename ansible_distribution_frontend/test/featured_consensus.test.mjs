@@ -122,3 +122,39 @@ test('an early featured response waits for the actual visible highlights, not ra
   const seeded={ready:Promise.resolve(),querySelectorAll:()=>visible};
   assert.equal((await featuredAfterHighlights(Promise.resolve(data),new Set(['b']),seeded)).id,'next');
 });
+
+test('featured selection prefers B7 reports without using unpublished counts', () => {
+  const make = (id, created, verified, extra = {}) => ({
+    id, created, status: 'collecting', title: id, prompt: 'Question',
+    reports: { verified_human: verified, all_accounts: { status: 'below_threshold', participant_count: 3, threshold: 50 } },
+    ...extra,
+  });
+  const ready = (n, th = 50) => ({ status: 'ready', cohort: 'verified_human', participant_count: n, threshold: th, items: [] });
+  const pick = (topics) => featuredConsensus(directory(topics), new Set(['b']));
+  const a = pick([
+    make('new-only', 1, ready(90), {}),
+    make('old-larger', 2, ready(60), { report: { status: 'ready', cohort: 'verified_human', participant_count: 500 } }),
+    topic('legacy', 3, 70),
+  ]);
+  assert.equal(a.id, 'new-only');
+  assert.equal(a.count, 90);
+
+  for (const verified of [
+    { status: 'below_threshold', threshold: 50 },
+    { status: 'below_threshold', participant_count: 49, threshold: 50 },
+    ready(49, 50),
+    { ...ready(90), threshold: undefined },
+    { ...ready(90), cohort: 'all_accounts' },
+    { status: 'insufficient', cohort: 'verified_human', reason_codes: [] },
+    { status: 'under_review', cohort: 'verified_human', participant_count: 900 },
+  ]) {
+    const candidate = make('hidden-new', 1, verified, {
+      report: { status: 'ready', cohort: 'verified_human', participant_count: 900 },
+    });
+    const other = topic('visible', 2, 40);
+    assert.equal(pick([candidate, other]).id, 'visible');
+  }
+  const paused = make('paused', 1, ready(900));
+  paused.reports.all_accounts = { status: 'recomputing', cohort: 'all_accounts' };
+  assert.equal(pick([paused, topic('visible', 2, 40)]).id, 'visible');
+});

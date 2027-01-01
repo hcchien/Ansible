@@ -1,4 +1,5 @@
 import { displayTime, esc, results, summary, topicInfo, voteChoices, nextCards, entryCards, topicConsent, base } from './consensus_view.mjs';
+import { hasReports, compareMode, viewpointsPage } from './consensus_compare.mjs';
 import { keypair, seal, open } from './consensus_crypto.mjs';
 import { loginV3Passkey } from './v3_hosted_auth_client.mjs';
 import { createRecaptchaIntegrityProvider } from './v3_client_integrity.mjs';
@@ -18,6 +19,13 @@ const publicTopic = standalone && /^[a-f0-9-]{36}$/.test(parts[2]);
 const path = standalone ? '/api/v3/public-deliberations'+(publicTopic?'/'+parts[2]:'') : '/api/v3' + url.pathname;
 const cohort =
   url.searchParams.get('cohort') === 'all_accounts' ? 'all_accounts' : 'verified_human';
+// W6: comparison mode lives only for this topic visit (U2 §2.7). Never persisted.
+let compareSelection = compareMode(url.searchParams.get('cohort'));
+const pageLocale = url.searchParams.get('lang') === 'en' || /^en/i.test(document.documentElement.lang || '') && url.searchParams.get('lang') !== 'zh' ? 'en' : 'zh';
+const viewOptions = () => ({ cohort: compareSelection, locale: pageLocale });
+// Once the B7 dual reports are present, later reads drop the redundant ?cohort= selector.
+const topicSuffix = () => (topic && hasReports(topic) ? '' : '?cohort=' + cohort);
+let viewpointsReturn = null;
 const source = url.searchParams.get('source') || '';
 const uid = () => crypto.randomUUID();
 const options = ['同意', '不同意', '跳過'];
@@ -116,7 +124,7 @@ function selectMode() {
   const hash = location.hash;
   const mode = hash === '#discussion' ? 'discussion'
     : hash === '#participate' && topic.status === 'collecting' ? 'participate'
-    : hash === '#results' || hash.startsWith('#s-') || hash === '#responses' ||
+    : hash === '#results' || hash === '#viewpoints' || hash.startsWith('#s-') || hash === '#responses' ||
       url.searchParams.has('cohort') || topic.status !== 'collecting' ? 'results' : 'participate';
   if (reader.parentElement.dataset.mode === 'participate' && mode !== 'participate') {
     ahead = null;
@@ -130,8 +138,13 @@ function selectMode() {
 
 function paint() {
   const expanded = [...reader.querySelectorAll('.topic-intro details:not(#topic-consent)')].map(d => d.open);
-  reader.innerHTML = summary(topic, finished) + '<div id="results">' + results(topic, mine) + '</div>';
-  $('#topic-info').innerHTML = topicInfo(topic);
+  if (location.hash === '#viewpoints' && hasReports(topic)) {
+    reader.innerHTML = viewpointsPage(topic, pageLocale);
+    $('#topic-info').innerHTML = topicInfo(topic, pageLocale);
+    return;
+  }
+  reader.innerHTML = summary(topic, finished, viewOptions()) + '<div id="results">' + results(topic, mine, viewOptions()) + '</div>';
+  $('#topic-info').innerHTML = topicInfo(topic, pageLocale);
   reader.querySelectorAll('.topic-intro details').forEach((d, i) => { if (i < expanded.length) d.open = expanded[i]; });
   if (topic.status !== 'collecting') queue = [];
   if (queue.length) stage(false);
@@ -270,7 +283,7 @@ async function advance() {
   try {
     let more = page && !page.queue_unavailable ? nextCards(topic.statements, page, completed, false) : [];
     if (!more.length || page.queue.some(id => !topic.statements.some(s => s.id === id))) {
-      const [fresh, state] = await Promise.all([api('?cohort=' + cohort), api('/viewer', {})]);
+      const [fresh, state] = await Promise.all([api(topicSuffix()), api('/viewer', {})]);
       if (state.queue_unavailable) throw { code: 'analysis_key_unavailable' };
       topic = fresh;
       viewer = state;
@@ -481,7 +494,7 @@ function create() {
   };
 }
 async function refresh() {
-  topic = await api('?cohort=' + cohort);
+  topic = await api(topicSuffix());
   if (viewer) await identity();
   prepareCards();
   paint();
@@ -565,7 +578,7 @@ async function action(act, id, method) {
     completed.clear();
     ahead = null;
     if (viewer.queue.some(sid => !topic.statements.some(s => s.id === sid)))
-      topic = await api('?cohort=' + cohort);
+      topic = await api(topicSuffix());
     queue = statementId ? [statementId] : nextCards(topic.statements, viewer, completed, true);
     history.replaceState(null, '', queue.length ? '#participate' : '#results');
     selectMode();
@@ -686,7 +699,7 @@ document.addEventListener('click', async (e) => {
 });
 if (publicTopic || (parts[4] && parts[3] === 'deliberations')) {
   try {
-    topic = await api('?cohort=' + cohort);
+    topic = await api(topicSuffix());
     const key = 'consensus_seen_' + topic.id;
     try {
       previous = Number(localStorage.getItem(key));
@@ -696,13 +709,59 @@ if (publicTopic || (parts[4] && parts[3] === 'deliberations')) {
       viewer = await api('/viewer', {});
     } catch (err) { guest = err.code === 'login_required'; }
     if (viewer?.queue?.some(id => !topic.statements.some(s => s.id === id)))
-      topic = await api('?cohort=' + cohort);
+      topic = await api(topicSuffix());
     prepareCards();
     if (finished && !location.hash && !url.searchParams.has('cohort')) history.replaceState(null, '', '#results');
     paint();
     panel();
-    window.addEventListener('hashchange', selectMode);
+    window.addEventListener('hashchange', () => {
+      if (location.hash === '#viewpoints' || reader.querySelector('#viewpoints')) {
+        paint();
+        if (location.hash !== '#viewpoints' && viewpointsReturn) {
+          const saved = viewpointsReturn;
+          viewpointsReturn = null;
+          window.scrollTo(0, saved.y);
+          const trigger = reader.querySelector('a[data-viewpoints]');
+          trigger?.focus({ preventScroll: true });
+        }
+        return;
+      }
+      selectMode();
+    });
     reader.addEventListener('click', e => {
+      const pick = e.target.closest('a[data-compare-mode]');
+      if (pick && hasReports(topic)) {
+        e.preventDefault();
+        compareSelection = compareMode(pick.dataset.compareMode);
+        const next = new URL(location.href);
+        if (compareSelection === 'compare') next.searchParams.delete('cohort');
+        else next.searchParams.set('cohort', compareSelection);
+        next.hash = '#results';
+        history.replaceState(null, '', next.pathname + next.search + next.hash);
+        const anchor = pick.closest('article')?.id;
+        paint();
+        const again = reader.querySelector('.compare-switch [data-compare-mode="' + compareSelection + '"]');
+        again?.focus({ preventScroll: true });
+        if (anchor) document.getElementById(anchor)?.scrollIntoView({ block: 'nearest' });
+        return;
+      }
+      const open = e.target.closest('a[data-viewpoints]');
+      if (open) {
+        e.preventDefault();
+        viewpointsReturn = { y: window.scrollY, el: open };
+        history.pushState(null, '', '#viewpoints');
+        paint();
+        reader.querySelector('#viewpoints h2')?.focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+        return;
+      }
+      const back = e.target.closest('a[data-viewpoints-back]');
+      if (back) {
+        e.preventDefault();
+        if (viewpointsReturn) history.back();
+        else { history.replaceState(null, '', '#results'); paint(); }
+        return;
+      }
       const link = e.target.closest('a[href^="#"]');
       if (!link || reader.hidden || !['#participate', '#results', '#discussion'].includes(link.hash)) return;
       e.preventDefault();
@@ -717,7 +776,7 @@ if (publicTopic || (parts[4] && parts[3] === 'deliberations')) {
     setInterval(async () => {
       if (deferRefresh()) return;
       try {
-        const updated = await api('?cohort=' + cohort);
+        const updated = await api(topicSuffix());
         if (deferRefresh()) return;
         const changed = updated.statements.some(s => !topic.statements.some(old => old.id === s.id)) ||
           queue.some(id => !updated.statements.some(s => s.id === id));
