@@ -103,8 +103,37 @@ try {
     },
   });
   const walletHtml = render(wallet, user(2));
-  gated(walletHtml, 'credential', '此看板需持有 此看板指定的憑證 才能回覆', null);
+  gated(walletHtml, 'credential', '此看板需持有 此看板指定的憑證 才能回覆。請在 Elix App 回覆', null);
   assert.doesNotMatch(walletHtml, /MembershipCredential/);
+  const walletComposer = walletHtml.slice(walletHtml.indexOf('<div class="thread-reply-composer'), walletHtml.indexOf('<section class="thread-replies"'));
+  assert.ok(walletComposer.includes('data-reply-gate="credential"'));
+  assert.doesNotMatch(walletComposer, /<a\s/);
+
+  const walletLv2 = { ...wallet, postingPolicy: { minPostTier: 'verified_human' } };
+  gated(render(walletLv2, user(1)), 'lv2-credential',
+    '此看板需 Lv.2 證件驗證並持有 此看板指定的憑證 才能回覆。請在 Elix App 回覆', '了解證件驗證');
+
+  const walletBoardFor = (claim) => normalizeHostedBoard({
+    board_id: '1', hosted_board_id: 'board', title: 'Wallet',
+    access_policy: {
+      version: 1, read: { requirement: 'public' }, post: { requirement: 'member' },
+      requirements: { member: { credential_type: 'Credential', claims: [claim] } },
+    },
+  });
+  for (const [claim, attr, name] of [
+    [{ path: 'nationality', op: 'equals', value: 'TWN' }, 'twn_citizen', '台灣國籍'],
+    [{ path: 'age_18_plus', op: 'equals', value: true }, 'age_18_plus', '年滿 18 歲'],
+  ]) {
+    const b = walletBoardFor(claim);
+    for (const attrs of [[], [attr]]) {
+      const html = render(b, user(2, attrs));
+      gated(html, 'credential', '此看板需持有 ' + name + ' 才能回覆。請在 Elix App 回覆', '了解取得方式');
+      assert.equal(parseRoute(link(html)).params.verification, 'credential');
+    }
+  }
+  // Attribute-only boards are checked against the loaded account and stay usable when held.
+  enabled(render(attrBoard, user(2, ['twn_citizen'])));
+  assert.doesNotMatch(render(attrBoard, user(2)), /請在 Elix App 回覆/);
 
   // Anonymous viewers keep the existing login link, even on gated boards.
   for (const b of [boardFor('verified_human'), boardFor('sms_verified'), both, wallet]) {
@@ -144,6 +173,10 @@ try {
   gated(render(boardFor('verified_human'), user(1)), 'lv2', 'Replying on this board requires Lv.2 ID check', 'About ID check');
   gated(render(attrBoard, user(2)), 'credential', 'Replying on this board requires Taiwanese nationality', 'How to get it');
   gated(render(both, user(0)), 'lv2-credential', 'Replying on this board requires Lv.2 ID check and 18 or older', 'About ID check');
+  gated(render(wallet, user(2)), 'credential',
+    'Replying on this board requires the credential specified by this board. Reply in the Elix app', null);
+  gated(render(walletLv2, user(0)), 'lv2-credential',
+    'Replying on this board requires Lv.2 ID check and the credential specified by this board. Reply in the Elix app', 'About ID check');
   assert.equal(replyGate(both, { authenticated: false }), null);
   assert.equal(requests, 0);
 } finally {

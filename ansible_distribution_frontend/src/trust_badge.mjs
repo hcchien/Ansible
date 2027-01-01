@@ -203,8 +203,9 @@ export function replyGate(board, session) {
   const attrs = claims.map(claimAttribute);
   const hasCredentialRequirement = walletRequired || attributes.length > 0;
   const publicCredential = hasCredentialRequirement && attrs.length > 0 && attrs.every(Boolean);
-  const credentialMissing = hasCredentialRequirement &&
-    (!publicCredential || attrs.some(a => !held.includes(a)));
+  // Wallet credential boards always require replying in the Elix app.
+  const credentialMissing = walletRequired || (hasCredentialRequirement &&
+    (!publicCredential || attrs.some(a => !held.includes(a))));
   if (!tierMissing && !credentialMissing) return null;
 
   const credential = !credentialMissing ? ''
@@ -212,7 +213,11 @@ export function replyGate(board, session) {
     : credentialName(wallet);
   const key = !credentialMissing ? 'thread.replyGate.tier'
     : tierMissing ? 'thread.replyGate.tierCredential' : 'thread.replyGate.credential';
-  const hint = t(key, { level: required ? t('trust.badge.lv' + required) : '', credential });
+  const requirement = t(key, { level: required ? t('trust.badge.lv' + required) : '', credential });
+  const separator = String(getCurrentLocale() ?? '').startsWith('zh') ? '。' : '. ';
+  const hint = walletRequired
+    ? requirement + separator + t('thread.replyGate.appOnly')
+    : requirement;
   let action = null;
   if (tierMissing) {
     action = required === 1
