@@ -204,12 +204,11 @@ assert.match(
   /@media\s*\(max-width:\s*560px\)[\s\S]*\.mobile-tabbar\s*\{[^}]*display:\s*flex;/,
   'mobile breakpoint must reveal the Elix tab bar',
 );
-// The handoff renders the tab bar on every mobile screen, the feed included,
-// so the home page must no longer suppress it.
-assert.doesNotMatch(
+// I4 narrow home uses the horizontal navigation above the feed instead.
+assert.match(
   css,
-  /\.forum-shell\[data-page-id="home"\]\s+\.mobile-tabbar\s*\{[^}]*display:\s*none;/,
-  'the mobile tab bar must stay visible on the feed, per the design',
+  /@media \(max-width: 767px\)[\s\S]*\.forum-shell\[data-page-id="home"\] :is\(\.searchbox, \.command-nav, \.route-title, \.mobile-tabbar\) \{ display: none; \}/,
+  'narrow home must replace the bottom tab bar with top navigation',
 );
 assert.match(
   css,

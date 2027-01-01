@@ -60,8 +60,7 @@ for (const [name, selector, mode] of themes) {
   pairs.push(
     ['on-accent', 'accent', 4.5], ['on-accent', 'primary-hover', 4.5],
     ['on-accent', 'primary-pressed', 4.5], ['accent', 'primary-soft', 4.5],
-    ['text', 'primary-soft', 4.5], ['accent-warm', 'background', 4.5],
-    ['accent-warm', 'surface', 4.5], ['danger', 'danger-soft', 4.5],
+    ['text', 'primary-soft', 4.5], ['danger', 'danger-soft', 4.5],
     ['text', 'danger-soft', 4.5], ['border-strong', 'surface', 3],
     ['border-strong', 'background', 3], ['muted', 'surface', 3],
   );

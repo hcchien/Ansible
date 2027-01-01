@@ -2740,6 +2740,7 @@ function renderTimelineItem(item, viewModel = {}) {
   const body = String(payload.body || payload.content || item.content || '');
   const title = String(payload.title || item.title || '');
   return renderPostCard({
+    inlineSource: true,
     attributes: ` data-feed-id="${escapeAttribute(type + ':' + id)}"`,
     identity: `${renderProfileAuthorLink({author, label, className:'did-handle'})}${renderTrustBadge({ level: trustLevel(item), surface: 'feedCard', anonymous: !author })}`,
     time: item.created_at, source: renderBoardSource(board, viewModel.boards), href, title, body,
@@ -2759,13 +2760,13 @@ function renderBoardSource(boardId, boards = []) {
   return `<a class="post-board-source" href="${escapeAttribute(href)}">${icon('board',14)}<span>${escapeHtml(t('common.board'))} · ${escapeHtml(label)}</span></a>`;
 }
 
-function renderPostCard({tag = 'article', className = '', attributes = '', identity, time,
+function renderPostCard({inlineSource = false, tag = 'article', className = '', attributes = '', identity, time,
   source = '', href, title = '', body = '', titleSuffix = '', extra = '', actions = ''}) {
   const content = `${title ? `<h2>${escapeHtml(title)}${titleSuffix}</h2>` : titleSuffix}
     ${body ? `<p>${escapeHtml(body)}</p>` : ''}`;
   return `<${tag} class="${className ? className + ' ' : ''}standalone-content-card timeline-item"${attributes}>
-    <header>${identity}${renderThreadTime(time)}</header>
-    ${source}
+    <header>${identity}${inlineSource ? source : ''}${renderThreadTime(time)}</header>
+    ${inlineSource ? '' : source}
     ${href ? `<a class="timeline-item-body${tag === 'li' ? ' thread-title-link' : ''}" href="${escapeAttribute(href)}">${content}</a>` : `<div class="timeline-item-body">${content}</div>`}
     ${extra}${actions}
   </${tag}>`;
