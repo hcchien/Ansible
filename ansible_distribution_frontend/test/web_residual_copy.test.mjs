@@ -85,4 +85,12 @@ assert.equal(V3_BOARD_TIER_PRESETS[2].descriptionZh, '證件驗證專區（回�
 assert.equal(V3_BOARD_TIER_PRESETS[2].descriptionEn, 'ID-verified board (Lv.2 ID check required to reply and post)');
 assert.equal(CONTRACT_FIXTURES.forum.gatedBoard.title, 'ID-verified board');
 assert.equal(CONTRACT_FIXTURES.forum.gatedBoard.description, 'Lv.2 ID check required to post');
+assert.equal(t('board.lv1GateRequirement', {}, 'zh-Hant'), '一般討論版：回覆與發文需 Lv.1 帳號驗證，可用 Google 或 GitHub 完成。');
+assert.equal(t('board.lv1GateRequirement', {}, 'en'), 'General discussion: Replying and posting require Lv.1 Account check, available with Google or GitHub.');
+assert.equal(gate('sms_verified').description,
+  getCurrentLocale() === 'en'
+    ? 'General discussion: Replying and posting require Lv.1 Account check, available with Google or GitHub.'
+    : '一般討論版：回覆與發文需 Lv.1 帳號驗證，可用 Google 或 GitHub 完成。');
+assert.equal(V3_BOARD_TIER_PRESETS[1].descriptionZh, '回覆與發文需 Lv.1 帳號驗證');
+assert.equal(V3_BOARD_TIER_PRESETS[1].descriptionEn, 'Replying and posting require Lv.1 Account check');
 console.log('ok - residual verification and board requirement copy');

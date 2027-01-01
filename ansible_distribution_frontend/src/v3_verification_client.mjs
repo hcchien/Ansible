@@ -19,7 +19,8 @@ export const V3_BOARD_TIER_PRESETS = Object.freeze([
     minPostTier: 'sms_verified',
     labelZh: '一般討論版（預設）・回覆與發文需 Lv.1 帳號驗證',
     labelEn: 'General discussion (default) · Replying and posting require Lv.1 Account check',
-    descriptionZh: '需完成 Google / GitHub 帳號匿名去重驗證（$0、10 秒）',
+    descriptionZh: '回覆與發文需 Lv.1 帳號驗證',
+    descriptionEn: 'Replying and posting require Lv.1 Account check',
     isDefault: true,
   }),
   Object.freeze({
