@@ -294,6 +294,13 @@
   "v3rOtherError": "Fügen Sie eine Erläuterung hinzu, wenn Sie „Sonstiges“ wählen.",
   "v3rPrivacyInput": "Geben Sie keine Ausweisdokumente, Passwörter oder anderen persönlichen Daten an.",
   "v3rAiTarget": "Dieses Konto wird gemeldet: {name}",
+  "@v3rAiTarget": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "v3rAiFromPost": "Ausgehend von diesem Beitrag",
   "v3rAiFromReply": "Ausgehend von dieser Antwort",
   "v3rAiHint": "Sie müssen keinen Nachweis erbringen. KI als Schreibhilfe zu nutzen, ist für sich genommen kein Verstoß.",
@@ -302,6 +309,13 @@
   "v3rReviewerBoard": "die Moderatoren dieses Forums",
   "v3rBeforePrivate": "Nur für Prüfende sichtbar",
   "v3rBeforeManual": "Geprüft durch {reviewer}",
+  "@v3rBeforeManual": {
+    "placeholders": {
+      "reviewer": {
+        "type": "String"
+      }
+    }
+  },
   "v3rBeforeNoaction": "Keine automatische Entfernung oder Sanktion",
   "v3rBeforePlatform": "Elix-Plattformadministratoren prüfen Ihre Meldung manuell. Durch eine Meldung werden keine Inhalte automatisch entfernt und keine Personen sanktioniert.",
   "v3rBeforeBoard": "Die Moderatoren dieses Forums prüfen Ihre Meldung manuell. Durch eine Meldung werden keine Inhalte automatisch entfernt und keine Personen sanktioniert.",
@@ -320,10 +334,31 @@
   "v3rSuccessPublic": "Diese Meldung wird weder dem gemeldeten Nutzer noch anderen Nutzern offengelegt.",
   "v3rSuccessFeedback": "Zum Schutz der Privatsphäre aller Beteiligten teilen wir keine Ergebnisse einzelner Meldungen mit. Danke, dass Sie die Community mitgestalten.",
   "v3rSuccessId": "Meldung Nr. {id}",
+  "@v3rSuccessId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "v3rBlockDone": "Blockiert: Die Inhalte dieses Nutzers werden auf diesem Gerät nicht mehr angezeigt.",
   "v3rDuplicateTitle": "Sie haben dies bereits gemeldet",
   "v3rDuplicatePlatform": "Sie haben dies bereits als „{category}“ gemeldet. Die Elix-Plattformadministratoren haben diese Meldung erhalten. Sie wird nicht erneut gesendet.",
+  "@v3rDuplicatePlatform": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rDuplicateBoard": "Sie haben dies bereits als „{category}“ gemeldet. Die Moderatoren dieses Forums haben diese Meldung erhalten. Sie wird nicht erneut gesendet.",
+  "@v3rDuplicateBoard": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rDuplicateExtra": "Die diesmal eingegebenen zusätzlichen Angaben wurden nicht gesendet.",
   "v3rDuplicateOther": "Anderen Grund wählen",
   "v3rErrorUnknown": "Wir konnten nicht bestätigen, ob Ihre Meldung gesendet wurde. Ihre Angaben sind weiterhin hier.",
@@ -339,6 +374,13 @@
   "v3rErrorCategory": "Dieser Meldegrund ist für dieses Ziel nicht verfügbar. Wählen Sie einen anderen Grund oder versuchen Sie es später erneut. Ihre Angaben sind weiterhin hier.",
   "v3rErrorNoaccount": "Dieses Konto kann derzeit nicht gemeldet werden.",
   "v3rLimitBody": "Um massenhafte oder missbräuchliche Meldungen zu verhindern, ist die Anzahl der Meldungen innerhalb kurzer Zeit begrenzt. Versuchen Sie es in {minutes} Min. erneut. Ihre Angaben sind weiterhin hier.",
+  "@v3rLimitBody": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "v3rLimitBodyUnknown": "Um massenhafte oder missbräuchliche Meldungen zu verhindern, ist die Anzahl der Meldungen innerhalb kurzer Zeit begrenzt. Versuchen Sie es später erneut. Ihre Angaben sind weiterhin hier.",
   "v3rSupport": "Support kontaktieren",
   "v3rDiscardTitle": "Diese Meldung verwerfen?",
@@ -359,6 +401,13 @@
   "v3rCancelFailed": "Die ausstehende Meldung konnte nicht abgebrochen werden. Ihre Angaben sind weiterhin hier.",
   "v3rRejected": "Der Server hat diese Angaben nicht akzeptiert. Überprüfen Sie sie und versuchen Sie es erneut.",
   "v3rMismatch": "Eine bestehende Meldung zu diesem Ziel hat einen anderen Grund: {category}. Diese Meldung wurde nicht hinzugefügt.",
+  "@v3rMismatch": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rInvalid": "Überprüfen Sie den gewählten Grund und die Länge Ihrer Erläuterung.",
   "v3rDeleteConfirm": "Diese ausstehende Meldung löschen?",
   "v3rOffline": "Ihr Konto, der Verweis auf den Inhalt, der Grund und Ihre Erläuterung werden vertraulich zur Prüfung übermittelt.",

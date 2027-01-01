@@ -294,6 +294,13 @@
   "v3rOtherError": "Aggiungi dei dettagli quando scegli Altro.",
   "v3rPrivacyInput": "Non includere documenti d’identità, password o altre informazioni personali.",
   "v3rAiTarget": "Segnalazione di questo account: {name}",
+  "@v3rAiTarget": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "v3rAiFromPost": "A partire da questo post",
   "v3rAiFromReply": "A partire da questa risposta",
   "v3rAiHint": "Non è necessario fornire prove. Usare l’IA come supporto alla scrittura non costituisce di per sé una violazione.",
@@ -302,6 +309,13 @@
   "v3rReviewerBoard": "i moderatori di questo forum",
   "v3rBeforePrivate": "Visibile solo ai revisori",
   "v3rBeforeManual": "Verifica a cura di: {reviewer}",
+  "@v3rBeforeManual": {
+    "placeholders": {
+      "reviewer": {
+        "type": "String"
+      }
+    }
+  },
   "v3rBeforeNoaction": "Nessuna rimozione o sanzione automatica",
   "v3rBeforePlatform": "Gli amministratori della piattaforma Elix esamineranno manualmente la tua segnalazione. La segnalazione non comporta la rimozione automatica di contenuti né sanzioni automatiche.",
   "v3rBeforeBoard": "I moderatori di questo forum esamineranno manualmente la tua segnalazione. La segnalazione non comporta la rimozione automatica di contenuti né sanzioni automatiche.",
@@ -320,10 +334,31 @@
   "v3rSuccessPublic": "Questa segnalazione non sarà resa pubblica all’utente segnalato né ad altri utenti.",
   "v3rSuccessFeedback": "Per proteggere la privacy di tutti, non comunichiamo l’esito delle singole segnalazioni. Grazie per il tuo contributo alla cura della community.",
   "v3rSuccessId": "Segnalazione n. {id}",
+  "@v3rSuccessId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "v3rBlockDone": "Bloccato: i contenuti di questo utente non appariranno su questo dispositivo.",
   "v3rDuplicateTitle": "Hai già effettuato questa segnalazione",
   "v3rDuplicatePlatform": "Hai già segnalato questo come «{category}». Gli amministratori della piattaforma Elix hanno ricevuto questa segnalazione. Non verrà inviata di nuovo.",
+  "@v3rDuplicatePlatform": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rDuplicateBoard": "Hai già segnalato questo come «{category}». I moderatori di questo forum hanno ricevuto questa segnalazione. Non verrà inviata di nuovo.",
+  "@v3rDuplicateBoard": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rDuplicateExtra": "I dettagli aggiuntivi inseriti questa volta non sono stati inviati.",
   "v3rDuplicateOther": "Scegli un altro motivo",
   "v3rErrorUnknown": "Non è stato possibile confermare l’invio della segnalazione. I tuoi dati sono ancora qui.",
@@ -339,6 +374,13 @@
   "v3rErrorCategory": "Questo motivo di segnalazione non è disponibile per questo elemento. Scegli un altro motivo o riprova più tardi. I tuoi dati sono ancora qui.",
   "v3rErrorNoaccount": "Al momento non è possibile segnalare questo account.",
   "v3rLimitBody": "Per prevenire segnalazioni massive o abusive, il numero di segnalazioni inviabili in un breve periodo è limitato. Riprova tra {minutes} min. I tuoi dati sono ancora qui.",
+  "@v3rLimitBody": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "v3rLimitBodyUnknown": "Per prevenire segnalazioni massive o abusive, il numero di segnalazioni inviabili in un breve periodo è limitato. Riprova più tardi. I tuoi dati sono ancora qui.",
   "v3rSupport": "Contatta l’assistenza",
   "v3rDiscardTitle": "Eliminare questa segnalazione?",
@@ -359,6 +401,13 @@
   "v3rCancelFailed": "Impossibile annullare la segnalazione in sospeso. I tuoi dati sono ancora qui.",
   "v3rRejected": "Il server non ha accettato i dettagli di questa segnalazione. Controllali e riprova.",
   "v3rMismatch": "Una segnalazione esistente per questo elemento usa un motivo diverso: {category}. Questa segnalazione non è stata aggiunta.",
+  "@v3rMismatch": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rInvalid": "Controlla il motivo selezionato e la lunghezza dei dettagli.",
   "v3rDeleteConfirm": "Eliminare questa segnalazione in sospeso?",
   "v3rOffline": "Il tuo account, il riferimento al contenuto, il motivo e i tuoi dettagli verranno inviati privatamente per la verifica.",

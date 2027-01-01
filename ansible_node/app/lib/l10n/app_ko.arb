@@ -294,6 +294,13 @@
   "v3rOtherError": "기타를 선택한 경우 설명을 입력하세요.",
   "v3rPrivacyInput": "신분증, 비밀번호 또는 기타 개인 정보를 입력하지 마세요.",
   "v3rAiTarget": "이 계정 신고: {name}",
+  "@v3rAiTarget": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "v3rAiFromPost": "이 게시물에서 시작함",
   "v3rAiFromReply": "이 답글에서 시작함",
   "v3rAiHint": "증거를 제시할 필요는 없습니다. 글쓰기에 AI의 도움을 받는 것 자체는 위반이 아닙니다.",
@@ -302,6 +309,13 @@
   "v3rReviewerBoard": "이 게시판의 운영자",
   "v3rBeforePrivate": "검토자만 볼 수 있음",
   "v3rBeforeManual": "{reviewer}의 검토",
+  "@v3rBeforeManual": {
+    "placeholders": {
+      "reviewer": {
+        "type": "String"
+      }
+    }
+  },
   "v3rBeforeNoaction": "자동 삭제나 제재 없음",
   "v3rBeforePlatform": "Elix 플랫폼 관리자가 신고를 직접 검토합니다. 신고로 인해 콘텐츠가 자동으로 삭제되거나 누군가 제재를 받지는 않습니다.",
   "v3rBeforeBoard": "이 게시판의 운영자가 신고를 직접 검토합니다. 신고로 인해 콘텐츠가 자동으로 삭제되거나 누군가 제재를 받지는 않습니다.",
@@ -320,10 +334,31 @@
   "v3rSuccessPublic": "이 신고는 신고된 사용자나 다른 사용자에게 공개되지 않습니다.",
   "v3rSuccessFeedback": "관련 사용자의 개인정보를 보호하기 위해 개별 신고의 검토 결과는 알려드리지 않습니다. 커뮤니티를 지키는 데 도움을 주셔서 감사합니다.",
   "v3rSuccessId": "신고 번호 {id}",
+  "@v3rSuccessId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "v3rBlockDone": "차단됨: 이 사용자의 콘텐츠가 이 기기에 표시되지 않습니다.",
   "v3rDuplicateTitle": "이미 신고했습니다",
   "v3rDuplicatePlatform": "\"{category}\" 사유로 이미 신고했습니다. Elix 플랫폼 관리자가 이 신고를 접수했습니다. 이번에는 다시 제출되지 않습니다.",
+  "@v3rDuplicatePlatform": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rDuplicateBoard": "\"{category}\" 사유로 이미 신고했습니다. 이 게시판의 운영자가 이 신고를 접수했습니다. 이번에는 다시 제출되지 않습니다.",
+  "@v3rDuplicateBoard": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rDuplicateExtra": "이번에 입력한 추가 내용은 전송되지 않았습니다.",
   "v3rDuplicateOther": "다른 사유 선택",
   "v3rErrorUnknown": "신고가 전송되었는지 확인할 수 없습니다. 입력한 내용은 여기에 남아 있습니다.",
@@ -339,6 +374,13 @@
   "v3rErrorCategory": "이 대상에는 이 신고 사유를 사용할 수 없습니다. 다른 사유를 선택하거나 나중에 다시 시도하세요. 입력한 내용은 여기에 남아 있습니다.",
   "v3rErrorNoaccount": "지금은 이 계정을 신고할 수 없습니다.",
   "v3rLimitBody": "대량 신고나 신고 남용을 방지하기 위해 짧은 시간 동안 제출할 수 있는 신고 수가 제한됩니다. {minutes}분 후 다시 시도하세요. 입력한 내용은 여기에 남아 있습니다.",
+  "@v3rLimitBody": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "v3rLimitBodyUnknown": "대량 신고나 신고 남용을 방지하기 위해 짧은 시간 동안 제출할 수 있는 신고 수가 제한됩니다. 나중에 다시 시도하세요. 입력한 내용은 여기에 남아 있습니다.",
   "v3rSupport": "고객 지원에 문의",
   "v3rDiscardTitle": "이 신고를 삭제할까요?",
@@ -359,6 +401,13 @@
   "v3rCancelFailed": "전송 대기 중인 신고를 취소할 수 없습니다. 입력한 내용은 여기에 남아 있습니다.",
   "v3rRejected": "서버가 이 신고 내용을 받아들이지 않았습니다. 확인 후 다시 시도하세요.",
   "v3rMismatch": "이 대상에 다른 사유의 기존 신고가 있습니다: {category}. 이번 신고는 추가되지 않았습니다.",
+  "@v3rMismatch": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rInvalid": "선택한 사유와 설명의 길이를 확인하세요.",
   "v3rDeleteConfirm": "전송 대기 중인 이 신고를 삭제할까요?",
   "v3rOffline": "내 계정, 콘텐츠 참조 정보, 사유 및 설명이 비공개로 검토에 전달됩니다.",

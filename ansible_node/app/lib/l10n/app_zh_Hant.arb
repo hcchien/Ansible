@@ -210,6 +210,13 @@
   "v3rOtherError": "選擇「其他」時請填寫說明。",
   "v3rPrivacyInput": "請勿填寫證件、密碼或其他個人資料。",
   "v3rAiTarget": "檢舉這個帳號：{name}",
+  "@v3rAiTarget": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "v3rAiFromPost": "從這則貼文開始",
   "v3rAiFromReply": "從這則回覆開始",
   "v3rAiHint": "不用提供證明。使用 AI 輔助寫作本身不代表違規。",
@@ -218,6 +225,13 @@
   "v3rReviewerBoard": "這個看板的板主",
   "v3rBeforePrivate": "僅審查者可見",
   "v3rBeforeManual": "{reviewer}人工審查",
+  "@v3rBeforeManual": {
+    "placeholders": {
+      "reviewer": {
+        "type": "String"
+      }
+    }
+  },
   "v3rBeforeNoaction": "不會自動下架或處置",
   "v3rBeforePlatform": "檢舉會交由 Elix 平台管理員人工審查，不會自動下架或處置。",
   "v3rBeforeBoard": "檢舉會交由這個看板的板主人工審查，不會自動下架或處置。",
@@ -236,10 +250,31 @@
   "v3rSuccessPublic": "這筆檢舉不會公開給對方或其他使用者。",
   "v3rSuccessFeedback": "為了保護相關使用者的隱私，我們不會個別回覆審查結果。感謝你協助維護社群。",
   "v3rSuccessId": "案件編號 #{id}",
+  "@v3rSuccessId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "v3rBlockDone": "已封鎖：這台裝置不會再顯示這位使用者的內容。",
   "v3rDuplicateTitle": "你已檢舉過",
   "v3rDuplicatePlatform": "你已用「{category}」檢舉過，Elix 平台管理員已收到這筆檢舉。這次不會重複送出。",
+  "@v3rDuplicatePlatform": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rDuplicateBoard": "你已用「{category}」檢舉過，這個看板的板主已收到這筆檢舉。這次不會重複送出。",
+  "@v3rDuplicateBoard": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rDuplicateExtra": "這次填寫的補充內容沒有送出。",
   "v3rDuplicateOther": "返回選擇其他類別",
   "v3rErrorUnknown": "無法確認是否送出。你填寫的內容還在。",
@@ -255,6 +290,13 @@
   "v3rErrorCategory": "這個檢舉類別暫時無法使用。請選擇其他類別，或稍後再試。",
   "v3rErrorNoaccount": "目前無法檢舉這個帳號。",
   "v3rLimitBody": "為了避免大量或不當檢舉，短時間內可送出的次數有限。請在 {minutes} 分鐘後再試。你填寫的內容還在。",
+  "@v3rLimitBody": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "v3rLimitBodyUnknown": "為了避免大量或不當檢舉，短時間內可送出的次數有限。請稍後再試。你填寫的內容還在。",
   "v3rSupport": "聯絡客服",
   "v3rDiscardTitle": "捨棄這次檢舉？",
@@ -275,6 +317,13 @@
   "v3rCancelFailed": "無法取消待送檢舉。你填寫的內容仍在。",
   "v3rRejected": "伺服器未接受這筆檢舉的內容。請確認後再試。",
   "v3rMismatch": "這個對象已有一筆不同類別的檢舉：{category}。這次的檢舉沒有新增。",
+  "@v3rMismatch": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rInvalid": "請確認檢舉原因與說明字數。",
   "v3rDeleteConfirm": "刪除這筆待送檢舉？",
   "v3rOffline": "你的帳號、內容參照、理由與說明會以非公開方式送交審查。",

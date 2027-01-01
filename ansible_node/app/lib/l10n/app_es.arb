@@ -294,6 +294,13 @@
   "v3rOtherError": "Añade una explicación si eliges Otro.",
   "v3rPrivacyInput": "No incluyas documentos de identidad, contraseñas ni otros datos personales.",
   "v3rAiTarget": "Denunciando esta cuenta: {name}",
+  "@v3rAiTarget": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "v3rAiFromPost": "Desde esta publicación",
   "v3rAiFromReply": "Desde esta respuesta",
   "v3rAiHint": "No necesitas aportar pruebas. Usar IA como ayuda para escribir no constituye por sí solo una infracción.",
@@ -302,6 +309,13 @@
   "v3rReviewerBoard": "los moderadores de este foro",
   "v3rBeforePrivate": "Visible solo para los revisores",
   "v3rBeforeManual": "Revisión por {reviewer}",
+  "@v3rBeforeManual": {
+    "placeholders": {
+      "reviewer": {
+        "type": "String"
+      }
+    }
+  },
   "v3rBeforeNoaction": "Sin eliminación ni sanción automáticas",
   "v3rBeforePlatform": "Los administradores de la plataforma Elix revisarán tu denuncia manualmente. Denunciar no eliminará contenido ni sancionará a nadie automáticamente.",
   "v3rBeforeBoard": "Los moderadores de este foro revisarán tu denuncia manualmente. Denunciar no eliminará contenido ni sancionará a nadie automáticamente.",
@@ -320,10 +334,31 @@
   "v3rSuccessPublic": "Esta denuncia no se mostrará al usuario denunciado ni a otros usuarios.",
   "v3rSuccessFeedback": "Para proteger la privacidad de todos, no compartimos el resultado de denuncias individuales. Gracias por ayudar a cuidar la comunidad.",
   "v3rSuccessId": "Denuncia n.º {id}",
+  "@v3rSuccessId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "v3rBlockDone": "Bloqueado: el contenido de este usuario no aparecerá en este dispositivo.",
   "v3rDuplicateTitle": "Ya has denunciado esto",
   "v3rDuplicatePlatform": "Ya has denunciado esto como «{category}». Los administradores de la plataforma Elix han recibido esta denuncia. No se enviará de nuevo.",
+  "@v3rDuplicatePlatform": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rDuplicateBoard": "Ya has denunciado esto como «{category}». Los moderadores de este foro han recibido esta denuncia. No se enviará de nuevo.",
+  "@v3rDuplicateBoard": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rDuplicateExtra": "Los datos adicionales que introdujiste esta vez no se enviaron.",
   "v3rDuplicateOther": "Elegir otro motivo",
   "v3rErrorUnknown": "No pudimos confirmar si se envió tu denuncia. Tus datos siguen aquí.",
@@ -339,6 +374,13 @@
   "v3rErrorCategory": "Este motivo de denuncia no está disponible para este elemento. Elige otro motivo o inténtalo de nuevo más tarde. Tus datos siguen aquí.",
   "v3rErrorNoaccount": "Esta cuenta no se puede denunciar en este momento.",
   "v3rLimitBody": "Para evitar denuncias masivas o abusivas, existe un límite de denuncias que puedes enviar en poco tiempo. Inténtalo de nuevo en {minutes} min. Tus datos siguen aquí.",
+  "@v3rLimitBody": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "v3rLimitBodyUnknown": "Para evitar denuncias masivas o abusivas, existe un límite de denuncias que puedes enviar en poco tiempo. Inténtalo de nuevo más tarde. Tus datos siguen aquí.",
   "v3rSupport": "Contactar con soporte",
   "v3rDiscardTitle": "¿Descartar esta denuncia?",
@@ -359,6 +401,13 @@
   "v3rCancelFailed": "No se pudo cancelar la denuncia pendiente. Tus datos siguen aquí.",
   "v3rRejected": "El servidor no aceptó los datos de esta denuncia. Revísalos e inténtalo de nuevo.",
   "v3rMismatch": "Ya existe una denuncia para este elemento con otro motivo: {category}. Esta denuncia no se añadió.",
+  "@v3rMismatch": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rInvalid": "Comprueba el motivo seleccionado y la longitud de tu explicación.",
   "v3rDeleteConfirm": "¿Eliminar esta denuncia pendiente?",
   "v3rOffline": "Tu cuenta, la referencia al contenido, el motivo y tu explicación se enviarán de forma privada para su revisión.",

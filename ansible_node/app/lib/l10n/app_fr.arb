@@ -294,6 +294,13 @@
   "v3rOtherError": "Ajoutez des précisions lorsque vous choisissez Autre.",
   "v3rPrivacyInput": "N’incluez pas de pièces d’identité, de mots de passe ni d’autres données personnelles.",
   "v3rAiTarget": "Signalement de ce compte : {name}",
+  "@v3rAiTarget": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "v3rAiFromPost": "À partir de cette publication",
   "v3rAiFromReply": "À partir de cette réponse",
   "v3rAiHint": "Vous n’avez pas besoin de fournir de preuve. L’utilisation de l’IA comme aide à la rédaction ne constitue pas en soi une infraction.",
@@ -302,6 +309,13 @@
   "v3rReviewerBoard": "les modérateurs de ce forum",
   "v3rBeforePrivate": "Visible uniquement par les personnes chargées de l’examen",
   "v3rBeforeManual": "Examen par {reviewer}",
+  "@v3rBeforeManual": {
+    "placeholders": {
+      "reviewer": {
+        "type": "String"
+      }
+    }
+  },
   "v3rBeforeNoaction": "Aucune suppression ni sanction automatique",
   "v3rBeforePlatform": "Les administrateurs de la plateforme Elix examineront manuellement votre signalement. Le signalement n’entraîne ni suppression automatique de contenu ni sanction automatique.",
   "v3rBeforeBoard": "Les modérateurs de ce forum examineront manuellement votre signalement. Le signalement n’entraîne ni suppression automatique de contenu ni sanction automatique.",
@@ -320,10 +334,31 @@
   "v3rSuccessPublic": "Ce signalement ne sera divulgué ni à l’utilisateur signalé ni aux autres utilisateurs.",
   "v3rSuccessFeedback": "Pour protéger la vie privée de chacun, nous ne communiquons pas le résultat des signalements individuels. Merci de contribuer à préserver la communauté.",
   "v3rSuccessId": "Signalement n° {id}",
+  "@v3rSuccessId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "v3rBlockDone": "Bloqué : le contenu de cet utilisateur n’apparaîtra plus sur cet appareil.",
   "v3rDuplicateTitle": "Vous avez déjà effectué ce signalement",
   "v3rDuplicatePlatform": "Vous avez déjà effectué ce signalement pour le motif « {category} ». Les administrateurs de la plateforme Elix ont reçu ce signalement. Il ne sera pas envoyé à nouveau.",
+  "@v3rDuplicatePlatform": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rDuplicateBoard": "Vous avez déjà effectué ce signalement pour le motif « {category} ». Les modérateurs de ce forum ont reçu ce signalement. Il ne sera pas envoyé à nouveau.",
+  "@v3rDuplicateBoard": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rDuplicateExtra": "Les précisions saisies cette fois n’ont pas été envoyées.",
   "v3rDuplicateOther": "Choisir un autre motif",
   "v3rErrorUnknown": "Nous n’avons pas pu confirmer l’envoi de votre signalement. Vos informations sont toujours là.",
@@ -339,6 +374,13 @@
   "v3rErrorCategory": "Ce motif de signalement n’est pas disponible pour cet élément. Choisissez un autre motif ou réessayez plus tard. Vos informations sont toujours là.",
   "v3rErrorNoaccount": "Ce compte ne peut pas être signalé pour le moment.",
   "v3rLimitBody": "Afin d’éviter les signalements en masse ou abusifs, le nombre de signalements sur une courte période est limité. Réessayez dans {minutes} min. Vos informations sont toujours là.",
+  "@v3rLimitBody": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "v3rLimitBodyUnknown": "Afin d’éviter les signalements en masse ou abusifs, le nombre de signalements sur une courte période est limité. Réessayez plus tard. Vos informations sont toujours là.",
   "v3rSupport": "Contacter l’assistance",
   "v3rDiscardTitle": "Abandonner ce signalement ?",
@@ -359,6 +401,13 @@
   "v3rCancelFailed": "Impossible d’annuler le signalement en attente. Vos informations sont toujours là.",
   "v3rRejected": "Le serveur n’a pas accepté les informations de ce signalement. Vérifiez-les et réessayez.",
   "v3rMismatch": "Un signalement existant pour cet élément utilise un autre motif : {category}. Ce signalement n’a pas été ajouté.",
+  "@v3rMismatch": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "v3rInvalid": "Vérifiez le motif sélectionné et la longueur de vos précisions.",
   "v3rDeleteConfirm": "Supprimer ce signalement en attente ?",
   "v3rOffline": "Votre compte, la référence du contenu, le motif et vos précisions seront transmis de manière privée pour examen.",
