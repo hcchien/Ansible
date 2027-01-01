@@ -73,7 +73,7 @@ export function topicInfo(t) {
   const report = t.report.status === 'under_review' && t.last_safe ? t.last_safe : t.report;
   return `<div class="side-panel"><h2>話題資訊</h2>
     <strong>${stages[t.status]}</strong><p>截止 ${displayTime(t.closes_at)}</p>
-    <div class="sample-status"><p>${t.report.cohort === 'verified_human' ? '高信任性意見' : '全體意見'} · ${status[t.report.status]}</p>
+    <div class="sample-status"><p>${t.report.cohort === 'verified_human' ? '已驗證參與者' : '全體意見'} · ${status[t.report.status]}</p>
     ${report.participant_count == null ? '' : `<p>${report !== t.report ? '上次安全結果 · ' : ''}${esc(report.participant_count)} 個帳號</p>`}
     </div>
     ${t.source_urls.length && !t.source_references?.length ? '<h2>新聞來源</h2>' + sources(t) : ''}</div>`;
@@ -127,7 +127,7 @@ export function topicConsent(t, accepted, witnessConsent) {
     <summary>這個話題的作答設定</summary>
     <p>主機知道參與帳號，選項在裝置加密，僅供統計彙總。小樣本仍有推論風險。截止後 90 天內可撤回，期滿銷毀個別回應。</p>
     <label><input type="checkbox" id="answer-consent" ${accepted ? 'checked' : ''}> 我了解並同意上述作答方式</label>
-    ${t.witness_available === true ? '<label><input type="checkbox" id="witness-consent" ' + (witnessConsent ? 'checked' : '') + '> （選填）若我有有效社群見證，同意將本話題的回答納入高信任性意見的匿名彙總。</label>' : ''}
+    ${t.witness_available === true ? '<label><input type="checkbox" id="witness-consent" ' + (witnessConsent ? 'checked' : '') + '> （選填）若我有有效社群見證，同意將本話題的回答納入「已驗證參與者」的匿名彙總。</label>' : ''}
     <small>設定適用於這次在本話題送出的回答與改答，不影響先前的回答。</small>
   </details>`;
 }
@@ -147,9 +147,9 @@ export function summary(t, complete = false) {
     );
   const text = (i) => esc(t.statements.find((s) => s.id === i.statement_id)?.text);
   const qualification = shown.algorithm_version === '1.0'
-    ? '這份報告的高信任性意見僅納入作答與統計時均具有效 Lv.2 資格的帳號。'
-    : '高信任性意見納入作答與統計時均具有效 Lv.2 資格，或已同意且兩個時間點均有有效社群見證的帳號。';
-  const sample = v ? '高信任性意見' : '全體意見';
+    ? '這份報告的已驗證參與者只包含作答和統計時都具有效 Lv.2 的帳號。'
+    : '這組包含具有效 Lv.2 證件驗證的帳號，也包括具有效社群見證、且同意納入統計的 Lv.0 和 Lv.1 帳號。這些資格在作答和統計時都必須有效。具有社群見證不會改變帳號等級，也不會改變該場審議的回答條件。這不代表這些意見較正確或較具代表性。';
+  const sample = v ? '已驗證參與者' : '全體意見';
   const example = (test, empty) => {
     const i = items.find(test);
     return i
@@ -177,8 +177,8 @@ export function summary(t, complete = false) {
  <details><summary>查看背景與計算方式</summary><p>${rules(t)}</p><p>${esc(t.context)}</p>
  <p>立場題同意者為甲，不同意者為乙。未答或跳過者只計整體。兩樣本重疊，不能相加。每個帳號每句只算一次，不加權。${qualification}這反映參與來源的驗證，不代表意見較正確或較具代表性。同意率排除跳過。統計每 15 分鐘更新，可能因隱私門檻隱藏。</p></details></div></header>
  <section class="snapshot" id="outcome" aria-label="回應進度"><h2>目前的回應</h2>
- <nav class="segments" aria-label="比較參與帳號"><a aria-current="${v}" href="${path}#results">高信任性意見</a><a aria-current="${!v}" href="${path}?cohort=all_accounts">全體意見</a></nav>
- <p role="status">${v && r.status === 'insufficient' ? '高信任性意見樣本不足 · ' : ''}${status[r.status]} · ${sample}${shown.participant_count ? ' ' + shown.participant_count + ' 個帳號' : ''}</p>
+ <nav class="segments" aria-label="比較參與帳號"><a aria-current="${v}" href="${path}#results">已驗證參與者</a><a aria-current="${!v}" href="${path}?cohort=all_accounts">全體意見</a></nav>
+ <p role="status">${v && r.status === 'insufficient' ? '已驗證參與者樣本不足 · ' : ''}${status[r.status]} · ${sample}${shown.participant_count ? ' ' + shown.participant_count + ' 個帳號' : ''}</p>
  <small>${shown !== r ? '上次安全結果' : '統計時間'} ${displayTime(shown.as_of)} · 方法 v${esc(shown.algorithm_version)}${shown.reason_codes.includes('pending_changes') ? ' · 未含最後一批變動' : ''}</small>
  ${items.length ? ` <div class="pair"><section class="agreement"><b>不同立場的共識</b>${example((i) => i.classification.startsWith('cross_group'), '目前沒有符合條件的共識')}</section>
  <section class="division"><b>看法最不同</b>${example((i) => i.classification === 'polarized', '還沒有可公開的分歧')}</section></div>
@@ -220,7 +220,7 @@ export function results(t, mine = {}) {
        ? `${e > 0 ? '<progress class="opinion-bar" aria-hidden="true" value="' + Number(i.agree) + '" max="' + Number(e) + '"></progress>' : ''}
    <p class="opinion-key"><span>同意 ${num(i.agree, e)}（${i.agree}/${e}）</span><span>不同意 ${num(i.disagree, e)}（${i.disagree}/${e}）</span><span>跳過 ${i.pass}（不計入比例）</span></p>
    ${i.classification.startsWith('cross_group') || i.classification === 'polarized' ? i.groups.map((g, n) => `<span class="tag">${n ? '乙' : '甲'} ${num(g.agree, g.decisive)}（${g.agree}/${g.decisive}）</span>`).join(' ') : ''}
-   ${i.different ? '<p>兩組樣本結果不同，相差至少 15 個百分點。高信任性及全體有效回答數 ' + esc((i.denominators ?? []).join(' / ')) + '。</p>' : ''}${i.reason_codes.length ? '<p>跨立場比較未涵蓋所有人。</p>' : ''}`
+   ${i.different ? '<p>兩組樣本結果不同，相差至少 15 個百分點。有效回答數：已驗證參與者 ' + esc((i.denominators ?? []).join(' / ')) + '。</p>' : ''}${i.reason_codes.length ? '<p>跨立場比較未涵蓋所有人。</p>' : ''}`
        : ''
    }
    ${mine[s.id] != null ? '<p>我的回應 · ' + ['同意', '不同意', '跳過'][mine[s.id]] + '</p>' : ''}

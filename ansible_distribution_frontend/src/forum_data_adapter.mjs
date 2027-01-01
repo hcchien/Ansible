@@ -390,7 +390,7 @@ export function createForumDataAdapter({
           handle: null,
           displayName: null,
           bio: null,
-          reputationTier: 'basic',
+          reputationTier: null,
           missing: true,
           unavailable: profileResult.reason?.status !== 404,
         };
@@ -1436,7 +1436,8 @@ function normalizePublicProfile(raw, fallbackDid) {
     avatarUrl: cleanPublicText(raw?.avatar_url ?? raw?.avatarUrl),
     reputationTier: cleanPublicText(
       raw?.reputation_tier ?? raw?.reputationTier,
-    ) ?? 'basic',
+    ),
+    trustTier: raw?.trust_tier ?? raw?.trustTier ?? null,
     publicCredentials: Array.isArray(raw?.public_credentials)
       ? raw.public_credentials.map(normalizePublicCredential).filter(Boolean)
       : [],
@@ -1541,6 +1542,10 @@ export function buildPublicProfileEntries(items = []) {
 function profileEntry(item, entry) {
   return {
     ...entry,
+    trustTier: item.trust_tier ?? item.trustTier ?? null,
+    sigVerified: typeof (item.sig_verified ?? item.sigVerified) === 'boolean'
+      ? (item.sig_verified ?? item.sigVerified)
+      : null,
     authorDid: cleanPublicText(item.author_did ?? item.authorDid),
     authorHandle: cleanPublicText(item.author_handle ?? item.authorHandle),
     authorDisplayName: cleanPublicText(
@@ -1599,11 +1604,34 @@ export function normalizeForumHost(host) {
   };
 }
 
+function requiredBoardAttributes(policy) {
+  const attrs = [];
+  const add = (value) => {
+    const attr = String(value).trim();
+    if ((attr === 'twn_citizen' || attr === 'age_18_plus') && !attrs.includes(attr)) attrs.push(attr);
+  };
+  if (Array.isArray(policy.required_attributes)) policy.required_attributes.forEach(add);
+  if (Array.isArray(policy.required_credentials)) {
+    for (const c of policy.required_credentials) {
+      if (c?.type === 'NationalityCredential' && c.claims?.nationality === 'TWN') add('twn_citizen');
+      else if (c?.type === 'AgeOver18Credential') add('age_18_plus');
+    }
+  }
+  return attrs.length ? { requiredAttributes: attrs } : {};
+}
+
 export function normalizeHostedBoard(board) {
   const permissions = board?.permissions ?? {};
   const postingPolicy = board?.posting_policy ?? {};
   const accessPolicy = board?.access_policy ?? {};
   const postRequirement = accessPolicy?.post?.requirement ?? 'posting_policy';
+  const readRequirementName = accessPolicy?.read?.requirement ?? 'public';
+  const readRequirementDef =
+    readRequirementName !== 'public' &&
+    readRequirementName !== 'posting_policy' &&
+    readRequirementName !== 'board_moderator'
+      ? accessPolicy?.requirements?.[readRequirementName] ?? null
+      : null;
   const requirement =
     postRequirement !== 'public' &&
     postRequirement !== 'posting_policy' &&
@@ -1626,6 +1654,7 @@ export function normalizeHostedBoard(board) {
     },
     postingPolicy: {
       minPostTier: postingPolicy.min_post_tier ?? null,
+      ...requiredBoardAttributes(postingPolicy),
       // 4a placed the host's external-content opt-in inside posting_policy.
       // Mutually exclusive with min_post_tier (enforced relay-side); this flag
       // is the public-web gate for surfacing curated federated content.
@@ -1634,6 +1663,21 @@ export function normalizeHostedBoard(board) {
     accessPolicy: {
       version: accessPolicy.version ?? 1,
       readRequirement: accessPolicy?.read?.requirement ?? 'public',
+      readCredentialRequirement: readRequirementDef
+        ? {
+            name: readRequirementName,
+            credentialType: readRequirementDef.credential_type ?? '',
+            claims: Array.isArray(readRequirementDef.claims)
+              ? readRequirementDef.claims
+                  .filter((claim) => claim && typeof claim === 'object')
+                  .map((claim) => ({
+                    path: claim.path ?? '',
+                    op: claim.op ?? '',
+                    value: claim.value ?? '',
+                  }))
+              : [],
+          }
+        : null,
       postRequirement,
       contentVisibility: accessPolicy.content_visibility ?? 'public',
       federation: accessPolicy.federation ?? 'enabled',
@@ -1753,7 +1797,7 @@ export function buildThreadsFromFeed(items) {
         poll: normalizePoll(payload.poll),
         boardId: item.board_id || payload.boardId || payload.board_id || '',
         authorDid: item.author_did,
-        sigVerified: item.sig_verified === true,
+        sigVerified: typeof item.sig_verified === 'boolean' ? item.sig_verified : null,
         trustTier: item.trust_tier,
         authorDisplayName: normalizeAuthorDisplayName(item, payload),
         authorHandle: normalizeAuthorHandle(item, payload),
@@ -1768,7 +1812,7 @@ export function buildThreadsFromFeed(items) {
       if (thread) {
         const payload = item.payload ?? {};
         if (typeof payload.title === 'string') thread.title = payload.title;
-        thread.sigVerified = item.sig_verified === true;
+        if (typeof item.sig_verified === 'boolean') thread.sigVerified = item.sig_verified;
         thread.updatedAt = item.created_at ?? thread.updatedAt;
         thread.revision = item.op_id ?? String(item.log_id ?? thread.revision);
       }
@@ -1787,7 +1831,7 @@ export function buildThreadsFromFeed(items) {
           content: payload.content || '',
           reactionCount:item.reaction_count, myReaction:item.my_reaction, engagementLoaded:item.engagement_loaded !== false,
           authorDid: item.author_did,
-          sigVerified: item.sig_verified === true,
+          sigVerified: typeof item.sig_verified === 'boolean' ? item.sig_verified : null,
           trustTier: item.trust_tier,
           authorDisplayName: normalizeAuthorDisplayName(item, payload),
           authorHandle: normalizeAuthorHandle(item, payload),

@@ -30,6 +30,17 @@ import {
   t,
 } from './web_i18n.mjs';
 import { TRUST_TIERS } from './web_session_client.mjs';
+import {
+  ownSessionLevel,
+  replyGate,
+  safeReplyReturn,
+  boardRequirementLabels,
+  renderBoardRequirementBadge,
+  renderOwnTrustLevel,
+  renderTrustBadge,
+  trustLevel,
+} from './trust_badge.mjs';
+import { renderContentInfo } from './content_info.mjs';
 import { renderElixFaq } from './faq_page.mjs';
 
 export function renderPageBody(viewModel, uiState = {}) {
@@ -103,7 +114,7 @@ function renderProfile(viewModel) {
   const initial = Array.from(name || handle || 'E')[0].toUpperCase();
   const credentials = Array.isArray(profile.publicCredentials) ? profile.publicCredentials : [];
   const status = profile.unavailable ? 'profile.unavailable' : profile.missing ? 'profile.notPublished' : null;
-  const tier = !status && profile.reputationTier;
+  const profileLevel = status ? null : trustLevel(profile);
   return `
     <section class="cols profile-layout" aria-labelledby="profile-title">
       ${renderLeftRail(viewModel, 'sessions')}
@@ -135,8 +146,8 @@ function renderProfile(viewModel) {
         <section aria-labelledby="profile-info-title">
           <h2 class="profile-group-title" id="profile-info-title">${escapeHtml(t('profile.publicLabel'))}</h2>
           <div class="profile-group">
-            ${tier ? `<div class="profile-tier"><span>${escapeHtml(t('profile.trustTitle'))}</span>
-              <strong>${sealIcon(16)}${escapeHtml(trustTierLabel(tier))}</strong></div>` : ''}
+            ${profileLevel !== null ? `<div class="profile-tier"><span>${escapeHtml(t('profile.trustTitle'))}</span>
+              <strong>${renderTrustBadge({ level: profileLevel, surface: 'publicProfile' })}</strong></div>` : ''}
             ${credentials.length ? `<details>
               <summary>${escapeHtml(t('profile.credentialsTitle'))} (${credentials.length})</summary>
               <ul class="profile-credentials">
@@ -182,9 +193,10 @@ function renderProfilePost(post, viewModel) {
     ? `#/boards/${encodeURIComponent(post.boardId)}/threads/${encodeURIComponent(post.threadId)}`
     : ['murmur', 'note'].includes(post.type) && post.id ? `#/content/${encodeURIComponent(post.type)}/${encodeURIComponent(post.id)}` : null;
   return renderPostCard({
-    identity: renderProfileAuthorLink({author:threadAuthor(post), label:authorDisplayName(post), className: 'did-handle'}), time: post.createdAt, href,
+    identity: `${renderProfileAuthorLink({author:threadAuthor(post), label:authorDisplayName(post), className: 'did-handle'})}${renderTrustBadge({ level: trustLevel(post), surface: 'profilePost' })}`, time: post.createdAt, href,
     title: post.title, body: post.body,
     source: renderBoardSource(post.boardId, viewModel.boards),
+    actions: `<div class="timeline-actions content-info-row">${renderContentInfo({ contentId: post.id, sigVerified: post.sigVerified ?? null, isExternal: post.external === true })}</div>`,
   });
 }
 
@@ -360,12 +372,12 @@ function renderBoard(viewModel, uiState = {}) {
           <div class="heading">
             <p class="section-label">${escapeHtml(t('board.kicker'))}</p>
             <div class="board-title-row">
-              <h1 id="board-title">${escapeHtml(boardTitle)}${gate.gated ? ` ${renderGateBadge(gate)}` : ''}</h1>
+              <h1 id="board-title">${escapeHtml(boardTitle)} ${renderBoardRequirementBadge(board)}</h1>
               <button class="board-info-button" type="button" popovertarget="board-info-tooltip" aria-label="${escapeAttribute(t('board.info'))}">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".8" fill="currentColor" stroke="none"/></svg>
               </button>
               <div id="board-info-tooltip" class="board-info-tooltip" popover="auto" role="note" aria-label="${escapeAttribute(t('board.info'))}">
-                ${gate.gated ? `<p>${escapeHtml(gate.description)}</p>` : ''}
+                <p>${escapeHtml(boardRequirementLabelsText(board))}</p>
                 <p>${escapeHtml(t('board.description'))}</p>
               </div>
             </div>
@@ -377,7 +389,7 @@ function renderBoard(viewModel, uiState = {}) {
             <span class="lbl">${escapeHtml(t('common.permission'))}</span>
             <span class="val">${renderPermissionLabel(viewModel, gate)}</span>
             <span class="lbl">${escapeHtml(t('common.trustTier'))}</span>
-            <span class="val">${escapeHtml(trustTierLabel(viewModel.session?.trustTier ?? 'anonymous'))}</span>
+            <span class="val">${renderOwnTrustLevel(ownSessionLevel(viewModel.session)) || escapeHtml(trustTierLabel(viewModel.session?.trustTier ?? 'anonymous'))}</span>
           </div>
           ${postAction}
         </section>
@@ -636,6 +648,8 @@ function renderThreadDetail(viewModel, uiState = {}) {
   const context = {
     session: viewModel.session,
     boardId: board.id ?? boardId,
+    replyGate: locked ? null : replyGate(board, viewModel.session),
+    returnTo: threadLink + (humansOnly ? '?min_trust_tier=2' : ''),
     hasCommunityNotes: Array.isArray(viewModel.communityNotes) && viewModel.communityNotes.length > 0,
     canReply: Boolean(viewModel.actions?.canReply),
     authenticated: Boolean(viewModel.session?.authenticated),
@@ -671,7 +685,7 @@ function renderThreadDetail(viewModel, uiState = {}) {
             </div>
             <a class="button" href="${escapeAttribute(threadLink + (humansOnly ? '' : '?min_trust_tier=2'))}">${escapeHtml(t(humansOnly ? 'thread.showAll' : 'feed.humansOnly'))}</a>
             ${renderCommunityNotes(viewModel.communityNotes ?? [], context)}
-            ${locked ? '' : renderLocalDraft(viewModel, boardPostingGate(board,viewModel.session), thread.id)}
+            ${locked || context.replyGate ? '' : renderLocalDraft(viewModel, boardPostingGate(board,viewModel.session), thread.id)}
             ${renderThreadReplyComposer({ locked, context, draft: uiState.replyDraft })}
             ${viewModel.repliesLoading ? '<p aria-busy="true">…</p>' : renderThreadReplies(posts, context)}
             ${renderReplyPagination(viewModel)}
@@ -783,18 +797,18 @@ function threadInitial(primary, fallback = 'T') {
   return (value.charAt(0) || 'T').toUpperCase();
 }
 
-function renderPkPill(label = t('focus.passkeyCompact')) {
-  return `<details class="trust-explanation"><summary class="pk-pill">${escapeHtml(label)}</summary><p>${escapeHtml(t('trust.signatureExplanation'))}</p></details>`;
+function itemSignature(entity) {
+  const value = entity?.sig_verified ?? entity?.sigVerified;
+  return typeof value === 'boolean' ? value : null;
 }
 
 function renderThreadIdentity(entity) {
   const author = threadAuthor(entity);
   const label = authorDisplayName(entity);
-  const signed = (entity.sig_verified ?? entity.sigVerified) === true;
   return `
     <span class="thread-identity">
       ${renderProfileAuthorLink({ author, label, className: 'did-handle' })}
-      ${signed ? renderPkPill() : ''}
+      ${renderTrustBadge({ level: trustLevel(entity), surface: 'feedCard' })}
     </span>
   `;
 }
@@ -825,7 +839,6 @@ function renderThreadTime(value, className = 'thread-time') {
 function renderThreadOriginalPost(thread, context = {}) {
   const author = threadAuthor(thread);
   const authorLabel = authorDisplayName(thread);
-  const signed = (thread.sig_verified ?? thread.sigVerified) === true;
   const body = threadBody(thread);
   const threadId = context.threadId ?? thread?.id ?? '';
   const report = renderReportControl({
@@ -849,7 +862,8 @@ function renderThreadOriginalPost(thread, context = {}) {
       <div class="thread-post-content">
         <div class="thread-post-top">
           ${renderProfileAuthorLink({ author, label: authorLabel, className: 'thread-author' })}
-          <span class="thread-source">${escapeHtml(t('thread.originalMarker'))}${signed ? ` · ${renderPkPill(t('thread.signedPk'))}` : ''}</span>
+          ${renderTrustBadge({ level: trustLevel(thread), surface: 'threadRoot' })}
+          <span class="thread-source">${escapeHtml(t('thread.originalMarker'))}</span>
           ${renderThreadTime(thread.createdAt ?? thread.updatedAt, 'thread-post-time')}
           ${ownerActions}
         </div>
@@ -863,6 +877,7 @@ function renderThreadOriginalPost(thread, context = {}) {
           reposts: thread.repostCount ?? 0,
           report,
         })}
+        ${renderContentInfo({ contentId: threadId, sigVerified: itemSignature(thread), isExternal: thread.external === true })}
       </div>
     </article>
   `;
@@ -953,6 +968,22 @@ function renderThreadIconButton(kind, label) {
 
 function renderThreadReplyComposer({ locked, context = {}, draft = null } = {}) {
   const sessionIdentity = context.session?.subjectDid || context.session?.did || null;
+  if (!locked && context.session?.authenticated && context.replyGate) {
+    const gate = context.replyGate;
+    const saved = draft && draft.threadId === context.threadId ? (draft.body ?? '') : '';
+    const href = gate.action
+      ? '#/sessions?' + new URLSearchParams({ verification: gate.action.type, return: safeReplyReturn(context.returnTo) })
+      : '';
+    return '<div class="thread-reply-composer is-expanded" data-reply-gate="' + escapeAttribute(gate.kind) + '">' +
+      '<div class="thread-reply-avatar">' + escapeHtml(threadInitial(shortIdentity(sessionIdentity), sessionIdentity)) + '</div>' +
+      '<div class="thread-reply-editor">' +
+      '<textarea class="thread-reply-textarea thread-reply-gated-field" rows="2" disabled aria-disabled="true" aria-label="' +
+      escapeAttribute(t('common.reply')) + '" aria-describedby="thread-reply-gate-hint" placeholder="' + escapeAttribute(gate.hint) + '">' +
+      escapeHtml(saved) + '</textarea>' +
+      '<p id="thread-reply-gate-hint"' + (saved ? '' : ' class="visually-hidden"') + '>' + escapeHtml(gate.hint) + '</p>' +
+      (gate.action ? '<div><a class="primary-action" href="' + escapeAttribute(href) + '">' + escapeHtml(gate.action.label) + '</a></div>' : '') +
+      '</div></div>';
+  }
   const canReply = Boolean(context.session?.authenticated && context.canReply) && !locked;
   const label = canReply ? t('common.reply') : locked ? t('moderation.lockedNoReply') : t('thread.loginToReply');
   const activeDraft = draft && draft.threadId === context.threadId ? draft : {};
@@ -1106,7 +1137,7 @@ function renderThreadReplyItem(post, context = {}) {
             ? `<span class="thread-reply-name is-anonymous"${title}>${escapeHtml(authorLabel)}</span>`
             : renderProfileAuthorLink({ author, label: authorLabel, className: 'thread-reply-name' })}
           ${renderThreadTime(post.createdAt ?? post.updatedAt, 'thread-reply-time')}
-          ${!anonymous && [1, 2].includes(post.trustTier) ? `<span class="gate-badge">${escapeHtml(t('thread.tier' + post.trustTier))}</span>` : ''}
+          ${renderTrustBadge({ level: trustLevel(post), surface: 'reply', anonymous })}
           ${ownerActions}
         </div>
         <div class="thread-reply-body">${renderThreadParagraphs(post.body ?? post.content ?? '', { mentions: post.mentions })}</div>
@@ -1114,6 +1145,7 @@ function renderThreadReplyItem(post, context = {}) {
           ${renderReactions(post, 'post', context)}
           ${renderThreadMiniAction('comment', post.replyCount ?? 0)}
           ${report}
+          ${renderContentInfo({ contentId: post.id ?? '', sigVerified: itemSignature(post), isExternal: post.external === true })}
         </div>
       </div>
     </article>
@@ -1154,7 +1186,7 @@ function renderThreadContextRail(viewModel, board = {}) {
       <section class="side-panel thread-board-card">
         <p class="section-label">${escapeHtml(t('thread.boardContext'))}</p>
         <a class="thread-board-title" href="${escapeAttribute(href)}">#${escapeHtml(boardTitle)}</a>
-        <p class="thread-board-meta">${escapeHtml(permission)} · ${escapeHtml(t('common.trustTier'))}: ${escapeHtml(trustTier)}</p>
+        <p class="thread-board-meta">${escapeHtml(permission)} · ${escapeHtml(t('common.trustTier'))}: ${renderOwnTrustLevel(ownSessionLevel(viewModel.session)) || escapeHtml(trustTier)}</p>
       </section>
       <section class="side-note">
         ${escapeHtml(homeFeedLabel(viewModel, 'scope', 'home.publicScopeNote'))}
@@ -1163,15 +1195,9 @@ function renderThreadContextRail(viewModel, board = {}) {
   `;
 }
 
-function renderGateBadge(gate = {}) {
-  const label = gate.kind === 'credential' && gate.credentialMessage
-    ? gate.credentialMessage
-    : gate.tierLevel === 1
-    ? t('board.lv1GateBadge')
-    : gate.kind === 'credential'
-      ? t('board.credentialGateBadge')
-      : t('board.gateBadge');
-  return `<span class="gate-badge">${escapeHtml(label)}</span>`;
+function boardRequirementLabelsText(board) {
+  const html = renderBoardRequirementBadge(board);
+  return html.replace(/<[^>]+>/g, '').replaceAll('&amp;', '&').replaceAll('&#39;', "'").replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>');
 }
 
 function renderLocalDraft(viewModel, gate, thread = '') {
@@ -1295,6 +1321,24 @@ function renderLogin(viewModel, loginState = {}) {
 }
 
 function renderSessions(viewModel, uiState = {}) {
+  const params = viewModel.route?.params ?? {};
+  const returnTo = safeReplyReturn(params.returnTo);
+  const back = returnTo
+    ? '<p><a class="secondary-action" href="' + escapeAttribute(returnTo) + '">' + escapeHtml(t('thread.replyGate.return')) + '</a></p>'
+    : '';
+  if (params.verification === 'id' || params.verification === 'credential') {
+    const identity = viewModel.session?.handle || shortIdentity(viewModel.session?.subjectDid);
+    const title = params.verification === 'id' ? t('trust.badge.lv2') : t('thread.replyGate.howToGet');
+    return '<section class="settings-home account-settings" data-verification-explanation="' + escapeAttribute(params.verification) + '">' +
+      back + '<h1>' + escapeHtml(title) + '</h1>' +
+      '<p>' + escapeHtml(t('account.nfcDescription')) + '</p>' +
+      '<ol><li>' + escapeHtml(t('account.phoneStep1', { handle: identity })) + '</li>' +
+      '<li>' + escapeHtml(t('account.phoneStep2')) + '</li>' +
+      '<li>' + escapeHtml(t('account.phoneStep3')) + '</li></ol>' +
+      '<button type="button" class="primary-action" data-action="refresh-account"' + (uiState.accountBusy ? ' disabled' : '') + '>' +
+      escapeHtml(t('account.refresh')) + '</button></section>';
+  }
+  if (back) return back + renderSessions({ ...viewModel, route: { ...viewModel.route, params: {} } }, uiState);
   const session = viewModel.session ?? {};
   if (session.authRail === 'v3_hosted' || !session.authenticated) {
     return renderV3AccountSettings(viewModel, uiState);
@@ -1302,7 +1346,7 @@ function renderSessions(viewModel, uiState = {}) {
   const scopes = session.scopes ?? [];
   const preferences = normalizeUiPreferences(uiState.preferences);
   const identity = shortIdentity(session.subjectDid || session.subject) || t('sessions.titleFallback');
-  const trustTier = trustTierLabel(session.trustTier);
+  const trustTier = renderOwnTrustLevel(ownSessionLevel(session)) || trustTierLabel(session.trustTier);
 
   return `
     ${renderError(viewModel.error)}
@@ -1401,7 +1445,7 @@ function renderV3AccountSettings(viewModel, uiState) {
       ${session.authenticated ? `
         <section class="settings-session-card">
           <h2>${escapeHtml(identity)}</h2>
-          <p>${escapeHtml(t(`account.tier${tier}`))}</p>
+          <p><span class="lbl">${escapeHtml(t('trust.field.level'))}</span> ${renderOwnTrustLevel(session.authenticated && Number.isInteger(session.v3TrustTier) ? tier : ownSessionLevel(session))}</p>
           <p>${escapeHtml(t('account.custody'))}</p>
           ${attributes.length ? `<p>${attributes.map(value => escapeHtml(t(`account.${value}`))).join(' · ')}</p>` : ''}
           <a href="#/profiles/${encodeURIComponent(session.subjectDid)}">${escapeHtml(t('account.profile'))}</a>
@@ -1785,7 +1829,8 @@ function renderRailNavItem(item, active) {
 function renderRailBoardRow(board) {
   const title = board.title || board.slug || board.id || t('common.board');
   const href = `#/boards/${encodeURIComponent(board.id || board.slug || '')}`;
-  const permission = board.permissions?.canWrite ? t('board.permissionWrite') : t('board.permissionRead');
+  const { read, post } = boardRequirementLabels(board);
+                  const permission = read + ' · ' + post;
 
   return `
     <a class="follow-row rail-board-row" href="${escapeAttribute(href)}">
@@ -1813,7 +1858,8 @@ function renderRightRail(viewModel, boards) {
                 .map((board) => {
                   const title = board.title || board.slug || board.id;
                   const href = `#/boards/${encodeURIComponent(board.id || board.slug || '')}`;
-                  const permission = board.permissions?.canWrite ? t('board.permissionWrite') : t('board.permissionRead');
+                  const { read, post } = boardRequirementLabels(board);
+      const permission = read + ' · ' + post;
                   return `<a class="trend" href="${escapeAttribute(href)}"><span class="tag">#${escapeHtml(title)}</span><span class="n">${escapeHtml(permission)}</span></a>`;
                 })
                 .join('')
@@ -1964,8 +2010,8 @@ function renderBoardDirectoryItem(board, viewModel) {
 
   return `
     <li>
-      <a href="${escapeAttribute(href)}">${escapeHtml(title)}${gate.gated ? ` ${renderGateBadge(gate)}` : ''}</a>
-      <span class="perm${board.permissions?.canWrite ? '' : ' read'}">${escapeHtml(board.permissions?.canWrite ? t('boards.posting') : t('boards.readOnly'))}</span>
+      <a href="${escapeAttribute(href)}">${escapeHtml(title)}</a> ${renderBoardRequirementBadge(board)}
+
       ${board.description ? `<p class="descr">${escapeHtml(board.description)}</p>` : ''}
       ${viewModel ? renderSubscriptionControl(board, viewModel) : ''}
     </li>
@@ -2009,7 +2055,7 @@ function renderThreadItem(thread, context = {}) {
     actions: renderTimelineActions({
       entity: { ...thread, reactionCount: thread.engagementLoaded === false ? undefined : thread.reactionCount ?? thread.reactions?.length ?? 0 },
       targetType: 'thread', replyCount: thread.engagementLoaded === false ? undefined : threadReplyCount(thread, thread.posts ?? []), href,
-      context: { ...context, boardId }, extra: report,
+      context: { ...context, boardId }, extra: `${report}${renderContentInfo({ contentId: threadId, sigVerified: itemSignature(thread), isExternal: thread.external === true })}`,
     }),
   });
 }
@@ -2072,6 +2118,7 @@ function renderExternalItem(item) {
       <p class="external-actor">${escapeHtml(
         t('board.external.actor', { actor }),
       )}</p>
+      ${renderContentInfo({ contentId: item.id ?? item.actorUri ?? '', isExternal: true })}
     </li>
   `;
 }
@@ -2580,16 +2627,23 @@ function renderStandaloneContentBody(viewModel, uiState = {}) {
   const retry = `<button type="button" class="secondary-action" data-action="retry-current-page">${escapeHtml(t('content.retry'))}</button>`;
   if (!item) return `<section class="feed standalone-content"><h1>${escapeHtml(t('discover.posts'))}</h1>${renderError(viewModel.error)}${retry}</section>`;
   const payload = item.payload ?? {};
+  const contentBoardId = String(item.board_id || payload.boardId || payload.board_id || '');
+  const matchesBoard = (b) => Boolean(b) && [b.id, b.legacyHostedBoardId, b.slug].some(v => v != null && v !== '' && String(v) === contentBoardId);
+  const contentBoard = contentBoardId
+    ? (matchesBoard(viewModel.board) ? viewModel.board : (viewModel.boards ?? []).find(matchesBoard))
+    : null;
   const context = {
     session: viewModel.session,
     boardId: item.board_id || payload.boardId || '',
     threadId: item.thread_id || payload.threadId || item.entity_id,
     canReply: Boolean(viewModel.session?.capabilities?.canReply),
+    replyGate: replyGate(contentBoard, viewModel.session),
+    returnTo: '#/content/' + encodeURIComponent(item.entity_type) + '/' + encodeURIComponent(item.entity_id),
   };
   const composer = renderThreadReplyComposer({context, draft: uiState.replyDraft,
     locked: Boolean(item.locked || payload.locked)});
   const href = `#/content/${encodeURIComponent(item.entity_type)}/${encodeURIComponent(item.entity_id)}`;
-  return `${renderError(uiState.error)}${renderNotice(uiState.notice)}<section class="feed standalone-content"><article class="standalone-content-card"><a href="#/profiles/${encodeURIComponent(item.author_did)}">${escapeHtml(item.author_display_name || item.author_handle || shortIdentity(item.author_did))}</a>${item.sig_verified === true ? renderPkPill(t('thread.signedPk')) : ''}<h1>${escapeHtml(payload.title || item.entity_type)}</h1><p style="white-space:pre-wrap">${escapeHtml(payload.body || payload.content || '')}</p><a href="${escapeAttribute(href)}">${icon('link', 'icon')} ${escapeHtml(t('content.permalink'))}</a></article><section aria-label="${escapeAttribute(t('common.reply'))}"><h2>${escapeHtml(t('common.reply'))}</h2>${viewModel.error ? renderError(viewModel.error) + retry : ''}${composer}${viewModel.repliesLoading ? '<p aria-busy="true">…</p>' : ''}${(viewModel.contentReplies ?? []).map(reply => `<article class="standalone-content-card"><a href="#/profiles/${encodeURIComponent(reply.author_did)}">${escapeHtml(reply.author_display_name || reply.author_handle || shortIdentity(reply.author_did))}</a><p style="white-space:pre-wrap">${escapeHtml(reply.payload?.content || reply.payload?.body || '')}</p></article>`).join('')}${renderReplyPagination(viewModel)}</section></section>`;
+  return `${renderError(uiState.error)}${renderNotice(uiState.notice)}<section class="feed standalone-content"><article class="standalone-content-card"><a href="#/profiles/${encodeURIComponent(item.author_did)}">${escapeHtml(item.author_display_name || item.author_handle || shortIdentity(item.author_did))}</a>${renderTrustBadge({ level: trustLevel(item), surface: 'contentDetail', anonymous: !item.author_did })}<h1>${escapeHtml(payload.title || item.entity_type)}</h1><p style="white-space:pre-wrap">${escapeHtml(payload.body || payload.content || '')}</p><a href="${escapeAttribute(href)}">${icon('link', 'icon')} ${escapeHtml(t('content.permalink'))}</a>${renderContentInfo({ contentId: item.entity_id, sigVerified: itemSignature(item), isExternal: item.external === true })}</article><section aria-label="${escapeAttribute(t('common.reply'))}"><h2>${escapeHtml(t('common.reply'))}</h2>${viewModel.error ? renderError(viewModel.error) + retry : ''}${composer}${viewModel.repliesLoading ? '<p aria-busy="true">…</p>' : ''}${(viewModel.contentReplies ?? []).map(reply => `<article class="standalone-content-card"><a href="#/profiles/${encodeURIComponent(reply.author_did)}">${escapeHtml(reply.author_display_name || reply.author_handle || shortIdentity(reply.author_did))}</a>${renderTrustBadge({ level: trustLevel(reply), surface: 'reply', anonymous: !reply.author_did })}<p style="white-space:pre-wrap">${escapeHtml(reply.payload?.content || reply.payload?.body || '')}</p>${renderContentInfo({ contentId: reply.entity_id, sigVerified: itemSignature(reply), isExternal: reply.external === true })}</article>`).join('')}${renderReplyPagination(viewModel)}</section></section>`;
 }
 
 function feedHref(viewModel, changes = {}) {
@@ -2656,11 +2710,12 @@ function renderTimelineItem(item, viewModel = {}) {
   const title = String(payload.title || item.title || '');
   return renderPostCard({
     attributes: ` data-feed-id="${escapeAttribute(type + ':' + id)}"`,
-    identity: `${renderProfileAuthorLink({author, label, className:'did-handle'})}${item.sig_verified === true ? renderPkPill(t('thread.signedPk')) : ''}`,
+    identity: `${renderProfileAuthorLink({author, label, className:'did-handle'})}${renderTrustBadge({ level: trustLevel(item), surface: 'feedCard', anonymous: !author })}`,
     time: item.created_at, source: renderBoardSource(board, viewModel.boards), href, title, body,
     actions: renderTimelineActions({entity:{id, engagementLoaded:item.engagement_loaded !== false, reactionCount:item.reaction_count, myReaction:item.my_reaction},
       targetType:type, replyCount:item.comment_count ?? item.reply_count, href,
-      context:{boardId:board, session:viewModel.session}}),
+      context:{boardId:board, session:viewModel.session},
+      extra: renderContentInfo({ contentId: id, sigVerified: itemSignature(item), isExternal: item.external === true }) }),
   });
 }
 

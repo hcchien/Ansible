@@ -149,7 +149,7 @@ function discussion() {
     replies
       .map(
         (r) =>
-          `<article>${esc(r.handle)} · ${date(r.created)} ${r.verified ? ' · Lv.2' : ''}<p>${esc(topic.statements.find((s) => s.id === r.statement_id)?.text)}</p>${esc(r.text)}</article>`,
+          `<article>${esc(r.handle)} · ${date(r.created)} ${r.verified ? ' · Lv.2 證件驗證' : ''}<p>${esc(topic.statements.find((s) => s.id === r.statement_id)?.text)}</p>${esc(r.text)}</article>`,
       )
       .join('') || '目前沒有回覆';
 }

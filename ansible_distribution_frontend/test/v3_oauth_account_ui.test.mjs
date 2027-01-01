@@ -19,7 +19,7 @@ const flow={ hasCallback:()=>true, complete:async ({accountDid})=>{assert.equal(
 const integrityProvider={};
 const app=createForumUiApp({root,windowLike,pageController:controller,sessionLifecycle:lifecycle,storage,oauthVerification:flow,integrityProvider});
 await app.start();
-assert.match(root.innerHTML,/Lv\.1 已驗證帳號/);
+assert.match(root.innerHTML,/Lv\.1 帳號驗證/);
 assert.match(root.innerHTML,/帳號驗證已完成/);
 assert.doesNotMatch(root.innerHTML,/data-action="verify-oauth"/);
 // Qualification expiry/revocation is reflected by a refreshed effective tier.

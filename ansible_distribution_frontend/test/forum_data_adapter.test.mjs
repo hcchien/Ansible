@@ -55,6 +55,7 @@ test('normalizes hosted boards into UI-ready board records', () => {
       accessPolicy: {
         version: 1,
         readRequirement: 'public',
+        readCredentialRequirement: null,
         postRequirement: 'posting_policy',
         contentVisibility: 'public',
         federation: 'enabled',
@@ -153,6 +154,7 @@ test('builds forum home data from host, boards, and session capabilities', () =>
         accessPolicy: {
           version: 1,
           readRequirement: 'public',
+        readCredentialRequirement: null,
           postRequirement: 'posting_policy',
           contentVisibility: 'public',
           federation: 'enabled',

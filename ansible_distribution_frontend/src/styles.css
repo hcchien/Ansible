@@ -5750,3 +5750,21 @@ dialog.forum-shell.report-dialog::backdrop {
   }
 }
 .draft-status-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.82rem;color:var(--ink-secondary,#6e6e73);margin:6px 0}.draft-status-pill{padding:2px 8px;border-radius:999px;background:var(--surface-subtle,rgba(0,0,0,.05))}.draft-status-warn{color:#b45309}.draft-link-btn{background:none;border:0;color:var(--accent,#0071e3);cursor:pointer;padding:0 4px;font-size:inherit}.draft-dialog{border:1px solid var(--border,rgba(0,0,0,.12));border-radius:14px;padding:16px;background:var(--surface,#fff);margin:12px 0}.draft-conflict-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.draft-conflict-col{border:1px solid var(--border,rgba(0,0,0,.1));border-radius:10px;padding:10px}.draft-conflict-body{white-space:pre-wrap;font:inherit;margin:6px 0 0;max-height:200px;overflow:auto}.draft-modal-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}@media(max-width:640px){.draft-conflict-grid{grid-template-columns:1fr}}
+
+/* W3 trust badge: minimal styling from existing tokens; final visuals wait for I4. */
+.trust-badge-disclosure, .content-info { display: inline-block; position: relative; vertical-align: middle; }
+.trust-badge-disclosure > summary, .content-info > summary { list-style: none; cursor: pointer; }
+.trust-badge-disclosure > summary::-webkit-details-marker, .content-info > summary::-webkit-details-marker { display: none; }
+.trust-badge { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--muted); border-radius: 999px; padding: 3px 8px; background: transparent; color: var(--text); font-family: var(--sans); font-size: 12px; font-weight: 600; line-height: 18px; vertical-align: middle; white-space: normal; }
+.trust-badge--lv2 { background: var(--background-soft); }
+.trust-badge--board-header { border-radius: 6px; }
+.trust-badge-panel, .content-info-panel { margin-top: 4px; padding: 12px; max-width: min(320px, calc(100vw - 32px)); border: 1px solid var(--border); border-radius: 8px; background: var(--background-soft); color: var(--text); font-size: 13px; line-height: 1.6; white-space: normal; }
+.trust-badge-panel p, .content-info-panel p { margin: 6px 0 0; }
+.trust-badge-explain, .content-info-panel p:not(.content-info-result) { color: var(--muted); }
+.content-info-trigger { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; color: var(--muted); }
+.content-info-title { font-weight: 600; }
+.content-info-result { font-weight: 600; color: var(--text); }
+.content-info-row { display: flex; justify-content: flex-end; }
+.trust-badge-disclosure > summary:focus-visible, .content-info > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.thread-reply-gated-field { cursor: not-allowed; background: var(--background-soft); resize: none; }
+.thread-reply-gated-field::placeholder { color: var(--muted); opacity: 1; }

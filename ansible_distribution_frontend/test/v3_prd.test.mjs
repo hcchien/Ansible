@@ -31,11 +31,13 @@ for (const sig_verified of [false, undefined, true]) {
     repliesNextCursor: 23,
     session: { authenticated: true, authRail: 'v3_hosted', trustTier: 'basic_web' },
   });
-  assert.equal(html.includes('class="pk-pill"'), sig_verified === true);
+  assert.equal(html.includes('class="pk-pill"'), false);
+  assert.equal(html.includes('內容自發布後未被更改（由 Elix 伺服器驗證）'), sig_verified === true);
   assert.match(html, /visible-tier-2/);
   assert.doesNotMatch(html, /visible-tier-1/);
   assert.match(html, /min_trust_tier=2&amp;cursor=23/);
-  assert.match(html, /data-local-draft/);
+  assert.doesNotMatch(html, /data-local-draft/);
+  assert.match(html, /data-reply-gate="lv2"/);
 }
 await fetchThreadFeed({
   appViewBaseUrl: 'https://example.test',
