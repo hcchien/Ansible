@@ -60,6 +60,39 @@ class V3ThinClientService extends ChangeNotifier {
     safety = V3SafetyState(
       load: sessionStore.loadSafety,
       save: sessionStore.saveSafety,
+      classifyFailure: (error) {
+        if (error is! V3RelayException) {
+          return const V3ReportDeliveryError(V3ReportFailure.network);
+        }
+        if (error.statusCode == 401 || error.statusCode == 403) {
+          return const V3ReportDeliveryError(V3ReportFailure.unauthorized);
+        }
+        if (error.statusCode == 429) {
+          return V3ReportDeliveryError(
+            V3ReportFailure.rateLimited,
+            retryAfter: error.retryAfter,
+          );
+        }
+        if (error.statusCode == 404) {
+          return const V3ReportDeliveryError(
+            V3ReportFailure.contentUnavailable,
+          );
+        }
+        if (error.statusCode == 422 && error.error == 'invalid_source_url') {
+          return const V3ReportDeliveryError(V3ReportFailure.invalidSourceUrl);
+        }
+        if (error.statusCode == 422 && error.error == 'invalid_signals') {
+          return const V3ReportDeliveryError(V3ReportFailure.invalidSignals);
+        }
+        if (error.statusCode == 400 || error.statusCode == 422) {
+          return V3ReportDeliveryError(
+            error.error == 'invalid_reason_code'
+                ? V3ReportFailure.unsupportedCategory
+                : V3ReportFailure.rejected,
+          );
+        }
+        return const V3ReportDeliveryError(V3ReportFailure.network);
+      },
     )..addListener(_notify);
     if (Uri.parse(appViewClient.baseUrl).origin !=
             Uri.parse(relayClient.baseUrl).origin ||
@@ -235,16 +268,19 @@ class V3ThinClientService extends ChangeNotifier {
     final current = _session;
     await safety.activate(
       account?.did,
-      current == null
+      null,
+      sendDetailed: current == null
           ? null
           : (report) async {
               _assertCurrent(current.sessionToken);
-              lastSafetyReceipt = await _authenticated(
-                (token) => relayClient.reportSafety(
+              final receipt = await _authenticated(
+                (token) => relayClient.reportSafetyDetailed(
                   sessionToken: token,
                   report: report,
                 ),
               );
+              lastSafetyReceipt = receipt.id;
+              return receipt;
             },
     );
     unawaited(safety.flush());

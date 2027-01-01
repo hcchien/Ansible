@@ -245,18 +245,26 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   Future<void> _blockAndReport() async {
     if (_busy || widget.did == widget.followerDid) return;
-    final draft = await showReportDialog(context, blockUser: true);
+    final draft = await showReportDialog(context, blockUser: true, profile: true);
     if (draft == null || !mounted) return;
     setState(() => _busy = true);
     var notified = true;
     try {
-      await _safetyActions.blockAndReport(
-        reporterDid: widget.followerDid,
-        subjectDid: widget.did,
-        targetKind: 'profile',
-        targetRef: widget.did,
-        reasonCode: draft.reasonCode,
-        note: draft.note,
+      await sendLegacyReport<void>(
+        context,
+        draft,
+        (draft) => _safetyActions.blockAndReport(
+          reporterDid: widget.followerDid,
+          subjectDid: widget.did,
+          targetKind: 'profile',
+          targetRef: widget.did,
+          reasonCode: draft.reasonCode,
+          note: draft.note,
+          sourceUrl: draft.sourceUrl,
+          signals: draft.signals,
+        ),
+        blockUser: true,
+        profile: true,
       );
     } catch (_) {
       notified = false;

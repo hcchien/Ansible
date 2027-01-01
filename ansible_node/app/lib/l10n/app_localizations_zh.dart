@@ -535,6 +535,366 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get addBoard => '新增看板';
+
+  @override
+  String get v3rEntryPost => '檢舉這則貼文';
+
+  @override
+  String get v3rEntryReply => '檢舉這則回覆';
+
+  @override
+  String get v3rEntryAccount => '檢舉這個帳號';
+
+  @override
+  String get v3rEntryBlock => '封鎖並檢舉使用者';
+
+  @override
+  String get v3rEntryBlockHint => '只在你的這台裝置隱藏';
+
+  @override
+  String get v3rLogin => '登入後即可檢舉，不需要額外驗證。';
+
+  @override
+  String get v3rPickerPrompt => '選擇一個檢舉原因';
+
+  @override
+  String get v3rGroupInfo => '資訊與帳號可信度';
+
+  @override
+  String get v3rGroupAccount => '帳號相關';
+
+  @override
+  String get v3rGroupBehavior => '行為與社群規範';
+
+  @override
+  String get v3rGroupOther => '其他情況';
+
+  @override
+  String get v3rCatMisinfo => '疑似假資訊';
+
+  @override
+  String get v3rCatMisinfoDesc => '內容和事實不符，或缺少重要背景、容易誤導';
+
+  @override
+  String get v3rCatAi => '疑似自動化或 AI 帳號';
+
+  @override
+  String get v3rCatAiDesc => '檢舉這則內容的作者';
+
+  @override
+  String get v3rCatHarassment => '騷擾或攻擊';
+
+  @override
+  String get v3rCatImpersonation => '冒充他人';
+
+  @override
+  String get v3rCatSpam => '垃圾訊息';
+
+  @override
+  String get v3rCatIllegal => '違法內容';
+
+  @override
+  String get v3rCatOfftopic => '離題';
+
+  @override
+  String get v3rCatOther => '其他';
+
+  @override
+  String get v3rProfileMisinfoHint => '要檢舉假資訊，請到特定貼文或回覆檢舉。';
+
+  @override
+  String get v3rMisinfoOpinion => '單純意見不同不需要檢舉。';
+
+  @override
+  String get v3rNote => '簡短說明（選填）';
+
+  @override
+  String get v3rMisinfoNotePlaceholder => '哪一部分有疑問？';
+
+  @override
+  String get v3rNoteError => '說明最多 300 字，請刪減後再送出。';
+
+  @override
+  String get v3rOtherNote => '說明（必填）';
+
+  @override
+  String get v3rOtherError => '選擇「其他」時請填寫說明。';
+
+  @override
+  String get v3rPrivacyInput => '請勿填寫證件、密碼或其他個人資料。';
+
+  @override
+  String v3rAiTarget(String name) {
+    return '檢舉這個帳號：$name';
+  }
+
+  @override
+  String get v3rAiFromPost => '從這則貼文開始';
+
+  @override
+  String get v3rAiFromReply => '從這則回覆開始';
+
+  @override
+  String get v3rAiHint => '不用提供證明。使用 AI 輔助寫作本身不代表違規。';
+
+  @override
+  String get v3rAiSwitch => '冒充特定的人？改選冒充他人';
+
+  @override
+  String get v3rReviewerPlatform => 'Elix 平台管理員';
+
+  @override
+  String get v3rReviewerBoard => '這個看板的板主';
+
+  @override
+  String get v3rBeforePrivate => '僅審查者可見';
+
+  @override
+  String v3rBeforeManual(String reviewer) {
+    return '$reviewer人工審查';
+  }
+
+  @override
+  String get v3rBeforeNoaction => '不會自動下架或處置';
+
+  @override
+  String get v3rBeforePlatform => '檢舉會交由 Elix 平台管理員人工審查，不會自動下架或處置。';
+
+  @override
+  String get v3rBeforeBoard => '檢舉會交由這個看板的板主人工審查，不會自動下架或處置。';
+
+  @override
+  String get v3rSubmit => '送出檢舉';
+
+  @override
+  String get v3rSubmitBlock => '封鎖並送出檢舉';
+
+  @override
+  String get v3rSending => '送出中…';
+
+  @override
+  String get v3rBack => '返回';
+
+  @override
+  String get v3rCancel => '取消';
+
+  @override
+  String get v3rClose => '關閉';
+
+  @override
+  String get v3rDone => '完成';
+
+  @override
+  String get v3rSuccessTitle => '已收到檢舉';
+
+  @override
+  String get v3rSuccessPlatform => '檢舉不會自動下架或處置，會由 Elix 平台管理員人工審查。';
+
+  @override
+  String get v3rSuccessBoard => '檢舉不會自動下架或處置，會由這個看板的板主人工審查。';
+
+  @override
+  String get v3rSuccessAnonymous => '被檢舉者不會知道是誰檢舉。';
+
+  @override
+  String get v3rSuccessRecorded => '審查者能看到你的帳號，僅用於處理檢舉。';
+
+  @override
+  String get v3rSuccessPublic => '這筆檢舉不會公開給對方或其他使用者。';
+
+  @override
+  String get v3rSuccessFeedback => '為了保護相關使用者的隱私，我們不會個別回覆審查結果。感謝你協助維護社群。';
+
+  @override
+  String v3rSuccessId(String id) {
+    return '案件編號 #$id';
+  }
+
+  @override
+  String get v3rBlockDone => '已封鎖：這台裝置不會再顯示這位使用者的內容。';
+
+  @override
+  String get v3rDuplicateTitle => '你已檢舉過';
+
+  @override
+  String v3rDuplicatePlatform(String category) {
+    return '你已用「$category」檢舉過，Elix 平台管理員已收到這筆檢舉。這次不會重複送出。';
+  }
+
+  @override
+  String v3rDuplicateBoard(String category) {
+    return '你已用「$category」檢舉過，這個看板的板主已收到這筆檢舉。這次不會重複送出。';
+  }
+
+  @override
+  String get v3rDuplicateExtra => '這次填寫的補充內容沒有送出。';
+
+  @override
+  String get v3rDuplicateOther => '返回選擇其他類別';
+
+  @override
+  String get v3rErrorUnknown => '無法確認是否送出。你填寫的內容還在。';
+
+  @override
+  String get v3rErrorSave => '無法送出，也無法保存待送。內容仍留在這一頁。';
+
+  @override
+  String get v3rRetry => '重試';
+
+  @override
+  String get v3rPendingTitle => '尚未送達';
+
+  @override
+  String get v3rPendingBody => '已存為待送，連線後會重試。送達前，審查者看不到這筆檢舉。';
+
+  @override
+  String get v3rPendingView => '查看待送檢舉';
+
+  @override
+  String get v3rPendingCancel => '取消待送';
+
+  @override
+  String get v3rPendingFailed => '未能送出';
+
+  @override
+  String get v3rErrorAuth => '登入已過期，請重新登入後送出。';
+
+  @override
+  String get v3rErrorGone => '這則內容目前無法查看，不能送出檢舉。';
+
+  @override
+  String get v3rErrorCategory => '這個檢舉類別暫時無法使用。請選擇其他類別，或稍後再試。';
+
+  @override
+  String get v3rErrorNoaccount => '目前無法檢舉這個帳號。';
+
+  @override
+  String v3rLimitBody(int minutes) {
+    return '為了避免大量或不當檢舉，短時間內可送出的次數有限。請在 $minutes 分鐘後再試。你填寫的內容還在。';
+  }
+
+  @override
+  String get v3rLimitBodyUnknown => '為了避免大量或不當檢舉，短時間內可送出的次數有限。請稍後再試。你填寫的內容還在。';
+
+  @override
+  String get v3rSupport => '聯絡客服';
+
+  @override
+  String get v3rDiscardTitle => '捨棄這次檢舉？';
+
+  @override
+  String get v3rDiscardKeep => '繼續編輯';
+
+  @override
+  String get v3rDiscardConfirm => '捨棄';
+
+  @override
+  String get v3rModerationUnknown => '其他原因';
+
+  @override
+  String get v3rMenu => '內容安全操作';
+
+  @override
+  String get v3rMember => 'Elix 使用者';
+
+  @override
+  String get v3rAnonymous => '匿名使用者';
+
+  @override
+  String get v3rProfile => '個人檔案';
+
+  @override
+  String get v3rPost => '貼文';
+
+  @override
+  String get v3rReply => '回覆';
+
+  @override
+  String get v3rAiProfile => '疑似由自動化程式操作，或使用 AI 但未揭露';
+
+  @override
+  String get v3rConflict => '這個對象已有另一筆待送檢舉。你這次填寫的內容仍在，但尚未儲存。你可以查看待送檢舉並重試或取消。';
+
+  @override
+  String get v3rAccountChanged => '帳號已變更，請關閉此畫面後重新操作。';
+
+  @override
+  String get v3rQueuedSaved => '你填寫的內容已保存在這台裝置上的私人待送檢舉中。';
+
+  @override
+  String get v3rEdit => '取消待送並編輯';
+
+  @override
+  String get v3rCancelFailed => '無法取消待送檢舉。你填寫的內容仍在。';
+
+  @override
+  String get v3rRejected => '伺服器未接受這筆檢舉的內容。請確認後再試。';
+
+  @override
+  String v3rMismatch(String category) {
+    return '這個對象已有一筆不同類別的檢舉：$category。這次的檢舉沒有新增。';
+  }
+
+  @override
+  String get v3rInvalid => '請確認檢舉原因與說明字數。';
+
+  @override
+  String get v3rDeleteConfirm => '刪除這筆待送檢舉？';
+
+  @override
+  String get v3rOffline => '你的帳號、內容參照、理由與說明會以非公開方式送交審查。';
+
+  @override
+  String get v3rMisinfoQuestion => '你覺得哪裡有問題？（選填，可複選）';
+
+  @override
+  String get v3rAiQuestion => '你注意到哪些狀況？（選填，可複選）';
+
+  @override
+  String get v3rMisinfoUrl => '參考連結（選填）';
+
+  @override
+  String get v3rMisinfoUrlError => '請輸入 http:// 或 https:// 開頭的有效連結，或清除這一欄。';
+
+  @override
+  String get v3rCombinedError => '所選狀況、參考連結與說明合計最多 2,000 字，請刪減後再送出。你填寫的內容還在。';
+
+  @override
+  String get v3rSigInaccurate => '與事實不符';
+
+  @override
+  String get v3rSigOutdated => '過時資訊';
+
+  @override
+  String get v3rSigMisleading => '斷章取義或誤導';
+
+  @override
+  String get v3rSigUnsourced => '缺少來源依據';
+
+  @override
+  String get v3rSigHighFrequency => '短時間大量發文';
+
+  @override
+  String get v3rSigRepeated => '內容重複';
+
+  @override
+  String get v3rSigIrrelevant => '回覆不相關';
+
+  @override
+  String get v3rSigSimilar => '多個帳號發相似內容';
+
+  @override
+  String get v3rSigExternal => '大量導向外部連結';
+
+  @override
+  String get v3rSigAutomated => '自稱真人但行為像自動發文';
+
+  @override
+  String get v3rProfileMisinfoError =>
+      '無法將個人資料頁檢舉為疑似假資訊。請檢舉特定貼文或回覆，或選擇其他原因。你填寫的內容還在。';
+
+  @override
+  String get v3rSuccessTimeline => '檢舉通常會在一週內審查。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -1067,4 +1427,364 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get addBoard => '新增看板';
+
+  @override
+  String get v3rEntryPost => '檢舉這則貼文';
+
+  @override
+  String get v3rEntryReply => '檢舉這則回覆';
+
+  @override
+  String get v3rEntryAccount => '檢舉這個帳號';
+
+  @override
+  String get v3rEntryBlock => '封鎖並檢舉使用者';
+
+  @override
+  String get v3rEntryBlockHint => '只在你的這台裝置隱藏';
+
+  @override
+  String get v3rLogin => '登入後即可檢舉，不需要額外驗證。';
+
+  @override
+  String get v3rPickerPrompt => '選擇一個檢舉原因';
+
+  @override
+  String get v3rGroupInfo => '資訊與帳號可信度';
+
+  @override
+  String get v3rGroupAccount => '帳號相關';
+
+  @override
+  String get v3rGroupBehavior => '行為與社群規範';
+
+  @override
+  String get v3rGroupOther => '其他情況';
+
+  @override
+  String get v3rCatMisinfo => '疑似假資訊';
+
+  @override
+  String get v3rCatMisinfoDesc => '內容和事實不符，或缺少重要背景、容易誤導';
+
+  @override
+  String get v3rCatAi => '疑似自動化或 AI 帳號';
+
+  @override
+  String get v3rCatAiDesc => '檢舉這則內容的作者';
+
+  @override
+  String get v3rCatHarassment => '騷擾或攻擊';
+
+  @override
+  String get v3rCatImpersonation => '冒充他人';
+
+  @override
+  String get v3rCatSpam => '垃圾訊息';
+
+  @override
+  String get v3rCatIllegal => '違法內容';
+
+  @override
+  String get v3rCatOfftopic => '離題';
+
+  @override
+  String get v3rCatOther => '其他';
+
+  @override
+  String get v3rProfileMisinfoHint => '要檢舉假資訊，請到特定貼文或回覆檢舉。';
+
+  @override
+  String get v3rMisinfoOpinion => '單純意見不同不需要檢舉。';
+
+  @override
+  String get v3rNote => '簡短說明（選填）';
+
+  @override
+  String get v3rMisinfoNotePlaceholder => '哪一部分有疑問？';
+
+  @override
+  String get v3rNoteError => '說明最多 300 字，請刪減後再送出。';
+
+  @override
+  String get v3rOtherNote => '說明（必填）';
+
+  @override
+  String get v3rOtherError => '選擇「其他」時請填寫說明。';
+
+  @override
+  String get v3rPrivacyInput => '請勿填寫證件、密碼或其他個人資料。';
+
+  @override
+  String v3rAiTarget(String name) {
+    return '檢舉這個帳號：$name';
+  }
+
+  @override
+  String get v3rAiFromPost => '從這則貼文開始';
+
+  @override
+  String get v3rAiFromReply => '從這則回覆開始';
+
+  @override
+  String get v3rAiHint => '不用提供證明。使用 AI 輔助寫作本身不代表違規。';
+
+  @override
+  String get v3rAiSwitch => '冒充特定的人？改選冒充他人';
+
+  @override
+  String get v3rReviewerPlatform => 'Elix 平台管理員';
+
+  @override
+  String get v3rReviewerBoard => '這個看板的板主';
+
+  @override
+  String get v3rBeforePrivate => '僅審查者可見';
+
+  @override
+  String v3rBeforeManual(String reviewer) {
+    return '$reviewer人工審查';
+  }
+
+  @override
+  String get v3rBeforeNoaction => '不會自動下架或處置';
+
+  @override
+  String get v3rBeforePlatform => '檢舉會交由 Elix 平台管理員人工審查，不會自動下架或處置。';
+
+  @override
+  String get v3rBeforeBoard => '檢舉會交由這個看板的板主人工審查，不會自動下架或處置。';
+
+  @override
+  String get v3rSubmit => '送出檢舉';
+
+  @override
+  String get v3rSubmitBlock => '封鎖並送出檢舉';
+
+  @override
+  String get v3rSending => '送出中…';
+
+  @override
+  String get v3rBack => '返回';
+
+  @override
+  String get v3rCancel => '取消';
+
+  @override
+  String get v3rClose => '關閉';
+
+  @override
+  String get v3rDone => '完成';
+
+  @override
+  String get v3rSuccessTitle => '已收到檢舉';
+
+  @override
+  String get v3rSuccessPlatform => '檢舉不會自動下架或處置，會由 Elix 平台管理員人工審查。';
+
+  @override
+  String get v3rSuccessBoard => '檢舉不會自動下架或處置，會由這個看板的板主人工審查。';
+
+  @override
+  String get v3rSuccessAnonymous => '被檢舉者不會知道是誰檢舉。';
+
+  @override
+  String get v3rSuccessRecorded => '審查者能看到你的帳號，僅用於處理檢舉。';
+
+  @override
+  String get v3rSuccessPublic => '這筆檢舉不會公開給對方或其他使用者。';
+
+  @override
+  String get v3rSuccessFeedback => '為了保護相關使用者的隱私，我們不會個別回覆審查結果。感謝你協助維護社群。';
+
+  @override
+  String v3rSuccessId(String id) {
+    return '案件編號 #$id';
+  }
+
+  @override
+  String get v3rBlockDone => '已封鎖：這台裝置不會再顯示這位使用者的內容。';
+
+  @override
+  String get v3rDuplicateTitle => '你已檢舉過';
+
+  @override
+  String v3rDuplicatePlatform(String category) {
+    return '你已用「$category」檢舉過，Elix 平台管理員已收到這筆檢舉。這次不會重複送出。';
+  }
+
+  @override
+  String v3rDuplicateBoard(String category) {
+    return '你已用「$category」檢舉過，這個看板的板主已收到這筆檢舉。這次不會重複送出。';
+  }
+
+  @override
+  String get v3rDuplicateExtra => '這次填寫的補充內容沒有送出。';
+
+  @override
+  String get v3rDuplicateOther => '返回選擇其他類別';
+
+  @override
+  String get v3rErrorUnknown => '無法確認是否送出。你填寫的內容還在。';
+
+  @override
+  String get v3rErrorSave => '無法送出，也無法保存待送。內容仍留在這一頁。';
+
+  @override
+  String get v3rRetry => '重試';
+
+  @override
+  String get v3rPendingTitle => '尚未送達';
+
+  @override
+  String get v3rPendingBody => '已存為待送，連線後會重試。送達前，審查者看不到這筆檢舉。';
+
+  @override
+  String get v3rPendingView => '查看待送檢舉';
+
+  @override
+  String get v3rPendingCancel => '取消待送';
+
+  @override
+  String get v3rPendingFailed => '未能送出';
+
+  @override
+  String get v3rErrorAuth => '登入已過期，請重新登入後送出。';
+
+  @override
+  String get v3rErrorGone => '這則內容目前無法查看，不能送出檢舉。';
+
+  @override
+  String get v3rErrorCategory => '這個檢舉類別暫時無法使用。請選擇其他類別，或稍後再試。';
+
+  @override
+  String get v3rErrorNoaccount => '目前無法檢舉這個帳號。';
+
+  @override
+  String v3rLimitBody(int minutes) {
+    return '為了避免大量或不當檢舉，短時間內可送出的次數有限。請在 $minutes 分鐘後再試。你填寫的內容還在。';
+  }
+
+  @override
+  String get v3rLimitBodyUnknown => '為了避免大量或不當檢舉，短時間內可送出的次數有限。請稍後再試。你填寫的內容還在。';
+
+  @override
+  String get v3rSupport => '聯絡客服';
+
+  @override
+  String get v3rDiscardTitle => '捨棄這次檢舉？';
+
+  @override
+  String get v3rDiscardKeep => '繼續編輯';
+
+  @override
+  String get v3rDiscardConfirm => '捨棄';
+
+  @override
+  String get v3rModerationUnknown => '其他原因';
+
+  @override
+  String get v3rMenu => '內容安全操作';
+
+  @override
+  String get v3rMember => 'Elix 使用者';
+
+  @override
+  String get v3rAnonymous => '匿名使用者';
+
+  @override
+  String get v3rProfile => '個人檔案';
+
+  @override
+  String get v3rPost => '貼文';
+
+  @override
+  String get v3rReply => '回覆';
+
+  @override
+  String get v3rAiProfile => '疑似由自動化程式操作，或使用 AI 但未揭露';
+
+  @override
+  String get v3rConflict => '這個對象已有另一筆待送檢舉。你這次填寫的內容仍在，但尚未儲存。你可以查看待送檢舉並重試或取消。';
+
+  @override
+  String get v3rAccountChanged => '帳號已變更，請關閉此畫面後重新操作。';
+
+  @override
+  String get v3rQueuedSaved => '你填寫的內容已保存在這台裝置上的私人待送檢舉中。';
+
+  @override
+  String get v3rEdit => '取消待送並編輯';
+
+  @override
+  String get v3rCancelFailed => '無法取消待送檢舉。你填寫的內容仍在。';
+
+  @override
+  String get v3rRejected => '伺服器未接受這筆檢舉的內容。請確認後再試。';
+
+  @override
+  String v3rMismatch(String category) {
+    return '這個對象已有一筆不同類別的檢舉：$category。這次的檢舉沒有新增。';
+  }
+
+  @override
+  String get v3rInvalid => '請確認檢舉原因與說明字數。';
+
+  @override
+  String get v3rDeleteConfirm => '刪除這筆待送檢舉？';
+
+  @override
+  String get v3rOffline => '你的帳號、內容參照、理由與說明會以非公開方式送交審查。';
+
+  @override
+  String get v3rMisinfoQuestion => '你覺得哪裡有問題？（選填，可複選）';
+
+  @override
+  String get v3rAiQuestion => '你注意到哪些狀況？（選填，可複選）';
+
+  @override
+  String get v3rMisinfoUrl => '參考連結（選填）';
+
+  @override
+  String get v3rMisinfoUrlError => '請輸入 http:// 或 https:// 開頭的有效連結，或清除這一欄。';
+
+  @override
+  String get v3rCombinedError => '所選狀況、參考連結與說明合計最多 2,000 字，請刪減後再送出。你填寫的內容還在。';
+
+  @override
+  String get v3rSigInaccurate => '與事實不符';
+
+  @override
+  String get v3rSigOutdated => '過時資訊';
+
+  @override
+  String get v3rSigMisleading => '斷章取義或誤導';
+
+  @override
+  String get v3rSigUnsourced => '缺少來源依據';
+
+  @override
+  String get v3rSigHighFrequency => '短時間大量發文';
+
+  @override
+  String get v3rSigRepeated => '內容重複';
+
+  @override
+  String get v3rSigIrrelevant => '回覆不相關';
+
+  @override
+  String get v3rSigSimilar => '多個帳號發相似內容';
+
+  @override
+  String get v3rSigExternal => '大量導向外部連結';
+
+  @override
+  String get v3rSigAutomated => '自稱真人但行為像自動發文';
+
+  @override
+  String get v3rProfileMisinfoError =>
+      '無法將個人資料頁檢舉為疑似假資訊。請檢舉特定貼文或回覆，或選擇其他原因。你填寫的內容還在。';
+
+  @override
+  String get v3rSuccessTimeline => '檢舉通常會在一週內審查。';
 }

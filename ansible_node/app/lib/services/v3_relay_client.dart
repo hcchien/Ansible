@@ -4,6 +4,8 @@ import 'package:http/http.dart' as http;
 
 import '../config/protocol.dart';
 import 'client_integrity_service.dart';
+import 'v3_report_categories.dart';
+import 'v3_safety_state.dart';
 import 'v3_session_store.dart';
 
 class V3RelayException implements Exception {
@@ -16,7 +18,9 @@ class V3RelayException implements Exception {
     this.requiredTrustTier,
     this.currentTrustTier,
     this.missingAttributes = const [],
+    this.retryAfter,
   });
+  final Duration? retryAfter;
 
   final int statusCode;
   final String error;
@@ -572,12 +576,36 @@ class V3RelayClient {
   Future<int> reportSafety({
     required String sessionToken,
     required Map<String, dynamic> report,
+  }) async =>
+      (await reportSafetyDetailed(
+        sessionToken: sessionToken,
+        report: report,
+      )).id;
+
+  Future<V3ReportReceipt> reportSafetyDetailed({
+    required String sessionToken,
+    required Map<String, dynamic> report,
   }) async {
-    final result = await _postJson(
-      '/api/v3/safety/reports',
-      report,
-      sessionToken: sessionToken,
-    ).timeout(const Duration(seconds: 15));
+    final reason = report['reason_code'];
+    final type = report['entity_type'];
+    if (type == 'profile' &&
+        reason == V3ReportCategories.suspectedMisinformation) {
+      throw const V3RelayException(
+        statusCode: 422,
+        error: 'invalid_reason_code',
+      );
+    }
+    final response = await _client
+        .post(
+          Uri.parse('$_normalizedBase/api/v3/safety/reports'),
+          headers: {
+            'content-type': 'application/json',
+            ..._headers(sessionToken: sessionToken),
+          },
+          body: jsonEncode(_validatedReport(report)),
+        )
+        .timeout(const Duration(seconds: 15));
+    final result = _decodeOrThrow(response);
     final event = result['event'];
     final id = event is Map ? event['id'] : null;
     if (id is! int || id <= 0 ||
@@ -588,7 +616,22 @@ class V3RelayClient {
         error: 'invalid_safety_receipt',
       );
     }
-    return id;
+    return V3ReportReceipt(
+      id: id,
+      duplicate: response.statusCode == 200,
+      reasonCode: event['reason_code'] is String
+          ? event['reason_code'] as String
+          : null,
+      reviewer: V3ReportReviewer.parse(result),
+    );
+  }
+
+  Map<String, dynamic> _validatedReport(Map<String, dynamic> report) {
+    try {
+      return V3ReportCategories.validateQueued(report);
+    } on V3ReportDetailsException catch (e) {
+      throw V3RelayException(statusCode: 422, error: e.code);
+    }
   }
 
   Future<String> communityAuthorization(String sessionToken,String commitment,ClientIntegrityProof proof) async {
@@ -655,6 +698,14 @@ class V3RelayClient {
             map['message'] as String? ??
             map['statement_id'] as String?,
         fallbackHint: map['fallback_hint'] as String?,
+        retryAfter:
+            map['retry_after_ms'] is num &&
+                (map['retry_after_ms'] as num).isFinite &&
+                (map['retry_after_ms'] as num) >= 0
+            ? Duration(
+                milliseconds: (map['retry_after_ms'] as num).ceil(),
+              )
+            : null,
         requiredTrustTier: (map['required_trust_tier'] as num?)?.toInt(),
         currentTrustTier: (map['current_trust_tier'] as num?)?.toInt(),
         missingAttributes: missingAttrs,

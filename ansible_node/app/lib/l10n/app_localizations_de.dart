@@ -552,4 +552,407 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get addBoard => 'Board hinzufügen';
+
+  @override
+  String get v3rEntryPost => 'Diesen Beitrag melden';
+
+  @override
+  String get v3rEntryReply => 'Diese Antwort melden';
+
+  @override
+  String get v3rEntryAccount => 'Dieses Konto melden';
+
+  @override
+  String get v3rEntryBlock => 'Nutzer blockieren und melden';
+
+  @override
+  String get v3rEntryBlockHint =>
+      'Blendet diesen Nutzer nur auf Ihrem Gerät aus';
+
+  @override
+  String get v3rLogin =>
+      'Melden Sie sich an, um etwas zu melden. Eine zusätzliche Verifizierung ist nicht erforderlich.';
+
+  @override
+  String get v3rPickerPrompt => 'Wählen Sie einen Grund für die Meldung';
+
+  @override
+  String get v3rGroupInfo => 'Glaubwürdigkeit von Informationen und Konten';
+
+  @override
+  String get v3rGroupAccount => 'Konto';
+
+  @override
+  String get v3rGroupBehavior => 'Verhalten und Community-Regeln';
+
+  @override
+  String get v3rGroupOther => 'Andere Situationen';
+
+  @override
+  String get v3rCatMisinfo => 'Verdacht auf Falschinformation';
+
+  @override
+  String get v3rCatMisinfoDesc =>
+      'Unrichtig, irreführend oder ohne wichtigen Kontext';
+
+  @override
+  String get v3rCatAi => 'Verdacht auf automatisiertes Konto oder KI-Konto';
+
+  @override
+  String get v3rCatAiDesc => 'Den Autor dieses Inhalts melden';
+
+  @override
+  String get v3rCatHarassment => 'Belästigung oder Angriffe';
+
+  @override
+  String get v3rCatImpersonation => 'Identitätsvortäuschung';
+
+  @override
+  String get v3rCatSpam => 'Spam';
+
+  @override
+  String get v3rCatIllegal => 'Illegale Inhalte';
+
+  @override
+  String get v3rCatOfftopic => 'Off-Topic';
+
+  @override
+  String get v3rCatOther => 'Sonstiges';
+
+  @override
+  String get v3rProfileMisinfoHint =>
+      'Um Falschinformationen zu melden, melden Sie einen bestimmten Beitrag oder eine Antwort.';
+
+  @override
+  String get v3rMisinfoOpinion =>
+      'Eine abweichende Meinung allein muss nicht gemeldet werden.';
+
+  @override
+  String get v3rNote => 'Kurze Erläuterung (optional)';
+
+  @override
+  String get v3rMisinfoNotePlaceholder => 'Welchen Teil stellen Sie infrage?';
+
+  @override
+  String get v3rNoteError =>
+      'Die Erläuterung darf höchstens 300 Zeichen lang sein. Kürzen Sie Ihren Text, um die Meldung zu senden.';
+
+  @override
+  String get v3rOtherNote => 'Erläuterung (erforderlich)';
+
+  @override
+  String get v3rOtherError =>
+      'Fügen Sie eine Erläuterung hinzu, wenn Sie „Sonstiges“ wählen.';
+
+  @override
+  String get v3rPrivacyInput =>
+      'Geben Sie keine Ausweisdokumente, Passwörter oder anderen persönlichen Daten an.';
+
+  @override
+  String v3rAiTarget(String name) {
+    return 'Dieses Konto wird gemeldet: $name';
+  }
+
+  @override
+  String get v3rAiFromPost => 'Ausgehend von diesem Beitrag';
+
+  @override
+  String get v3rAiFromReply => 'Ausgehend von dieser Antwort';
+
+  @override
+  String get v3rAiHint =>
+      'Sie müssen keinen Nachweis erbringen. KI als Schreibhilfe zu nutzen, ist für sich genommen kein Verstoß.';
+
+  @override
+  String get v3rAiSwitch =>
+      'Gibt sich die Person als jemand Bestimmtes aus? Identitätsvortäuschung wählen';
+
+  @override
+  String get v3rReviewerPlatform => 'Elix-Plattformadministratoren';
+
+  @override
+  String get v3rReviewerBoard => 'die Moderatoren dieses Forums';
+
+  @override
+  String get v3rBeforePrivate => 'Nur für Prüfende sichtbar';
+
+  @override
+  String v3rBeforeManual(String reviewer) {
+    return 'Geprüft durch $reviewer';
+  }
+
+  @override
+  String get v3rBeforeNoaction => 'Keine automatische Entfernung oder Sanktion';
+
+  @override
+  String get v3rBeforePlatform =>
+      'Elix-Plattformadministratoren prüfen Ihre Meldung manuell. Durch eine Meldung werden keine Inhalte automatisch entfernt und keine Personen sanktioniert.';
+
+  @override
+  String get v3rBeforeBoard =>
+      'Die Moderatoren dieses Forums prüfen Ihre Meldung manuell. Durch eine Meldung werden keine Inhalte automatisch entfernt und keine Personen sanktioniert.';
+
+  @override
+  String get v3rSubmit => 'Meldung senden';
+
+  @override
+  String get v3rSubmitBlock => 'Blockieren und Meldung senden';
+
+  @override
+  String get v3rSending => 'Wird gesendet…';
+
+  @override
+  String get v3rBack => 'Zurück';
+
+  @override
+  String get v3rCancel => 'Abbrechen';
+
+  @override
+  String get v3rClose => 'Schließen';
+
+  @override
+  String get v3rDone => 'Fertig';
+
+  @override
+  String get v3rSuccessTitle => 'Meldung eingegangen';
+
+  @override
+  String get v3rSuccessPlatform =>
+      'Durch eine Meldung werden keine Inhalte automatisch entfernt und keine Personen sanktioniert. Elix-Plattformadministratoren prüfen Ihre Meldung manuell.';
+
+  @override
+  String get v3rSuccessBoard =>
+      'Durch eine Meldung werden keine Inhalte automatisch entfernt und keine Personen sanktioniert. Die Moderatoren dieses Forums prüfen Ihre Meldung manuell.';
+
+  @override
+  String get v3rSuccessAnonymous =>
+      'Der gemeldete Nutzer erfährt nicht, wer ihn gemeldet hat.';
+
+  @override
+  String get v3rSuccessRecorded =>
+      'Prüfende können Ihr Konto sehen und nutzen es ausschließlich zur Bearbeitung der Meldung.';
+
+  @override
+  String get v3rSuccessPublic =>
+      'Diese Meldung wird weder dem gemeldeten Nutzer noch anderen Nutzern offengelegt.';
+
+  @override
+  String get v3rSuccessFeedback =>
+      'Zum Schutz der Privatsphäre aller Beteiligten teilen wir keine Ergebnisse einzelner Meldungen mit. Danke, dass Sie die Community mitgestalten.';
+
+  @override
+  String v3rSuccessId(String id) {
+    return 'Meldung Nr. $id';
+  }
+
+  @override
+  String get v3rBlockDone =>
+      'Blockiert: Die Inhalte dieses Nutzers werden auf diesem Gerät nicht mehr angezeigt.';
+
+  @override
+  String get v3rDuplicateTitle => 'Sie haben dies bereits gemeldet';
+
+  @override
+  String v3rDuplicatePlatform(String category) {
+    return 'Sie haben dies bereits als „$category“ gemeldet. Die Elix-Plattformadministratoren haben diese Meldung erhalten. Sie wird nicht erneut gesendet.';
+  }
+
+  @override
+  String v3rDuplicateBoard(String category) {
+    return 'Sie haben dies bereits als „$category“ gemeldet. Die Moderatoren dieses Forums haben diese Meldung erhalten. Sie wird nicht erneut gesendet.';
+  }
+
+  @override
+  String get v3rDuplicateExtra =>
+      'Die diesmal eingegebenen zusätzlichen Angaben wurden nicht gesendet.';
+
+  @override
+  String get v3rDuplicateOther => 'Anderen Grund wählen';
+
+  @override
+  String get v3rErrorUnknown =>
+      'Wir konnten nicht bestätigen, ob Ihre Meldung gesendet wurde. Ihre Angaben sind weiterhin hier.';
+
+  @override
+  String get v3rErrorSave =>
+      'Ihre Meldung konnte weder gesendet noch zum späteren Senden gespeichert werden. Ihre Angaben befinden sich weiterhin auf diesem Bildschirm.';
+
+  @override
+  String get v3rRetry => 'Erneut versuchen';
+
+  @override
+  String get v3rPendingTitle => 'Noch nicht zugestellt';
+
+  @override
+  String get v3rPendingBody =>
+      'Zum späteren Senden gespeichert. Wenn Sie online sind, versuchen wir es erneut. Prüfende sehen diese Meldung erst nach der Zustellung.';
+
+  @override
+  String get v3rPendingView => 'Ausstehende Meldungen anzeigen';
+
+  @override
+  String get v3rPendingCancel => 'Ausstehende Meldung abbrechen';
+
+  @override
+  String get v3rPendingFailed => 'Senden fehlgeschlagen';
+
+  @override
+  String get v3rErrorAuth =>
+      'Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an, um die Meldung zu senden.';
+
+  @override
+  String get v3rErrorGone =>
+      'Dieser Inhalt ist derzeit nicht verfügbar und kann nicht gemeldet werden.';
+
+  @override
+  String get v3rErrorCategory =>
+      'Dieser Meldegrund ist für dieses Ziel nicht verfügbar. Wählen Sie einen anderen Grund oder versuchen Sie es später erneut. Ihre Angaben sind weiterhin hier.';
+
+  @override
+  String get v3rErrorNoaccount =>
+      'Dieses Konto kann derzeit nicht gemeldet werden.';
+
+  @override
+  String v3rLimitBody(int minutes) {
+    return 'Um massenhafte oder missbräuchliche Meldungen zu verhindern, ist die Anzahl der Meldungen innerhalb kurzer Zeit begrenzt. Versuchen Sie es in $minutes Min. erneut. Ihre Angaben sind weiterhin hier.';
+  }
+
+  @override
+  String get v3rLimitBodyUnknown =>
+      'Um massenhafte oder missbräuchliche Meldungen zu verhindern, ist die Anzahl der Meldungen innerhalb kurzer Zeit begrenzt. Versuchen Sie es später erneut. Ihre Angaben sind weiterhin hier.';
+
+  @override
+  String get v3rSupport => 'Support kontaktieren';
+
+  @override
+  String get v3rDiscardTitle => 'Diese Meldung verwerfen?';
+
+  @override
+  String get v3rDiscardKeep => 'Weiter bearbeiten';
+
+  @override
+  String get v3rDiscardConfirm => 'Verwerfen';
+
+  @override
+  String get v3rModerationUnknown => 'Anderer Grund';
+
+  @override
+  String get v3rMenu => 'Sicherheitsaktionen für Inhalte';
+
+  @override
+  String get v3rMember => 'Elix-Mitglied';
+
+  @override
+  String get v3rAnonymous => 'Anonym';
+
+  @override
+  String get v3rProfile => 'Profil';
+
+  @override
+  String get v3rPost => 'Beitrag';
+
+  @override
+  String get v3rReply => 'Antwort';
+
+  @override
+  String get v3rAiProfile =>
+      'Vermutlich automatisiertes Konto oder nicht offengelegte Nutzung von KI';
+
+  @override
+  String get v3rConflict =>
+      'Für dieses Ziel ist bereits eine andere Meldung zum Senden gespeichert. Ihre aktuellen Angaben sind weiterhin hier, wurden aber nicht gespeichert. Öffnen Sie die ausstehende Meldung, um sie erneut zu senden oder abzubrechen.';
+
+  @override
+  String get v3rAccountChanged =>
+      'Ihr Konto hat sich geändert. Schließen Sie diesen Bereich und beginnen Sie erneut.';
+
+  @override
+  String get v3rQueuedSaved =>
+      'Ihre Angaben sind in Ihrer privaten Warteschlange für Meldungen auf diesem Gerät gespeichert.';
+
+  @override
+  String get v3rEdit => 'Abbrechen und bearbeiten';
+
+  @override
+  String get v3rCancelFailed =>
+      'Die ausstehende Meldung konnte nicht abgebrochen werden. Ihre Angaben sind weiterhin hier.';
+
+  @override
+  String get v3rRejected =>
+      'Der Server hat diese Angaben nicht akzeptiert. Überprüfen Sie sie und versuchen Sie es erneut.';
+
+  @override
+  String v3rMismatch(String category) {
+    return 'Eine bestehende Meldung zu diesem Ziel hat einen anderen Grund: $category. Diese Meldung wurde nicht hinzugefügt.';
+  }
+
+  @override
+  String get v3rInvalid =>
+      'Überprüfen Sie den gewählten Grund und die Länge Ihrer Erläuterung.';
+
+  @override
+  String get v3rDeleteConfirm => 'Diese ausstehende Meldung löschen?';
+
+  @override
+  String get v3rOffline =>
+      'Ihr Konto, der Verweis auf den Inhalt, der Grund und Ihre Erläuterung werden vertraulich zur Prüfung übermittelt.';
+
+  @override
+  String get v3rMisinfoQuestion =>
+      'Was scheint nicht zu stimmen? (Optional, Mehrfachauswahl möglich)';
+
+  @override
+  String get v3rAiQuestion =>
+      'Was ist Ihnen aufgefallen? (Optional, Mehrfachauswahl möglich)';
+
+  @override
+  String get v3rMisinfoUrl => 'Quellenlink (optional)';
+
+  @override
+  String get v3rMisinfoUrlError =>
+      'Geben Sie einen gültigen Link ein, der mit http:// oder https:// beginnt, oder leeren Sie dieses Feld.';
+
+  @override
+  String get v3rCombinedError =>
+      'Ihre Auswahl, der Quellenlink und die Erläuterung dürfen zusammen höchstens 2.000 Zeichen umfassen. Kürzen Sie sie, um die Meldung zu senden. Ihre Eingaben sind weiterhin hier.';
+
+  @override
+  String get v3rSigInaccurate => 'Entspricht nicht den Tatsachen';
+
+  @override
+  String get v3rSigOutdated => 'Veraltete Informationen';
+
+  @override
+  String get v3rSigMisleading =>
+      'Aus dem Zusammenhang gerissen oder irreführend';
+
+  @override
+  String get v3rSigUnsourced => 'Keine belegenden Quellen';
+
+  @override
+  String get v3rSigHighFrequency => 'Viele Beiträge in kurzer Zeit';
+
+  @override
+  String get v3rSigRepeated => 'Wiederholte Inhalte';
+
+  @override
+  String get v3rSigIrrelevant => 'Unpassende Antworten';
+
+  @override
+  String get v3rSigSimilar => 'Ähnliche Inhalte über mehrere Konten hinweg';
+
+  @override
+  String get v3rSigExternal => 'Häufige Links zu externen Websites';
+
+  @override
+  String get v3rSigAutomated =>
+      'Gibt sich als Mensch aus, scheint aber automatisch zu posten';
+
+  @override
+  String get v3rProfileMisinfoError =>
+      'Profile können nicht als vermutete Falschinformation gemeldet werden. Melden Sie einen bestimmten Beitrag oder eine Antwort, oder wählen Sie einen anderen Grund. Ihre Angaben sind weiterhin hier.';
+
+  @override
+  String get v3rSuccessTimeline =>
+      'Meldungen werden in der Regel innerhalb einer Woche geprüft.';
 }

@@ -1,14 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_l10n.dart';
+import '../l10n/v3_report_copy.dart';
+import '../services/v3_report_categories.dart';
 import '../services/forum_host_client.dart';
+import '../services/safety_actions.dart';
 
 /// The reporter's chosen reason (+ optional note, required for `other`).
 class ReportDraft {
   final String reasonCode;
   final String? note;
+  final String? sourceUrl;
+  final List<String>? signals;
 
-  const ReportDraft({required this.reasonCode, this.note});
+  const ReportDraft({
+    required this.reasonCode,
+    this.note,
+    this.sourceUrl,
+    this.signals,
+  });
 }
 
 /// Reason picker for reporting a post or thread to its Forum Host.
@@ -17,33 +27,107 @@ Future<ReportDraft?> showReportDialog(
   BuildContext context, {
   bool blockUser = false,
   bool hostedAccount = false,
+  bool profile = false,
+  ReportDraft? initial,
+  String? serverError,
 }) {
   return showDialog<ReportDraft>(
     context: context,
-    builder: (context) =>
-        _ReportDialog(blockUser: blockUser, hostedAccount: hostedAccount),
+    builder: (context) => _ReportDialog(
+      blockUser: blockUser,
+      hostedAccount: hostedAccount,
+      profile: profile,
+      initial: initial,
+      serverError: serverError,
+    ),
   );
 }
 
+/// Sends a signed legacy report. Rejected details reopen the dialog with the
+/// previous input and an inline error, so the user can correct and retry.
+Future<T> sendLegacyReport<T>(
+  BuildContext context,
+  ReportDraft initial,
+  Future<T> Function(ReportDraft draft) send, {
+  bool blockUser = false,
+  bool profile = false,
+}) async {
+  var draft = initial;
+  while (true) {
+    try {
+      return await send(draft);
+    } catch (error) {
+      String? code;
+      if (error is SafetyReportException) {
+        code = error.detailsError;
+      } else if (error is ForumHostException && error.statusCode == 422) {
+        if (error.error == 'invalid_source_url' ||
+            error.error == 'invalid_signals') {
+          code = error.error;
+        }
+      }
+      if (code == null || !context.mounted) rethrow;
+      final retry = await showReportDialog(
+        context,
+        blockUser: blockUser,
+        profile: profile,
+        initial: draft,
+        serverError: code,
+      );
+      if (retry == null || !context.mounted) rethrow;
+      draft = retry;
+    }
+  }
+}
+
 class _ReportDialog extends StatefulWidget {
-  const _ReportDialog({required this.blockUser, required this.hostedAccount});
+  const _ReportDialog({
+    required this.blockUser,
+    required this.hostedAccount,
+    required this.profile,
+    this.initial,
+    this.serverError,
+  });
 
   final bool blockUser;
   final bool hostedAccount;
+  final bool profile;
+  final ReportDraft? initial;
+  final String? serverError;
 
   @override
   State<_ReportDialog> createState() => _ReportDialogState();
 }
 
 class _ReportDialogState extends State<_ReportDialog> {
-  String _reasonCode = ReportContentIntent.reasonCodes.first;
-  final _noteController = TextEditingController();
+  late String _reasonCode =
+      widget.initial?.reasonCode ?? V3ReportCategories.spam;
+  late final _noteController = TextEditingController(
+    text: widget.initial?.note ?? '',
+  );
+  late final _sourceController = TextEditingController(
+    text: widget.initial?.sourceUrl ?? '',
+  );
+  late final Map<String, Set<String>> _signals = {
+    if (widget.initial != null)
+      widget.initial!.reasonCode: {...?widget.initial!.signals},
+  };
   bool _noteMissing = false;
+  String? _sourceError;
+  String? _signalsError;
 
   @override
   void dispose() {
     _noteController.dispose();
+    _sourceController.dispose();
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.serverError == 'invalid_source_url') _sourceError = 'server';
+    if (widget.serverError == 'invalid_signals') _signalsError = 'server';
   }
 
   String _reasonLabel(BuildContext context, String code) {
@@ -53,19 +137,45 @@ class _ReportDialogState extends State<_ReportDialog> {
       'illegal_content' => context.uiCopy(zh: '不法內容', en: 'Illegal content'),
       'off_topic' => context.uiCopy(zh: '離題', en: 'Off topic'),
       'impersonation' => context.uiCopy(zh: '冒充他人', en: 'Impersonation'),
+      V3ReportCategories.suspectedMisinformation ||
+      V3ReportCategories.suspectedAutomatedAccount =>
+        v3ReportReasonLabel(context.l10n, code),
       _ => context.uiCopy(zh: '其他（請說明）', en: 'Other (explain)'),
     };
   }
 
   void _submit() {
     final note = _noteController.text.trim();
-    if (_reasonCode == 'other' && note.isEmpty) {
-      setState(() => _noteMissing = true);
+    final missing = _reasonCode == 'other' && note.isEmpty;
+    final source = _reasonCode == V3ReportCategories.suspectedMisinformation
+        ? _sourceController.text.trim()
+        : '';
+    final badSource = !V3ReportCategories.validSource(source);
+    final signals = (_signals[_reasonCode] ?? <String>{}).toList();
+    final badSignals = signals.any(
+      (signal) => !V3ReportCategories.signalsFor(_reasonCode).contains(signal),
+    );
+    if (missing || badSource || badSignals) {
+      setState(() {
+        _noteMissing = missing;
+        _sourceError = badSource ? 'client' : null;
+        _signalsError = badSignals ? 'client' : null;
+      });
       return;
     }
+    final fields = V3ReportCategories.detailFields(
+      _reasonCode,
+      sourceUrl: source,
+      signals: signals,
+    );
     Navigator.pop(
       context,
-      ReportDraft(reasonCode: _reasonCode, note: note.isEmpty ? null : note),
+      ReportDraft(
+        reasonCode: _reasonCode,
+        note: note.isEmpty ? null : note,
+        sourceUrl: fields['source_url'] as String?,
+        signals: fields['signals'] as List<String>?,
+      ),
     );
   }
 
@@ -111,6 +221,8 @@ class _ReportDialogState extends State<_ReportDialog> {
                   setState(() {
                     _reasonCode = value;
                     _noteMissing = false;
+                    _sourceError = null;
+                    _signalsError = null;
                   });
                 }
               },
@@ -118,16 +230,96 @@ class _ReportDialogState extends State<_ReportDialog> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (final code in ReportContentIntent.reasonCodes)
+                    if (!widget.profile ||
+                        V3ReportCategories.accountOrdered.contains(code))
                     RadioListTile<String>(
                       key: Key('report_reason_$code'),
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       title: Text(_reasonLabel(context, code)),
+                      subtitle: V3ReportCategories.isNew(code)
+                          ? Text(
+                              code == V3ReportCategories.suspectedMisinformation
+                                  ? context.l10n.v3rCatMisinfoDesc
+                                  : widget.profile
+                                  ? context.l10n.v3rAiProfile
+                                  : context.l10n.v3rCatAiDesc,
+                            )
+                          : null,
                       value: code,
                     ),
                 ],
               ),
             ),
+            if (V3ReportCategories.isNew(_reasonCode)) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final signal in V3ReportCategories.signalsFor(
+                    _reasonCode,
+                  ))
+                    FilterChip(
+                      key: Key('v3_report_signal_$signal'),
+                      label: Text(v3ReportSignalLabel(context.l10n, signal)),
+                      selected: (_signals[_reasonCode] ?? <String>{}).contains(
+                        signal,
+                      ),
+                      onSelected: (selected) {
+                        setState(() {
+                          _signalsError = null;
+                          final set = _signals.putIfAbsent(
+                            _reasonCode,
+                            () => <String>{},
+                          );
+                          if (selected) {
+                            set.add(signal);
+                          } else {
+                            set.remove(signal);
+                          }
+                        });
+                      },
+                    ),
+                ],
+              ),
+              if (_signalsError != null)
+                Padding(
+                  key: const Key('v3_report_signals_error'),
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    v3ReportSignalsError(context.l10n),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 12),
+            ],
+            if (_reasonCode == V3ReportCategories.suspectedMisinformation) ...[
+              TextField(
+                key: const Key('v3_report_source'),
+                controller: _sourceController,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: InputDecoration(
+                  labelText: context.l10n.v3rMisinfoUrl,
+                  hintText: 'https://',
+                  errorMaxLines: 4,
+                  errorText: _sourceError == null
+                      ? null
+                      : v3ReportSourceError(
+                          context.l10n,
+                          server: _sourceError == 'server',
+                        ),
+                ),
+                onChanged: (_) {
+                  if (_sourceError != null) setState(() => _sourceError = null);
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
             TextField(
               key: const Key('report_note_field'),
               controller: _noteController,

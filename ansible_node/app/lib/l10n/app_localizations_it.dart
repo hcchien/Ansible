@@ -550,4 +550,405 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get addBoard => 'Aggiungi tavola';
+
+  @override
+  String get v3rEntryPost => 'Segnala questo post';
+
+  @override
+  String get v3rEntryReply => 'Segnala questa risposta';
+
+  @override
+  String get v3rEntryAccount => 'Segnala questo account';
+
+  @override
+  String get v3rEntryBlock => 'Blocca e segnala utente';
+
+  @override
+  String get v3rEntryBlockHint =>
+      'Nasconde questo utente solo sul tuo dispositivo';
+
+  @override
+  String get v3rLogin =>
+      'Accedi per segnalare. Non è richiesta alcuna verifica aggiuntiva.';
+
+  @override
+  String get v3rPickerPrompt => 'Scegli un motivo per la segnalazione';
+
+  @override
+  String get v3rGroupInfo => 'Credibilità delle informazioni e degli account';
+
+  @override
+  String get v3rGroupAccount => 'Account';
+
+  @override
+  String get v3rGroupBehavior => 'Comportamento e regole della community';
+
+  @override
+  String get v3rGroupOther => 'Altre situazioni';
+
+  @override
+  String get v3rCatMisinfo => 'Possibile disinformazione';
+
+  @override
+  String get v3rCatMisinfoDesc =>
+      'Inesatto, fuorviante o privo di contesto importante';
+
+  @override
+  String get v3rCatAi => 'Possibile account automatizzato o gestito da IA';
+
+  @override
+  String get v3rCatAiDesc => 'Segnala l’autore di questo contenuto';
+
+  @override
+  String get v3rCatHarassment => 'Molestie o aggressioni';
+
+  @override
+  String get v3rCatImpersonation => 'Furto d’identità';
+
+  @override
+  String get v3rCatSpam => 'Spam';
+
+  @override
+  String get v3rCatIllegal => 'Contenuti illegali';
+
+  @override
+  String get v3rCatOfftopic => 'Fuori tema';
+
+  @override
+  String get v3rCatOther => 'Altro';
+
+  @override
+  String get v3rProfileMisinfoHint =>
+      'Per segnalare una disinformazione, segnala un post o una risposta specifici.';
+
+  @override
+  String get v3rMisinfoOpinion =>
+      'Una semplice divergenza di opinioni non richiede una segnalazione.';
+
+  @override
+  String get v3rNote => 'Brevi dettagli (facoltativo)';
+
+  @override
+  String get v3rMisinfoNotePlaceholder => 'Quale parte metti in dubbio?';
+
+  @override
+  String get v3rNoteError =>
+      'I dettagli possono contenere fino a 300 caratteri. Accorcia il testo per inviare la segnalazione.';
+
+  @override
+  String get v3rOtherNote => 'Dettagli (obbligatorio)';
+
+  @override
+  String get v3rOtherError => 'Aggiungi dei dettagli quando scegli Altro.';
+
+  @override
+  String get v3rPrivacyInput =>
+      'Non includere documenti d’identità, password o altre informazioni personali.';
+
+  @override
+  String v3rAiTarget(String name) {
+    return 'Segnalazione di questo account: $name';
+  }
+
+  @override
+  String get v3rAiFromPost => 'A partire da questo post';
+
+  @override
+  String get v3rAiFromReply => 'A partire da questa risposta';
+
+  @override
+  String get v3rAiHint =>
+      'Non è necessario fornire prove. Usare l’IA come supporto alla scrittura non costituisce di per sé una violazione.';
+
+  @override
+  String get v3rAiSwitch =>
+      'Si spaccia per una persona specifica? Scegli furto d’identità';
+
+  @override
+  String get v3rReviewerPlatform => 'gli amministratori della piattaforma Elix';
+
+  @override
+  String get v3rReviewerBoard => 'i moderatori di questo forum';
+
+  @override
+  String get v3rBeforePrivate => 'Visibile solo ai revisori';
+
+  @override
+  String v3rBeforeManual(String reviewer) {
+    return 'Verifica a cura di: $reviewer';
+  }
+
+  @override
+  String get v3rBeforeNoaction => 'Nessuna rimozione o sanzione automatica';
+
+  @override
+  String get v3rBeforePlatform =>
+      'Gli amministratori della piattaforma Elix esamineranno manualmente la tua segnalazione. La segnalazione non comporta la rimozione automatica di contenuti né sanzioni automatiche.';
+
+  @override
+  String get v3rBeforeBoard =>
+      'I moderatori di questo forum esamineranno manualmente la tua segnalazione. La segnalazione non comporta la rimozione automatica di contenuti né sanzioni automatiche.';
+
+  @override
+  String get v3rSubmit => 'Invia segnalazione';
+
+  @override
+  String get v3rSubmitBlock => 'Blocca e invia segnalazione';
+
+  @override
+  String get v3rSending => 'Invio in corso…';
+
+  @override
+  String get v3rBack => 'Indietro';
+
+  @override
+  String get v3rCancel => 'Annulla';
+
+  @override
+  String get v3rClose => 'Chiudi';
+
+  @override
+  String get v3rDone => 'Fine';
+
+  @override
+  String get v3rSuccessTitle => 'Segnalazione ricevuta';
+
+  @override
+  String get v3rSuccessPlatform =>
+      'La segnalazione non comporta la rimozione automatica di contenuti né sanzioni automatiche. Gli amministratori della piattaforma Elix esamineranno manualmente la tua segnalazione.';
+
+  @override
+  String get v3rSuccessBoard =>
+      'La segnalazione non comporta la rimozione automatica di contenuti né sanzioni automatiche. I moderatori di questo forum esamineranno manualmente la tua segnalazione.';
+
+  @override
+  String get v3rSuccessAnonymous =>
+      'L’utente segnalato non saprà chi lo ha segnalato.';
+
+  @override
+  String get v3rSuccessRecorded =>
+      'I revisori possono vedere il tuo account e lo usano solo per gestire la segnalazione.';
+
+  @override
+  String get v3rSuccessPublic =>
+      'Questa segnalazione non sarà resa pubblica all’utente segnalato né ad altri utenti.';
+
+  @override
+  String get v3rSuccessFeedback =>
+      'Per proteggere la privacy di tutti, non comunichiamo l’esito delle singole segnalazioni. Grazie per il tuo contributo alla cura della community.';
+
+  @override
+  String v3rSuccessId(String id) {
+    return 'Segnalazione n. $id';
+  }
+
+  @override
+  String get v3rBlockDone =>
+      'Bloccato: i contenuti di questo utente non appariranno su questo dispositivo.';
+
+  @override
+  String get v3rDuplicateTitle => 'Hai già effettuato questa segnalazione';
+
+  @override
+  String v3rDuplicatePlatform(String category) {
+    return 'Hai già segnalato questo come «$category». Gli amministratori della piattaforma Elix hanno ricevuto questa segnalazione. Non verrà inviata di nuovo.';
+  }
+
+  @override
+  String v3rDuplicateBoard(String category) {
+    return 'Hai già segnalato questo come «$category». I moderatori di questo forum hanno ricevuto questa segnalazione. Non verrà inviata di nuovo.';
+  }
+
+  @override
+  String get v3rDuplicateExtra =>
+      'I dettagli aggiuntivi inseriti questa volta non sono stati inviati.';
+
+  @override
+  String get v3rDuplicateOther => 'Scegli un altro motivo';
+
+  @override
+  String get v3rErrorUnknown =>
+      'Non è stato possibile confermare l’invio della segnalazione. I tuoi dati sono ancora qui.';
+
+  @override
+  String get v3rErrorSave =>
+      'Impossibile inviare la segnalazione o salvarla per un invio successivo. I tuoi dati sono ancora in questa schermata.';
+
+  @override
+  String get v3rRetry => 'Riprova';
+
+  @override
+  String get v3rPendingTitle => 'Non ancora consegnata';
+
+  @override
+  String get v3rPendingBody =>
+      'Salvata per l’invio successivo; riproveremo quando sarai online. I revisori non possono vedere questa segnalazione finché non viene consegnata.';
+
+  @override
+  String get v3rPendingView => 'Visualizza segnalazioni in sospeso';
+
+  @override
+  String get v3rPendingCancel => 'Annulla segnalazione in sospeso';
+
+  @override
+  String get v3rPendingFailed => 'Invio non riuscito';
+
+  @override
+  String get v3rErrorAuth =>
+      'La sessione è scaduta. Accedi di nuovo per inviare.';
+
+  @override
+  String get v3rErrorGone =>
+      'Questo contenuto al momento non è disponibile e non può essere segnalato.';
+
+  @override
+  String get v3rErrorCategory =>
+      'Questo motivo di segnalazione non è disponibile per questo elemento. Scegli un altro motivo o riprova più tardi. I tuoi dati sono ancora qui.';
+
+  @override
+  String get v3rErrorNoaccount =>
+      'Al momento non è possibile segnalare questo account.';
+
+  @override
+  String v3rLimitBody(int minutes) {
+    return 'Per prevenire segnalazioni massive o abusive, il numero di segnalazioni inviabili in un breve periodo è limitato. Riprova tra $minutes min. I tuoi dati sono ancora qui.';
+  }
+
+  @override
+  String get v3rLimitBodyUnknown =>
+      'Per prevenire segnalazioni massive o abusive, il numero di segnalazioni inviabili in un breve periodo è limitato. Riprova più tardi. I tuoi dati sono ancora qui.';
+
+  @override
+  String get v3rSupport => 'Contatta l’assistenza';
+
+  @override
+  String get v3rDiscardTitle => 'Eliminare questa segnalazione?';
+
+  @override
+  String get v3rDiscardKeep => 'Continua a modificare';
+
+  @override
+  String get v3rDiscardConfirm => 'Elimina';
+
+  @override
+  String get v3rModerationUnknown => 'Altro motivo';
+
+  @override
+  String get v3rMenu => 'Azioni di sicurezza per i contenuti';
+
+  @override
+  String get v3rMember => 'Membro di Elix';
+
+  @override
+  String get v3rAnonymous => 'Anonimo';
+
+  @override
+  String get v3rProfile => 'Profilo';
+
+  @override
+  String get v3rPost => 'Post';
+
+  @override
+  String get v3rReply => 'Risposta';
+
+  @override
+  String get v3rAiProfile =>
+      'Possibile account automatizzato o uso non dichiarato dell’IA';
+
+  @override
+  String get v3rConflict =>
+      'Per questo elemento è già in sospeso un’altra segnalazione. I tuoi dati attuali sono ancora qui, ma non sono stati salvati. Visualizza la segnalazione in sospeso per riprovare o annullarla.';
+
+  @override
+  String get v3rAccountChanged =>
+      'L’account è cambiato. Chiudi questo pannello e ricomincia.';
+
+  @override
+  String get v3rQueuedSaved =>
+      'I tuoi dati sono salvati nella tua coda privata di segnalazioni su questo dispositivo.';
+
+  @override
+  String get v3rEdit => 'Annulla e modifica';
+
+  @override
+  String get v3rCancelFailed =>
+      'Impossibile annullare la segnalazione in sospeso. I tuoi dati sono ancora qui.';
+
+  @override
+  String get v3rRejected =>
+      'Il server non ha accettato i dettagli di questa segnalazione. Controllali e riprova.';
+
+  @override
+  String v3rMismatch(String category) {
+    return 'Una segnalazione esistente per questo elemento usa un motivo diverso: $category. Questa segnalazione non è stata aggiunta.';
+  }
+
+  @override
+  String get v3rInvalid =>
+      'Controlla il motivo selezionato e la lunghezza dei dettagli.';
+
+  @override
+  String get v3rDeleteConfirm => 'Eliminare questa segnalazione in sospeso?';
+
+  @override
+  String get v3rOffline =>
+      'Il tuo account, il riferimento al contenuto, il motivo e i tuoi dettagli verranno inviati privatamente per la verifica.';
+
+  @override
+  String get v3rMisinfoQuestion =>
+      'Cosa non ti sembra corretto? (Facoltativo, scelta multipla)';
+
+  @override
+  String get v3rAiQuestion =>
+      'Che cosa hai notato? (Facoltativo, scelta multipla)';
+
+  @override
+  String get v3rMisinfoUrl => 'Link alla fonte (facoltativo)';
+
+  @override
+  String get v3rMisinfoUrlError =>
+      'Inserisci un link valido che inizi con http:// o https://, oppure svuota questo campo.';
+
+  @override
+  String get v3rCombinedError =>
+      'Le selezioni, il link alla fonte e i dettagli possono contenere complessivamente fino a 2.000 caratteri. Accorciali per inviare. I tuoi dati sono ancora qui.';
+
+  @override
+  String get v3rSigInaccurate => 'Non corrisponde ai fatti';
+
+  @override
+  String get v3rSigOutdated => 'Informazioni obsolete';
+
+  @override
+  String get v3rSigMisleading => 'Fuori contesto o fuorviante';
+
+  @override
+  String get v3rSigUnsourced => 'Mancano fonti a supporto';
+
+  @override
+  String get v3rSigHighFrequency => 'Molti post in poco tempo';
+
+  @override
+  String get v3rSigRepeated => 'Contenuti ripetuti';
+
+  @override
+  String get v3rSigIrrelevant => 'Risposte non pertinenti';
+
+  @override
+  String get v3rSigSimilar => 'Contenuti simili su più account';
+
+  @override
+  String get v3rSigExternal => 'Link frequenti a siti esterni';
+
+  @override
+  String get v3rSigAutomated =>
+      'Dichiara di essere una persona ma sembra pubblicare automaticamente';
+
+  @override
+  String get v3rProfileMisinfoError =>
+      'Non è possibile segnalare un profilo come possibile disinformazione. Segnala un post o una risposta specifici, oppure scegli un altro motivo. I tuoi dati sono ancora qui.';
+
+  @override
+  String get v3rSuccessTimeline =>
+      'Le segnalazioni vengono solitamente esaminate entro una settimana.';
 }

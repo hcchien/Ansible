@@ -199,6 +199,7 @@ void main() {
     testWidgets('other without a note is rejected inline', (tester) async {
       final result = await openDialog(tester);
 
+      await tester.ensureVisible(find.byKey(const Key('report_reason_other')));
       await tester.tap(find.byKey(const Key('report_reason_other')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('report_submit_button')));
