@@ -24,7 +24,6 @@ import '../services/v3_notifications.dart';
 import 'v3_notifications_screen.dart';
 import '../theme/ansible_design.dart';
 import 'v3_verification_widgets.dart';
-import 'v3_discard_draft.dart';
 import 'v3_draft_recovery_ui.dart';
 import 'v3_public_composer.dart';
 import 'v3_editorial_widgets.dart';
@@ -2098,21 +2097,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
           V3DraftSyncSettingsSection(service: widget.service),
         OutlinedButton(
           key: const Key('v3_logout_button'),
-          onPressed: () async {
-            await widget.service.flushActiveDrafts();
-            if (!context.mounted) return;
-            final unsynced = await widget.service.hasUnsyncedLocalDrafts();
-            if (!context.mounted) return;
-            if (!unsynced) {
-              await widget.service.logout();
-              return;
-            }
-            final choice = await showV3LogoutDraftsDialog(context);
-            if (choice == null || choice == V3LogoutDraftAction.cancel) return;
-            await widget.service.logout(
-              keepEncryptedDrafts: choice == V3LogoutDraftAction.keepEncrypted,
-            );
-          },
+          onPressed: () =>
+              confirmAndLogoutWithDrafts(context, widget.service),
           child: Text(context.uiCopy(zh: '登出', en: 'Sign out')),
         ),
       ],

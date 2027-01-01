@@ -1,6 +1,9 @@
+import 'dart:io';
 import 'dart:convert';
 
 import 'package:ansible_node/config/app_environment.dart';
+import 'package:ansible_node/l10n/drafts_copy.dart';
+import 'package:ansible_node/services/composer_draft_store.dart';
 import 'package:ansible_node/screens/v3_draft_recovery_ui.dart';
 import 'package:ansible_node/screens/v3_public_composer.dart';
 import 'package:ansible_node/services/terms_acceptance_store.dart';
@@ -8,6 +11,7 @@ import 'package:ansible_node/services/v3_draft_recovery.dart';
 import 'package:ansible_node/services/v3_drafts_client.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -23,6 +27,7 @@ class Backend {
   int generation = 0;
   int? consentFailure;
   int? draftFailure;
+  bool envelopeFailure = false;
 
   Future<http.Response?> handle(http.Request r) async {
     final path = r.url.path;
@@ -61,8 +66,25 @@ class Backend {
       return fixture.jsonResponse(keyState());
     }
     if (path.startsWith('/api/v3/draft-keys/envelopes/')) {
+      if (r.method == 'DELETE') {
+        throw StateError('Recovery envelopes must be replaced atomically');
+      }
+      if (envelopeFailure) {
+        return fixture.jsonResponse({'error': 'internal_error'}, 500);
+      }
       keyId = body['key_id'] as String;
       if (generation == 0) generation = 1;
+      final id = path.split('/').last;
+      if (body['replace_existing'] == true) {
+        final index = envelopes.indexWhere((e) => e['envelope_id'] == id);
+        if (index < 0 ||
+            envelopes[index]['nonce'] != body['previous_envelope_nonce']) {
+          return fixture.jsonResponse({
+            'error': 'draft_key_generation_conflict',
+          }, 409);
+        }
+        envelopes.removeAt(index);
+      }
       envelopes.add({
         ...body,
         'envelope_id': path.split('/').last,
@@ -244,31 +266,34 @@ void main() {
     },
   );
 
-  test('production Recovery Code uses Argon2id and binds the account', () async {
-    final key = await h.service.draftKeyStore.ensure(fixture.alice);
-    const crypto = V3DraftRecoveryCrypto();
-    final code = h.service.generateDraftRecoveryCode();
-    final empty = V3DraftKeyState.fromJson(backend.keyState());
-    final wrapped = await crypto.wrap(
-      did: fixture.alice,
-      key: key,
-      recoveryCode: code,
-      server: empty,
-    );
-    final server = V3DraftKeyState.fromJson({
-      'generation': 1,
-      'key_id': key.keyId,
-      'envelopes': [
-        {...wrapped.body, 'envelope_id': wrapped.envelopeId, 'generation': 1},
-      ],
-    });
-    final restored = await crypto.unwrap(
-      did: fixture.alice,
-      server: server,
-      recoveryCode: code,
-    );
-    expect(restored.keyBytes, key.keyBytes);
-  });
+  test(
+    'production Recovery Code uses Argon2id and binds the account',
+    () async {
+      final key = await h.service.draftKeyStore.ensure(fixture.alice);
+      const crypto = V3DraftRecoveryCrypto();
+      final code = h.service.generateDraftRecoveryCode();
+      final empty = V3DraftKeyState.fromJson(backend.keyState());
+      final wrapped = await crypto.wrap(
+        did: fixture.alice,
+        key: key,
+        recoveryCode: code,
+        server: empty,
+      );
+      final server = V3DraftKeyState.fromJson({
+        'generation': 1,
+        'key_id': key.keyId,
+        'envelopes': [
+          {...wrapped.body, 'envelope_id': wrapped.envelopeId, 'generation': 1},
+        ],
+      });
+      final restored = await crypto.unwrap(
+        did: fixture.alice,
+        server: server,
+        recoveryCode: code,
+      );
+      expect(restored.keyBytes, key.keyBytes);
+    },
+  );
 
   Future<void> openComposer(WidgetTester tester) async {
     await tester.runAsync(() async {
@@ -304,10 +329,18 @@ void main() {
   ) async {
     await openComposer(tester);
     expect(find.byKey(const Key('v3_draft_recovery_prompt')), findsOneWidget);
+    expect(
+      find.byKey(const Key('v3_draft_recovery_skip_explanation')),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.byKey(const Key('v3_draft_recovery_skip')));
     await tester.tap(find.byKey(const Key('v3_draft_recovery_skip')));
     await tester.runAsync(settle);
     await tester.pump();
-    expect(find.textContaining('此裝置遺失後伺服器草稿無法還原'), findsOneWidget);
+    expect(
+      find.text(draftsCopyZh['drafts.recovery.skippedWarning']!),
+      findsOneWidget,
+    );
 
     await saveText(tester, 'default encrypted draft');
     expect(backend.drafts, hasLength(1));
@@ -315,10 +348,17 @@ void main() {
       jsonEncode(backend.drafts.values.toList()),
       isNot(contains('default encrypted draft')),
     );
-    expect(
-      find.textContaining('尚未公開。草稿預設以端對端加密儲存並同步，可在設定中關閉同步。'),
-      findsOneWidget,
-    );
+    expect(find.text('已加密同步'), findsOneWidget);
+    final details = find.byKey(const Key('v3_draft_status_details'));
+    final detailText = draftsCopyZh['drafts.privacy.syncedDetail']!;
+    expect(find.text(detailText), findsNothing);
+    await tester.ensureVisible(details);
+    await tester.tap(details);
+    await tester.pumpAndSettle();
+    expect(find.text(detailText), findsOneWidget);
+    await tester.tap(find.text('伺服器看得到什麼？'));
+    await tester.pumpAndSettle();
+    expect(find.text(draftsCopyZh['drafts.privacy.metadata']!), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -411,5 +451,302 @@ void main() {
     expect(local!.single.body, 'retain after disabling');
     expect(local.single.dirty, isTrue);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  Future<void> pumpWork(WidgetTester tester) async {
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.runAsync(settle);
+    }
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openSettings(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [V3DraftSyncSettingsSection(service: h.service)],
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(settle);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('settings sets up, copies, and regenerates Recovery Code', (
+    tester,
+  ) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await tester.runAsync(() async {
+      await h.login();
+      await settle();
+      await h.service.skipDraftRecovery();
+    });
+    await openSettings(tester);
+    final row = find.byKey(const Key('v3_settings_recovery_code'));
+    expect(find.text('未設定'), findsOneWidget);
+    await tester.tap(row);
+    await tester.pump();
+
+    String shown() => tester
+        .widget<SelectableText>(find.byKey(const Key('v3_draft_recovery_code')))
+        .data!;
+    final first = shown();
+    final finish = find.byKey(const Key('v3_draft_recovery_save'));
+    final confirm = find.byKey(const Key('v3_draft_recovery_confirm'));
+    expect(tester.widget<TextButton>(finish).onPressed, isNull);
+    await tester.tap(find.byKey(const Key('v3_draft_recovery_copy')));
+    await tester.pump();
+    expect(copied, first);
+    expect(find.text('已複製'), findsOneWidget);
+    expect(backend.envelopes, isEmpty);
+
+    await tester.tap(confirm);
+    await tester.pump();
+    await tester.tap(finish);
+    await pumpWork(tester);
+    expect(backend.envelopes, hasLength(1));
+    expect(find.text('已設定'), findsOneWidget);
+    final old = Map<String, dynamic>.from(backend.envelopes.single);
+
+    await tester.tap(row);
+    await tester.pump();
+    expect(
+      find.byKey(const Key('v3_draft_recovery_replace_warning')),
+      findsOneWidget,
+    );
+    expect(backend.envelopes.single, old);
+    await tester.tap(find.byKey(const Key('v3_draft_recovery_cancel')));
+    await tester.pump();
+    expect(backend.envelopes.single, old);
+
+    await tester.tap(row);
+    await tester.pump();
+    final second = shown();
+    expect(second, isNot(first));
+    expect(tester.widget<TextButton>(finish).onPressed, isNull);
+    await tester.tap(confirm);
+    await tester.pump();
+
+    backend.envelopeFailure = true;
+    await tester.tap(finish);
+    await pumpWork(tester);
+    expect(backend.envelopes.single, old);
+    expect(shown(), second);
+
+    backend.envelopeFailure = false;
+    await tester.tap(finish);
+    await pumpWork(tester);
+    expect(backend.envelopes, hasLength(1));
+    expect(backend.envelopes.single['envelope_id'], old['envelope_id']);
+    expect(backend.envelopes.single['wrapped_key'], isNot(old['wrapped_key']));
+
+    await tester.runAsync(() async {
+      await h.service.draftKeyStore.delete(fixture.alice);
+      await expectLater(
+        h.service.unlockDraftsWithRecoveryCode(first),
+        throwsA(
+          isA<V3DraftRecoveryException>().having(
+            (e) => e.failure,
+            'failure',
+            V3DraftUnlockFailure.wrongCode,
+          ),
+        ),
+      );
+      await h.service.unlockDraftsWithRecoveryCode(second);
+    });
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('locked device without Recovery Code has no input field', (
+    tester,
+  ) async {
+    backend.keyId = 'dk_other_device';
+    backend.generation = 1;
+    await tester.runAsync(() async {
+      await h.login();
+      await settle();
+    });
+    await openSettings(tester);
+    expect(h.service.draftRecoveryStatus, V3DraftRecoveryStatus.locked);
+    expect(find.byKey(const Key('v3_draft_unlock_input')), findsNothing);
+    expect(find.text(draftsCopyZh['drafts.unlock.noCode']!), findsOneWidget);
+    await tester.tap(find.byKey(const Key('v3_draft_unlock_continue_local')));
+    await tester.pump();
+    expect(
+      await tester.runAsync(() => h.service.draftKeyStore.load(fixture.alice)),
+      isNull,
+    );
+    expect(backend.keyId, 'dk_other_device');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('unlock failures show the corresponding cause', (tester) async {
+    await tester.runAsync(() async {
+      await h.login();
+      await settle();
+      await h.service.saveDraftRecoveryCode(
+        h.service.generateDraftRecoveryCode(),
+      );
+      await h.service.draftKeyStore.delete(fixture.alice);
+      await h.service.refreshDraftRecovery();
+    });
+    await openSettings(tester);
+    final input = find.byKey(const Key('v3_draft_unlock_input'));
+    final submit = find.byKey(const Key('v3_draft_unlock_submit'));
+    await tester.enterText(input, '00000-00000-00000-00000-00000-0');
+
+    Future<void> attempt(String key) async {
+      await tester.tap(submit);
+      await pumpWork(tester);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('v3_draft_unlock_error')))
+            .data,
+        draftsCopyZh[key],
+      );
+    }
+
+    await attempt('drafts.unlock.wrongCode');
+    h.override = (r) async => r.url.path == '/api/v3/draft-keys'
+        ? fixture.jsonResponse({'error': 'rate_limited'}, 429)
+        : backend.handle(r);
+    await attempt('drafts.unlock.rateLimited');
+    h.override = (r) async {
+      if (r.url.path == '/api/v3/draft-keys') {
+        throw const SocketException('offline');
+      }
+      return backend.handle(r);
+    };
+    await attempt('drafts.unlock.network');
+    h.override = backend.handle;
+    backend.envelopes.single['wrapped_key'] = 'broken';
+    await attempt('drafts.unlock.corrupted');
+    backend.envelopes.single['envelope_version'] = 2;
+    await attempt('drafts.unlock.unsupported');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('logout warns before deleting local key and can be cancelled', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await h.login();
+      await settle();
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => confirmAndLogoutWithDrafts(context, h.service),
+              child: const Text('logout'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('logout'));
+    await pumpWork(tester);
+    expect(find.byKey(const Key('v3_logout_warning')), findsOneWidget);
+    expect(
+      find.textContaining(draftsCopyZh['drafts.logout.noCode']!),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('v3_logout_warning_cancel')));
+    await pumpWork(tester);
+    expect(h.service.isAuthenticated, isTrue);
+    expect(
+      await tester.runAsync(() => h.service.draftKeyStore.load(fixture.alice)),
+      isNotNull,
+    );
+
+    await tester.tap(find.text('logout'));
+    await pumpWork(tester);
+    await tester.tap(find.byKey(const Key('v3_logout_warning_confirm')));
+    await pumpWork(tester);
+    expect(h.service.isAuthenticated, isFalse);
+    expect(
+      await tester.runAsync(() => h.service.draftKeyStore.load(fixture.alice)),
+      isNull,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('logout with unsynced drafts offers three choices', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await h.login();
+      await settle();
+    });
+    await tester.runAsync(() async {
+      await h.service.localDraftStore.write(
+        V3LocalDraftRecord(
+          id: 'unsynced',
+          ownerDid: fixture.alice,
+          kind: 'post',
+          postType: 'note',
+          body: 'unsynced text',
+          dirty: true,
+        ),
+      );
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => confirmAndLogoutWithDrafts(context, h.service),
+              child: const Text('logout'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('logout'));
+    await pumpWork(tester);
+    expect(find.byKey(const Key('v3_logout_draft_cancel')), findsOneWidget);
+    expect(find.byKey(const Key('v3_logout_draft_keep')), findsOneWidget);
+    expect(find.byKey(const Key('v3_logout_draft_discard')), findsOneWidget);
+    expect(
+      find.textContaining(draftsCopyZh['drafts.logout.body']!),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('v3_logout_draft_keep')));
+    await pumpWork(tester);
+    expect(h.service.isAuthenticated, isFalse);
+    expect(
+      await tester.runAsync(() => h.service.draftKeyStore.load(fixture.alice)),
+      isNotNull,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  test('shared draft copy contains the same zh and en keys', () {
+    expect(draftsCopyZh.keys.toSet(), draftsCopyEn.keys.toSet());
+    expect(draftsCopyZh.keys.every((k) => k.startsWith('drafts.')), isTrue);
+    expect(draftsCopyEn['drafts.recovery.copy'], 'Copy');
   });
 }

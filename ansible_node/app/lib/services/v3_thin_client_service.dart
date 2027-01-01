@@ -135,6 +135,9 @@ class V3ThinClientService extends ChangeNotifier {
 
   V3DraftRecoveryStatus _draftRecoveryStatus = V3DraftRecoveryStatus.unknown;
   V3DraftRecoveryStatus get draftRecoveryStatus => _draftRecoveryStatus;
+  bool _draftRecoveryAvailable = false;
+  bool get draftRecoveryAvailable => _draftRecoveryAvailable;
+  bool _savingDraftRecovery = false;
   bool _draftRecoverySkipped = false;
   bool get draftRecoverySkipped => _draftRecoverySkipped;
   Future<void>? _draftRecoveryCheck;
@@ -163,6 +166,7 @@ class V3ThinClientService extends ChangeNotifier {
     _serverDraftsOptedIn = false;
     _serverDraftsError = null;
     _draftRecoveryStatus = V3DraftRecoveryStatus.unknown;
+    _draftRecoveryAvailable = false;
     _draftRecoverySkipped = false;
     _draftSyncLoad = null;
     _draftSyncLoadToken = null;
@@ -379,7 +383,7 @@ class V3ThinClientService extends ChangeNotifier {
     } while (cursor != null && cursor.isNotEmpty);
 
     final decoded = <({V3ServerDraft draft, V3DraftPlaintext plain})>[];
-    var undecryptable = false;
+    var undecryptableCount = 0;
     for (final draft in serverDrafts) {
       try {
         final plain = await draftPayloadCodec.decode(
@@ -390,12 +394,12 @@ class V3ThinClientService extends ChangeNotifier {
         );
         decoded.add((draft: draft, plain: plain));
       } catch (_) {
-        undecryptable = true;
+        undecryptableCount++;
       }
       _assertCurrent(token);
     }
-    if (undecryptable && !allowUndecryptableDeletion) {
-      throw const V3UndecryptableDraftsException();
+    if (undecryptableCount > 0 && !allowUndecryptableDeletion) {
+      throw V3UndecryptableDraftsException(count: undecryptableCount);
     }
     for (final item in decoded) {
       final local = await localDraftStore.read(did, item.draft.id);
@@ -471,10 +475,14 @@ class V3ThinClientService extends ChangeNotifier {
         final local = await draftKeyStore.load(did);
         final metadata = await _readDraftMetadata(did);
         if (!_isDraftSession(token, did) || !isServerDraftsActive) return;
+        _draftRecoveryAvailable = V3DraftRecoveryCrypto.hasRecoveryEnvelope(
+          server,
+        );
         if (server.keyId != null &&
             (local == null || local.keyId != server.keyId)) {
           _draftRecoveryStatus = V3DraftRecoveryStatus.locked;
-        } else if (server.keyId != null && server.envelopes.isNotEmpty) {
+        } else if (server.keyId != null &&
+            V3DraftRecoveryCrypto.hasRecoveryEnvelope(server)) {
           _draftRecoveryStatus = V3DraftRecoveryStatus.configured;
         } else {
           if (local == null) {
@@ -508,14 +516,34 @@ class V3ThinClientService extends ChangeNotifier {
     _draftRecoverySkipped = true;
     _notify();
     try {
-      final key = await draftKeyStore.ensure(did);
-      await _updateDraftMetadata(did, {'recovery_skipped': key.keyId});
+      final key = await draftKeyStore.load(did);
+      if (key != null) {
+        await _updateDraftMetadata(did, {'recovery_skipped': key.keyId});
+      }
     } catch (_) {
       // The in-memory warning remains visible.
     }
   }
 
-  Future<void> saveDraftRecoveryCode(String code) async {
+  Future<void> saveDraftRecoveryCode(
+    String code, {
+    bool replaceExisting = false,
+  }) async {
+    if (_savingDraftRecovery) {
+      throw StateError('draft_recovery_save_in_progress');
+    }
+    _savingDraftRecovery = true;
+    try {
+      await _saveDraftRecoveryCode(code, replaceExisting);
+    } finally {
+      _savingDraftRecovery = false;
+    }
+  }
+
+  Future<void> _saveDraftRecoveryCode(
+    String code,
+    bool replaceExisting,
+  ) async {
     final token = _session?.sessionToken;
     final did = account?.did;
     if (token == null || did == null || !isServerDraftsActive) {
@@ -531,9 +559,35 @@ class V3ThinClientService extends ChangeNotifier {
       }
       key = local;
     } else {
+      if (replaceExisting) throw StateError('draft_recovery_unavailable');
       key = await draftKeyStore.ensure(did);
     }
-    if (server.envelopes.any((e) => e.method == 'recovery_code')) {
+    final existing = server.envelopes
+        .where((e) => e.method == 'recovery_code')
+        .toList();
+    if (existing.length == 1) {
+      // Recover an earlier write whose response may have been lost.
+      try {
+        final opened = await draftRecoveryCrypto.unwrap(
+          did: did,
+          server: server,
+          recoveryCode: code,
+        );
+        _assertCurrent(token);
+        if (opened.keyId == key.keyId &&
+            listEquals(opened.keyBytes, key.keyBytes)) {
+          await _finishDraftRecoverySave(did);
+          return;
+        }
+      } on V3DraftRecoveryException {
+        // A different code is expected when replacing an existing one.
+      }
+    }
+    if (replaceExisting && existing.length != 1) {
+      throw StateError('draft_recovery_unavailable');
+    }
+    if (existing.isNotEmpty && !replaceExisting) {
+      _draftRecoveryAvailable = true;
       _draftRecoveryStatus = V3DraftRecoveryStatus.configured;
       _notify();
       throw StateError('draft_recovery_already_configured');
@@ -547,10 +601,19 @@ class V3ThinClientService extends ChangeNotifier {
     _assertCurrent(token);
     final epoch = _draftSyncEpoch;
     if (!isServerDraftsActive) throw StateError('draft_sync_inactive');
+    final old = replaceExisting ? existing.single : null;
+    // Overwriting the same envelope ID replaces the old code in one request.
+    // Never delete the old envelope before the new one is saved.
+    final envelopeId = old?.envelopeId ?? wrapped.envelopeId;
+    final body = <String, dynamic>{
+      ...wrapped.body,
+      if (old != null) 'replace_existing': true,
+      if (old != null) 'previous_envelope_nonce': old.nonce,
+    };
     final result = await draftsClient.putDraftKeyEnvelope(
       sessionToken: token,
-      envelopeId: wrapped.envelopeId,
-      body: wrapped.body,
+      envelopeId: envelopeId,
+      body: body,
       createOnly: server.keyId == null,
     );
     _assertCurrent(token);
@@ -560,11 +623,38 @@ class V3ThinClientService extends ChangeNotifier {
     if (result.keyId != key.keyId) {
       throw StateError('draft_recovery_not_confirmed');
     }
+    if (old != null) {
+      final recovery = result.envelopes
+          .where((e) => e.method == 'recovery_code')
+          .toList();
+      if (recovery.length != 1 ||
+          recovery.single.wrappedKey != body['wrapped_key'] ||
+          recovery.single.nonce != body['nonce']) {
+        throw StateError('draft_recovery_not_confirmed');
+      }
+    }
+    await _finishDraftRecoverySave(did);
+  }
+
+  Future<void> _finishDraftRecoverySave(String did) async {
+    if (account?.did != did) throw StateError('draft_sync_inactive');
     await _updateDraftMetadata(did, {'recovery_skipped': null});
-    _assertCurrent(token);
+    if (account?.did != did) throw StateError('draft_sync_inactive');
     _draftRecoveryStatus = V3DraftRecoveryStatus.configured;
+    _draftRecoveryAvailable = true;
     _draftRecoverySkipped = false;
     _notify();
+  }
+
+  Future<bool> hasLocalDraftKey() async {
+    final did = account?.did;
+    if (did == null) return false;
+    try {
+      return await draftKeyStore.load(did) != null;
+    } catch (_) {
+      // Warn the user if local storage cannot establish whether a key exists.
+      return true;
+    }
   }
 
   Future<void> unlockDraftsWithRecoveryCode(String code) async {
@@ -574,6 +664,9 @@ class V3ThinClientService extends ChangeNotifier {
       throw StateError('draft_sync_inactive');
     }
     final server = await draftsClient.getDraftKeys(sessionToken: token);
+    _assertCurrent(token);
+    _draftRecoveryAvailable = V3DraftRecoveryCrypto.hasRecoveryEnvelope(server);
+    _notify();
     final key = await draftRecoveryCrypto.unwrap(
       did: did,
       server: server,
@@ -582,6 +675,7 @@ class V3ThinClientService extends ChangeNotifier {
     _assertCurrent(token);
     await draftKeyStore.save(did, key);
     _assertCurrent(token);
+    _draftRecoveryAvailable = true;
     _draftRecoveryStatus = V3DraftRecoveryStatus.configured;
     _draftRecoverySkipped = false;
     _notify();
@@ -2052,5 +2146,6 @@ class V3ThinClientService extends ChangeNotifier {
 enum V3PassportStage { scanning, preparing, proving, submitting }
 
 class V3UndecryptableDraftsException implements Exception {
-  const V3UndecryptableDraftsException();
+  const V3UndecryptableDraftsException({this.count = 0});
+  final int count;
 }

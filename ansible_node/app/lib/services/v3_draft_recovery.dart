@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
 import 'v3_draft_payload_codec.dart';
@@ -16,9 +19,12 @@ typedef V3RecoveryKeyDerivation = Future<List<int>> Function(
 /// Wraps the account DK with a system-generated recovery code.
 /// Neither the DK nor the recovery code is sent to the server.
 class V3DraftRecoveryCrypto {
-  const V3DraftRecoveryCrypto({this.derive});
+  const V3DraftRecoveryCrypto({this.derive, this.randomForTesting});
 
   final V3RecoveryKeyDerivation? derive;
+
+  /// Only for deterministic test vectors. Production uses secure randomness.
+  final Random? randomForTesting;
 
   static const int memoryKiB = 65536;
   static const int iterations = 3;
@@ -64,7 +70,7 @@ class V3DraftRecoveryCrypto {
     required String recoveryCode,
     required V3DraftKeyState server,
   }) async {
-    final random = Random.secure();
+    final random = randomForTesting ?? Random.secure();
     final salt = List<int>.generate(16, (_) => random.nextInt(256));
     final nonce = List<int>.generate(12, (_) => random.nextInt(256));
     final kek = await _kek(recoveryCode, salt);
@@ -97,48 +103,82 @@ class V3DraftRecoveryCrypto {
     );
   }
 
+  static bool hasRecoveryEnvelope(V3DraftKeyState server) =>
+      server.envelopes.any(
+        (e) =>
+            e.method == 'recovery_code' &&
+            (e.keyId == server.keyId || e.keyId.isEmpty),
+      );
+
   Future<V3DraftKeyMaterial> unwrap({
     required String did,
     required V3DraftKeyState server,
     required String recoveryCode,
   }) async {
     final envelope = server.envelopes
-        .where(
-          (e) =>
-              e.method == 'recovery_code' &&
-              e.keyId == server.keyId &&
-              e.envelopeVersion == 1,
-        )
+        .where((e) => e.method == 'recovery_code' && e.keyId == server.keyId)
         .firstOrNull;
-    if (envelope == null ||
-        envelope.kdf != 'argon2id' ||
-        envelope.wrapAlg != 'A256GCM' ||
-        envelope.salt == null) {
-      throw StateError('draft_recovery_unavailable');
+    if (envelope == null) {
+      throw V3DraftRecoveryException(
+        hasRecoveryEnvelope(server)
+            ? V3DraftUnlockFailure.corrupted
+            : V3DraftUnlockFailure.noCode,
+      );
     }
-    final p = envelope.kdfParams ?? const <String, dynamic>{};
+    if (envelope.envelopeVersion != 1 ||
+        (envelope.kdf != null && envelope.kdf != 'argon2id') ||
+        (envelope.wrapAlg.isNotEmpty && envelope.wrapAlg != 'A256GCM')) {
+      throw const V3DraftRecoveryException(V3DraftUnlockFailure.unsupported);
+    }
+    final p = envelope.kdfParams;
+    if (envelope.kdf == null ||
+        envelope.wrapAlg.isEmpty ||
+        envelope.salt == null ||
+        p == null ||
+        p['version'] == null ||
+        p['m'] == null ||
+        p['t'] == null ||
+        p['p'] == null) {
+      throw const V3DraftRecoveryException(V3DraftUnlockFailure.corrupted);
+    }
     if (p['version'] != 19 ||
         p['m'] != memoryKiB ||
         p['t'] != iterations ||
         p['p'] != parallelism) {
-      throw StateError('draft_recovery_unsupported');
+      throw const V3DraftRecoveryException(V3DraftUnlockFailure.unsupported);
     }
-    final salt = _dec(envelope.salt!);
-    final nonce = _dec(envelope.nonce);
-    final wrapped = _dec(envelope.wrappedKey);
+    final List<int> salt;
+    final List<int> nonce;
+    final List<int> wrapped;
+    try {
+      salt = _dec(envelope.salt!);
+      nonce = _dec(envelope.nonce);
+      wrapped = _dec(envelope.wrappedKey);
+    } on FormatException {
+      throw const V3DraftRecoveryException(V3DraftUnlockFailure.corrupted);
+    }
     if (salt.length != 16 || nonce.length != 12 || wrapped.length != 48) {
-      throw StateError('draft_recovery_unsupported');
+      throw const V3DraftRecoveryException(V3DraftUnlockFailure.corrupted);
+    }
+    final normalized = V3DraftKeyStore.normalizeRecoveryCode(recoveryCode);
+    if (!RegExp(r'^[0-9A-HJKMNP-TV-Z]{26}$').hasMatch(normalized)) {
+      throw const V3DraftRecoveryException(V3DraftUnlockFailure.wrongCode);
     }
     final kek = await _kek(recoveryCode, salt);
-    final clear = await AesGcm.with256bits().decrypt(
-      SecretBox(
-        wrapped.sublist(0, 32),
-        nonce: nonce,
-        mac: Mac(wrapped.sublist(32)),
-      ),
-      secretKey: kek,
-      aad: _aad(did, envelope.keyId),
-    );
+    final List<int> clear;
+    try {
+      clear = await AesGcm.with256bits().decrypt(
+        SecretBox(
+          wrapped.sublist(0, 32),
+          nonce: nonce,
+          mac: Mac(wrapped.sublist(32)),
+        ),
+        secretKey: kek,
+        aad: _aad(did, envelope.keyId),
+      );
+    } on SecretBoxAuthenticationError {
+      throw const V3DraftRecoveryException(V3DraftUnlockFailure.wrongCode);
+    }
     return V3DraftKeyMaterial(
       keyId: envelope.keyId,
       generation: server.generation,
@@ -148,3 +188,73 @@ class V3DraftRecoveryCrypto {
 }
 
 enum V3DraftRecoveryStatus { unknown, configured, missing, locked }
+
+enum V3DraftUnlockFailure {
+  wrongCode,
+  rateLimited,
+  network,
+  corrupted,
+  unsupported,
+  noCode,
+  authRequired,
+  unknown,
+}
+
+class V3DraftRecoveryException implements Exception {
+  const V3DraftRecoveryException(this.failure);
+  final V3DraftUnlockFailure failure;
+
+  @override
+  String toString() => 'V3DraftRecoveryException(${failure.name})';
+}
+
+V3DraftUnlockFailure classifyDraftUnlockError(Object error) {
+  if (error is V3DraftRecoveryException) return error.failure;
+  if (error is V3DraftsException) {
+    if (error.isRateLimited) return V3DraftUnlockFailure.rateLimited;
+    if (error.isUnauthorized) return V3DraftUnlockFailure.authRequired;
+    if (error.isUpgradeRequired) return V3DraftUnlockFailure.unsupported;
+    if (error.error == 'invalid_server_response' ||
+        error.error == 'invalid_draft_envelope') {
+      return V3DraftUnlockFailure.corrupted;
+    }
+    if (error.statusCode == 0 ||
+        error.statusCode == 408 ||
+        error.statusCode >= 500) {
+      return V3DraftUnlockFailure.network;
+    }
+    return V3DraftUnlockFailure.unknown;
+  }
+  if (error is SocketException ||
+      error is TimeoutException ||
+      error is http.ClientException ||
+      error is HandshakeException ||
+      error is HttpException) {
+    return V3DraftUnlockFailure.network;
+  }
+  if (error is V3DraftCodecException) {
+    return switch (error.code) {
+      V3DraftCodecError.unsupportedEnvelope => V3DraftUnlockFailure.unsupported,
+      _ => V3DraftUnlockFailure.corrupted,
+    };
+  }
+  if (error is SecretBoxAuthenticationError) {
+    return V3DraftUnlockFailure.wrongCode;
+  }
+  if (error is FormatException || error is TypeError) {
+    return V3DraftUnlockFailure.corrupted;
+  }
+  return V3DraftUnlockFailure.unknown;
+}
+
+String draftUnlockFailureCopy(V3DraftUnlockFailure failure) =>
+    switch (failure) {
+      V3DraftUnlockFailure.wrongCode => 'drafts.unlock.wrongCode',
+      V3DraftUnlockFailure.rateLimited => 'drafts.unlock.rateLimited',
+      V3DraftUnlockFailure.network => 'drafts.unlock.network',
+      V3DraftUnlockFailure.corrupted => 'drafts.unlock.corrupted',
+      V3DraftUnlockFailure.unsupported => 'drafts.unlock.unsupported',
+      V3DraftUnlockFailure.noCode => 'drafts.unlock.noCode',
+      V3DraftUnlockFailure.authRequired => 'drafts.unlock.authRequired',
+      V3DraftUnlockFailure.unknown => 'drafts.unlock.failed',
+    };

@@ -181,15 +181,7 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
     if (!mounted) return;
     if (_dirty) {
       _discardDialog = true;
-      final action = await confirmCloseDraft(
-        context,
-        guest: _draft.isGuest,
-        encryptedSync: !widget.service.isServerDraftsFlagEnabled
-            ? V3DraftCloseSync.localOnly
-            : _draft.isServerSyncActive
-            ? V3DraftCloseSync.active
-            : V3DraftCloseSync.inactive,
-      );
+      final action = await confirmCloseDraft(context, guest: _draft.isGuest);
       _discardDialog = false;
       if (!mounted ||
           action == null ||
@@ -518,20 +510,19 @@ class _V3PublicComposerState extends State<V3PublicComposer> {
                       ],
                     ),
                   const SizedBox(height: 12),
+                  if (_reviewing)
                   Text(
-                    _reviewing
-                        ? context.uiCopy(
+                    context.uiCopy(
                             zh: '$label · 公開發佈',
                             en: '$label · Public',
-                          )
-                        : v3DraftPrivacyCopy(
-                            context,
-                            controller: _draft,
-                            service: widget.service,
                           ),
                     style: theme.textTheme.bodySmall,
                   ),
                   V3DraftStatusStrip(
+                    showSyncExplanation: true,
+                    syncUnavailable:
+                        widget.service.serverDraftsError != null &&
+                        !_draft.isPrivateDraft,
                     controller: _draft,
                     onRetrySync: () => unawaited(_draft.retrySync()),
                     onResolveConflict: () => unawaited(_openConflictDialog()),

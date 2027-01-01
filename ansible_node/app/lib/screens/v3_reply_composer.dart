@@ -133,14 +133,7 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
     if (_busy || _confirming) return;
     if (_body.text.trim().isNotEmpty) {
       _confirming = true;
-      final action = await confirmCloseDraft(
-        context,
-        encryptedSync: !widget.service.isServerDraftsFlagEnabled
-            ? V3DraftCloseSync.localOnly
-            : _draft.isServerSyncActive
-            ? V3DraftCloseSync.active
-            : V3DraftCloseSync.inactive,
-      );
+      final action = await confirmCloseDraft(context);
       _confirming = false;
       if (!mounted ||
           action == null ||
@@ -307,6 +300,10 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
           ),
         ),
         V3DraftStatusStrip(
+                    showSyncExplanation: true,
+                    syncUnavailable:
+                        widget.service.serverDraftsError != null &&
+                        !_draft.isPrivateDraft,
           controller: _draft,
           onRetrySync: () => unawaited(_draft.retrySync()),
           onResolveConflict: () => unawaited(_openConflictDialog()),
@@ -314,18 +311,6 @@ class _V3ReplyComposerState extends State<V3ReplyComposer>
           onSaveAsNew: () => unawaited(_draft.saveAsNewDraft()),
           onDiscardUndecryptable: () => unawaited(_draft.discard()),
         ),
-        if (!_draft.isGuest && widget.service.isServerDraftsFlagEnabled)
-          Padding(
-            padding: const EdgeInsets.only(top: 2, bottom: 4),
-            child: Text(
-              v3DraftPrivacyCopy(
-                context,
-                controller: _draft,
-                service: widget.service,
-              ),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
         V3DraftRecoveryPanel(service: widget.service, controller: _draft),
         if (_error != null)
           Padding(
