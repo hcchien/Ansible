@@ -183,6 +183,8 @@ defmodule AnsibleRelay.AbuseDetector.Redis do
     end
   rescue
     _ -> :ok
+  catch
+    :exit, _ -> :ok
   end
 
   @doc "B2b: record an admitted insert. Fails open."
@@ -202,6 +204,8 @@ defmodule AnsibleRelay.AbuseDetector.Redis do
     :ok
   rescue
     _ -> :ok
+  catch
+    :exit, _ -> :ok
   end
 
   defp window_key(did), do: "rl:contentwin:" <> did
