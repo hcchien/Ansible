@@ -104,7 +104,7 @@ test('normalizes the posting policy gate on tier-gated boards', () => {
   const gated = normalizeHostedBoard({
     hosted_board_id: 'verified-humans',
     slug: 'verified-humans',
-    title: 'Verified Humans',
+    title: 'ID-verified board',
     posting_policy: { min_post_tier: 'verified_human' },
   });
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { CONTRACT_FIXTURES } from '../src/contract_fixtures.mjs';
 import { getCurrentLocale, setCurrentLocale, t } from '../src/web_i18n.mjs';
 import { boardPostingGate, trustTierLabel } from '../src/forum_ui_text.mjs';
 import { V3_BOARD_TIER_PRESETS, formatV3TrustBadge } from '../src/v3_verification_client.mjs';
@@ -78,4 +79,10 @@ assert.equal(V3_BOARD_TIER_PRESETS[2].labelEn, 'Reply & post: Lv.2 ID check requ
 assert.equal(V3_BOARD_TIER_PRESETS[2].minPostTier, 'verified_human');
 assert.equal(formatV3TrustBadge(2).labelZh, 'Lv.2 證件驗證');
 assert.equal(formatV3TrustBadge(2).labelEn, 'Lv.2 ID check');
+assert.equal(V3_BOARD_TIER_PRESETS[1].labelZh, '一般討論版（預設・回覆與發文需 Lv.1 帳號驗證）');
+assert.equal(V3_BOARD_TIER_PRESETS[1].labelEn, 'General board (default · Lv.1 account verification required to reply and post)');
+assert.equal(V3_BOARD_TIER_PRESETS[2].descriptionZh, '證件驗證專區（回覆與發文需 Lv.2 證件驗證）');
+assert.equal(V3_BOARD_TIER_PRESETS[2].descriptionEn, 'ID-verified board (Lv.2 ID check required to reply and post)');
+assert.equal(CONTRACT_FIXTURES.forum.gatedBoard.title, 'ID-verified board');
+assert.equal(CONTRACT_FIXTURES.forum.gatedBoard.description, 'Lv.2 ID check required to post');
 console.log('ok - residual verification and board requirement copy');

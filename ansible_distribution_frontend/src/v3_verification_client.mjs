@@ -17,8 +17,8 @@ export const V3_BOARD_TIER_PRESETS = Object.freeze([
   Object.freeze({
     tier: 1,
     minPostTier: 'sms_verified',
-    labelZh: '一般討論版（Lv.1 預設・防機器人）',
-    labelEn: 'Verified Accounts (Lv.1 Default)',
+    labelZh: '一般討論版（預設・回覆與發文需 Lv.1 帳號驗證）',
+    labelEn: 'General board (default · Lv.1 account verification required to reply and post)',
     descriptionZh: '需完成 Google / GitHub 帳號匿名去重驗證（$0、10 秒）',
     isDefault: true,
   }),
@@ -27,7 +27,8 @@ export const V3_BOARD_TIER_PRESETS = Object.freeze([
     minPostTier: 'verified_human',
     labelZh: '回覆與發文需 Lv.2 證件驗證',
     labelEn: 'Reply & post: Lv.2 ID check required',
-    descriptionZh: '需完成晶片護照 NFC 匿名去重驗證（一證一號，支援台灣國籍／18+ 屬性）',
+    descriptionZh: '證件驗證專區（回覆與發文需 Lv.2 證件驗證）',
+    descriptionEn: 'ID-verified board (Lv.2 ID check required to reply and post)',
   }),
 ]);
 
