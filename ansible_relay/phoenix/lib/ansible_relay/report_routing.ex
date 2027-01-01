@@ -43,7 +43,9 @@ defmodule AnsibleRelay.ReportRouting do
                 target_ref: item.entity_id,
                 board_id: item.board_id,
                 reason_code: attrs[:reason_code],
-                note: attrs[:note]
+                note: attrs[:note],
+                source_url: attrs[:source_url],
+                signals: attrs[:signals]
               })
             end
           else
@@ -88,7 +90,9 @@ defmodule AnsibleRelay.ReportRouting do
             target_kind: if(type == "context_note", do: "content", else: type),
             target_ref: type <> ":" <> id,
             reason_code: attrs[:reason_code],
-            note: note
+            note: note,
+            source_url: attrs[:source_url],
+            signals: attrs[:signals]
           },
           rate_limit: true
         )
@@ -175,6 +179,24 @@ defmodule AnsibleRelay.ReportRouting do
       ~w(id target_kind target_ref board_id reporter_did reason_code note status inserted_at)a
     )
     |> Map.put(:reviewer, "board")
+  end
+
+  @doc """
+  Board moderation list item: the receipt shape plus the review deadline.
+  Private details are added only when present, and only in this moderator view.
+  """
+  def board_admin_json(%ForumHostReport{} = report) do
+    json =
+      report
+      |> board_json()
+      |> Map.put(:due_at, report.due_at)
+      |> Map.put(:overdue, AnsibleRelay.ReportDetails.overdue?(report))
+
+    if report.source_url || (report.signals || []) != [] do
+      Map.merge(json, %{source_url: report.source_url, signals: report.signals || []})
+    else
+      json
+    end
   end
 
   # Preserve the outer shape and fields of the endpoint that received the report.

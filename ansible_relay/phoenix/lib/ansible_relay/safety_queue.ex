@@ -11,7 +11,52 @@ defmodule AnsibleRelay.SafetyQueue do
   end
 
   def notify(data, did) do
-    if admin?(did), do: Map.put(data, :safety_open, count()), else: data
+    if admin?(did) do
+      overdue = overdue_count()
+      if overdue > 0, do: log_overdue(overdue)
+
+      data
+      |> Map.put(:safety_open, count())
+      |> Map.put(:safety_overdue, overdue)
+    else
+      data
+    end
+  end
+
+  @doc "Number of open platform cases past their review deadline."
+  def overdue_count(now \\ DateTime.utc_now()) do
+    Repo.aggregate(
+      from(e in SafetyEvent, where: e.status == "open" and e.due_at < ^now),
+      :count,
+      log: false
+    )
+  end
+
+  @doc """
+  Reuses the P12 operator alert channel: the same Cloud Logging signal route as
+  ELIX_SAFETY_REPORT_RECEIVED. Emits at most once per hour per node, and only a
+  count, never identities or report details.
+  """
+  def check_overdue(now \\ DateTime.utc_now()) do
+    overdue = overdue_count(now)
+    if overdue > 0, do: log_overdue(overdue)
+    overdue
+  end
+
+  @overdue_log_interval_seconds 3600
+
+  defp log_overdue(overdue) do
+    now = System.system_time(:second)
+    key = {__MODULE__, :overdue_logged_at}
+    last = :persistent_term.get(key, nil)
+
+    if is_nil(last) or now - last >= @overdue_log_interval_seconds do
+      :persistent_term.put(key, now)
+      require Logger
+      Logger.warning("ELIX_SAFETY_CASE_OVERDUE count=#{overdue}")
+    end
+
+    :ok
   end
 
   defp count, do: Repo.aggregate(from(e in SafetyEvent, where: e.status == "open"), :count)
@@ -21,32 +66,50 @@ defmodule AnsibleRelay.SafetyQueue do
          {cursor, ""} when cursor >= 0 and cursor < 9_223_372_036_854_775_807 <-
            Integer.parse(if(is_binary(params["after"]), do: params["after"], else: "0")) do
       history = params["view"] == "history"
+      now = DateTime.utc_now()
 
-      query =
-        if history do
-          from(e in SafetyEvent,
-            where: e.status != "open" and (^cursor == 0 or e.id < ^cursor),
-            order_by: [desc: e.id]
-          )
-        else
-          from(e in SafetyEvent, where: e.status == "open" and e.id > ^cursor, order_by: e.id)
-        end
+      with {:ok, overdue_filter} <- parse_overdue(params["overdue"]) do
+        query =
+          if history do
+            from(e in SafetyEvent,
+              where: e.status != "open" and (^cursor == 0 or e.id < ^cursor),
+              order_by: [desc: e.id]
+            )
+          else
+            from(e in SafetyEvent, where: e.status == "open" and e.id > ^cursor, order_by: e.id)
+          end
 
-      rows = Repo.all(limit(query, ^(@page + 1)), log: false)
-      entries = Enum.take(rows, @page)
+        query =
+          case overdue_filter do
+            nil -> query
+            true -> from(e in query, where: e.status == "open" and e.due_at < ^now)
+            false -> from(e in query, where: not (e.status == "open" and e.due_at < ^now))
+          end
 
-      {:ok,
-       %{
-         account_did: did,
-         open: count(),
-         history: history,
-         cases: Enum.map(entries, &summary(&1, did)),
-         next: if(length(rows) > @page, do: List.last(entries).id)
-       }}
+        rows = Repo.all(limit(query, ^(@page + 1)), log: false)
+        entries = Enum.take(rows, @page)
+
+        {:ok,
+         %{
+           account_did: did,
+           open: count(),
+           overdue: overdue_count(now),
+           history: history,
+           cases: Enum.map(entries, &summary(&1, did)),
+           next: if(length(rows) > @page, do: List.last(entries).id)
+         }}
+      else
+        _ -> {:error, :invalid_request}
+      end
     else
       _ -> {:error, :invalid_request}
     end
   end
+
+  defp parse_overdue(nil), do: {:ok, nil}
+  defp parse_overdue("true"), do: {:ok, true}
+  defp parse_overdue("false"), do: {:ok, false}
+  defp parse_overdue(_), do: :error
 
   defp target(e) do
     with [type, id] <- String.split(e.target_ref, ":", parts: 2),
@@ -78,12 +141,16 @@ defmodule AnsibleRelay.SafetyQueue do
       :inserted_at,
       :reviewer_did,
       :decision_reason,
-      :reviewed_at
+      :reviewed_at,
+      :source_url,
+      :signals,
+      :due_at
     ])
     |> Map.merge(%{
       preview: preview,
       can_remove: e.status == "open" and removable?(item, did),
-      reviewer: "platform"
+      reviewer: "platform",
+      overdue: AnsibleRelay.ReportDetails.overdue?(e)
     })
   end
 

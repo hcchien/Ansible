@@ -52,15 +52,17 @@ defmodule AnsibleRelay.ForumHost.Moderation do
     with :ok <- ReportReason.validate(attrs[:reason_code], attrs[:note]),
          {:ok, board} <- resolve_board(attrs[:board_id]),
          :ok <- validate_target(attrs[:target_kind], attrs[:target_ref]) do
-      attrs = %{
-        target_kind: attrs[:target_kind],
-        target_ref: attrs[:target_ref],
-        board_id: board.hosted_board_id,
-        reporter_did: attrs[:reporter_did],
-        reason_code: attrs[:reason_code],
-        note: attrs[:note],
-        status: "open"
-      }
+      attrs =
+        %{
+          target_kind: attrs[:target_kind],
+          target_ref: attrs[:target_ref],
+          board_id: board.hosted_board_id,
+          reporter_did: attrs[:reporter_did],
+          reason_code: attrs[:reason_code],
+          note: attrs[:note],
+          status: "open"
+        }
+        |> Map.merge(AnsibleRelay.ReportDetails.new_case_fields(attrs))
 
       case open_report(attrs.reporter_did, attrs.target_kind, attrs.target_ref, attrs.reason_code) do
         %ForumHostReport{} = existing -> {:ok, :duplicate, existing}

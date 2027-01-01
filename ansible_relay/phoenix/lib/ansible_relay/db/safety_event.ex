@@ -30,6 +30,9 @@ defmodule AnsibleRelay.Db.SafetyEvent do
     field(:decision_reason, :string)
     field(:reviewed_at, :utc_datetime_usec)
     field(:status, :string, default: "open")
+    field(:source_url, :string)
+    field(:signals, {:array, :string}, default: [])
+    field(:due_at, :utc_datetime_usec, read_after_writes: true)
 
     timestamps(type: :utc_datetime_usec)
   end
@@ -47,7 +50,10 @@ defmodule AnsibleRelay.Db.SafetyEvent do
       :target_ref,
       :reason_code,
       :note,
-      :status
+      :status,
+      :source_url,
+      :signals,
+      :due_at
     ])
     |> validate_required([:event_type, :reporter_did, :target_kind, :target_ref, :reason_code])
     |> validate_inclusion(:event_type, @event_types)

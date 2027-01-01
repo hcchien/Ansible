@@ -495,11 +495,20 @@ defmodule AnsibleRelay.Web.Controllers.ForumHostController do
         note: params["note"]
       }
 
-      if AnsibleRelay.ReportRouting.destination(:board, attrs.reason_code) == :platform and
-           not board_forward_origin?(conn) do
-        send_json(conn, 403, %{error: "invalid_origin"})
-      else
-        send_report_result(conn, AnsibleRelay.ReportRouting.board(attrs))
+      details = AnsibleRelay.ReportDetails.parse(params, attrs.reason_code)
+
+      cond do
+        AnsibleRelay.ReportRouting.destination(:board, attrs.reason_code) == :platform and
+            not board_forward_origin?(conn) ->
+          send_json(conn, 403, %{error: "invalid_origin"})
+
+        match?({:error, _}, details) ->
+          {:error, reason} = details
+          send_json(conn, 422, %{error: error_string(reason)})
+
+        true ->
+          {:ok, details} = details
+          send_report_result(conn, AnsibleRelay.ReportRouting.board(Map.merge(attrs, details)))
       end
     end
   end
@@ -533,7 +542,13 @@ defmodule AnsibleRelay.Web.Controllers.ForumHostController do
 
     case SignedIntent.verify_report_content(params) do
       {:ok, attrs} ->
-        send_report_result(conn, AnsibleRelay.ReportRouting.board(attrs))
+        case AnsibleRelay.ReportDetails.parse(params["report"] || %{}, attrs[:reason_code]) do
+          {:ok, details} ->
+            send_report_result(conn, AnsibleRelay.ReportRouting.board(Map.merge(attrs, details)))
+
+          {:error, reason} ->
+            send_json(conn, 422, %{error: error_string(reason)})
+        end
 
       {:error, :audience_mismatch} ->
         send_json(conn, 403, %{error: "audience_mismatch"})
@@ -614,7 +629,7 @@ defmodule AnsibleRelay.Web.Controllers.ForumHostController do
       case Moderation.list_reports(conn.assigns.verified_did, params["status"] || "open") do
         {:ok, reports} ->
           send_json(conn, 200, %{
-            reports: Enum.map(reports, &AnsibleRelay.ReportRouting.board_json/1)
+            reports: Enum.map(reports, &AnsibleRelay.ReportRouting.board_admin_json/1)
           })
 
         {:error, :not_board_moderator} ->

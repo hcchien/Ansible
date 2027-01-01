@@ -33,6 +33,8 @@ defmodule AnsibleRelay.Web.Controllers.SafetyReportController do
             do: SafetyQueue.page(did, conn.query_params),
             else: SafetyQueue.decide(did, conn.body_params)
 
+        if action == :list, do: SafetyQueue.check_overdue()
+
         case result do
           {:ok, data} -> send_json(conn, 200, data)
           {:error, :already_closed} -> send_json(conn, 409, %{error: "already_closed"})
@@ -120,38 +122,58 @@ defmodule AnsibleRelay.Web.Controllers.SafetyReportController do
           &Map.has_key?(params, &1)
         )
 
-    if valid do
-      case Queries.content(type, id) do
-        nil ->
-          send_json(conn, 404, %{error: "content_not_found"})
+    details = AnsibleRelay.ReportDetails.parse(params, params["reason_code"])
 
-        item ->
-          send_result(
-            conn,
-            AnsibleRelay.ReportRouting.platform(
-              %{
-                event_type: params["event_type"],
-                reporter_did: conn.assigns.verified_did,
-                subject_did: item.author_did,
-                target_kind: if(type in ~w(murmur note context_note), do: "content", else: type),
-                target_ref: type <> ":" <> id,
-                reason_code: params["reason_code"],
-                note: note
-              },
-              item,
-              rate_limit: true
+    cond do
+      not valid ->
+        send_json(conn, 422, %{error: "invalid_safety_event"})
+
+      match?({:error, _}, details) ->
+        {:error, reason} = details
+        send_json(conn, 422, %{error: Atom.to_string(reason)})
+
+      true ->
+        {:ok, details} = details
+
+        case Queries.content(type, id) do
+          nil ->
+            send_json(conn, 404, %{error: "content_not_found"})
+
+          item ->
+            send_result(
+              conn,
+              AnsibleRelay.ReportRouting.platform(
+                Map.merge(details, %{
+                  event_type: params["event_type"],
+                  reporter_did: conn.assigns.verified_did,
+                  subject_did: item.author_did,
+                  target_kind:
+                    if(type in ~w(murmur note context_note), do: "content", else: type),
+                  target_ref: type <> ":" <> id,
+                  reason_code: params["reason_code"],
+                  note: note
+                }),
+                item,
+                rate_limit: true
+              )
             )
-          )
-      end
-    else
-      send_json(conn, 422, %{error: "invalid_safety_event"})
+        end
     end
   end
 
   def create(conn, params) do
     case SafetyReportIntent.verify(params) do
       {:ok, attrs} ->
-        send_result(conn, AnsibleRelay.ReportRouting.signed_platform(attrs))
+        case AnsibleRelay.ReportDetails.parse(params["report"] || %{}, attrs[:reason_code]) do
+          {:ok, details} ->
+            send_result(
+              conn,
+              AnsibleRelay.ReportRouting.signed_platform(Map.merge(attrs, details))
+            )
+
+          {:error, reason} ->
+            send_json(conn, 422, %{error: Atom.to_string(reason)})
+        end
 
       {:error, :audience_mismatch} ->
         send_json(conn, 403, %{error: "audience_mismatch"})

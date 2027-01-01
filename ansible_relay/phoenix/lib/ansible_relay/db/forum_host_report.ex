@@ -28,6 +28,9 @@ defmodule AnsibleRelay.Db.ForumHostReport do
     field(:reason_code, :string)
     field(:note, :string)
     field(:status, :string, default: "open")
+    field(:source_url, :string)
+    field(:signals, {:array, :string}, default: [])
+    field(:due_at, :utc_datetime_usec, read_after_writes: true)
 
     timestamps(type: :utc_datetime_usec)
   end
@@ -44,7 +47,10 @@ defmodule AnsibleRelay.Db.ForumHostReport do
       :reporter_did,
       :reason_code,
       :note,
-      :status
+      :status,
+      :source_url,
+      :signals,
+      :due_at
     ])
     |> validate_required([:target_kind, :target_ref, :board_id, :reporter_did, :reason_code])
     |> validate_inclusion(:target_kind, @target_kinds)

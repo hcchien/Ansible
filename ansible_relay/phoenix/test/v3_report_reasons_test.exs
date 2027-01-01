@@ -278,7 +278,7 @@ defmodule AnsibleRelay.V3ReportReasonsTest do
       assert decode(retry)["event"] == event
 
       queue = decode(get_as(admin, "/api/v3/safety/cases"))
-      assert Enum.sort(Map.keys(queue)) == ~w(account_did cases history next open)
+      assert Enum.sort(Map.keys(queue)) == ~w(account_did cases history next open overdue)
       assert [%{"reason_code" => ^code}] = queue["cases"]
     end
   end

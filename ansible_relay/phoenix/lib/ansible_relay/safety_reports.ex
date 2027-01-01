@@ -38,7 +38,13 @@ defmodule AnsibleRelay.SafetyReports do
   end
 
   defp insert(attrs) do
-    changeset = SafetyEvent.changeset(%SafetyEvent{}, Map.put(attrs, :status, "open"))
+    changeset =
+      SafetyEvent.changeset(
+        %SafetyEvent{},
+        attrs
+        |> Map.put(:status, "open")
+        |> Map.merge(AnsibleRelay.ReportDetails.new_case_fields(attrs))
+      )
 
     case Repo.insert(changeset, log: false) do
       {:ok, event} ->

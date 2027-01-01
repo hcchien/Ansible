@@ -115,3 +115,77 @@ Migration `20261230233000_deduplicate_reports_by_reason` 將 `safety_events` 和
 回滾時若同一人對同一目標仍有多個不同類別的未結案案件，migration 會中止並保留所有資料；須先處理這些案件才能回滾。
 
 檢舉只會建立待審案件並通知管理員，不會自動移除內容、鎖定討論、凍結帳號或變更信任等級。只有授權人員明確做出的處置才會產生效果。
+
+## B1c：私密補充欄位、審查期限與公開理由
+
+### source_url 與 signals
+
+\`POST /api/v3/safety/reports\`（Bearer 或 Web cookie）可選填兩個私密欄位。舊版簽章入口 \`POST /api/v1/safety/reports\` 與看板入口 \`POST /api/v1/forum-host/reports\`、\`POST /api/v1/forum-host/web/reports\` 也接受相同欄位；簽章入口的欄位放在已簽章的 \`report\` 物件內，因此包含在簽章範圍中。
+
+| 欄位 | 適用類別 | 限制 |
+|---|---|---|
+| \`source_url\` | 僅 \`suspected_misinformation\` | 選填，單一字串，去除前後空白後最多 2,048 字元，只接受 \`http://\` 或 \`https://\` 且須有主機名稱。伺服器只做格式檢查，不會擷取或連線該網址。 |
+| \`signals\` | 兩個新類別 | 選填，字串陣列。每個類別只接受自己的代碼，數量上限為該類別的代碼數；重複代碼會去除，並依下表順序儲存。 |
+
+signals 代碼（U3 chips）：
+
+| reason_code | signals |
+|---|---|
+| \`suspected_misinformation\` | \`inaccurate\`（與事實不符）、\`outdated\`（過時資訊）、\`misleading\`（斷章取義或誤導）、\`unsourced\`（缺少來源依據） |
+| \`suspected_automated_or_ai_account\` | \`high_frequency\`、\`repeated_content\`、\`irrelevant_replies\`、\`similar_across_accounts\`、\`external_link_flood\`、\`appears_automated\` |
+
+\`\`\`json
+{
+  "event_type": "report_content",
+  "entity_type": "thread",
+  "entity_id": "safety-target",
+  "reason_code": "suspected_misinformation",
+  "source_url": "https://example.org/fact-check",
+  "signals": ["inaccurate", "unsourced"],
+  "note": "哪一部分有疑問（選填）"
+}
+\`\`\`
+
+- 未提供、\`null\` 或空字串／空陣列都視為未填，舊客戶端不受影響。
+- \`source_url\` 格式錯誤、超過長度，或用在疑似假資訊以外的類別：422 \`{"error":"invalid_source_url"}\`。
+- \`signals\` 不是陣列、含未知代碼、含其他類別的代碼、用在舊類別，或數量超過上限：422 \`{"error":"invalid_signals"}\`。
+- 收據（201／200）不包含 \`source_url\`、\`signals\` 或 \`due_at\`。重複檢舉回傳原案件，不覆寫原本的補充資料。
+- 這兩個欄位只出現在審查端列表：\`GET /api/v3/safety/cases\` 的平台案件；若設定把類別改送到看板，則只出現在 \`GET /api/v1/forum-host/web/moderation/reports\` 的看板管理列表，且只在有填寫時出現。公開 API、公開處置狀態與通知都不包含它們。
+
+### due_at 與 overdue
+
+- 每筆平台案件與看板檢舉在建立時設定 \`due_at\` = 建立時間 + 7 天。天數可用 application env \`:report_case_due_days\` 調整（正整數，預設 7），只影響之後建立的案件。
+- \`GET /api/v3/safety/cases\`（含 \`view=history\`）的每個案件新增 \`due_at\`、\`overdue\`、\`source_url\`、\`signals\`；回應外層新增 \`overdue\`，為目前逾期的未結案平台案件總數。
+- \`overdue\` 只在案件仍為 \`open\` 且目前時間晚於 \`due_at\` 時為 \`true\`；已結案的案件一律為 \`false\`。
+- 可用 \`?overdue=true\` 或 \`?overdue=false\` 篩選；其他值回傳 422。排序維持原本的 id 順序與 \`after\` 游標。由於期限固定，未結案列表依 id 由舊到新排列時，逾期案件自然排在前面。
+- 看板管理列表 \`GET /api/v1/forum-host/web/moderation/reports\` 的每個項目新增 \`due_at\` 與 \`overdue\`。檢舉收據不變。
+- 逾期告警沿用 P12 既有的管理員通知：平台管理員呼叫 \`GET /api/v3/notifications\` 時，除了原本的 \`safety_open\`，另回傳 \`safety_overdue\`（逾期未結案數）。非管理員不會看到這兩個欄位。
+- 另外，管理員讀取通知或案件列表時，若有逾期案件，Relay 會寫入 \`ELIX_SAFETY_CASE_OVERDUE count=N\` 警告日誌，每個節點最多每小時一次，只含數量。注意：正式站既有的 Cloud Monitoring 告警只比對 \`ELIX_SAFETY_REPORT_RECEIVED\`，不會因這行日誌寄信；要寄信須另行新增告警條件。
+
+\`\`\`json
+{
+  "open": 3,
+  "overdue": 1,
+  "history": false,
+  "cases": [
+    {
+      "id": 123,
+      "reason_code": "suspected_misinformation",
+      "reviewer": "platform",
+      "status": "open",
+      "source_url": "https://example.org/fact-check",
+      "signals": ["inaccurate"],
+      "due_at": "2027-01-08T03:00:00.000000Z",
+      "overdue": true
+    }
+  ]
+}
+\`\`\`
+
+### 檢舉人與審查結果
+
+審查結案、駁回或移除內容時，不會對檢舉人送出任何推播、站內通知或電子郵件。Relay 沒有這類路徑；測試會在檢舉人註冊推播裝置後結案，確認沒有推播送出，且檢舉人的通知列表不變。
+
+### Migration
+
+\`20270101000000_add_report_details_and_due_at\` 在 \`safety_events\` 與 \`forum_host_reports\` 新增 \`source_url\`、\`signals\`、\`due_at\`，並把既有資料的 \`due_at\` 回填為 \`inserted_at\` + 7 天。可回滾，回滾只移除這三個欄位與索引，不刪除案件。部署新版 Relay 前須先執行。
