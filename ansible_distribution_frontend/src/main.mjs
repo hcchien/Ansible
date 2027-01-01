@@ -51,6 +51,7 @@ const pageController = createPageController({
     ? globalThis.__ELIX_RUNTIME_CONFIG__?.initialSessionLookup : undefined,
   sessionLifecycle,
   forumDataAdapter,
+  historyLike: window.history,
 });
 
 createForumUiApp({

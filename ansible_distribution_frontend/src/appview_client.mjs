@@ -168,7 +168,7 @@ export async function searchPublicContent({ appViewBaseUrl, fetchImpl = globalTh
 
 // Same public read contract and defaults as the native V3 timeline client.
 export async function fetchTimelineFeed({ appViewBaseUrl, fetchImpl = globalThis.fetch,
-  readerDid = null, guestHome = false, authenticatedHome = false, viewerDid = null, includeEngagement = true, cursor = null, sort = 'chronological', minTrustTier = 0, limit = 50 }) {
+  readerDid = null, guestHome = false, authenticatedHome = false, viewerDid = null, includeEngagement = true, cursor = null, sort = 'chronological', minTrustTier = 0, limit = 50, signal }) {
   const params = new URLSearchParams({limit: String(limit)});
   if (!includeEngagement) params.set('include_engagement', 'false');
   if (guestHome && !readerDid && !authenticatedHome) params.set('scope', 'boards');
@@ -178,7 +178,7 @@ export async function fetchTimelineFeed({ appViewBaseUrl, fetchImpl = globalThis
   if (sort === 'human_weighted') params.set('sort', sort);
   if (minTrustTier === 2) params.set('min_trust_tier', '2');
   return createRelayApiClient({relayBaseUrl: appViewBaseUrl, fetchImpl}).getJson(
-    `/api/${authenticatedHome ? 'v3/home' : `v1/${readerDid ? 'home' : 'explore'}`}?${params}`, {authenticated: authenticatedHome});
+    `/api/${authenticatedHome ? 'v3/home' : `v1/${readerDid ? 'home' : 'explore'}`}?${params}`, {authenticated: authenticatedHome, ...(signal ? {signal} : {})});
 }
 
 export async function fetchEngagement({appViewBaseUrl, fetchImpl = globalThis.fetch, targets, viewerDid = null}) {

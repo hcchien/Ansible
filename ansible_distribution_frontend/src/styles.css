@@ -4987,6 +4987,7 @@ h4 {
 /* Shared timeline controls and cards preserve the server's item ordering. */
 .feed-controls, .feed-pagination { display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem 1rem; }
 .feed-controls .is-selected { border-color: currentColor; font-weight: 700; }
+.feed-filter { display: contents; }
 .timeline-item header { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 .timeline-item header time { margin-left: auto; }
 .timeline-item-body { display: block; color: inherit; text-decoration: none; }

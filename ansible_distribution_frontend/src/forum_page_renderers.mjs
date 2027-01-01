@@ -683,7 +683,7 @@ function renderThreadDetail(viewModel, uiState = {}) {
               <elix-taste board="${escapeAttribute(board.legacyHostedBoardId || boardId)}" thread="${escapeAttribute(thread.id)}"></elix-taste>
               <elix-companions board="${escapeAttribute(board.legacyHostedBoardId || boardId)}" thread="${escapeAttribute(thread.id)}"></elix-companions>
             </div>
-            <a class="button" href="${escapeAttribute(threadLink + (humansOnly ? '' : '?min_trust_tier=2'))}">${escapeHtml(t(humansOnly ? 'thread.showAll' : 'feed.humansOnly'))}</a>
+            <a class="button" href="${escapeAttribute(threadLink + (humansOnly ? '' : '?min_trust_tier=2'))}">${escapeHtml(t(humansOnly ? 'thread.showAll' : 'feed.lv2Only'))}</a>
             ${renderCommunityNotes(viewModel.communityNotes ?? [], context)}
             ${locked || context.replyGate ? '' : renderLocalDraft(viewModel, boardPostingGate(board,viewModel.session), thread.id)}
             ${renderThreadReplyComposer({ locked, context, draft: uiState.replyDraft })}
@@ -2689,12 +2689,15 @@ function feedHref(viewModel, changes = {}) {
 function renderFeedControls(viewModel) {
   const params = viewModel.route?.params ?? {};
   const weighted = params.sort === 'human_weighted';
-  const humans = params.minTrustTier === 2;
-  const link = (label, changes, selected, title = '') => `<a class="secondary-action${selected ? ' is-selected' : ''}" href="${escapeAttribute(feedHref(viewModel, {...changes, cursor: null}))}" aria-current="${selected ? 'true' : 'false'}"${title ? ` title="${escapeAttribute(title)}"` : ''}>${escapeHtml(label)}</a>`;
+  const lv2 = params.minTrustTier === 2;
+  const link = (label, changes, selected, title = '') => `<a class="secondary-action${selected ? ' is-selected' : ''}" data-feed-control href="${escapeAttribute(feedHref(viewModel, {...changes, cursor: null}))}" aria-current="${selected ? 'true' : 'false'}"${title ? ` title="${escapeAttribute(title)}"` : ''}>${escapeHtml(label)}</a>`;
   return `<nav class="feed-controls" aria-label="${escapeAttribute(t('feed.controls'))}">
     ${link(t('feed.latest'), {sort: 'chronological'}, !weighted)}
     ${link(t('feed.verifiedFirst'), {sort: 'human_weighted'}, weighted, t('feed.verifiedExplanation'))}
-    ${link(t('feed.humansOnly'), {minTrustTier: humans ? 0 : 2}, humans)}
+    <span class="feed-filter" role="group" aria-label="${escapeAttribute(t('feed.filterLabel'))}">
+      ${link(t('feed.filterAll'), {minTrustTier: 0}, !lv2)}
+      ${link(t('feed.lv2Only'), {minTrustTier: 2}, lv2, t('feed.filterExplanation'))}
+    </span>
   </nav>`;
 }
 

@@ -224,7 +224,7 @@ export function createForumDataAdapter({
   }
 
   async function loadForumHome({ sessionViewModel, initialPublicFeed, includePublicFeed = false, progressive = false,
-    cursor = null, sort = 'chronological', minTrustTier = 0 } = {}) {
+    cursor = null, sort = 'chronological', minTrustTier = 0, signal } = {}) {
     // Read metadata and the single timeline concurrently; never fan out across
     // boards or re-fetch every author just to render the home feed.
     const feedRequest = includePublicFeed ? loadFeed() : Promise.resolve(null);
@@ -237,6 +237,7 @@ export function createForumDataAdapter({
           readerDid: sessionViewModel?.authenticated ? sessionViewModel.subjectDid : null,
           authenticatedHome: sessionViewModel?.authenticated && sessionViewModel.authRail === 'v3_hosted',
           cursor, sort, minTrustTier,
+          ...(signal ? {signal} : {}),
           limit: cursor == null && (progressive || !sessionViewModel?.authenticated)
             ? firstFeedPageSize : olderFeedPageSize,
           includeEngagement: !progressive,
