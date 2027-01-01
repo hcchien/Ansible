@@ -107,7 +107,9 @@ assert.match(profileHtml, /class="cols profile-layout"/);
 assert.match(profileHtml, /Mira Lin/);
 assert.match(profileHtml, /profile-title[\s\S]*profile-info-title[\s\S]*profile-posts-title/);
 assert.match(profileHtml, /<details><summary>帳號識別碼（DID）<\/summary>/);
-assert.equal(profileHtml.match(/Lv\.2 證件驗證/g)?.length, 1);
+// The profile info row shows the Lv.2 badge once (label + panel title repeat the text).
+assert.equal(profileHtml.match(/class="trust-badge trust-badge--lv2"/g)?.length, 1);
+assert.match(profileHtml, /data-trust-surface="publicProfile"/);
 const unavailableProfile = renderPageBody(buildAppViewModel({
   route: {pageId: PAGE_IDS.profile, params: {did: 'did:elix:test'}},
   forum: {profile: {missing:true, unavailable:true}, profilePostsUnavailable:true},
@@ -193,7 +195,7 @@ assert.match(boardHtml, /class="board-head"/);
 assert.match(boardHtml, /class="card thread-list"/);
 assert.match(boardHtml, /BOARD ACTIVITY/);
 assert.doesNotMatch(boardHtml, /New thread|Sign in to post|Self-custody DID/);
-assert.doesNotMatch(boardHtml, /class="gate-badge"|真人驗證版/);
+assert.match(boardHtml, /data-board-requirements>公開閱讀 · 回覆與發文：登入即可/);
 
 const renderLegacy = cluster_status => renderPageBody(buildAppViewModel({
   route: {
@@ -269,7 +271,7 @@ const belowTierVm = buildAppViewModel({
   forum: gatedForum,
 });
 const belowTierHtml = renderPageBody(belowTierVm);
-assert.match(belowTierHtml, /class="gate-badge"/);
+assert.match(belowTierHtml, /data-board-requirements>[^<]*回覆與發文需 Lv\.2 證件驗證/);
 assert.match(belowTierHtml, /class="card deliberation-list is-populated"/);
 assert.match(belowTierHtml, /怎麼產生第二個有本土意識的政黨/);
 assert.match(belowTierHtml, /回覆與發文需 Lv\.2 證件驗證/);
@@ -317,7 +319,7 @@ const verifiedHumanVm = buildAppViewModel({
   forum: gatedForum,
 });
 const verifiedHumanHtml = renderPageBody(verifiedHumanVm);
-assert.match(verifiedHumanHtml, /class="gate-badge"/);
+assert.match(verifiedHumanHtml, /data-board-requirements>[^<]*回覆與發文需 Lv\.2 證件驗證/);
 assert.match(verifiedHumanHtml, /回覆與發文需 Lv\.2 證件驗證/);
 assert.match(verifiedHumanHtml, /data-action="new-thread"/);
 assert.doesNotMatch(verifiedHumanHtml, /class="gate-blocked"/);
@@ -356,7 +358,7 @@ const anonymousGatedVm = buildAppViewModel({
   forum: { ...gatedForum, capabilities: { canCreateThread: false, canReply: false } },
 });
 const anonymousGatedHtml = renderPageBody(anonymousGatedVm);
-assert.match(anonymousGatedHtml, /class="gate-badge"/);
+assert.match(anonymousGatedHtml, /data-board-requirements/);
 assert.match(anonymousGatedHtml, /回覆與發文需 Lv\.2 證件驗證/);
 assert.match(anonymousGatedHtml, /登入後發文/);
 assert.doesNotMatch(anonymousGatedHtml, /class="gate-blocked"/);
@@ -384,7 +386,7 @@ const gatedDirectoryVm = buildAppViewModel({
   forum: { ...gatedForum, board: null },
 });
 const gatedDirectoryHtml = renderPageBody(gatedDirectoryVm);
-assert.match(gatedDirectoryHtml, /class="gate-badge"/);
+assert.match(gatedDirectoryHtml, /data-board-requirements/);
 assert.match(gatedDirectoryHtml, /回覆與發文需 Lv\.2 證件驗證/);
 
 const credentialBoard = normalizeHostedBoard({
@@ -430,8 +432,8 @@ const credentialBoardVm = buildAppViewModel({
   },
 });
 const credentialBoardHtml = renderPageBody(credentialBoardVm);
-assert.match(credentialBoardHtml, /<span class="gate-badge">發文需持有此看板指定的憑證<\/span>/);
-assert.match(credentialBoardHtml, /<p>發文需持有此看板指定的憑證<\/p>/);
+assert.match(credentialBoardHtml, /data-board-requirements>[^<]*回覆與發文需持有 此看板指定的憑證/);
+assert.match(credentialBoardHtml, /<p>公開閱讀 · 回覆與發文需持有 此看板指定的憑證<\/p>/);
 assert.doesNotMatch(credentialBoardHtml.split('class="board-head"')[1].split('</section>')[0], /護照 NFC/);
 assert.doesNotMatch(credentialBoardHtml, /MembershipCredential|NationalityCredential|membership = member|Wallet 憑證/);
 assert.match(credentialBoardHtml, /<button class="primary-action" type="button" disabled>/);
@@ -607,7 +609,7 @@ assert.match(moderatedBoardHtml, /class="board-thread-row standalone-content-car
 assert.match(moderatedBoardHtml, /class="timeline-actions"/);
 assert.doesNotMatch(moderatedBoardHtml, /class="board-thread-status"|class="board-thread-avatar"/);
 assert.match(moderatedBoardHtml, /class="did-handle profile-author-link"/);
-assert.match(moderatedBoardHtml, /class="pk-pill"/);
+assert.doesNotMatch(moderatedBoardHtml, /pk-pill/);
 assert.doesNotMatch(moderatedBoardHtml, /class="thread-posts"/);
 
 // Board rows stay summary-only; removed content is visible in the thread detail projection.
@@ -678,10 +680,10 @@ assert.match(threadDetailHtml, /class="thread-hd"/);
 assert.match(threadDetailHtml, /THREAD · 討論串/);
 assert.match(threadDetailHtml, /Open thread/);
 assert.match(threadDetailHtml, /class="did-handle profile-author-link"/);
-assert.match(threadDetailHtml, /class="pk-pill"/);
+assert.doesNotMatch(threadDetailHtml, /pk-pill/);
 assert.match(threadDetailHtml, /class="thread-op"/);
-assert.match(threadDetailHtml, /起頭 · <details class="trust-explanation">/);
-assert.match(threadDetailHtml, /不保證內容真實/);
+assert.match(threadDetailHtml, /<span class="thread-source">起頭<\/span>/);
+assert.match(threadDetailHtml, /內容自發布後未被更改（由 Elix 伺服器驗證）/);
 assert.match(threadDetailHtml, /reply content from AppView/);
 assert.match(
   threadDetailHtml,

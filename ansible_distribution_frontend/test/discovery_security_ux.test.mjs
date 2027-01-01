@@ -29,4 +29,5 @@ console.log('ok - discovery reads real posts contract, escapes content, and bind
 const boardsHtml = renderPageBody(buildAppViewModel({route:parseRoute('#/boards'),forum:{boards:[{id:'general',title:'General',permissions:{canWrite:true}}]}}));
 assert.match(boardsHtml,/可瀏覽的公開看板/);
 assert.doesNotMatch(boardsHtml,/已訂閱與可用看板|BOARDS · 訂閱的板/);
-assert.match(boardsHtml,/需登入與符合資格/);
+assert.match(boardsHtml,/公開閱讀 · 回覆與發文：登入即可/);
+assert.doesNotMatch(boardsHtml,/需登入與符合資格|唯讀/);

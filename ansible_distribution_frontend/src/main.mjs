@@ -124,7 +124,7 @@ if (discussionPilots && globalThis.customElements && !customElements.get('elix-c
         card.className = 'card featured-consensus-card';
         const label = document.createElement('small');
         label.textContent = topic?.count != null
-          ? (zh ? '精選話題 · 依公開高信任性意見參與數' : 'Popular deliberation · published high-trust participation')
+          ? (zh ? '精選話題 · 依公開的已驗證參與者人數' : 'Popular deliberation · based on the published number of verified participants')
           : (zh ? '近期話題' : 'Recent deliberation');
         card.append(label);
         if (topic) {

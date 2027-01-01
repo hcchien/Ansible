@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { summary, nextCards, entryCards, topicConsent } from '../src/consensus_view.mjs';
 
-test('consensus shows only all and high-trust opinions with unchanged route identifiers', () => {
+test('consensus shows only all and verified-participant opinions with unchanged route identifiers', () => {
   const make = (cohort) => summary({
     board: 'general',
     id: 'topic',
@@ -12,13 +12,13 @@ test('consensus shows only all and high-trust opinions with unchanged route iden
     report: { cohort, status: 'insufficient', items: [], reason_codes: [] },
   });
   const high = make('verified_human');
-  assert.match(high, /aria-current="true"[^>]*>高信任性意見/);
-  assert.match(high, /高信任性意見樣本不足/);
-  assert.match(high, /均具有效 Lv\.2[\s\S]*有效社群見證/);
+  assert.match(high, /aria-current="true"[^>]*>已驗證參與者/);
+  assert.match(high, /已驗證參與者樣本不足/);
+  assert.match(high, /這組包含具有效 Lv\.2 證件驗證的帳號[\s\S]*有效社群見證/);
   assert.match(high, /不加權/);
   const all = make('all_accounts');
   assert.match(all, /aria-current="true"[^>]*\?cohort=all_accounts">全體意見/);
-  assert.doesNotMatch(all, /高信任性意見樣本不足/);
+  assert.doesNotMatch(all, /已驗證參與者樣本不足/);
 });
 
 test('under review describes the displayed snapshot using its original eligibility rules', () => {
@@ -28,7 +28,7 @@ test('under review describes the displayed snapshot using its original eligibili
     last_safe: { algorithm_version: '1.0', items: [], reason_codes: [] },
   });
   assert.match(html, /方法 v1\.0/);
-  assert.match(html, /僅納入作答與統計時均具有效 Lv\.2/);
+  assert.match(html, /這份報告的已驗證參與者只包含作答和統計時都具有效 Lv\.2/);
   assert.doesNotMatch(html, /有效社群見證/);
 });
 
@@ -120,4 +120,15 @@ test('topic consent is scoped separately from a vote and witness opt-in is indep
   assert.doesNotMatch(topicConsent(t, true, false), /id="witness-consent" checked/);
   assert.match(topicConsent(t, true, true), /id="witness-consent" checked/);
   assert.doesNotMatch(topicConsent({}, true, true), /witness-consent/);
+});
+
+test('W3 rename keeps cohort identifiers and the 全體意見 label', () => {
+  const make = (cohort) => summary({
+    board: 'general', id: 'topic', status: 'collecting', source_urls: [], statements: [],
+    report: { cohort, status: 'insufficient', items: [], reason_codes: [] },
+  });
+  const high = make('verified_human');
+  assert.doesNotMatch(high, /高信任性/);
+  assert.match(high, /href="[^"]*#results">已驗證參與者/);
+  assert.match(make('all_accounts'), />全體意見</);
 });
