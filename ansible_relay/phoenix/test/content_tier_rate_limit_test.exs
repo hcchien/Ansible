@@ -84,14 +84,25 @@ defmodule AnsibleRelay.ContentTierRateLimitTest do
   defp burst(tier) do
     {account, token} = account(tier)
     b = board(account)
+    previous = Application.fetch_env(:ansible_relay, :abuse_detector_clock)
+    frozen = System.monotonic_time(:millisecond)
+    # Keep slow test runs from refilling tokens between consecutive writes.
+    Application.put_env(:ansible_relay, :abuse_detector_clock, fn -> frozen end)
 
-    Enum.reduce_while(1..20, 0, fn n, acc ->
-      case thread(token, b, n) do
-        %{status: 201} -> {:cont, acc + 1}
-        %{status: 429} = c -> {:halt, {acc, c}}
-        other -> flunk("unexpected status #{other.status}: #{other.resp_body}")
+    try do
+      Enum.reduce_while(1..20, 0, fn n, acc ->
+        case thread(token, b, n) do
+          %{status: 201} -> {:cont, acc + 1}
+          %{status: 429} = c -> {:halt, {acc, c}}
+          other -> flunk("unexpected status #{other.status}: #{other.resp_body}")
+        end
+      end)
+    after
+      case previous do
+        {:ok, clock} -> Application.put_env(:ansible_relay, :abuse_detector_clock, clock)
+        :error -> Application.delete_env(:ansible_relay, :abuse_detector_clock)
       end
-    end)
+    end
   end
 
   defp counter(tier, type, result) do
