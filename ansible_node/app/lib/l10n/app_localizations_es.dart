@@ -553,84 +553,91 @@ class AppLocalizationsEs extends AppLocalizations {
   String get addBoard => 'Agregar tablero';
 
   @override
-  String get draftStatusSaving => 'Saving draft…';
+  String get draftStatusSaving => 'Guardando borrador…';
 
   @override
-  String get draftStatusSaved => 'Draft saved';
+  String get draftStatusSaved => 'Borrador guardado';
 
   @override
-  String get draftStatusLocalOnly => 'Saved on this device only';
+  String get draftStatusLocalOnly => 'Guardado solo en este dispositivo';
 
   @override
-  String get draftStatusOffline => 'Offline · saved on this device';
+  String get draftStatusOffline =>
+      'Sin conexión · guardado en este dispositivo';
 
   @override
-  String get draftStatusSaveFailed => 'Could not sync draft';
+  String get draftStatusSaveFailed => 'No se pudo sincronizar el borrador';
 
   @override
-  String get draftStatusLocked => 'Drafts locked · unlock to sync';
+  String get draftStatusLocked =>
+      'Borradores bloqueados · desbloquéelos para sincronizar';
 
   @override
-  String get draftStatusUndecryptable => 'Unable to decrypt this draft';
+  String get draftStatusUndecryptable => 'No se puede descifrar este borrador';
 
   @override
-  String get draftStatusPublished => 'This draft has already been published';
+  String get draftStatusPublished => 'Este borrador ya se publicó';
 
   @override
-  String get draftStatusNearLimit => 'Draft is close to the size limit';
+  String get draftStatusNearLimit =>
+      'El borrador está cerca del límite de tamaño';
 
   @override
-  String get draftRetryAction => 'Retry';
+  String get draftRetryAction => 'Reintentar';
 
   @override
-  String get draftSaveAsNew => 'Save as new draft';
+  String get draftSaveAsNew => 'Guardar como borrador nuevo';
 
   @override
-  String get draftKeepAndClose => 'Keep draft & close';
+  String get draftKeepAndClose => 'Conservar borrador y cerrar';
 
   @override
-  String get draftConflictTitle => 'Newer draft on another device';
+  String get draftConflictTitle =>
+      'Hay un borrador más reciente en otro dispositivo';
 
   @override
   String get draftConflictBody =>
-      'This draft was updated elsewhere. Choose which version to keep.';
+      'Este borrador se actualizó en otro lugar. Elija qué versión desea conservar.';
 
   @override
-  String get draftConflictKeepBoth => 'Keep both';
+  String get draftConflictKeepBoth => 'Conservar ambos';
 
   @override
-  String get draftConflictUseServer => 'Use server version';
+  String get draftConflictUseServer => 'Usar la versión del servidor';
 
   @override
-  String get draftConflictKeepLocal => 'Keep this device\'s version';
+  String get draftConflictKeepLocal =>
+      'Conservar la versión de este dispositivo';
 
   @override
   String get draftPublishUnknown =>
-      'Could not confirm whether your post was published. Retry with the same request?';
+      'No se pudo confirmar si su contenido se publicó. ¿Desea reintentarlo con la misma solicitud?';
 
   @override
-  String get draftRetryPublish => 'Retry publish';
+  String get draftRetryPublish => 'Reintentar publicación';
 
   @override
-  String get draftSyncSettingTitle => 'Sync encrypted drafts';
+  String get draftSyncSettingTitle => 'Sincronizar borradores cifrados';
 
   @override
   String get draftSyncSettingSubtitle =>
-      'Encrypt drafts on this device before syncing across devices.';
+      'Los borradores se cifran en este dispositivo antes de sincronizarse con otros dispositivos.';
 
   @override
-  String get draftResetKeyTitle => 'Reset draft key';
+  String get draftResetKeyTitle => 'Restablecer la clave de los borradores';
 
   @override
-  String get draftLogoutUnsyncedTitle => 'Unsynced drafts on this device';
+  String get draftLogoutUnsyncedTitle =>
+      'Hay borradores sin sincronizar en este dispositivo';
 
   @override
   String get draftLogoutUnsyncedBody =>
-      'Some drafts have not finished syncing. Choose what to do before signing out.';
+      'Algunos borradores no terminaron de sincronizarse. Elija qué hacer antes de cerrar sesión.';
 
   @override
-  String get draftLogoutKeepEncrypted => 'Keep encrypted copy & sign out';
+  String get draftLogoutKeepEncrypted =>
+      'Conservar copia cifrada y cerrar sesión';
 
   @override
-  String get draftLogoutDiscard => 'Discard & sign out';
+  String get draftLogoutDiscard => 'Descartar y cerrar sesión';
 }

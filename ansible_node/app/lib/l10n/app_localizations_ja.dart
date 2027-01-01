@@ -538,84 +538,81 @@ class AppLocalizationsJa extends AppLocalizations {
   String get addBoard => 'ボードを追加';
 
   @override
-  String get draftStatusSaving => 'Saving draft…';
+  String get draftStatusSaving => '下書きを保存中…';
 
   @override
-  String get draftStatusSaved => 'Draft saved';
+  String get draftStatusSaved => '下書きを保存しました';
 
   @override
-  String get draftStatusLocalOnly => 'Saved on this device only';
+  String get draftStatusLocalOnly => 'このデバイスにのみ保存されています';
 
   @override
-  String get draftStatusOffline => 'Offline · saved on this device';
+  String get draftStatusOffline => 'オフライン · このデバイスに保存済み';
 
   @override
-  String get draftStatusSaveFailed => 'Could not sync draft';
+  String get draftStatusSaveFailed => '下書きを同期できませんでした';
 
   @override
-  String get draftStatusLocked => 'Drafts locked · unlock to sync';
+  String get draftStatusLocked => '下書きはロックされています · ロックを解除して同期';
 
   @override
-  String get draftStatusUndecryptable => 'Unable to decrypt this draft';
+  String get draftStatusUndecryptable => 'この下書きを復号できません';
 
   @override
-  String get draftStatusPublished => 'This draft has already been published';
+  String get draftStatusPublished => 'この下書きはすでに公開されています';
 
   @override
-  String get draftStatusNearLimit => 'Draft is close to the size limit';
+  String get draftStatusNearLimit => '下書きがサイズ上限に近づいています';
 
   @override
-  String get draftRetryAction => 'Retry';
+  String get draftRetryAction => '再試行';
 
   @override
-  String get draftSaveAsNew => 'Save as new draft';
+  String get draftSaveAsNew => '新しい下書きとして保存';
 
   @override
-  String get draftKeepAndClose => 'Keep draft & close';
+  String get draftKeepAndClose => '下書きを残して閉じる';
 
   @override
-  String get draftConflictTitle => 'Newer draft on another device';
+  String get draftConflictTitle => '別のデバイスに新しい下書きがあります';
 
   @override
-  String get draftConflictBody =>
-      'This draft was updated elsewhere. Choose which version to keep.';
+  String get draftConflictBody => 'この下書きは別の場所で更新されました。残すバージョンを選択してください。';
 
   @override
-  String get draftConflictKeepBoth => 'Keep both';
+  String get draftConflictKeepBoth => '両方を残す';
 
   @override
-  String get draftConflictUseServer => 'Use server version';
+  String get draftConflictUseServer => 'サーバーのバージョンを使用';
 
   @override
-  String get draftConflictKeepLocal => 'Keep this device\'s version';
+  String get draftConflictKeepLocal => 'このデバイスのバージョンを残す';
 
   @override
-  String get draftPublishUnknown =>
-      'Could not confirm whether your post was published. Retry with the same request?';
+  String get draftPublishUnknown => '投稿が公開されたかどうかを確認できませんでした。同じリクエストで再試行しますか？';
 
   @override
-  String get draftRetryPublish => 'Retry publish';
+  String get draftRetryPublish => 'もう一度公開を試みる';
 
   @override
-  String get draftSyncSettingTitle => 'Sync encrypted drafts';
+  String get draftSyncSettingTitle => '暗号化された下書きを同期';
 
   @override
-  String get draftSyncSettingSubtitle =>
-      'Encrypt drafts on this device before syncing across devices.';
+  String get draftSyncSettingSubtitle => '下書きはこのデバイスで暗号化されてから、デバイス間で同期されます。';
 
   @override
-  String get draftResetKeyTitle => 'Reset draft key';
+  String get draftResetKeyTitle => '下書きの鍵をリセット';
 
   @override
-  String get draftLogoutUnsyncedTitle => 'Unsynced drafts on this device';
+  String get draftLogoutUnsyncedTitle => 'このデバイスに未同期の下書きがあります';
 
   @override
   String get draftLogoutUnsyncedBody =>
-      'Some drafts have not finished syncing. Choose what to do before signing out.';
+      '一部の下書きの同期が完了していません。ログアウトする前に、操作を選択してください。';
 
   @override
-  String get draftLogoutKeepEncrypted => 'Keep encrypted copy & sign out';
+  String get draftLogoutKeepEncrypted => '暗号化されたコピーを残してログアウト';
 
   @override
-  String get draftLogoutDiscard => 'Discard & sign out';
+  String get draftLogoutDiscard => '破棄してログアウト';
 }

@@ -556,84 +556,90 @@ class AppLocalizationsFr extends AppLocalizations {
   String get addBoard => 'Ajouter un tableau';
 
   @override
-  String get draftStatusSaving => 'Saving draft…';
+  String get draftStatusSaving => 'Enregistrement du brouillon…';
 
   @override
-  String get draftStatusSaved => 'Draft saved';
+  String get draftStatusSaved => 'Brouillon enregistré';
 
   @override
-  String get draftStatusLocalOnly => 'Saved on this device only';
+  String get draftStatusLocalOnly => 'Enregistré uniquement sur cet appareil';
 
   @override
-  String get draftStatusOffline => 'Offline · saved on this device';
+  String get draftStatusOffline => 'Hors ligne · enregistré sur cet appareil';
 
   @override
-  String get draftStatusSaveFailed => 'Could not sync draft';
+  String get draftStatusSaveFailed => 'Impossible de synchroniser le brouillon';
 
   @override
-  String get draftStatusLocked => 'Drafts locked · unlock to sync';
+  String get draftStatusLocked =>
+      'Brouillons verrouillés · déverrouillez pour synchroniser';
 
   @override
-  String get draftStatusUndecryptable => 'Unable to decrypt this draft';
+  String get draftStatusUndecryptable =>
+      'Impossible de déchiffrer ce brouillon';
 
   @override
-  String get draftStatusPublished => 'This draft has already been published';
+  String get draftStatusPublished => 'Ce brouillon a déjà été publié';
 
   @override
-  String get draftStatusNearLimit => 'Draft is close to the size limit';
+  String get draftStatusNearLimit =>
+      'Le brouillon approche de la taille maximale';
 
   @override
-  String get draftRetryAction => 'Retry';
+  String get draftRetryAction => 'Réessayer';
 
   @override
-  String get draftSaveAsNew => 'Save as new draft';
+  String get draftSaveAsNew => 'Enregistrer comme nouveau brouillon';
 
   @override
-  String get draftKeepAndClose => 'Keep draft & close';
+  String get draftKeepAndClose => 'Conserver le brouillon et fermer';
 
   @override
-  String get draftConflictTitle => 'Newer draft on another device';
+  String get draftConflictTitle =>
+      'Brouillon plus récent sur un autre appareil';
 
   @override
   String get draftConflictBody =>
-      'This draft was updated elsewhere. Choose which version to keep.';
+      'Ce brouillon a été modifié ailleurs. Choisissez la version à conserver.';
 
   @override
-  String get draftConflictKeepBoth => 'Keep both';
+  String get draftConflictKeepBoth => 'Conserver les deux';
 
   @override
-  String get draftConflictUseServer => 'Use server version';
+  String get draftConflictUseServer => 'Utiliser la version du serveur';
 
   @override
-  String get draftConflictKeepLocal => 'Keep this device\'s version';
+  String get draftConflictKeepLocal => 'Conserver la version de cet appareil';
 
   @override
   String get draftPublishUnknown =>
-      'Could not confirm whether your post was published. Retry with the same request?';
+      'Impossible de confirmer si votre contenu a été publié. Réessayer avec la même requête ?';
 
   @override
-  String get draftRetryPublish => 'Retry publish';
+  String get draftRetryPublish => 'Réessayer de publier';
 
   @override
-  String get draftSyncSettingTitle => 'Sync encrypted drafts';
+  String get draftSyncSettingTitle => 'Synchroniser les brouillons chiffrés';
 
   @override
   String get draftSyncSettingSubtitle =>
-      'Encrypt drafts on this device before syncing across devices.';
+      'Les brouillons sont chiffrés sur cet appareil avant d’être synchronisés entre vos appareils.';
 
   @override
-  String get draftResetKeyTitle => 'Reset draft key';
+  String get draftResetKeyTitle => 'Réinitialiser la clé des brouillons';
 
   @override
-  String get draftLogoutUnsyncedTitle => 'Unsynced drafts on this device';
+  String get draftLogoutUnsyncedTitle =>
+      'Brouillons non synchronisés sur cet appareil';
 
   @override
   String get draftLogoutUnsyncedBody =>
-      'Some drafts have not finished syncing. Choose what to do before signing out.';
+      'Certains brouillons n’ont pas fini d’être synchronisés. Choisissez une action avant de vous déconnecter.';
 
   @override
-  String get draftLogoutKeepEncrypted => 'Keep encrypted copy & sign out';
+  String get draftLogoutKeepEncrypted =>
+      'Conserver une copie chiffrée et se déconnecter';
 
   @override
-  String get draftLogoutDiscard => 'Discard & sign out';
+  String get draftLogoutDiscard => 'Abandonner et se déconnecter';
 }

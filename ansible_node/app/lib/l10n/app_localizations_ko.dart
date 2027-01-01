@@ -541,84 +541,81 @@ class AppLocalizationsKo extends AppLocalizations {
   String get addBoard => '보드 추가';
 
   @override
-  String get draftStatusSaving => 'Saving draft…';
+  String get draftStatusSaving => '초안 저장 중…';
 
   @override
-  String get draftStatusSaved => 'Draft saved';
+  String get draftStatusSaved => '초안이 저장되었습니다';
 
   @override
-  String get draftStatusLocalOnly => 'Saved on this device only';
+  String get draftStatusLocalOnly => '이 기기에만 저장됨';
 
   @override
-  String get draftStatusOffline => 'Offline · saved on this device';
+  String get draftStatusOffline => '오프라인 · 이 기기에 저장됨';
 
   @override
-  String get draftStatusSaveFailed => 'Could not sync draft';
+  String get draftStatusSaveFailed => '초안을 동기화하지 못했습니다';
 
   @override
-  String get draftStatusLocked => 'Drafts locked · unlock to sync';
+  String get draftStatusLocked => '초안 잠김 · 동기화하려면 잠금 해제';
 
   @override
-  String get draftStatusUndecryptable => 'Unable to decrypt this draft';
+  String get draftStatusUndecryptable => '이 초안을 복호화할 수 없습니다';
 
   @override
-  String get draftStatusPublished => 'This draft has already been published';
+  String get draftStatusPublished => '이 초안은 이미 게시되었습니다';
 
   @override
-  String get draftStatusNearLimit => 'Draft is close to the size limit';
+  String get draftStatusNearLimit => '초안이 크기 제한에 가까워졌습니다';
 
   @override
-  String get draftRetryAction => 'Retry';
+  String get draftRetryAction => '다시 시도';
 
   @override
-  String get draftSaveAsNew => 'Save as new draft';
+  String get draftSaveAsNew => '새 초안으로 저장';
 
   @override
-  String get draftKeepAndClose => 'Keep draft & close';
+  String get draftKeepAndClose => '초안을 보관하고 닫기';
 
   @override
-  String get draftConflictTitle => 'Newer draft on another device';
+  String get draftConflictTitle => '다른 기기에 더 최신 초안이 있습니다';
 
   @override
-  String get draftConflictBody =>
-      'This draft was updated elsewhere. Choose which version to keep.';
+  String get draftConflictBody => '이 초안은 다른 곳에서 업데이트되었습니다. 유지할 버전을 선택하세요.';
 
   @override
-  String get draftConflictKeepBoth => 'Keep both';
+  String get draftConflictKeepBoth => '둘 다 유지';
 
   @override
-  String get draftConflictUseServer => 'Use server version';
+  String get draftConflictUseServer => '서버 버전 사용';
 
   @override
-  String get draftConflictKeepLocal => 'Keep this device\'s version';
+  String get draftConflictKeepLocal => '이 기기의 버전 유지';
 
   @override
-  String get draftPublishUnknown =>
-      'Could not confirm whether your post was published. Retry with the same request?';
+  String get draftPublishUnknown => '글이 게시되었는지 확인할 수 없습니다. 동일한 요청으로 다시 시도할까요?';
 
   @override
-  String get draftRetryPublish => 'Retry publish';
+  String get draftRetryPublish => '게시 다시 시도';
 
   @override
-  String get draftSyncSettingTitle => 'Sync encrypted drafts';
+  String get draftSyncSettingTitle => '암호화된 초안 동기화';
 
   @override
-  String get draftSyncSettingSubtitle =>
-      'Encrypt drafts on this device before syncing across devices.';
+  String get draftSyncSettingSubtitle => '초안을 이 기기에서 암호화한 후 다른 기기와 동기화합니다.';
 
   @override
-  String get draftResetKeyTitle => 'Reset draft key';
+  String get draftResetKeyTitle => '초안 키 재설정';
 
   @override
-  String get draftLogoutUnsyncedTitle => 'Unsynced drafts on this device';
+  String get draftLogoutUnsyncedTitle => '이 기기에 동기화되지 않은 초안이 있습니다';
 
   @override
   String get draftLogoutUnsyncedBody =>
-      'Some drafts have not finished syncing. Choose what to do before signing out.';
+      '일부 초안의 동기화가 완료되지 않았습니다. 로그아웃하기 전에 진행할 작업을 선택하세요.';
 
   @override
-  String get draftLogoutKeepEncrypted => 'Keep encrypted copy & sign out';
+  String get draftLogoutKeepEncrypted => '암호화된 사본을 유지하고 로그아웃';
 
   @override
-  String get draftLogoutDiscard => 'Discard & sign out';
+  String get draftLogoutDiscard => '버리고 로그아웃';
 }

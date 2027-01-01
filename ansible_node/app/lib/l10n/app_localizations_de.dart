@@ -554,84 +554,91 @@ class AppLocalizationsDe extends AppLocalizations {
   String get addBoard => 'Board hinzufügen';
 
   @override
-  String get draftStatusSaving => 'Saving draft…';
+  String get draftStatusSaving => 'Entwurf wird gespeichert…';
 
   @override
-  String get draftStatusSaved => 'Draft saved';
+  String get draftStatusSaved => 'Entwurf gespeichert';
 
   @override
-  String get draftStatusLocalOnly => 'Saved on this device only';
+  String get draftStatusLocalOnly => 'Nur auf diesem Gerät gespeichert';
 
   @override
-  String get draftStatusOffline => 'Offline · saved on this device';
+  String get draftStatusOffline => 'Offline · auf diesem Gerät gespeichert';
 
   @override
-  String get draftStatusSaveFailed => 'Could not sync draft';
+  String get draftStatusSaveFailed =>
+      'Entwurf konnte nicht synchronisiert werden';
 
   @override
-  String get draftStatusLocked => 'Drafts locked · unlock to sync';
+  String get draftStatusLocked =>
+      'Entwürfe gesperrt · zum Synchronisieren entsperren';
 
   @override
-  String get draftStatusUndecryptable => 'Unable to decrypt this draft';
+  String get draftStatusUndecryptable =>
+      'Dieser Entwurf kann nicht entschlüsselt werden';
 
   @override
-  String get draftStatusPublished => 'This draft has already been published';
+  String get draftStatusPublished =>
+      'Dieser Entwurf wurde bereits veröffentlicht';
 
   @override
-  String get draftStatusNearLimit => 'Draft is close to the size limit';
+  String get draftStatusNearLimit =>
+      'Der Entwurf erreicht bald die maximale Größe';
 
   @override
-  String get draftRetryAction => 'Retry';
+  String get draftRetryAction => 'Erneut versuchen';
 
   @override
-  String get draftSaveAsNew => 'Save as new draft';
+  String get draftSaveAsNew => 'Als neuen Entwurf speichern';
 
   @override
-  String get draftKeepAndClose => 'Keep draft & close';
+  String get draftKeepAndClose => 'Entwurf behalten und schließen';
 
   @override
-  String get draftConflictTitle => 'Newer draft on another device';
+  String get draftConflictTitle => 'Neuerer Entwurf auf einem anderen Gerät';
 
   @override
   String get draftConflictBody =>
-      'This draft was updated elsewhere. Choose which version to keep.';
+      'Dieser Entwurf wurde an anderer Stelle aktualisiert. Wählen Sie, welche Version Sie behalten möchten.';
 
   @override
-  String get draftConflictKeepBoth => 'Keep both';
+  String get draftConflictKeepBoth => 'Beide behalten';
 
   @override
-  String get draftConflictUseServer => 'Use server version';
+  String get draftConflictUseServer => 'Serverversion verwenden';
 
   @override
-  String get draftConflictKeepLocal => 'Keep this device\'s version';
+  String get draftConflictKeepLocal => 'Version dieses Geräts behalten';
 
   @override
   String get draftPublishUnknown =>
-      'Could not confirm whether your post was published. Retry with the same request?';
+      'Es konnte nicht bestätigt werden, ob Ihr Beitrag veröffentlicht wurde. Mit derselben Anfrage erneut versuchen?';
 
   @override
-  String get draftRetryPublish => 'Retry publish';
+  String get draftRetryPublish => 'Veröffentlichung erneut versuchen';
 
   @override
-  String get draftSyncSettingTitle => 'Sync encrypted drafts';
+  String get draftSyncSettingTitle => 'Verschlüsselte Entwürfe synchronisieren';
 
   @override
   String get draftSyncSettingSubtitle =>
-      'Encrypt drafts on this device before syncing across devices.';
+      'Entwürfe werden auf diesem Gerät verschlüsselt, bevor sie mit anderen Geräten synchronisiert werden.';
 
   @override
-  String get draftResetKeyTitle => 'Reset draft key';
+  String get draftResetKeyTitle => 'Entwurfsschlüssel zurücksetzen';
 
   @override
-  String get draftLogoutUnsyncedTitle => 'Unsynced drafts on this device';
+  String get draftLogoutUnsyncedTitle =>
+      'Nicht synchronisierte Entwürfe auf diesem Gerät';
 
   @override
   String get draftLogoutUnsyncedBody =>
-      'Some drafts have not finished syncing. Choose what to do before signing out.';
+      'Einige Entwürfe wurden noch nicht vollständig synchronisiert. Wählen Sie vor dem Abmelden aus, wie Sie fortfahren möchten.';
 
   @override
-  String get draftLogoutKeepEncrypted => 'Keep encrypted copy & sign out';
+  String get draftLogoutKeepEncrypted =>
+      'Verschlüsselte Kopie behalten und abmelden';
 
   @override
-  String get draftLogoutDiscard => 'Discard & sign out';
+  String get draftLogoutDiscard => 'Verwerfen und abmelden';
 }

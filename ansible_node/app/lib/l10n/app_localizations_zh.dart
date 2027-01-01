@@ -537,86 +537,82 @@ class AppLocalizationsZh extends AppLocalizations {
   String get addBoard => '新增看板';
 
   @override
-  String get draftStatusSaving => 'Saving draft…';
+  String get draftStatusSaving => '草稿保存中…';
 
   @override
-  String get draftStatusSaved => 'Draft saved';
+  String get draftStatusSaved => '草稿已保存';
 
   @override
-  String get draftStatusLocalOnly => 'Saved on this device only';
+  String get draftStatusLocalOnly => '仅保存在此设备';
 
   @override
-  String get draftStatusOffline => 'Offline · saved on this device';
+  String get draftStatusOffline => '离线 · 已保存在此设备';
 
   @override
-  String get draftStatusSaveFailed => 'Could not sync draft';
+  String get draftStatusSaveFailed => '草稿同步失败';
 
   @override
-  String get draftStatusLocked => 'Drafts locked · unlock to sync';
+  String get draftStatusLocked => '草稿已锁定 · 解锁后同步';
 
   @override
-  String get draftStatusUndecryptable => 'Unable to decrypt this draft';
+  String get draftStatusUndecryptable => '无法解密此草稿';
 
   @override
-  String get draftStatusPublished => 'This draft has already been published';
+  String get draftStatusPublished => '这份草稿已发布';
 
   @override
-  String get draftStatusNearLimit => 'Draft is close to the size limit';
+  String get draftStatusNearLimit => '草稿接近大小上限';
 
   @override
-  String get draftRetryAction => 'Retry';
+  String get draftRetryAction => '重试';
 
   @override
-  String get draftSaveAsNew => 'Save as new draft';
+  String get draftSaveAsNew => '另存为新草稿';
 
   @override
-  String get draftKeepAndClose => 'Keep draft & close';
+  String get draftKeepAndClose => '保留草稿并关闭';
 
   @override
-  String get draftConflictTitle => 'Newer draft on another device';
+  String get draftConflictTitle => '另一台设备上有较新的草稿';
 
   @override
-  String get draftConflictBody =>
-      'This draft was updated elsewhere. Choose which version to keep.';
+  String get draftConflictBody => '这份草稿已在其他地方更新。请选择要保留的版本。';
 
   @override
-  String get draftConflictKeepBoth => 'Keep both';
+  String get draftConflictKeepBoth => '两份都保留';
 
   @override
-  String get draftConflictUseServer => 'Use server version';
+  String get draftConflictUseServer => '使用服务器版本';
 
   @override
-  String get draftConflictKeepLocal => 'Keep this device\'s version';
+  String get draftConflictKeepLocal => '保留此设备的版本';
 
   @override
-  String get draftPublishUnknown =>
-      'Could not confirm whether your post was published. Retry with the same request?';
+  String get draftPublishUnknown => '无法确认你的内容是否已发布。要使用同一请求重试吗？';
 
   @override
-  String get draftRetryPublish => 'Retry publish';
+  String get draftRetryPublish => '重试发布';
 
   @override
-  String get draftSyncSettingTitle => 'Sync encrypted drafts';
+  String get draftSyncSettingTitle => '同步加密草稿';
 
   @override
-  String get draftSyncSettingSubtitle =>
-      'Encrypt drafts on this device before syncing across devices.';
+  String get draftSyncSettingSubtitle => '草稿在此设备上加密后，才会同步到其他设备。';
 
   @override
-  String get draftResetKeyTitle => 'Reset draft key';
+  String get draftResetKeyTitle => '重置草稿密钥';
 
   @override
-  String get draftLogoutUnsyncedTitle => 'Unsynced drafts on this device';
+  String get draftLogoutUnsyncedTitle => '此设备上有尚未同步的草稿';
 
   @override
-  String get draftLogoutUnsyncedBody =>
-      'Some drafts have not finished syncing. Choose what to do before signing out.';
+  String get draftLogoutUnsyncedBody => '部分草稿尚未同步完成。请选择退出登录前的处理方式。';
 
   @override
-  String get draftLogoutKeepEncrypted => 'Keep encrypted copy & sign out';
+  String get draftLogoutKeepEncrypted => '保留加密副本并退出登录';
 
   @override
-  String get draftLogoutDiscard => 'Discard & sign out';
+  String get draftLogoutDiscard => '放弃并退出登录';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
