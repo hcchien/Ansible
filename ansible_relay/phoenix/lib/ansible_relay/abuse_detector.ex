@@ -41,8 +41,8 @@ defmodule AnsibleRelay.AbuseDetector do
   (`thread`, `post`, `comment`), using the bucket policy of the author's
   effective trust tier (0 = Lv.0, 1 = Lv.1, 2 = Lv.2).
 
-  Tier-specific limits apply to local ETS only. A configured external adapter
-  keeps the existing shared DID policy and check/3 interface.
+  Tier-specific limits apply to local ETS and to the Redis adapter. Other
+  external adapters keep the existing shared DID policy and check/3 interface.
 
   By default, Lv.1 delegates to `check_did/1`, so it shares the existing per-DID bucket
   with every other DID-limited write and keeps exactly the current behaviour.
@@ -55,13 +55,24 @@ defmodule AnsibleRelay.AbuseDetector do
   def check_content(did, trust_tier) when is_binary(did) do
     tier = content_tier(trust_tier)
 
-    if Application.get_env(@app, :abuse_limiter_adapter) != nil or
-         (tier == 1 and not content_tier_override?(1)) do
-      check_did(did)
-    else
-      decision = ets_content_check(did, tier, content_policy(tier))
-      maybe_log_limit(decision, :did, did)
-      decision
+    adapter = Application.get_env(@app, :abuse_limiter_adapter)
+
+    cond do
+      tier == 1 and not content_tier_override?(1) ->
+        check_did(did)
+
+      is_nil(adapter) ->
+        decision = ets_content_check(did, tier, content_policy(tier))
+        maybe_log_limit(decision, :did, did)
+        decision
+
+      adapter == AnsibleRelay.AbuseDetector.Redis ->
+        decision = adapter.check_content(did, tier, content_policy(tier))
+        maybe_log_limit(decision, :did, did)
+        decision
+
+      true ->
+        check_did(did)
     end
   end
 
@@ -342,6 +353,9 @@ defmodule AnsibleRelay.AbuseDetector do
   end
 
   defp now_ms do
-    System.monotonic_time(:millisecond)
+    case Application.get_env(@app, :abuse_detector_clock) do
+      fun when is_function(fun, 0) -> fun.()
+      _ -> System.monotonic_time(:millisecond)
+    end
   end
 end

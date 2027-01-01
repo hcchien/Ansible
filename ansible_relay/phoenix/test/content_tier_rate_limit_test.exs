@@ -122,7 +122,7 @@ defmodule AnsibleRelay.ContentTierRateLimitTest do
     assert AbuseDetector.content_policy(2).refill_per_second == 8
   end
 
-  test "external adapters keep the existing DID policy at every tier" do
+  test "other external adapters keep the existing DID policy at every tier" do
     previous = Application.fetch_env(:ansible_relay, :abuse_limiter_adapter)
     Application.put_env(:ansible_relay, :abuse_limiter_adapter, LegacyAdapter)
 

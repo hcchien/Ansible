@@ -247,6 +247,10 @@ defmodule AnsibleRelay.Metrics do
     error ->
       Logger.warning("Metrics.poll_gauges failed: #{inspect(error.__struct__)}")
       :ok
+  catch
+    :exit, _reason ->
+      Logger.warning("Metrics.poll_gauges failed: exit")
+      :ok
   end
 
   defp sample_product_pulse do
@@ -254,6 +258,10 @@ defmodule AnsibleRelay.Metrics do
   rescue
     error ->
       Logger.warning("ProductPulse.sample failed: #{inspect(error.__struct__)}")
+      :ok
+  catch
+    :exit, _reason ->
+      Logger.warning("ProductPulse.sample failed: exit")
       :ok
   end
 

@@ -47,7 +47,7 @@ scaling flags: [`../../docs/deployment/scaling_operations.md`](../../docs/deploy
 
 ### V3 content rate limits
 
-With REDIS_URL unset, each Relay instance uses a local ETS token bucket per
+The Relay uses a token bucket per
 DID for thread, post and comment creation and edits across both V3 write
 routes. Default burst capacity and tokens refilled per second are 3 for Lv.0,
 5 for Lv.1 and 8 for Lv.2. Lv.1 shares the ordinary DID bucket. Deletions
@@ -55,8 +55,21 @@ and reactions keep the ordinary DID limit. Exhausting a bucket and attempting
 another write triggers a 60-second suspension for that bucket. HTTP 429
 includes Retry-After in seconds and retry_after_ms in the error detail.
 
-ETS state is lost on restart and is independent per instance. Configuring
-REDIS_URL retains the existing shared DID limiter at every tier.
+Without REDIS_URL, token buckets are stored in local ETS. This state is lost on
+restart and is independent per instance. With REDIS_URL, the same tier limits,
+refill rates and suspension apply through one atomic Redis Lua script per check,
+and the buckets are shared across instances. Lv.1, deletions and other ordinary
+DID writes share one Redis DID bucket. Redis errors fail open. Other external
+adapters keep the existing shared DID policy and check/3 interface.
+
+Redis tests are tagged :redis and excluded by default. Start a throwaway
+local Redis and run the full suite, including those tests:
+
+    redis-server --port 6390 --bind 127.0.0.1 --save "" --appendonly no --daemonize yes
+    REDIS_TEST_URL=redis://127.0.0.1:6390 mix test --include redis
+    redis-cli -p 6390 shutdown nosave
+
+Use --only redis to run only the Redis tests.
 
 B2b long-window caps: thread, post and comment INSERTS (not updates or
 deletes) are also capped per account over sliding windows of the last 60 s
@@ -88,8 +101,8 @@ global limiter adapter and would disturb other tests run alongside.
 
 The Relay uses the current server-held qualifications of the hosted account
 at write time. Unknown tiers receive Lv.0 limits. The aggregate counter
-elix_content_rate_limit_checks_total includes only tier, entity type and
-outcome. No new proof, identity field or public moderation action is needed.
+elix_content_rate_limit_checks_total includes only tier, entity type, outcome
+and window (none when allowed, burst when throttled). No new proof, identity field or public moderation action is needed.
 Browsing, custody, external hosts and exit paths are unchanged.
 
 ### V3 account qualification lifecycle
