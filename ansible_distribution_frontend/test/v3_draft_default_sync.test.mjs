@@ -105,7 +105,7 @@ function runtimeFor(relay, { keyProvider, confirm = true, storage } = {}) {
     keyProvider,
     localStorageLike: memoryLocalStorage(),
     cryptoImpl: webcrypto,
-    confirmImpl: () => confirm,
+    dialogImpl: async ({ kind }) => confirm ? (kind === 'initial' ? 'confirm' : 'force') : 'cancel',
     debounceMs: 1,
   });
   return { rt, draftStorage };
@@ -281,7 +281,7 @@ test('copy: FAQ says drafts sync end-to-end encrypted by default; settings copy 
   const en = draftSyncCopy('en');
   assert.ok(zh.settingBody.includes('預設') && zh.turnOff === '關閉同步');
   assert.ok(en.settingBody.toLowerCase().includes('by default') && en.turnOff === 'Turn off sync');
-  assert.ok(zh.locked.includes('本機加密副本'));
+  assert.equal(zh.locked, '需要 Recovery Code 才能讀取其他裝置的草稿');
 });
 
 let failed = 0;

@@ -15,12 +15,14 @@
 import { createIndexedDbDraftStorage } from './v3_draft_storage.mjs';
 import { createStubDraftKeyProvider, createAesGcmDraftCipher, DraftCryptoError } from './v3_draft_crypto.mjs';
 import { createV3DraftsClient, DRAFT_STATES } from './v3_drafts_client.mjs';
+import { draftText } from './v3_draft_copy.mjs';
+import { showDraftDialog } from './v3_draft_dialog.mjs';
 
 export const DRAFT_SYNC_LOCAL_PREFIX = 'elix:draft-sync-off:';
 const SERVER_ID_PREFIX = 'elix:draft-sync-id:';
 const SERVER_REV_PREFIX = 'elix:draft-sync-rev:';
 
-export function draftSyncCopy(locale = 'zh-TW') {
+function legacyDraftSyncCopy(locale = 'zh-TW') {
   const zh = String(locale).startsWith('zh');
   return zh ? {
     synced: '已端對端加密同步到你的帳號',
@@ -38,8 +40,6 @@ export function draftSyncCopy(locale = 'zh-TW') {
     settingBody: '預設開啟。草稿內容會先在這台裝置加密再同步，你可以隨時關閉。',
     turnOff: '關閉同步',
     turnOn: '開啟同步',
-    confirmOff: '關閉同步會刪除伺服器上這個帳號的加密草稿（以及草稿金鑰封裝）。這台裝置上的加密副本會保留。確定要關閉嗎？',
-    confirmUndecryptable: '有些伺服器草稿無法在這台裝置解密，關閉同步後將無法取回。仍要關閉嗎？',
     offDone: '已關閉同步。',
     onDone: '已開啟同步。',
     changeFailed: '無法更新同步設定，請稍後再試。',
@@ -62,14 +62,34 @@ export function draftSyncCopy(locale = 'zh-TW') {
     settingBody: 'On by default. Draft content is encrypted on this device before syncing. You can turn it off at any time.',
     turnOff: 'Turn off sync',
     turnOn: 'Turn on sync',
-    confirmOff: 'Turning off sync deletes this account’s encrypted drafts on the server (and the draft key envelopes). The encrypted copy on this device is kept. Turn off sync?',
-    confirmUndecryptable: 'Some server drafts cannot be decrypted on this device and cannot be recovered after sync is turned off. Turn off anyway?',
     offDone: 'Sync turned off.',
     onDone: 'Sync turned on.',
     changeFailed: 'Could not update the sync setting. Try again later.',
     statusOn: 'Currently: sync on (default)',
     statusOff: 'Currently: sync off',
     statusUnknown: 'Currently: sync setting unavailable',
+  };
+}
+
+export function draftSyncCopy(locale = 'zh-TW') {
+  const t = (key, params) => draftText(locale, key, params);
+  return {
+    ...legacyDraftSyncCopy(locale),
+    locked: t('drafts.status.locked'),
+    unlock: t('drafts.unlock.submit'),
+    setup: t('drafts.disable.unlockFirst'),
+    undecryptable: t('drafts.status.undecryptable'),
+    off: t('drafts.status.localOnly'),
+    unavailable: t('drafts.sync.unavailable'),
+    failed: t('drafts.status.syncFailed'),
+    settingTitle: t('drafts.settings.title'),
+    settingBody: t('drafts.settings.subtitle'),
+    offDone: t('drafts.disable.done'),
+    onDone: t('drafts.enable.done'),
+    changeFailed: t('drafts.settings.changeFailed'),
+    statusOn: t('drafts.settings.statusOn'),
+    statusOff: t('drafts.settings.statusOff'),
+    statusUnknown: t('drafts.settings.statusUnknown'),
   };
 }
 
@@ -103,7 +123,11 @@ export function createDraftSyncRuntime({
   localStorageLike = null,
   cryptoImpl = globalThis.crypto,
   locale = () => 'zh-TW',
-  confirmImpl = (msg) => globalThis.confirm?.(msg) ?? false,
+  dialogImpl = null,
+  documentLike = globalThis.document,
+  recoverDrafts = null,
+  flushLocal = null,
+  exclusiveLocal = null,
   debounceMs = 1500,
   setTimer = globalThis.setTimeout.bind(globalThis),
   clearTimer = globalThis.clearTimeout.bind(globalThis),
@@ -116,12 +140,21 @@ export function createDraftSyncRuntime({
   const slots = new Map(); // slot -> { owner, target, id, status, timer, serverId, revision, dirty }
   const prefs = new Map(); // owner -> { enabled, known }
   const listeners = new Set();
+  const disabling = new Set();
+  const changing = new Set();
+  const preferenceEpoch = new Map();
+  function bumpPreference(owner) {
+    preferenceEpoch.set(owner, (preferenceEpoch.get(owner) ?? 0) + 1);
+  }
+  const activeSyncs = new Set();
 
   function notify(slot) { for (const fn of listeners) { try { fn(slot); } catch {} } }
 
   async function loadPreference(owner, { refresh = false } = {}) {
     if (!owner) return { enabled: false, known: true };
+    if (disabling.has(owner) && prefs.has(owner)) return prefs.get(owner);
     if (!refresh && prefs.has(owner)) return prefs.get(owner);
+    const epoch = preferenceEpoch.get(owner) ?? 0;
     let pref;
     try {
       // Never-configured accounts are enabled with only_if_unset (Flutter parity).
@@ -131,6 +164,7 @@ export function createDraftSyncRuntime({
       // 404 (endpoint not deployed) or other errors: keep local, pause sync.
       pref = { enabled: false, known: false };
     }
+    if (epoch !== (preferenceEpoch.get(owner) ?? 0) && prefs.has(owner)) return prefs.get(owner);
     prefs.set(owner, pref);
     return pref;
   }
@@ -178,6 +212,7 @@ export function createDraftSyncRuntime({
     }
     const baseRevision = entry.revision ?? revisionFor(owner, id);
     const kind = composerKind(entry.target);
+    if (disabling.has(owner)) { entry.dirty = true; return; }
     try {
       const result = await client.putDraft({
         ownerDid: owner,
@@ -213,9 +248,20 @@ export function createDraftSyncRuntime({
     }
   }
 
+  function trackedSync(entry) {
+    if (disabling.has(entry.owner)) {
+      entry.dirty = true;
+      return Promise.resolve();
+    }
+    const job = syncEntry(entry).catch(() => {});
+    activeSyncs.add(job);
+    job.finally(() => activeSyncs.delete(job));
+    return job;
+  }
+
   function schedule(entry) {
     if (entry.timer) clearTimer(entry.timer);
-    entry.timer = setTimer(() => { entry.timer = null; syncEntry(entry).catch(() => {}); }, debounceMs);
+    entry.timer = setTimer(() => { entry.timer = null; trackedSync(entry); }, debounceMs);
   }
 
   async function restoreFromServer(entry, apply) {
@@ -250,14 +296,63 @@ export function createDraftSyncRuntime({
     }
   }
 
+  function matchesSavedDraft(d, entry) {
+    const t = entry.target;
+    if (!Array.isArray(t) || !d.metadata?.server_draft_id || d.metadata.adopted_by) return false;
+    if (Array.isArray(d.metadata.composer_target)) {
+      return JSON.stringify(d.metadata.composer_target) === JSON.stringify(t);
+    }
+    const r = d.metadata.saved_routing ?? d;
+    if (t[0] === 'reply') {
+      return r.kind === 'reply' && (r.thread_id ?? null) === (t[2] ?? null)
+        && (r.parent_post_id ?? null) === (t[3] ?? null)
+        && (!r.board_id || !t[1] || r.board_id === t[1]);
+    }
+    if (t[0] !== 'post' || r.kind === 'reply') return false;
+    const norm = (v) => (!v || v === 'thread' ? 'discussion' : v);
+    return norm(r.post_type) === norm(t[1]) && (r.board_id ?? '') === (t[2] ?? '');
+  }
+
+  // Works offline and with sync off: Flutter drafts are stored under their own ids.
+  async function restoreSavedLocal(entry, apply) {
+    try {
+      return await localExclusive(async () => {
+        if (entry.removed || disabling.has(entry.owner)) return false;
+        if (await ds.getDraft(entry.owner, entry.id)) return false;
+        const all = await ds.listDrafts(entry.owner);
+        const d = all.find((item) => item.id !== entry.id && matchesSavedDraft(item, entry));
+        if (!d) return false;
+        const metadata = { ...(d.metadata ?? {}) };
+        if (entry.target?.[0] === 'post' && entry.target[1] === 'poll' && !Array.isArray(metadata.options)) {
+          metadata.options = ['', ''];
+          metadata.duration ??= '3';
+        }
+        const record = { id: entry.id, kind: entry.target[0], title: d.title, body: d.body, metadata,
+          dirty: true, state: 'editing' };
+        await ds.putDraft(entry.owner, record);
+        const { owner_did: _owner, ...original } = d;
+        await ds.putDraft(entry.owner, { ...original, metadata: { ...d.metadata, adopted_by: entry.id } });
+        apply?.(record);
+        return true;
+      });
+    } catch {
+      return false;
+    }
+  }
+
   const bridge = {
     onOpen(slot, owner, target, id, apply) {
       const entry = { slot, owner, target, id, status: '', timer: null };
       slots.set(slot, entry);
-      restoreFromServer(entry, apply).catch(() => {}).then(async () => {
+      const job = restoreSavedLocal(entry, apply).then(async (restored) => {
+        if (!restored && !disabling.has(owner)) await restoreFromServer(entry, apply);
+      }).catch(() => {});
+      activeSyncs.add(job);
+      job.finally(() => activeSyncs.delete(job));
+      job.then(async () => {
         // Drafts typed before this runtime finished loading still sync.
         const local = await ds.getDraft(owner, id).catch(() => null);
-        if (local && (local.title || local.body) && local.dirty !== false) schedule(entry);
+        if (!entry.removed && local && (local.title || local.body) && local.dirty !== false) schedule(entry);
       });
     },
     onSaved(slot) {
@@ -269,7 +364,13 @@ export function createDraftSyncRuntime({
     onRemoved(slot) {
       const entry = slots.get(slot);
       if (!entry) return;
+      entry.removed = true;
       if (entry.timer) { clearTimer(entry.timer); entry.timer = null; }
+      Promise.resolve().then(() => localExclusive(async () => {
+        for (const d of await ds.listDrafts(entry.owner)) {
+          if (d.metadata?.adopted_by === entry.id) await ds.deleteDraft(entry.owner, d.id);
+        }
+      })).catch(() => {});
       const serverId = entry.serverId ?? serverIdFor(entry.owner, entry.id);
       if (!serverId) return;
       loadPreference(entry.owner).then((pref) => {
@@ -282,7 +383,7 @@ export function createDraftSyncRuntime({
     async flush() {
       const jobs = [];
       for (const entry of slots.values()) {
-        if (entry.timer) { clearTimer(entry.timer); entry.timer = null; jobs.push(syncEntry(entry).catch(() => {})); }
+        if (entry.timer) { clearTimer(entry.timer); entry.timer = null; jobs.push(trackedSync(entry)); }
       }
       await Promise.all(jobs);
     },
@@ -294,59 +395,258 @@ export function createDraftSyncRuntime({
     catch (error) { return { ok: false, code: error?.code ?? 'unlock_failed' }; }
   }
 
-  async function saveServerDraftsLocally(owner) {
-    // Before disabling, copy decryptable server drafts into the encrypted local store.
-    let undecryptable = 0;
-    const list = await client.listDrafts({ ownerDid: owner, limit: 50 });
-    for (const item of list.drafts ?? []) {
-      if (item.decryptError) { undecryptable += 1; continue; }
-      let d;
-      try { d = (await client.getDraft({ ownerDid: owner, draftId: item.id }))?.draft; }
-      catch { undecryptable += 1; continue; }
-      if (!d) continue;
-      const target = d.metadata?.composer_target;
-      const slotId = d.metadata?.composer_slot;
-      if (!slotId) continue;
-      const local = await ds.getDraft(owner, slotId).catch(() => null);
-      if (local && local.dirty !== false && (local.body !== d.body || local.title !== d.title)) continue; // keep newer local edits
-      await ds.putDraft(owner, { id: slotId, kind: Array.isArray(target) ? target[0] : d.kind, title: d.title, body: d.body,
-        metadata: { ...(d.metadata ?? {}) }, dirty: false, state: 'saved' });
+  let activeDocument = documentLike;
+  function dialog(spec) {
+    return showDraftDialog({ ...spec, document: activeDocument });
+  }
+
+  async function askDisable(kind, n = 0) {
+    const t = (key, params) => draftText(locale(), key, params);
+    if (dialogImpl) return dialogImpl({ kind, count: n });
+    if (kind === 'initial') {
+      return dialog({
+        kind: 'disable',
+        title: t('drafts.disable.title'),
+        body: t('drafts.disable.body'),
+        actions: [
+          { value: 'cancel', label: t('drafts.action.cancel') },
+          { value: 'confirm', label: t('drafts.disable.confirm'), style: 'danger-action' },
+        ],
+      });
     }
-    return { undecryptable };
+    return dialog({
+      kind: 'undecryptable',
+      title: t('drafts.disable.title'),
+      body: n ? t('drafts.disable.undecryptable', { n }) : t('drafts.disable.undecryptableNoCount'),
+      actions: [
+        { value: 'unlock', label: t('drafts.disable.unlockFirst'), style: 'primary-action' },
+        { value: 'cancel', label: t('drafts.action.cancel') },
+        { value: 'force', label: t('drafts.disable.forceConfirm'), style: 'danger-action' },
+      ],
+    });
+  }
+
+  async function unlockRecovery(owner) {
+    // The Recovery Code flow is integrated here when available.
+    if (!recoverDrafts) return { ok: false };
+    try { return await recoverDrafts(owner); }
+    catch { return { ok: false }; }
+  }
+
+  async function showUnlockUnavailable() {
+    if (dialogImpl) return;
+    const t = (key) => draftText(locale(), key);
+    await dialog({
+      kind: 'unlock-unavailable',
+      title: t('drafts.disable.unlockFirst'),
+      body: t('drafts.unlock.webUnavailable'),
+      actions: [{ value: 'cancel', label: t('drafts.action.cancel') }],
+    });
+  }
+
+  function sameContent(local, d) {
+    if ((local.title ?? '') !== (d.title ?? '') || (local.body ?? '') !== (d.body ?? '')) return false;
+    for (const key of ['options', 'duration', 'selections']) {
+      const x = local.metadata?.[key];
+      const y = d.metadata?.[key];
+      if (x != null && y != null && JSON.stringify(x) !== JSON.stringify(y)) return false;
+    }
+    return true;
+  }
+
+  const localExclusive = (fn) => exclusiveLocal ? exclusiveLocal(fn) : fn();
+
+  async function saveServerDraftsLocally(owner) {
+    const all = await client.getAllDrafts({ ownerDid: owner });
+    await flushLocal?.();
+    return localExclusive(async () => {
+      const undecryptable = [];
+      const used = new Set();
+      for (const d of all) {
+        if (d.decryptError) {
+          undecryptable.push(d.id + ':' + d.revision);
+          continue;
+        }
+        const target = d.metadata?.composer_target;
+        let mapped = typeof d.metadata?.composer_slot === 'string' && d.metadata.composer_slot
+          ? d.metadata.composer_slot : null;
+        if (!mapped) {
+          for (const entry of slots.values()) {
+            if (entry.owner === owner && (entry.serverId ?? serverIdFor(owner, entry.id)) === d.id) {
+              mapped = entry.id;
+              break;
+            }
+          }
+        }
+        let id = String(mapped ?? d.id).toLowerCase();
+        let local = await ds.getDraft(owner, id);
+        if (used.has(id) || (local && !sameContent(local, d))) {
+          // Never overwrite a different local version. Keep the server version separately.
+          let n = 0;
+          do {
+            id = ('conflict-' + d.id + (n ? '-' + n : '')).toLowerCase();
+            n += 1;
+            local = await ds.getDraft(owner, id);
+          } while (used.has(id) || (local && !sameContent(local, d)));
+        }
+        used.add(id);
+        const record = {
+          id,
+          kind: Array.isArray(target) && typeof target[0] === 'string' ? target[0] : d.kind,
+          post_type: d.post_type ?? null,
+          board_id: d.board_id ?? null,
+          thread_id: d.thread_id ?? null,
+          parent_post_id: d.parent_post_id ?? null,
+          title: d.title ?? '',
+          body: d.body ?? '',
+          metadata: {
+            ...(d.metadata ?? {}),
+            ...(local?.metadata ?? {}),
+            server_draft_id: d.id,
+            ...(d.client_updated_at ? { client_updated_at: d.client_updated_at } : {}),
+            ...(d.device_id ? { device_id: d.device_id } : {}),
+            saved_routing: {
+              kind: d.kind,
+              post_type: d.post_type ?? null,
+              board_id: d.board_id ?? null,
+              thread_id: d.thread_id ?? null,
+              parent_post_id: d.parent_post_id ?? null,
+            },
+          },
+          // dirty keeps the copy after logout; the server copy is about to be deleted.
+          base_revision: 0,
+          etag: null,
+          dirty: true,
+          state: 'editing',
+          expires_at: null,
+        };
+        await ds.putDraft(owner, record);
+        const verified = await ds.getDraft(owner, id);
+        if (!verified || !sameContent(verified, d)) throw new Error('local_draft_save_failed');
+      }
+      return { undecryptable, total: all.length };
+    });
   }
 
   async function turnOff(owner) {
-    const copy = draftSyncCopy(locale());
-    if (!confirmImpl(copy.confirmOff)) return { changed: false, cancelled: true };
+    if (disabling.has(owner) || changing.has(owner)) return { changed: false, busy: true };
+    changing.add(owner);
+    try { return await confirmAndTurnOff(owner); }
+    finally { changing.delete(owner); }
+  }
+
+  async function confirmAndTurnOff(owner) {
+    let first;
+    try { first = await askDisable('initial'); }
+    catch (error) { return { changed: false, error }; }
+    if (first !== 'confirm') return { changed: false, cancelled: true };
+    if (disabling.has(owner)) return { changed: false, busy: true };
+    disabling.add(owner);
+    let completed = false;
     try {
-      const saved = await saveServerDraftsLocally(owner).catch(() => ({ undecryptable: 0 }));
-      if (saved.undecryptable > 0 && !confirmImpl(copy.confirmUndecryptable)) {
-        return { changed: false, cancelled: true };
+      for (const entry of slots.values()) {
+        if (entry.owner === owner && entry.timer) {
+          clearTimer(entry.timer);
+          entry.timer = null;
+          entry.dirty = true;
+        }
       }
+      await Promise.all([...activeSyncs]);
+
+      let saved = await saveServerDraftsLocally(owner);
+      const approved = new Set();
+      while (saved.undecryptable.some((id) => !approved.has(id))) {
+        const choice = await askDisable('undecryptable', saved.undecryptable.length);
+        if (choice === 'unlock') {
+          const unlocked = await unlockRecovery(owner);
+          if (unlocked.ok) {
+            saved = await saveServerDraftsLocally(owner);
+            continue;
+          }
+          await showUnlockUnavailable();
+          continue;
+        }
+        if (choice !== 'force') return { changed: false, cancelled: true };
+        for (const id of saved.undecryptable) approved.add(id);
+        // Another device may have added drafts while the user was deciding.
+        saved = await saveServerDraftsLocally(owner);
+      }
+
+      // Any remaining local copies must survive logout after the server deletion.
+      const savedLocalIds = await localExclusive(async () => {
+        const locals = await ds.listDrafts(owner);
+        for (const local of locals) {
+          if (local.dirty === false || local.base_revision > 0) {
+            const { owner_did: _owner, local_updated_at: _updated, ...rest } = local;
+            await ds.putDraft(owner, { ...rest, dirty: true, state: 'editing', base_revision: 0, etag: null });
+          }
+        }
+        return locals.map((local) => local.id);
+      });
+
       const res = await client.setDraftSyncPreference({ ownerDid: owner, enabled: false, deleteEnvelopes: true });
-      if (res.enabled) return { changed: false, error: new Error('draft_consent_not_confirmed') };
+      if (res.enabled || res.unset) return { changed: false, error: new Error('draft_consent_not_confirmed') };
+      bumpPreference(owner);
+      prefs.set(owner, { enabled: false, known: true });
+      for (const id of savedLocalIds) {
+        try {
+          ls?.removeItem(SERVER_ID_PREFIX + owner + ':' + id);
+          ls?.removeItem(SERVER_REV_PREFIX + owner + ':' + id);
+        } catch {}
+      }
+      for (const entry of slots.values()) {
+        if (entry.owner !== owner) continue;
+        entry.serverId = undefined;
+        entry.revision = 0;
+        try {
+          ls?.removeItem(SERVER_ID_PREFIX + owner + ':' + entry.id);
+          ls?.removeItem(SERVER_REV_PREFIX + owner + ':' + entry.id);
+        } catch {}
+        entry.dirty = true;
+        setStatus(entry, 'syncOff');
+      }
+      completed = true;
+      return { changed: true, enabled: false };
     } catch (error) {
       return { changed: false, error };
+    } finally {
+      disabling.delete(owner);
+      if (!completed) {
+        for (const entry of slots.values()) {
+          if (entry.owner === owner && entry.dirty) schedule(entry);
+        }
+      }
     }
-    prefs.set(owner, { enabled: false, known: true });
-    for (const entry of slots.values()) if (entry.owner === owner) setStatus(entry, 'syncOff');
-    return { changed: true, enabled: false };
   }
 
   async function turnOn(owner) {
+    if (changing.has(owner)) return { changed: false, busy: true };
+    changing.add(owner);
+    try { return await enableSync(owner); }
+    finally { changing.delete(owner); }
+  }
+
+  async function enableSync(owner) {
     try {
       const res = await client.setDraftSyncPreference({ ownerDid: owner, enabled: true });
       if (!res.enabled) return { changed: false, error: new Error('draft_consent_not_confirmed') };
     } catch (error) {
       return { changed: false, error };
     }
+    bumpPreference(owner);
     prefs.set(owner, { enabled: true, known: true });
     for (const entry of slots.values()) if (entry.owner === owner && entry.dirty) schedule(entry);
     return { changed: true, enabled: true };
   }
 
+  const messages = new WeakMap();
+  let settingsContainer = null;
+  let settingsOwner = null;
   async function mountSettings(container, owner) {
     if (!container || !owner) return;
+    const same = settingsContainer === container && settingsOwner === owner;
+    // Keep the disabled controls while an operation is in progress.
+    if (changing.has(owner) && same) return;
     const copy = draftSyncCopy(locale());
     const pref = await loadPreference(owner, { refresh: true });
     const status = !pref.known ? copy.statusUnknown : pref.enabled ? copy.statusOn : copy.statusOff;
@@ -354,6 +654,13 @@ export function createDraftSyncRuntime({
     container.replaceChildren();
     const h = doc.createElement('h2'); h.textContent = copy.settingTitle;
     const p = doc.createElement('p'); p.textContent = copy.settingBody;
+    const privacy = doc.createElement('details');
+    const privacySummary = doc.createElement('summary');
+    privacySummary.textContent = String(locale()).startsWith('zh') ? '伺服器看得到什麼？' : 'What can the server see?';
+    const privacyText = doc.createElement('p');
+    privacyText.textContent = draftText(locale(), 'drafts.privacy.metadata');
+    privacy.append(privacySummary, privacyText);
+
     const s = doc.createElement('p'); s.setAttribute('role', 'status'); s.textContent = status;
     const b = doc.createElement('button');
     b.type = 'button';
@@ -361,14 +668,89 @@ export function createDraftSyncRuntime({
     b.textContent = pref.enabled ? copy.turnOff : copy.turnOn;
     b.setAttribute('data-draft-sync-toggle', pref.enabled ? 'off' : 'on');
     const msg = doc.createElement('p'); msg.setAttribute('role', 'status');
+    b.disabled = changing.has(owner);
     b.onclick = async () => {
+      if (b.disabled || changing.has(owner)) return;
       b.disabled = true;
-      const res = pref.enabled ? await turnOff(owner) : await turnOn(owner);
-      if (res.cancelled) { b.disabled = false; return; }
-      if (!res.changed) { msg.textContent = copy.changeFailed; b.disabled = false; return; }
-      await mountSettings(container, owner);
+      container.setAttribute('aria-busy', 'true');
+      activeDocument = doc;
+      msg.textContent = draftText(locale(), 'drafts.settings.processing');
+      let res;
+      try {
+        res = pref.enabled ? await turnOff(owner) : await turnOn(owner);
+      } catch (error) {
+        res = { changed: false, error };
+      }
+      container.removeAttribute?.('aria-busy');
+      const target = settingsOwner === owner && settingsContainer ? settingsContainer : container;
+      if (res.cancelled) {
+        if (target !== container) {
+          await mountSettings(target, owner);
+        } else {
+          msg.textContent = '';
+          b.disabled = false;
+        }
+        return;
+      }
+      await mountSettings(target, owner);
+      const output = messages.get(target) ?? msg;
+      if (output) {
+        output.textContent = res.changed
+          ? (pref.enabled ? copy.offDone : copy.onDone)
+          : copy.changeFailed;
+      }
     };
-    container.append(h, p, s, b, msg);
+    settingsContainer = container;
+    settingsOwner = owner;
+    messages.set(container, msg);
+    container.append(h, p, s, b, msg, privacy);
+
+    // Keep every locally saved draft, including Flutter drafts and conflict
+    // copies, readable after server copies have been deleted.
+    const zh = String(locale()).startsWith('zh');
+    const details = doc.createElement('details');
+    details.className = 'draft-local-list';
+    details.setAttribute('data-local-drafts', '');
+    const summary = doc.createElement('summary');
+    summary.textContent = zh ? '這台裝置上的草稿' : 'Drafts on this device';
+    const list = doc.createElement('div');
+    details.append(summary, list);
+    details.ontoggle = async () => {
+      list.replaceChildren();
+      if (!details.open) return;
+      try {
+        const drafts = await ds.listDrafts(owner);
+        if (!details.open) return;
+        list.replaceChildren();
+        if (!drafts.length) {
+          const empty = doc.createElement('p');
+          empty.textContent = zh ? '這台裝置沒有保存的草稿。' : 'No drafts are saved on this device.';
+          list.append(empty);
+        }
+        for (const d of drafts) {
+          const item = doc.createElement('article');
+          item.className = 'draft-dialog';
+          const title = doc.createElement('h3');
+          title.textContent = d.title || (d.kind === 'reply' ? (zh ? '回覆草稿' : 'Reply draft') : (zh ? '未命名草稿' : 'Untitled draft'));
+          const body = doc.createElement('pre');
+          body.className = 'draft-conflict-body';
+          body.textContent = d.body;
+          item.append(title, body);
+          if (Array.isArray(d.metadata?.options) && d.metadata.options.length) {
+            const options = doc.createElement('p');
+            options.textContent = d.metadata.options.join(' / ');
+            item.append(options);
+          }
+          list.append(item);
+        }
+      } catch {
+        const error = doc.createElement('p');
+        error.setAttribute('role', 'alert');
+        error.textContent = zh ? '無法讀取這台裝置上的草稿，請再試一次。' : 'Couldn’t read drafts on this device. Try again.';
+        list.replaceChildren(error);
+      }
+    };
+    container.append(details);
   }
 
   return { bridge, loadPreference, turnOff, turnOn, unlock, mountSettings, keyState };

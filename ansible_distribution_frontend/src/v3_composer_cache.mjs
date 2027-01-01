@@ -106,5 +106,10 @@ export function createComposerCache(storage = createIndexedDbDraftStorage(), onS
     await bridge?.flush?.();
   }
 
-  return { open, flush, logout, setBridge, flushAll };
+  async function exclusive(fn) {
+    await flush();
+    return enqueue(fn);
+  }
+
+  return { open, flush, logout, setBridge, flushAll, exclusive };
 }

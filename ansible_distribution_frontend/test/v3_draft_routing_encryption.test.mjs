@@ -59,8 +59,15 @@ if (existsSync(sharedVectorPath)) {
   test('shared Flutter vector file is present and readable', async () => {
     const data = JSON.parse(readFileSync(sharedVectorPath, 'utf8'));
     assert.ok(data && typeof data === 'object');
-    const { assertSharedDraftVectors } = await import('./helpers/draft_vectors.mjs');
-    await assertSharedDraftVectors(data);
+    const { assertSharedDraftVectors, assertRecoveryEnvelopeVector } = await import('./helpers/draft_vectors.mjs');
+    const count = await assertSharedDraftVectors(data);
+    console.log('  shared Flutter draft vectors matched:', count);
+    for (const value of Object.values(data)) {
+      if (value && typeof value === 'object' && !Array.isArray(value) && value.envelope?.method === 'recovery_code') {
+        await assertRecoveryEnvelopeVector(value);
+        console.log('  Recovery Code AES-GCM envelope matched derived-key fixture (Argon2id flow not yet implemented)');
+      }
+    }
   });
 } else {
   console.log('skip - shared Flutter vector file not present (test/fixtures/drafts_v0.3_vectors.json)');

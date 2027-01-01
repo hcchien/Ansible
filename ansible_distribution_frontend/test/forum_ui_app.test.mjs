@@ -334,6 +334,7 @@ for (const type of ['note', 'murmur', 'post']) {
       forum:{content:{entity_type:'note',entity_id:id,author_did:'did:other',payload:{content:'Original'}}}})};
   };
   const draftApp = createForumUiApp({root:draftRoot,
+  draftLeaveDialog: async () => 'discard',
     pageController:{loadCurrentRoute:async()=>makeState(),subscribe:fn=>{notify=fn;return ()=>{};}},
     sessionLifecycle:{},storage:postHarness.storage,
     windowLike:createFakeWindow('#/content/note/inline-note',{dispatchesHashchange:false}),

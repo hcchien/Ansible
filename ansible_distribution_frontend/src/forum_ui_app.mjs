@@ -47,6 +47,7 @@ export function createForumUiApp({
   notificationPollIntervalMs,
   draftStorage,
   draftController = null,
+  draftLeaveDialog = null,
   onLogoutDraftChoice = null,
 }) {
   let closeCommunity;
@@ -119,7 +120,7 @@ export function createForumUiApp({
           relayBaseUrl: globalThis.__ELIX_RUNTIME_CONFIG__?.relayBaseUrl ?? '',
           draftStorage,
           locale: () => getCurrentLocale(),
-          confirmImpl: (msg) => windowLike.confirm?.(msg) ?? false,
+          exclusiveLocal: cache.exclusive,
         });
         draftSyncRuntime = { runtime, bridge: runtime.bridge, copy: mod.draftSyncCopy(getCurrentLocale()), mountSettings: runtime.mountSettings };
         cache.setBridge(runtime.bridge);
@@ -289,7 +290,7 @@ export function createForumUiApp({
           render();
         }
       } else if (action === 'cancel-thread-draft') {
-        cancelThreadDraft();
+        await cancelThreadDraft();
       } else if (action === 'submit-thread-draft') {
         reviewThreadDraft(actionElement);
       } else if (action === 'confirm-thread-draft') {
@@ -297,7 +298,7 @@ export function createForumUiApp({
       } else if (action === 'open-reply-draft') {
         openReplyDraft(actionElement);
       } else if (action === 'cancel-reply-draft') {
-        cancelReplyDraft();
+        await cancelReplyDraft();
       } else if (action === 'toggle-reply-mention-picker') {
         toggleReplyMentionPicker();
       } else if (action === 'select-reply-mention') {
@@ -771,7 +772,11 @@ export function createForumUiApp({
       focusDraft();
       return;
     }
-    if (!canDiscardDraft()) return;
+    if (leavingDraft) return;
+    if (hasDraftContent(threadDraft)) {
+      leaveEditor(threadDraft, false, () => openThreadDraft(actionElement, { type }));
+      return;
+    }
     void threadDraft?.slot?.remove();
     threadDraft = {
       boardId, title: '', body: personal ? composeBody : '',
@@ -802,11 +807,63 @@ export function createForumUiApp({
     root.querySelector?.(selector)?.focus();
   }
 
-  function canDiscardDraft() {
-    if (threadDraft?.submitting) return false;
-    const dirty = threadDraft?.title.trim() || threadDraft?.body.trim() ||
-      threadDraft?.options?.some(value => value.trim());
-    return !dirty || !windowLike.confirm || windowLike.confirm(t('compose.discard'));
+  let leavingDraft = false;
+  function hasDraftContent(draft) {
+    return Boolean(draft && (draft.title?.trim() || draft.body?.trim() ||
+      draft.options?.some(value => value.trim())));
+  }
+
+  function leaveEditor(draft, reply, after) {
+    if (!draft || draft.submitting || leavingDraft) return;
+    if (!hasDraftContent(draft)) {
+      void draft.slot?.remove();
+      if (reply) {
+        replyDraft = null;
+        mentionSearchRequest += 1;
+      } else {
+        threadDraft = null;
+        uiError = null;
+      }
+      render();
+      return;
+    }
+    return confirmLeaveEditor(draft, reply, after);
+  }
+
+  async function confirmLeaveEditor(draft, reply, after) {
+    leavingDraft = true;
+    const get = () => reply ? replyDraft : threadDraft;
+    const isCurrent = () => {
+      const current = get();
+      return current === draft || Boolean(current && draft.slot && current.slot === draft.slot);
+    };
+    try {
+      let choice = 'discard';
+      if (hasDraftContent(draft)) {
+        const modulePath = '/src/v3_draft_dialog.mjs';
+        const show = draftLeaveDialog ?? (await import(/* @vite-ignore */ modulePath)).leaveEditorDraft;
+        choice = await show({
+          document: root?.ownerDocument ?? globalThis.document,
+          locale: getCurrentLocale(),
+          draft: get(),
+          cache,
+          isCurrent,
+        });
+      }
+      if ((choice !== 'keep' && choice !== 'discard') || !isCurrent()) return;
+      if (reply) {
+        replyDraft = null;
+        mentionSearchRequest += 1;
+      } else {
+        threadDraft = null;
+        uiError = null;
+      }
+      render();
+      leavingDraft = false;
+      after?.();
+    } finally {
+      leavingDraft = false;
+    }
   }
 
   function addPollOption() {
@@ -817,11 +874,8 @@ export function createForumUiApp({
   }
 
   function cancelThreadDraft() {
-    if (!canDiscardDraft()) return;
-    void threadDraft?.slot?.remove();
-    threadDraft = null;
-    uiError = null;
-    render();
+    if (!threadDraft) return;
+    return leaveEditor(threadDraft, false);
   }
 
   function reviewThreadDraft(actionElement) {
@@ -928,12 +982,8 @@ export function createForumUiApp({
   }
 
   function cancelReplyDraft() {
-    if (replyDraft?.submitting) return;
-    if (replyDraft?.body.trim() && windowLike.confirm && !windowLike.confirm(t('compose.discard'))) return;
-    void replyDraft?.slot?.remove();
-    replyDraft = null;
-    mentionSearchRequest += 1;
-    render();
+    if (!replyDraft || replyDraft.submitting) return;
+    return leaveEditor(replyDraft, true);
   }
 
   function toggleReplyMentionPicker() {

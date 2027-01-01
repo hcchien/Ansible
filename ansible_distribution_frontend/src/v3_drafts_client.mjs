@@ -657,6 +657,62 @@ export function createV3DraftsClient({
     return { drafts, nextCursor };
   }
 
+  // Fetches and decrypts every server draft. Any network or malformed response
+  // aborts, so the caller never deletes drafts it could not read.
+  async function getAllDrafts({ ownerDid, signal } = {}) {
+    const all = [];
+    const seenCursors = new Set();
+    const seenIds = new Set();
+    let cursor = null;
+    do {
+      const params = new URLSearchParams({ limit: '50' });
+      if (cursor) params.set('cursor', String(cursor));
+      const response = await relay.getJson('/api/v3/drafts?' + params.toString(), {
+        authenticated: true,
+        headers: baseHeaders(),
+        ...(signal ? { signal } : {}),
+      });
+      if (!response || !Array.isArray(response.drafts)) {
+        const error = new Error('invalid_server_response');
+        error.code = 'invalid_server_response';
+        throw error;
+      }
+      for (const item of response.drafts) {
+        const id = String(item?.id ?? '').toLowerCase();
+        if (!id) throw new Error('invalid_server_response');
+        // The list may omit the envelope; fetch the full draft in that case.
+        let wire = item;
+        if (!item.envelope && !(item.ciphertext && item.nonce)) {
+          const full = await relay.getJson('/api/v3/drafts/' + encodeURIComponent(id), {
+            authenticated: true,
+            withMeta: true,
+            headers: baseHeaders(),
+            ...(signal ? { signal } : {}),
+          });
+          wire = full?.body?.draft;
+          if (!wire || String(wire.id ?? '').toLowerCase() !== id) throw new Error('invalid_server_response');
+        }
+        let draft = await fromWireDraft(wire, { ownerDid });
+        if (!wire.envelope && !(wire.ciphertext && wire.nonce)) {
+          draft = { ...draft, title: '', body: '', metadata: {}, decryptError: new DraftCryptoError('invalid_encrypted_payload', 'Missing encrypted draft') };
+        }
+        if (seenIds.has(id)) {
+          const i = all.findIndex((d) => d.id === id);
+          if (i >= 0 && draft.revision >= all[i].revision) all[i] = draft;
+        } else {
+          seenIds.add(id);
+          all.push(draft);
+        }
+      }
+      cursor = response.next_cursor ?? null;
+      if (cursor) {
+        if (seenCursors.has(String(cursor))) throw new Error('invalid_server_pagination');
+        seenCursors.add(String(cursor));
+      }
+    } while (cursor);
+    return all;
+  }
+
   async function getDraft({ ownerDid, draftId, signal }) {
     const normalizedId = String(draftId).toLowerCase();
     const { body, headers } = await relay.getJson(
@@ -843,6 +899,7 @@ export function createV3DraftsClient({
 
   return {
     listDrafts,
+    getAllDrafts,
     getDraft,
     putDraft,
     deleteDraft,

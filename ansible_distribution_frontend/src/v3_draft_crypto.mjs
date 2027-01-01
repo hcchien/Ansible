@@ -188,7 +188,15 @@ export function buildDraftPlaintextV03(d) {
     if (Number.isNaN(date.getTime())) {
       throw new DraftCryptoError('invalid_plaintext_json', 'Invalid client_updated_at');
     }
-    out.client_updated_at = date.toISOString();
+    let timestamp = date.toISOString();
+    // Dart writes microseconds when a timestamp is more precise than milliseconds.
+    const fraction = typeof d.client_updated_at === 'string'
+      ? d.client_updated_at.match(/[T ]\d{2}:\d{2}:\d{2}[.,](\d+)/i)?.[1] : null;
+    if (fraction && fraction.length > 3) {
+      const micro = fraction.slice(0, 6).padEnd(6, '0');
+      if (!micro.endsWith('000')) timestamp = timestamp.slice(0, -5) + '.' + micro + 'Z';
+    }
+    out.client_updated_at = timestamp;
   }
   if (d?.device_id != null) out.device_id = d.device_id;
   return out;
