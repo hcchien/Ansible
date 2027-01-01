@@ -84,6 +84,17 @@ config :ansible_relay, :content_rate_limits, %{
   2 => %{capacity: 8, refill_per_second: 8, suspension_ms: 60_000}
 }
 
+# B2b: long-window caps on ordinary content INSERTS (thread/post/comment), per
+# account and effective trust tier, in addition to the burst buckets above.
+# Sliding-window log over the last 60 s / 3600 s. Applies to both the local ETS
+# backend and the shared Redis backend (REDIS_URL). Updates and deletes are not
+# counted. Override per tier, e.g. %{0 => %{per_minute: 5, per_hour: 30}}.
+config :ansible_relay, :content_window_limits, %{
+  0 => %{per_minute: 5, per_hour: 30},
+  1 => %{per_minute: 10, per_hour: 120},
+  2 => %{per_minute: 20, per_hour: 300}
+}
+
 # Issuer Trust Registry for VP verification (layered identity Phase B).
 # Each entry: %{
 #   did: string,                # issuer did:web (never did:key — must be nameable)

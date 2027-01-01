@@ -58,6 +58,32 @@ includes Retry-After in seconds and retry_after_ms in the error detail.
 ETS state is lost on restart and is independent per instance. Configuring
 REDIS_URL retains the existing shared DID limiter at every tier.
 
+B2b long-window caps: thread, post and comment INSERTS (not updates or
+deletes) are also capped per account over sliding windows of the last 60 s
+and the last 3600 s. Defaults: Lv.0 5/min and 30/h, Lv.1 10/min and 120/h,
+Lv.2 20/min and 300/h, configurable with
+`config :ansible_relay, :content_window_limits, %{tier => %{per_minute: n, per_hour: n}}`.
+A sliding-window log is used, so at most the cap can be admitted in any
+60 s / 3600 s span (no fixed-window boundary burst). Over a cap the response
+is HTTP 429 `{"error":"rate_limited","detail":{"reason":"content_minute_limit" | "content_hour_limit","window":"minute" | "hour","retry_after_ms":...}}`
+with Retry-After equal to the seconds until the window frees up. These caps
+apply on both backends: local ETS (per instance, lost on restart, idle
+entries dropped by the periodic sweep) and Redis when REDIS_URL is set
+(shared sorted set per DID, 1 h TTL). The Redis path fails open like the
+existing Redis limiter. `elix_content_rate_limit_checks_total` adds a
+`window` label: `none` when allowed, `burst`, `minute` or `hour` when
+throttled.
+
+Redis integration tests are tagged `:redis` and excluded by default. Run
+them against a throwaway local Redis:
+
+    redis-server --port 6390 --bind 127.0.0.1 --save "" --appendonly no --daemonize yes
+    REDIS_TEST_URL=redis://127.0.0.1:6390 mix test --only redis
+    redis-cli -p 6390 shutdown nosave
+
+Use `--only redis`, not `--include redis`: the Redis tests switch the
+global limiter adapter and would disturb other tests run alongside.
+
 #### Constitution Review
 
 The Relay uses the current server-held qualifications of the hosted account
