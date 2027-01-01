@@ -60,18 +60,81 @@ export function createForumUiApp({
   let homeSlot;
   const copy = (zh, en) => getCurrentLocale().startsWith('zh') ? zh : en;
   const cache = createComposerCache(draftStorage, updateDraftStatus);
+  // Server draft sync runtime is loaded lazily (external module, not in the
+  // main bundle) once a signed-in V3 account uses a composer.
+  let draftSyncRuntime = null;
+  let draftSyncLoading = null;
+  const DRAFT_SYNC_MODULE = '/src/v3_draft_sync_runtime.mjs';
 
   function updateDraftStatus(slot) {
     if (!slot) return;
     const name = slot === threadDraft?.slot ? 'thread' : slot === replyDraft?.slot ? 'reply'
       : slot === homeSlot ? 'home' : null;
     const label = name && root?.querySelector?.('[data-draft-status="' + name + '"]');
-    if (label) label.textContent = ({
+    if (!label) return;
+    const sync = draftSyncRuntime?.bridge?.statusFor?.(slot) ?? '';
+    const c = draftSyncRuntime?.copy;
+    const syncText = c && ({
+      synced: c.synced, syncOff: c.off, syncUnavailable: c.unavailable, syncFailed: c.failed,
+      syncConflict: c.conflict, locked: c.locked, undecryptable: c.undecryptable,
+    })[sync];
+    label.textContent = ({
       saving: copy('正在儲存…', 'Saving…'),
-      saved: copy('草稿已加密儲存在此裝置', 'Draft saved encrypted on this device'),
-      restored: copy('已恢復此裝置的草稿', 'Draft restored from this device'),
+      saved: syncText || copy('草稿已加密儲存在此裝置', 'Draft saved encrypted on this device'),
+      restored: syncText || copy('已恢復此裝置的草稿', 'Draft restored from this device'),
       failed: copy('無法存取本機草稿，請先複製內容', 'Local storage unavailable. Copy your text before leaving.'),
     })[slot.status] ?? '';
+    const host = label.parentElement;
+    if (host && (sync === 'locked' || sync === 'undecryptable')) {
+      let btn = host.querySelector?.('[data-draft-unlock]');
+      if (!btn && c) {
+        btn = label.ownerDocument.createElement('button');
+        btn.type = 'button';
+        btn.className = 'draft-link-btn';
+        btn.setAttribute('data-draft-unlock', sync);
+        btn.textContent = sync === 'locked' ? c.unlock : c.setup;
+        btn.onclick = async () => {
+          const owner = currentSessionViewModel()?.subjectDid;
+          await draftSyncRuntime?.runtime?.unlock?.(owner);
+          label.textContent = c.lockedUnavailable;
+        };
+        host.append(btn);
+      }
+    } else {
+      host?.querySelector?.('[data-draft-unlock]')?.remove();
+    }
+  }
+
+  function refreshAllDraftStatuses() {
+    for (const slot of [homeSlot, threadDraft?.slot, replyDraft?.slot]) updateDraftStatus(slot);
+  }
+
+  function ensureDraftSync() {
+    const session = currentSessionViewModel();
+    if (session?.authRail !== 'v3_hosted' || !session?.subjectDid) return Promise.resolve(null);
+    if (draftSyncRuntime) return Promise.resolve(draftSyncRuntime);
+    if (!draftSyncLoading) {
+      draftSyncLoading = import(/* @vite-ignore */ DRAFT_SYNC_MODULE).then((mod) => {
+        const runtime = mod.createDraftSyncRuntime({
+          relayBaseUrl: globalThis.__ELIX_RUNTIME_CONFIG__?.relayBaseUrl ?? '',
+          draftStorage,
+          locale: () => getCurrentLocale(),
+          confirmImpl: (msg) => windowLike.confirm?.(msg) ?? false,
+        });
+        draftSyncRuntime = { runtime, bridge: runtime.bridge, copy: mod.draftSyncCopy(getCurrentLocale()), mountSettings: runtime.mountSettings };
+        cache.setBridge(runtime.bridge);
+        runtime.bridge.subscribe(() => refreshAllDraftStatuses());
+        return draftSyncRuntime;
+      }).catch(() => { draftSyncLoading = null; return null; });
+    }
+    return draftSyncLoading;
+  }
+
+  function mountDraftSyncSettings() {
+    const container = root?.querySelector?.('[data-draft-sync-settings]');
+    const owner = currentSessionViewModel()?.subjectDid;
+    if (!container || !owner) return;
+    ensureDraftSync().then((rt) => rt?.mountSettings?.(container, owner)).catch(() => {});
   }
 
   function edit(draft) {
@@ -87,6 +150,7 @@ export function createForumUiApp({
 
   function openSlot(draft, target) {
     if (currentSessionViewModel()?.authRail !== 'v3_hosted') return;
+    void ensureDraftSync();
     const slot = cache.open(draft.authorDid, target, ({ title, body, metadata }) => {
       const current = target[0] === 'reply' ? replyDraft : threadDraft;
       if (!bound || !current || current.slot !== slot || current.submitting || current.reviewing ||
@@ -1403,11 +1467,11 @@ export function createForumUiApp({
       composeBody = '';
       composeAuthor = viewModel.session?.subjectDid;
       homeSlot = viewModel.session?.authRail === 'v3_hosted'
-        ? cache.open(composeAuthor, ['home'], ({ body }) => {
+        ? (ensureDraftSync(), cache.open(composeAuthor, ['home'], ({ body }) => {
             if (!bound || homeSlot !== captured || composeBody) return;
             composeBody = body;
             render();
-          }) : null;
+          })) : null;
       const captured = homeSlot;
     }
     if (threadDraft && threadDraft.authorDid !== viewModel.session?.subjectDid) threadDraft = null;
@@ -1425,7 +1489,8 @@ export function createForumUiApp({
     closeCommunity?.();
     closeCommunity = null;
     root.innerHTML = renderAppShell({ viewModel, bodyHtml, uiPreferences });
-    for (const slot of [homeSlot, threadDraft?.slot, replyDraft?.slot]) updateDraftStatus(slot);
+    refreshAllDraftStatuses();
+    mountDraftSyncSettings();
     const panel = root.querySelector?.('[data-community-account]');
     if (panel && communitySession && viewModel.session?.authenticated) {
       const session = communitySession(viewModel.session.subjectDid);

@@ -8,7 +8,11 @@ const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder('utf-8', { fatal: true });
 
 export const DRAFT_CIPHER_ALG = 'A256GCM';
+// Legacy Web server-draft AAD prefix (phase 1, before v0.3 alignment).
 export const DRAFT_AAD_PREFIX = 'elix-draft-v1';
+// v0.3 §2.2 AAD: UTF-8(prefix) || 0x00 || did || 0x00 || draft_id || 0x00 || key_id || 0x00 || kind
+export const DRAFT_AAD_PREFIX_V03 = 'elix:composer-draft:v1';
+export const DRAFT_PADDING_BUCKETS = Object.freeze([1024, 4096, 16384, 65536, 188416]);
 export const LOCAL_DRAFT_AAD_PREFIX = 'elix-local-draft-v1';
 export const LOCAL_PENDING_AAD_PREFIX = 'elix-local-pending-v1';
 
@@ -22,6 +26,45 @@ export class DraftCryptoError extends Error {
   }
 }
 
+/** v0.3 §2.2 AAD, byte-identical to Flutter E2eDraftPayloadCodec.buildAad. */
+export function buildDraftAadV03({ ownerDid, draftId, keyId, kind }) {
+  const did = String(ownerDid ?? '').trim();
+  const id = String(draftId ?? '').trim().toLowerCase();
+  const kid = String(keyId ?? '').trim();
+  const k = kind === 'reply' ? 'reply' : 'post';
+  if (!did || !id) {
+    throw new DraftCryptoError('invalid_aad_inputs', 'ownerDid and draftId are required');
+  }
+  const parts = [DRAFT_AAD_PREFIX_V03, did, id, kid, k].map((part) => textEncoder.encode(part));
+  const total = parts.reduce((n, part) => n + part.byteLength, 0) + parts.length - 1;
+  const out = new Uint8Array(total);
+  let offset = 0;
+  parts.forEach((part, i) => {
+    out.set(part, offset);
+    offset += part.byteLength;
+    if (i < parts.length - 1) out[offset++] = 0x00;
+  });
+  return out;
+}
+
+export function padDraftPlaintext(bytes) {
+  const needed = bytes.byteLength + 4;
+  const bucket = DRAFT_PADDING_BUCKETS.find((b) => b >= needed);
+  if (!bucket) throw new DraftCryptoError('draft_too_large', 'Draft plaintext exceeds the largest padding bucket');
+  const out = new Uint8Array(bucket);
+  new DataView(out.buffer).setUint32(0, bytes.byteLength, false);
+  out.set(bytes, 4);
+  return out;
+}
+
+export function unpadDraftPlaintext(padded) {
+  if (padded.byteLength < 4) throw new DraftCryptoError('decryption_failed', 'truncated_padding_header');
+  const length = new DataView(padded.buffer, padded.byteOffset, padded.byteLength).getUint32(0, false);
+  if (length > padded.byteLength - 4) throw new DraftCryptoError('decryption_failed', 'invalid_padding_length');
+  return padded.subarray(4, 4 + length);
+}
+
+/** Legacy phase-1 Web AAD (pipe-separated). Kept for local IndexedDB rows and decrypt fallback. */
 export function buildDraftAad({ prefix = DRAFT_AAD_PREFIX, ownerDid, draftId, keyId }) {
   const normalizedOwner = String(ownerDid ?? '').trim();
   const normalizedDraftId = String(draftId ?? '').trim().toLowerCase();
@@ -137,28 +180,27 @@ export function createAesGcmDraftCipher({
   }
   assertWebCrypto(cryptoImpl);
 
-  async function encrypt(plaintextDraft, { ownerDid, draftId } = {}) {
+  async function encrypt(plaintextDraft, { ownerDid, draftId, kind = 'post' } = {}) {
     const keyRecord = await keyProvider.getKey(ownerDid);
     if (!keyRecord?.key || !keyRecord?.keyId) {
       throw new DraftCryptoError('draft_key_locked', 'Draft key is not unlocked on this device');
     }
-    const aad = buildDraftAad({
-      prefix: aadPrefix,
-      ownerDid,
-      draftId,
-      keyId: keyRecord.keyId,
-    });
+    const aad = buildDraftAadV03({ ownerDid, draftId, keyId: keyRecord.keyId, kind });
     const payload = {
       title: String(plaintextDraft?.title ?? ''),
       body: String(plaintextDraft?.body ?? ''),
       metadata: clonePlainMetadata(plaintextDraft?.metadata),
     };
-    const { ciphertext, nonce } = await encryptAesGcmJson({
-      key: keyRecord.key,
-      value: payload,
-      aad,
-      cryptoImpl,
-    });
+    const nonceBytes = new Uint8Array(12);
+    cryptoImpl.getRandomValues(nonceBytes);
+    const padded = padDraftPlaintext(textEncoder.encode(JSON.stringify(payload)));
+    const encrypted = await cryptoImpl.subtle.encrypt(
+      { name: 'AES-GCM', iv: nonceBytes, additionalData: aad },
+      keyRecord.key,
+      padded,
+    );
+    const ciphertext = toBase64Url(new Uint8Array(encrypted));
+    const nonce = toBase64Url(nonceBytes);
     return {
       ciphertext,
       nonce,
@@ -167,7 +209,7 @@ export function createAesGcmDraftCipher({
     };
   }
 
-  async function decrypt(encryptedPayload, { ownerDid, draftId } = {}) {
+  async function decrypt(encryptedPayload, { ownerDid, draftId, kind = 'post' } = {}) {
     if (!encryptedPayload?.ciphertext || !encryptedPayload?.nonce) {
       throw new DraftCryptoError('invalid_encrypted_payload', 'Missing ciphertext or nonce');
     }
@@ -187,23 +229,45 @@ export function createAesGcmDraftCipher({
         keyId: requestedKeyId,
       });
     }
-    const aad = buildDraftAad({
-      prefix: aadPrefix,
-      ownerDid,
-      draftId,
-      keyId: requestedKeyId ?? keyRecord.keyId,
-    });
-    const decrypted = await decryptAesGcmJson({
-      key: keyRecord.key,
-      ciphertext: encryptedPayload.ciphertext,
-      nonce: encryptedPayload.nonce,
-      aad,
-      cryptoImpl,
-    });
+    const keyId = requestedKeyId ?? keyRecord.keyId;
+    const iv = fromBase64Url(encryptedPayload.nonce);
+    if (iv.byteLength !== 12) {
+      throw new DraftCryptoError('invalid_nonce', 'AES-GCM nonce must be 12 bytes');
+    }
+    const ct = fromBase64Url(encryptedPayload.ciphertext);
+    async function open(aad) {
+      try {
+        return new Uint8Array(await cryptoImpl.subtle.decrypt(
+          { name: 'AES-GCM', iv, additionalData: aad }, keyRecord.key, ct));
+      } catch {
+        return null;
+      }
+    }
+    let legacy = false;
+    let plainBytes = await open(buildDraftAadV03({ ownerDid, draftId, keyId, kind }));
+    let decrypted;
+    if (plainBytes) {
+      try {
+        decrypted = JSON.parse(textDecoder.decode(unpadDraftPlaintext(plainBytes)));
+      } catch (cause) {
+        throw new DraftCryptoError('invalid_plaintext_json', 'Decrypted draft is not valid JSON', { cause });
+      }
+    } else {
+      // Fallback: phase-1 Web ciphertext (pipe AAD, unpadded JSON).
+      plainBytes = await open(buildDraftAad({ prefix: aadPrefix, ownerDid, draftId, keyId }));
+      if (!plainBytes) throw new DraftCryptoError('decryption_failed', 'AES-GCM authentication failed');
+      legacy = true;
+      try {
+        decrypted = JSON.parse(textDecoder.decode(plainBytes));
+      } catch (cause) {
+        throw new DraftCryptoError('invalid_plaintext_json', 'Decrypted draft is not valid JSON', { cause });
+      }
+    }
     return {
       title: String(decrypted?.title ?? ''),
       body: String(decrypted?.body ?? ''),
       metadata: clonePlainMetadata(decrypted?.metadata),
+      ...(legacy ? { legacyCiphertext: true } : {}),
     };
   }
 

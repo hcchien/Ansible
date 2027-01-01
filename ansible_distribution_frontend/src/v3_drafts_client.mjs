@@ -199,6 +199,14 @@ export function mapDraftErrorToUi(error, { operation = 'save' } = {}) {
     });
   }
 
+  if (status === 403 && code === 'draft_sync_not_enabled') {
+    return uiMapping({
+      code, status, state: DRAFT_STATES.editing,
+      retryable: false, stopSync: true, keepLocal: true,
+      action: 'open_sync_settings', messageKey: 'draft.error.syncOff',
+    });
+  }
+
   if (status === 403 && code === 'invalid_origin') {
     return uiMapping({
       code: 'invalid_origin', status: 403,
@@ -407,6 +415,35 @@ function uiMapping(fields) {
   };
 }
 
+
+/** Parses GET/PUT /api/v3/draft-sync like Flutter V3DraftSyncSettings.fromJson. */
+export function parseDraftSyncSettings(json) {
+  const body = json && typeof json === 'object' ? json : {};
+  let unset;
+  if (typeof body.configured === 'boolean') {
+    unset = body.configured === false;
+  } else if ('enabled' in body && body.enabled === null) {
+    unset = true;
+  } else if (typeof body.enabled === 'boolean') {
+    unset = body.enabled === false
+      && body.consented_at == null
+      && body.consent_version == null
+      && body.updated_at == null;
+  } else {
+    const error = new Error('invalid_server_response');
+    error.status = 502;
+    error.code = 'invalid_server_response';
+    throw error;
+  }
+  return {
+    enabled: !unset && body.enabled === true,
+    unset,
+    configured: !unset,
+    consentedAt: body.consented_at ?? null,
+    consentVersion: body.consent_version ?? null,
+  };
+}
+
 /**
  * Isolated V3 Drafts API Client.
  *
@@ -440,7 +477,7 @@ export function createV3DraftsClient({
         body: String(draft.body ?? ''),
         metadata: draft.metadata && typeof draft.metadata === 'object' ? draft.metadata : {},
       },
-      { ownerDid, draftId },
+      { ownerDid, draftId, kind: draft.kind === 'reply' ? 'reply' : 'post' },
     );
     return {
       kind: draft.kind ?? 'post',
@@ -471,6 +508,7 @@ export function createV3DraftsClient({
       ? structuredClone(wire.metadata)
       : {};
     let decryptError = null;
+    let legacyCiphertext = false;
 
     const env = wire.envelope ?? (wire.ciphertext && wire.nonce
       ? { ct: wire.ciphertext, nonce: wire.nonce, key_id: wire.key_id, alg: wire.alg }
@@ -485,9 +523,10 @@ export function createV3DraftsClient({
             keyId: env.key_id ?? env.keyId,
             alg: env.alg ?? DRAFT_CIPHER_ALG,
           },
-          { ownerDid, draftId },
+          { ownerDid, draftId, kind: wire.kind === 'reply' ? 'reply' : 'post' },
         );
         title = plain.title;
+        legacyCiphertext = plain.legacyCiphertext === true;
         body = plain.body;
         metadata = plain.metadata;
       } catch (error) {
@@ -513,6 +552,7 @@ export function createV3DraftsClient({
       expires_at: wire.expires_at ?? null,
       key_id: env?.key_id ?? env?.keyId ?? wire.key_id ?? null,
       decryptError,
+      ...(legacyCiphertext ? { legacyCiphertext: true } : {}),
     };
   }
 
@@ -698,10 +738,55 @@ export function createV3DraftsClient({
     }
   }
 
-  // TODO v0.3: Draft sync opt-in (/api/v3/draft-sync) & key envelopes (/api/v3/draft-keys)
-  // are pending HC & Backend sign-off. Stubbed here so callers have a clean seam.
-  async function getDraftSyncPreference() {
-    return { enabled: true, stubbed: true, todo: 'v0.3 /api/v3/draft-sync' };
+  // Draft sync preference (/api/v3/draft-sync). Matches Flutter parity:
+  // unset accounts are auto-enabled with PUT enabled:true, only_if_unset:true.
+  // Explicit enabled:false stays off. 404 / errors propagate (fail closed).
+  async function getDraftSyncPreference({ signal } = {}) {
+    const body = await relay.getJson('/api/v3/draft-sync', {
+      authenticated: true,
+      headers: baseHeaders(),
+      ...(signal ? { signal } : {}),
+    });
+    return parseDraftSyncSettings(body);
+  }
+
+  async function setDraftSyncPreference({
+    ownerDid,
+    enabled,
+    consentVersion = 'v1',
+    deleteEnvelopes = false,
+    onlyIfUnset = false,
+    signal,
+  }) {
+    const body = await relay.putJson('/api/v3/draft-sync', {
+      enabled: Boolean(enabled),
+      consent_version: consentVersion,
+      expected_author_did: ownerDid,
+      ...(!enabled && deleteEnvelopes ? { delete_envelopes: true } : {}),
+      ...(onlyIfUnset ? { only_if_unset: true } : {}),
+    }, {
+      authenticated: true,
+      headers: baseHeaders(),
+      ...(signal ? { signal } : {}),
+    });
+    return parseDraftSyncSettings(body);
+  }
+
+  /**
+   * Reads the preference and, only when the account never configured sync,
+   * enables it with only_if_unset so a concurrent explicit disable is kept.
+   */
+  async function ensureDefaultDraftSync({ ownerDid, signal } = {}) {
+    let settings = await getDraftSyncPreference({ signal });
+    if (settings.unset) {
+      settings = await setDraftSyncPreference({
+        ownerDid,
+        enabled: true,
+        onlyIfUnset: true,
+        signal,
+      });
+    }
+    return settings;
   }
 
   return {
@@ -710,6 +795,8 @@ export function createV3DraftsClient({
     putDraft,
     deleteDraft,
     getDraftSyncPreference,
+    setDraftSyncPreference,
+    ensureDefaultDraftSync,
     toWireDraftPayload,
     fromWireDraft,
     fromWireDraftSummary,

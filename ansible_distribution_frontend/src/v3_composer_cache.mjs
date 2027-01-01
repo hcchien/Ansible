@@ -11,6 +11,18 @@ export function createComposerCache(storage = createIndexedDbDraftStorage(), onS
     return next;
   }
 
+  // Optional server-sync bridge (lazy-loaded runtime). Local encrypted writes
+  // never wait for it.
+  let bridge = null;
+  const openSlots = new Map(); // slot -> { owner, target, id, apply }
+  function setBridge(next) {
+    bridge = next ?? null;
+    if (!bridge) return;
+    for (const [slot, info] of openSlots) {
+      try { bridge.onOpen?.(slot, info.owner, info.target, info.id, info.apply); } catch {}
+    }
+  }
+
   function open(owner, target, restore) {
     if (!owner) return null;
     // Storage normalizes IDs to lowercase. Preserve case-sensitive destination IDs.
@@ -27,6 +39,10 @@ export function createComposerCache(storage = createIndexedDbDraftStorage(), onS
       status('restored');
       restore(record);
     }).catch(() => { if (!version) status('failed'); });
+    const apply = (record) => { if (!version && record) { status('restored'); restore(record); } };
+    openSlots.set(slot, { owner, target, id, apply });
+    try { bridge?.onOpen?.(slot, owner, target, id, apply); } catch {}
+
 
     function cancel() {
       version++;
@@ -37,6 +53,8 @@ export function createComposerCache(storage = createIndexedDbDraftStorage(), onS
     function remove() {
       cancel();
       const current = version;
+      openSlots.delete(slot);
+      try { bridge?.onRemoved?.(slot, owner, id); } catch {}
       return enqueue(() => storage.deleteDraft(owner, id)).then(() => {
         if (current === version) status('');
         return true;
@@ -58,6 +76,7 @@ export function createComposerCache(storage = createIndexedDbDraftStorage(), onS
         pending.delete(slot);
         return enqueue(() => storage.putDraft(owner, record)).then(() => {
           if (current === version) status('saved');
+          if (current === version) { try { bridge?.onSaved?.(slot, owner, id); } catch {} }
         }).catch(() => {
           if (current === version) status('failed');
         });
@@ -82,5 +101,10 @@ export function createComposerCache(storage = createIndexedDbDraftStorage(), onS
     return choice === 'discard' || choice === 'keep_encrypted';
   }
 
-  return { open, flush, logout };
+  async function flushAll() {
+    await flush();
+    await bridge?.flush?.();
+  }
+
+  return { open, flush, logout, setBridge, flushAll };
 }

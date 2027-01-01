@@ -43,6 +43,9 @@ export function createV3DraftController({
   setTimer = globalThis.setTimeout.bind(globalThis),
   clearTimer = globalThis.clearTimeout.bind(globalThis),
   onStateChange = () => {},
+  // HC decision: E2EE draft sync is ON by default. Only an explicit opt-out
+  // (server preference enabled:false or local turn-off) disables uploads.
+  syncEnabled = true,
 } = {}) {
   const cfg = { ...AUTOSAVE_TIMINGS, ...timings };
   let currentOwnerDid = ownerDid ?? null;
@@ -56,6 +59,8 @@ export function createV3DraftController({
   let lockRelease = null;
   let lockDraftKey = null;
   let channel = null;
+  let syncAllowed = syncEnabled !== false;
+  let syncPreferenceKnown = true;
 
   if (typeof BroadcastChannelCtor === 'function') {
     try {
@@ -564,9 +569,70 @@ export function createV3DraftController({
   /**
    * Executes a single in-flight PUT with a frozen snapshot.
    */
+  /**
+   * Loads the account sync preference. Default is ON. A local explicit opt-out
+   * wins. If the preference cannot be read, fail closed for uploads but keep
+   * the encrypted local copy.
+   */
+  async function refreshSyncPreference({ localOptOut = false } = {}) {
+    if (localOptOut) {
+      syncAllowed = false;
+      syncPreferenceKnown = true;
+      return { enabled: false };
+    }
+    if (!draftsClient?.getDraftSyncPreference) {
+      syncAllowed = syncEnabled !== false;
+      return { enabled: syncAllowed };
+    }
+    try {
+      const pref = draftsClient.ensureDefaultDraftSync
+        ? await draftsClient.ensureDefaultDraftSync({ ownerDid: currentOwnerDid })
+        : await draftsClient.getDraftSyncPreference();
+      syncAllowed = pref?.enabled === true && pref?.unset !== true && syncEnabled !== false;
+      syncPreferenceKnown = true;
+    } catch {
+      syncAllowed = false;
+      syncPreferenceKnown = false;
+    }
+    return { enabled: syncAllowed, known: syncPreferenceKnown };
+  }
+
+  function setSyncEnabled(enabled) {
+    syncAllowed = Boolean(enabled);
+    syncPreferenceKnown = true;
+    if (syncAllowed && active?.dirty) scheduleServerSave();
+    emit();
+    return syncAllowed;
+  }
+
+  async function draftKeyAvailable(ownerDid) {
+    if (!keyProvider || typeof keyProvider.getKey !== 'function') return true;
+    try {
+      const rec = await keyProvider.getKey(ownerDid);
+      if (!rec?.key) return rec?.reason === 'key_generation_mismatch' ? 'undecryptable' : false;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async function syncNow({ keepalive = false, isRetry = false } = {}) {
     if (!active || !draftsClient || !active.ownerDid) return null;
     if (active.readOnlyLock) return null;
+    if (!syncAllowed) {
+      // Sync off (or preference unknown): keep encrypted local copy, never upload.
+      await persistLocal(active);
+      return null;
+    }
+    {
+      const keyState = await draftKeyAvailable(active.ownerDid);
+      if (keyState !== true) {
+        active.state = keyState === 'undecryptable' ? DRAFT_STATES.undecryptable : DRAFT_STATES.locked;
+        await persistLocal(active);
+        emit();
+        return null;
+      }
+    }
     if (composing && !keepalive) return null;
     if (inFlightPut) return inFlightPut;
 
@@ -1242,6 +1308,8 @@ export function createV3DraftController({
     completeLogout,
     handleAccountSwitch,
     getSnapshot,
+    refreshSyncPreference,
+    setSyncEnabled,
     destroy,
   };
 }

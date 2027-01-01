@@ -1440,6 +1440,7 @@ function renderV3AccountSettings(viewModel, uiState) {
           </details>
           <button type="button" class="primary-action" data-action="refresh-account"${disabled}>${escapeHtml(t(uiState.accountBusy ? 'account.working' : 'account.refresh'))}</button>
         </section>
+        <section class="settings-session-card" data-draft-sync-settings aria-labelledby="draft-sync-title"></section>
         <section class="settings-session-card">
           <h2>${escapeHtml(t('account.signOut'))}</h2>
           <p>${escapeHtml(t('account.signOutDescription'))}</p>
