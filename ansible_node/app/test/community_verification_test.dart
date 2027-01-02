@@ -7,6 +7,7 @@ import 'package:ansible_node/services/v3_session_store.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
 
 class _Client extends Fake implements CommunityClient {
   @override
@@ -51,6 +52,42 @@ class _Client extends Fake implements CommunityClient {
 }
 
 void main() {
+  test(
+    'Flutter refuses retired witness actions before signing or sending',
+    () async {
+      final client = CommunityClient(
+        issuer: Uri.parse('http://127.0.0.1'),
+        issuerDid: 'did:example:issuer',
+        verifyKey: const [],
+        httpClient: MockClient((_) async => fail('unexpected request')),
+        did: 'did:example:reader',
+        device: 'test',
+        authorize: (_) async => fail('unexpected authorization'),
+        sign: (_) async => fail('unexpected signing'),
+      );
+      addTearDown(client.httpClient.close);
+      for (final action in [
+        () => client.apply(accept: true),
+        () => client.challenge('id', 1),
+        () => client.scan('token'),
+        () => client.confirm('token', 'code', 1, accept: true),
+        () => client.transfer('id', 1, accept: true),
+        () => client.visibility(1, true),
+      ]) {
+        await expectLater(
+          action(),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'reason',
+              'issuance_retired',
+            ),
+          ),
+        );
+      }
+    },
+  );
+
   testWidgets('community verification is limited to existing credentials', (
     tester,
   ) async {

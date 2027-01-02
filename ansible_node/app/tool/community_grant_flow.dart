@@ -26,8 +26,9 @@ Future<void> main() async {
   final device = base64Url.encode(key.bytes).replaceAll('=', '');
   final client = MockClient((req) async {
     if (req.url.host != 'isolated.invalid' ||
-        req.url.path != '/trusted-chain/v1/exchange')
+        req.url.path != '/trusted-chain/v1/exchange') {
       throw StateError('unexpected endpoint');
+    }
     stdout.writeln(jsonEncode({'body': base64Encode(req.bodyBytes)}));
     return http.Response.bytes(
       base64Decode(await input()),
@@ -50,8 +51,9 @@ Future<void> main() async {
     sign: (Uint8List v) async => (await ed.sign(v, keyPair: pair)).bytes,
   );
   final result = await exchangeWitness({'action': 'me'}, grant, uri, client);
-  if (result['phase'] != 'none' || result.containsKey('credential'))
+  if (result['phase'] != 'none' || result.containsKey('credential')) {
     throw StateError('bad result');
+  }
   client.close();
   await lines.cancel();
 }

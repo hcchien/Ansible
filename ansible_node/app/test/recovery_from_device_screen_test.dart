@@ -21,11 +21,7 @@ class _FakeApprovalService extends RecoveryApprovalService {
   Future<RecoveryApprovalRequest?> buildRequest({
     required String did,
     required String handle,
-    AnchorReason reason = AnchorReason.recovery,
   }) async => request;
-
-  @override
-  Future<RecoveryApprovalRequest?> loadStagedRotation() async => null;
 
   @override
   Future<PendingAnchor?> pendingFor(String did) async => null;

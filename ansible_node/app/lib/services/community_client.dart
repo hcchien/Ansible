@@ -53,8 +53,17 @@ class CommunityClient {
     String action, {
     int version = 0,
     String? target,
+    String? code,
+    bool? accept,
+    bool? visible,
   }) async {
     _current();
+    // Only the isolated protocol fixture exercises legacy enrollment actions.
+    const retained = {'me', 'cancel', 'withdraw', 'revoke', 'lost'};
+    const flutter = bool.fromEnvironment('dart.library.ui');
+    if (!retained.contains(action) && (flutter || issuer.host != '127.0.0.1')) {
+      throw StateError('issuance_retired');
+    }
     final body = <String, dynamic>{'action': action};
     if (action != 'me') {
       final rng = Random.secure();
@@ -64,6 +73,9 @@ class CommunityClient {
         'intent_id': _token(List.generate(32, (_) => rng.nextInt(256))),
         'version': version,
         if (target != null) 'target': target,
+        if (code != null) 'code': code,
+        if (accept == true) 'accept': true,
+        if (visible == true) 'public': true,
       };
       final message = jsonEncode(['elix:cv:v1', did, device, unsigned])
           .replaceAll('&', r'\u0026')
@@ -75,6 +87,8 @@ class CommunityClient {
       _current();
       if (signature.length != 64) throw StateError('verification_pending');
       body.addAll(unsigned);
+      if (accept != null) body['accept'] = accept;
+      if (visible != null) body['public'] = visible;
       body['signature'] = _token(signature);
     }
     final grant = await authorize(action);
@@ -108,13 +122,37 @@ class CommunityClient {
   }
 
   Future<WitnessResult> me() => _invoke('me');
+  Future<WitnessResult> apply({required bool accept}) =>
+      _invoke('apply', accept: accept);
+  Future<WitnessResult> challenge(String application, int version) =>
+      _invoke('challenge', target: application, version: version);
+  Future<WitnessResult> scan(String token) => _invoke('scan', target: token);
+  Future<WitnessResult> confirm(
+    String token,
+    String code,
+    int version, {
+    required bool accept,
+  }) => _invoke(
+    'confirm',
+    target: token,
+    code: code,
+    version: version,
+    accept: accept,
+  );
   Future<WitnessResult> cancel(String application, int version) =>
       _invoke('cancel', target: application, version: version);
   Future<WitnessResult> withdraw(String receipt) =>
       _invoke('withdraw', target: receipt);
+  Future<WitnessResult> visibility(int version, bool visible) =>
+      _invoke('visibility', version: version, visible: visible);
   Future<WitnessResult> revoke(int version) =>
       _invoke('revoke', version: version);
   Future<WitnessResult> lost(int version) => _invoke('lost', version: version);
+  Future<WitnessResult> transfer(
+    String target,
+    int version, {
+    required bool accept,
+  }) => _invoke('transfer', target: target, version: version, accept: accept);
 }
 
 /// Verify an authenticated current response against the independently pinned

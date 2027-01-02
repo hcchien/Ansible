@@ -156,9 +156,7 @@ void main() {
       await pumpThreads(tester, db, board);
 
       expect(find.text('此看板僅限通過真人驗證的成員發文'), findsOneWidget);
-      // No reachable issuer in tests → the CTA shows the honest interim
-      // state (UX review P1: never a wizard that cannot finish).
-      expect(find.text('真人驗證即將開放'), findsOneWidget);
+      expect(find.text('進階驗證暫停受理，閱讀不受影響。'), findsOneWidget);
       final fab = tester.widget<FloatingActionButton>(
         find.byType(FloatingActionButton),
       );
