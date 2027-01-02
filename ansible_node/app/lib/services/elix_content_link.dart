@@ -51,7 +51,7 @@ class ElixContentRef {
 /// Builds public share URLs and parses inbound deep links.
 class ElixContentLink {
   /// Custom-scheme host segment used for app deep links, kept distinct from the
-  /// existing `trisaura://web-session` and `trisaura://mobilemoica` links.
+  /// existing `trisaura://web-session` links.
   static const customScheme = 'trisaura';
   static const customContentHost = 'content';
 

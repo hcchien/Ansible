@@ -1990,7 +1990,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
               }
               final current = widget.service.communityAccountGuard();
               Navigator.push(context,MaterialPageRoute(builder: (_) => CommunityVerification(
-                client: client, witness: account.trustTier.level == 2,
+                client: client,
                 account: widget.service,current:current,
               )));
             },

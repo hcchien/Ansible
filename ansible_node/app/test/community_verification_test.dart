@@ -18,7 +18,6 @@ class _Client extends Fake implements CommunityClient {
   bool closed = false;
   bool unavailable = false;
   bool revoked = false;
-  bool visible = false;
   @override
   void invalidate() {
     closed = true;
@@ -30,7 +29,7 @@ class _Client extends Fake implements CommunityClient {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     return {
       'phase': revoked ? 'cooldown' : 'active',
-      'public': visible,
+      'public': false,
       'version': 1,
       'until': now + 86400,
       if (!revoked)
@@ -45,12 +44,6 @@ class _Client extends Fake implements CommunityClient {
   }
 
   @override
-  Future<WitnessResult> visibility(int version, bool value) async {
-    visible = value;
-    return me();
-  }
-
-  @override
   Future<WitnessResult> revoke(int version) async {
     revoked = true;
     return me();
@@ -58,32 +51,29 @@ class _Client extends Fake implements CommunityClient {
 }
 
 void main() {
-  if (const bool.fromEnvironment('ELIX_CV_PASSPORT_PILOT')) {
-    testWidgets('legacy pilot is limited to existing credentials', (
-      tester,
-    ) async {
-      final account = ValueNotifier(true);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: CommunityVerification(
-            client: _Client(),
-            witness: true,
-            account: account,
-            current: () => account.value,
-            store: InMemoryV3Store(),
-            connectivity: const Stream.empty(),
-          ),
+  testWidgets('community verification is limited to existing credentials', (
+    tester,
+  ) async {
+    final account = ValueNotifier(true);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CommunityVerification(
+          client: _Client(),
+          account: account,
+          current: () => account.value,
+          store: InMemoryV3Store(),
+          connectivity: const Stream.empty(),
         ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.textContaining('已停止新申請'), findsOneWidget);
-      expect(find.text('掃描見證 QR'), findsNothing);
-      expect(find.textContaining('簽章已驗證'), findsOneWidget);
-      expect(find.byType(SwitchListTile), findsNothing);
-      await tester.pumpWidget(const SizedBox.shrink());
-      account.dispose();
-    });
-  }
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('已停止新申請'), findsOneWidget);
+    expect(find.text('掃描見證 QR'), findsNothing);
+    expect(find.textContaining('簽章已驗證'), findsOneWidget);
+    expect(find.byType(SwitchListTile), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    account.dispose();
+  });
   testWidgets('disabled issuer never presents a cached credential as active', (
     tester,
   ) async {
@@ -93,7 +83,6 @@ void main() {
       MaterialApp(
         home: CommunityVerification(
           client: client,
-          witness: false,
           account: account,
           current: () => account.value,
           store: InMemoryV3Store(),
@@ -114,7 +103,7 @@ void main() {
   });
 
   testWidgets(
-    'account-only credential, visibility, offline clearing, revocation and session switch',
+    'account-only credential, offline clearing, revocation and session switch',
     (tester) async {
       final client = _Client();
       final account = ValueNotifier(true);
@@ -126,7 +115,6 @@ void main() {
         MaterialApp(
           home: CommunityVerification(
             client: client,
-            witness: false,
             account: account,
             current: () => account.value,
             store: store,
@@ -138,14 +126,7 @@ void main() {
       expect(find.textContaining('簽章已驗證'), findsOneWidget);
       expect(find.textContaining('private'), findsNothing);
       expect(await store.read(key), contains('private'));
-      if (const bool.fromEnvironment('ELIX_CV_PASSPORT_PILOT')) {
-        expect(find.byType(Switch), findsNothing);
-        expect(client.visible, isFalse);
-      } else {
-        await tester.tap(find.byType(Switch));
-        await tester.pumpAndSettle();
-        expect(client.visible, isTrue);
-      }
+      expect(find.byType(Switch), findsNothing);
       network.add([ConnectivityResult.none]);
       await tester.pumpAndSettle();
       expect(find.textContaining('簽章已驗證'), findsNothing);

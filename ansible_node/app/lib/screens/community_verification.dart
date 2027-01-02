@@ -13,14 +13,12 @@ class CommunityVerification extends StatefulWidget {
   const CommunityVerification({
     super.key,
     required this.client,
-    required this.witness,
     required this.account,
     required this.current,
     this.store = const FlutterSecureV3Store(),
     this.connectivity,
   });
   final CommunityClient client;
-  final bool witness;
   final Listenable account;
   final bool Function() current;
   final V3SecureKeyValueStore store;
@@ -149,8 +147,6 @@ class _VerificationState extends State<CommunityVerification>
               error is StateError && error.message == 'community_unavailable'
               ? '社群見證服務尚未開放或暫時停用，目前無法確認憑證狀態。'
               : switch (error is StateError ? error.message : '') {
-                  'challenge_expired' => 'QR 已失效，請申請人重新產生後再掃描。',
-                  'device_unavailable' => '這支手機已占用或無法驗證。申請人和兩位見證人須各用一支手機。',
                   'cooldown' => '仍在冷卻期，請重新整理查看截止時間。',
                   _ => '暫時無法確認，請重新整理後再試。',
                 },
@@ -202,7 +198,6 @@ class _VerificationState extends State<CommunityVerification>
   Widget build(BuildContext context) {
     final r = current ? data : null;
     final phase = r?['phase'], version = r?['version'], vc = r?['credential'];
-    const pilot = bool.fromEnvironment('ELIX_CV_PASSPORT_PILOT');
     const warning = '資格會立即失效，名額與申請裝置將冷卻 30 天。';
     return Scaffold(
       appBar: AppBar(title: const Text('我的驗證')),
@@ -237,14 +232,6 @@ class _VerificationState extends State<CommunityVerification>
                   ),
                 ),
               ),
-              if (!pilot)
-                SwitchListTile(
-                  title: const Text('公開社群見證徽章'),
-                  subtitle: const Text('只展示徽章，不公開憑證或見證關係。'),
-                  value: r!['public'] == true,
-                  onChanged: (value) =>
-                      run(() => client.visibility(version, value)),
-                ),
               button(
                 '遺失裝置，停用憑證',
                 () => ask('停用憑證？', warning, () => client.lost(version)),

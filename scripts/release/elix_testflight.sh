@@ -206,7 +206,7 @@ if (config.get('ANSIBLE_APP_ENV')!='prod' or config['ANSIBLE_RELAY_BASE_URL']!='
     or config['ANSIBLE_FORUM_WEB_BASE_URL']!='https://elix.cool'
     or config['ELIX_CV_ORIGIN']!='https://issuer.elix.cool'
     or config['ANSIBLE_ISSUER_BASE_URL']!=config['ELIX_CV_ORIGIN']
-    or config['ELIX_CV_PASSPORT_PILOT'] is not True
+    or any('PASSPORT' in key for key in config)
     or config['ELIX_CV_ISSUER_DID']!=did or config['ELIX_CV_VERIFY_KEY']!=genesis['genesis_key']
     or not all(re.fullmatch('[a-f0-9]{64}',config[k]) for k in ['ELIX_CV_VERIFY_KEY','ELIX_CV_TRANSPORT_PUBLIC_KEY'])
     or config.get('ANSIBLE_ATPROTO_BASE_URL') != 'https://relay.elix.cool'
@@ -214,7 +214,7 @@ if (config.get('ANSIBLE_APP_ENV')!='prod' or config['ANSIBLE_RELAY_BASE_URL']!='
     or any(config.get(k) is not False for k in (
         'ANSIBLE_ALLOW_INSECURE_SIGNING_FALLBACK','ANSIBLE_ALLOW_INSECURE_IDENTITY_FALLBACK',
         'ANSIBLE_RESET_LOCAL_IDENTITY_ON_START'))
-    or set(config)!=set(prod)|{'ELIX_CV_PASSPORT_PILOT','ELIX_CV_ORIGIN','ELIX_CV_VERIFY_KEY','ELIX_CV_TRANSPORT_PUBLIC_KEY','ELIX_CV_ISSUER_DID'}
+    or set(config)!=set(prod)|{'ELIX_CV_ORIGIN','ELIX_CV_VERIFY_KEY','ELIX_CV_TRANSPORT_PUBLIC_KEY','ELIX_CV_ISSUER_DID'}
     or any(config.get(k)!=v for k,v in prod.items())):
     raise SystemExit('Unexpected production configuration. Release stopped.')
 PY
@@ -381,10 +381,12 @@ def verify_prod(binary):
         raise SystemExit('Missing production endpoints.')
     if any(v in binary for v in (b'https://relay-dev.elix.cool',b'https://issuer-dev.elix.cool')):
         raise SystemExit('Non-production endpoint detected.')
-    if '三支不同的手機'.encode('utf-16le') not in binary or not all(
+    if '已停止新申請與簽發'.encode('utf-16le') not in binary or not all(
         config[k].encode() in binary for k in ('ELIX_CV_ISSUER_DID','ELIX_CV_VERIFY_KEY','ELIX_CV_TRANSPORT_PUBLIC_KEY')):
-        raise SystemExit('Missing pilot or incorrect issuer keys.')
+        raise SystemExit('Missing issuance retirement notice or incorrect issuer keys.')
 with zipfile.ZipFile(ipas[0]) as z:
+    if any('zkpassport' in name.lower() for name in z.namelist()):
+        raise SystemExit('Unexpected ZKPassport payload.')
     verify_prod(z.read('Payload/Runner.app/Frameworks/App.framework/App'))
 # xcodebuild uploads the archive, so validate that it is the same target release.
 archive = pathlib.Path(sys.argv[5])
@@ -442,6 +444,8 @@ with tempfile.TemporaryDirectory(prefix='elix-verify-') as tmp:
     if any(dev in d.lower() for d in domains for dev in ('dev.elix.cool', 'relay-dev.elix.cool')):
         raise SystemExit('Development associated domain detected. Upload stopped.')
 
+    if 'NFCReaderUsageDescription' in info or 'NFCReaderUsageDescription' in archive_app_info:
+        raise SystemExit('Unexpected NFC usage declaration.')
     if entitlements.get('com.apple.developer.nfc.readersession.formats'):
         raise SystemExit('Unexpected NFC entitlement. Upload stopped.')
 

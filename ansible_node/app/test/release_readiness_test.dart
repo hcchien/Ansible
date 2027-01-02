@@ -40,7 +40,7 @@ void main() {
     for (final entry in production.entries) {
       expect(config[entry.key], entry.value, reason: entry.key);
     }
-    expect(config['ELIX_CV_PASSPORT_PILOT'], isTrue);
+    expect(config.keys.where((key) => key.contains('PASSPORT')), isEmpty);
     expect(config['ELIX_CV_ORIGIN'], 'https://issuer.elix.cool');
     expect(config['ELIX_CV_ISSUER_DID'], startsWith('did:elix:'));
     for (final key in ['ELIX_CV_VERIFY_KEY', 'ELIX_CV_TRANSPORT_PUBLIC_KEY']) {

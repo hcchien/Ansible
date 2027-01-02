@@ -448,10 +448,6 @@ class _MyAppState extends State<MyApp> {
   }
 
   void _handleWebSessionLink(Uri uri) {
-    if (_isMobileMoicaCallbackLink(uri)) {
-      return;
-    }
-
     // Outbound sharing loop (PM review finding #2): a tapped Elix board/thread
     // link opens the app and routes to that content.
     final contentRef = ElixContentLink.parse(
@@ -463,6 +459,7 @@ class _MyAppState extends State<MyApp> {
       return;
     }
 
+    if (uri.scheme == 'trisaura' && uri.host != 'web-session') return;
     WebSessionApprovalLink link;
     try {
       link = WebSessionApprovalLink.parse(
@@ -573,12 +570,6 @@ class _MyAppState extends State<MyApp> {
           )
         : 'That link points to content not yet on this device';
     _showWebSessionMessage(message);
-  }
-
-  bool _isMobileMoicaCallbackLink(Uri uri) {
-    return uri.scheme == 'trisaura' &&
-        uri.host == 'mobilemoica' &&
-        (uri.path == '/callback' || uri.path.startsWith('/callback/'));
   }
 
   void _showWebSessionMessage(String message) {

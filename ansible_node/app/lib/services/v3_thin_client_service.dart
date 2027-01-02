@@ -503,7 +503,7 @@ class V3ThinClientService extends ChangeNotifier {
           await _clearSession();
         } else if (error.statusCode == 403) {
           // A qualification may expire during a valid login. Refresh the UI,
-          // but never retry a rejected write or launch NFC automatically.
+          // but never retry a rejected write.
           qualificationsCurrent = false;
           await refreshAccount();
         }
@@ -606,7 +606,7 @@ class V3ThinClientService extends ChangeNotifier {
     return next;
   }
 
-  /// Restores only this Core's session. No wallet, NFC, local identity or sync.
+  /// Restores only this Core's session. No wallet, local identity or sync.
   Future<V3SessionState?> restoreSession() async {
     final epoch = _epoch;
     await _storageQueue;
