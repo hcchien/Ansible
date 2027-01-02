@@ -59,7 +59,7 @@ class _Client extends Fake implements CommunityClient {
 
 void main() {
   if (const bool.fromEnvironment('ELIX_CV_PASSPORT_PILOT')) {
-    testWidgets('passport pilot requires three phones and hides visibility', (
+    testWidgets('legacy pilot is limited to existing credentials', (
       tester,
     ) async {
       final account = ValueNotifier(true);
@@ -76,7 +76,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('三支不同的手機'), findsOneWidget);
+      expect(find.textContaining('已停止新申請'), findsOneWidget);
+      expect(find.text('掃描見證 QR'), findsNothing);
       expect(find.textContaining('簽章已驗證'), findsOneWidget);
       expect(find.byType(SwitchListTile), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());

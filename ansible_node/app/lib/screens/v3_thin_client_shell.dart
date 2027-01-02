@@ -160,7 +160,6 @@ class _V3ThinClientAppState extends State<V3ThinClientApp>
         context: nav,
         service: _service,
         initialTier: tier,
-        fixedTier: true,
       );
     } finally {
       _verifyingLink = false;
@@ -1765,8 +1764,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
     final tier = _effectiveBoardMinTier(board);
     final details = switch (tier) {
       V3TrustTier.lv2StrongHuman => context.uiCopy(
-        zh: '透過護照 NFC 完成進階驗證，不儲存真實姓名與證件號碼。',
-        en: 'Complete advanced verification with passport NFC. No legal names or document numbers are stored.',
+        zh: '進階驗證暫停受理。既有資格依原效期生效。',
+        en: 'New advanced verification is unavailable. Existing qualifications retain their original expiry.',
       ),
       V3TrustTier.lv1SmsHuman => context.uiCopy(
         zh: '透過 Google 或 GitHub 完成帳號驗證，不儲存原始 email。',
@@ -2007,31 +2006,19 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
               ),
             ),
           ),
-        if (account.trustTier.level < 2 || widget.service.communityAvailable)
+        if (account.trustTier.level == 0)
           FilledButton.icon(
             key: const Key('v3_upgrade_human_button'),
             onPressed: () async {
               final ok = await showV3HumanVerificationWizard(
                 context: context,
                 service: widget.service,
-                initialTier: account.trustTier.level == 0 ? 1 : 2,
-                fixedTier: account.trustTier.level == 2,
               );
               if (ok == true) await _refresh();
             },
             icon: const Icon(Icons.verified_user_outlined),
             label: Text(
-              account.trustTier.level == 0
-                  ? context.uiCopy(
-                      zh: '驗證帳號',
-                      en: 'Verify Account (Lv.1 OAuth / Lv.2 Passport)',
-                    )
-                  : account.trustTier.level == 2
-                  ? context.uiCopy(zh: '重新驗證護照 NFC', en: 'Verify passport NFC again')
-                  : context.uiCopy(
-                      zh: '完成進階驗證（護照 NFC）',
-                      en: 'Upgrade to Lv.2 (Passport NFC)',
-                    ),
+              context.uiCopy(zh: '驗證帳號', en: 'Verify account'),
             ),
           ),
         const SizedBox(height: 12),
@@ -2048,7 +2035,7 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
             subtitle: Text(
               context.uiCopy(
                 zh: '檢視儲存在這台裝置上的驗證憑證。',
-                en: 'Passport NFC saves minimal credentials securely on this device. Export and external presentation are planned for later.',
+                en: 'View credentials stored on this device.',
               ),
               style: Theme.of(context).textTheme.bodySmall,
             ),
@@ -2065,8 +2052,8 @@ class _V3ThinClientShellState extends State<V3ThinClientShell>
                         Text(
                           creds.isEmpty
                               ? context.uiCopy(
-                                  zh: '目前尚無本機憑證（完成 Lv.2 護照 NFC 驗證後自動保存）。',
-                                  en: 'No local credentials yet (saved automatically after Lv.2 Passport NFC).',
+                                  zh: '這台裝置上沒有憑證。',
+                                  en: 'No credentials on this device.',
                                 )
                               : context.uiCopy(
                                   zh: '已靜默保存 ${creds.length} 張最小揭露 W3C 憑證（零明文個資）。',

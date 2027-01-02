@@ -7,37 +7,6 @@ import 'client_integrity_service.dart';
 import 'v3_relay_client.dart';
 import 'v3_session_store.dart';
 
-class V3PassportChallenge {
-  const V3PassportChallenge({
-    required this.challengeId,
-    required this.nonce,
-    required this.issuer,
-    required this.scope,
-    required this.circuitVersion,
-    required this.expiresAt,
-  });
-
-  final String challengeId;
-  final String nonce;
-  final String issuer;
-  final String scope;
-  final String circuitVersion;
-  final DateTime expiresAt;
-
-  factory V3PassportChallenge.fromJson(Map<String, dynamic> json) {
-    return V3PassportChallenge(
-      challengeId: json['challenge_id'] as String? ?? '',
-      nonce: json['nonce'] as String? ?? '',
-      issuer: json['issuer'] as String? ?? 'https://issuer.elix.cool',
-      scope: json['scope'] as String? ?? 'elix-passport-personhood-v1',
-      circuitVersion: json['circuit_version'] as String? ?? '0.20.0',
-      expiresAt:
-          DateTime.tryParse(json['expires_at'] as String? ?? '') ??
-          DateTime.now().toUtc().add(const Duration(minutes: 15)),
-    );
-  }
-}
-
 class V3OAuthStartResult {
   const V3OAuthStartResult({
     required this.provider,
@@ -91,7 +60,6 @@ class V3VerificationResult {
     required this.source,
     required this.account,
     this.verifiedAttributes = const [],
-    this.silentCredentials = const [],
     this.transferred = false,
     this.downgradedAccountId,
   });
@@ -100,7 +68,6 @@ class V3VerificationResult {
   final String source;
   final V3AccountState account;
   final List<String> verifiedAttributes;
-  final List<Map<String, dynamic>> silentCredentials;
   final bool transferred;
   final String? downgradedAccountId;
 
@@ -109,13 +76,6 @@ class V3VerificationResult {
     final attrs = rawAttrs is List
         ? rawAttrs.map((e) => e.toString()).where((e) => e.isNotEmpty).toList()
         : const <String>[];
-    final rawSilent = json['silent_credentials'];
-    final silentCreds = rawSilent is List
-        ? rawSilent
-              .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
-              .toList()
-        : const <Map<String, dynamic>>[];
     return V3VerificationResult(
       verified: json['verified'] as bool? ?? false,
       source: json['source'] as String? ?? '',
@@ -123,19 +83,12 @@ class V3VerificationResult {
         Map<String, dynamic>.from(json['account'] as Map? ?? const {}),
       ),
       verifiedAttributes: attrs,
-      silentCredentials: silentCreds,
       transferred: json['transferred'] as bool? ?? false,
       downgradedAccountId: json['downgraded_account_id'] as String?,
     );
   }
 }
 
-/// V3 Phase 2 Thin-Client Verification client.
-///
-/// De-walletized: triggers on-demand Lv.1 SMS OTP and Lv.2 Passport NFC
-/// verification directly against Elix Core API and receives updated
-/// `trust_tier` (0 / 1 / 2). Only passport verification also returns minimal VCs;
-/// ordinary authentication/publication never presents them.
 class V3VerificationClient {
   V3VerificationClient({required this.baseUrl, http.Client? client})
     : _client = client ?? http.Client();
@@ -202,31 +155,6 @@ class V3VerificationClient {
       'challenge_id': challengeId,
       'code': code,
       'allow_transfer': allowTransfer,
-    }, sessionToken: sessionToken);
-    return V3VerificationResult.fromJson(json);
-  }
-
-  Future<V3PassportChallenge> requestPassportChallenge({
-    required String sessionToken,
-  }) async {
-    final json = await _postJson(
-      '/api/v3/verify/passport/challenge',
-      const {},
-      sessionToken: sessionToken,
-    );
-    return V3PassportChallenge.fromJson(json);
-  }
-
-  Future<V3VerificationResult> completePassportVerification({
-    required String sessionToken,
-    required Map<String, dynamic> proofEnvelope,
-    required ClientIntegrityProof integrity,
-    bool allowTransfer = false,
-  }) async {
-    final json = await _postJson('/api/v3/verify/passport/complete', {
-      'proof_envelope': proofEnvelope,
-      'allow_transfer': allowTransfer,
-      'client_integrity': integrity.toJson(),
     }, sessionToken: sessionToken);
     return V3VerificationResult.fromJson(json);
   }

@@ -213,7 +213,7 @@ if (config.get('ANSIBLE_APP_ENV')!='prod' or config['ANSIBLE_RELAY_BASE_URL']!='
     or config.get('ANSIBLE_USES_REAL_RUST_BRIDGE') is not True
     or any(config.get(k) is not False for k in (
         'ANSIBLE_ALLOW_INSECURE_SIGNING_FALLBACK','ANSIBLE_ALLOW_INSECURE_IDENTITY_FALLBACK',
-        'ANSIBLE_ENABLE_ANDROID_PASSPORT_NFC_READER_TEST','ANSIBLE_RESET_LOCAL_IDENTITY_ON_START'))
+        'ANSIBLE_RESET_LOCAL_IDENTITY_ON_START'))
     or set(config)!=set(prod)|{'ELIX_CV_PASSPORT_PILOT','ELIX_CV_ORIGIN','ELIX_CV_VERIFY_KEY','ELIX_CV_TRANSPORT_PUBLIC_KEY','ELIX_CV_ISSUER_DID'}
     or any(config.get(k)!=v for k,v in prod.items())):
     raise SystemExit('Unexpected production configuration. Release stopped.')
@@ -442,9 +442,8 @@ with tempfile.TemporaryDirectory(prefix='elix-verify-') as tmp:
     if any(dev in d.lower() for d in domains for dev in ('dev.elix.cool', 'relay-dev.elix.cool')):
         raise SystemExit('Development associated domain detected. Upload stopped.')
 
-    nfc = entitlements.get('com.apple.developer.nfc.readersession.formats', [])
-    if not isinstance(nfc, list) or 'TAG' not in nfc:
-        raise SystemExit('NFC TAG entitlement missing. Upload stopped.')
+    if entitlements.get('com.apple.developer.nfc.readersession.formats'):
+        raise SystemExit('Unexpected NFC entitlement. Upload stopped.')
 
     ats = info.get('NSAppTransportSecurity')
     if not isinstance(ats, dict) or ats.get('NSAllowsLocalNetworking') is not False:

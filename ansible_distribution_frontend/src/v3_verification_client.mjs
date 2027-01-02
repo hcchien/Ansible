@@ -27,7 +27,7 @@ export const V3_BOARD_TIER_PRESETS = Object.freeze([
     minPostTier: 'verified_human',
     labelZh: '強驗證真人專區（Lv.2）',
     labelEn: 'High-Assurance Humans (Lv.2)',
-    descriptionZh: '需完成晶片護照 NFC 匿名去重驗證（一證一號，支援台灣國籍／18+ 屬性）',
+    descriptionZh: '需要有效的進階資格，目前暫停受理新申請',
   }),
 ]);
 

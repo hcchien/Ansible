@@ -20,7 +20,7 @@ func TestRevokeSynchronizesCoreBeforeSuccessAndCanRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := NewHandler(engine, nil, nil, "service", "admin")
+	handler := NewHandler(engine, nil, "service", "admin")
 	mux := http.NewServeMux()
 	handler.Register(mux)
 	revoke := func(action string) *httptest.ResponseRecorder {

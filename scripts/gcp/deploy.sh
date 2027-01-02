@@ -4,7 +4,7 @@
 #
 # Usage:
 #   scripts/gcp/deploy.sh --project <id> [--region asia-east1] [--tag <sha>] <service>
-#   service: relay | appview | issuer | verifier | frontend
+#   service: relay | appview | issuer | frontend
 #
 # Required env per service (values, not secrets — secrets come from Secret
 # Manager; see provision.sh):
@@ -15,9 +15,7 @@
 #              APNS_ENABLED APNS_KEY_ID APNS_TEAM_ID APNS_TOPIC
 #              APNS_ENVIRONMENT APNS_KEY_P8_SECRET]
 #   appview:  RELAY_HOST APPVIEW_HOST [START_INGEST]
-#   issuer:   ISSUER_HOST TW_PROVIDER_AUTH_URL [TW_PROVIDER_AUDIENCE
-#              PASSPORT_VERIFIER_URL PASSPORT_DID_RESOLVER_URL]
-#   verifier: no additional variables
+#   issuer:   ISSUER_HOST
 #   frontend: RELAY_HOST [APPVIEW_HOST UNIVERSAL_LINK_IOS_APP_IDS
 #              APP_LINK_ANDROID_PACKAGE APP_LINK_ANDROID_SHA256_CERTS]
 #
@@ -40,12 +38,12 @@ while [ $# -gt 0 ]; do
     --environment) DEPLOY_ENV="${2:?--environment needs dev or prod}"; shift 2 ;;
     --tag) TAG="${2:?--tag needs a value}"; shift 2 ;;
     --tag=*) TAG="${1#*=}"; shift ;;
-    relay | appview | issuer | verifier | frontend) SERVICE="$1"; shift ;;
-    *) die "unknown argument: $1 (expected relay|appview|issuer|verifier|frontend)" ;;
+    relay | appview | issuer | frontend) SERVICE="$1"; shift ;;
+    *) die "unknown argument: $1 (expected relay|appview|issuer|frontend)" ;;
   esac
 done
 
-[ -n "${SERVICE:-}" ] || die "usage: deploy.sh --project <id> [--region <r>] [--tag <sha>] <relay|appview|issuer|verifier|frontend>"
+[ -n "${SERVICE:-}" ] || die "usage: deploy.sh --project <id> [--region <r>] [--tag <sha>] <relay|appview|issuer|frontend>"
 require_project
 [ -n "$TAG" ] || TAG="$(git -C "$REPO_ROOT" rev-parse --short HEAD)"
 
@@ -55,7 +53,6 @@ if [ "$PROJECT_ID" = elix-498805 ]; then
   case "$SERVICE" in
     relay) config=ansible_relay/phoenix/cloudbuild.yaml ;;
     issuer) config=ansible_issuer/go/cloudbuild.yaml ;;
-    verifier) config=ansible_zkpassport_verifier/cloudbuild.yaml ;;
     frontend) config=ansible_distribution_frontend/cloudbuild.yaml ;;
     appview) die "V3 reads and writes use Core; no separate AppView deployment" ;;
   esac
@@ -79,10 +76,6 @@ case "$SERVICE" in
   issuer)
     CLOUDBUILD="ansible_issuer/go/cloudbuild.yaml"
     IMAGE="${AR}/ansible-issuer:${TAG}"
-    ;;
-  verifier)
-    CLOUDBUILD="ansible_zkpassport_verifier/cloudbuild.yaml"
-    IMAGE="${AR}/ansible-zkpassport-verifier:${TAG}"
     ;;
   frontend)
     CLOUDBUILD="ansible_distribution_frontend/cloudbuild.yaml"
@@ -226,19 +219,11 @@ case "$SERVICE" in
     ;;
 
   issuer)
-    require_env ISSUER_HOST TW_PROVIDER_AUTH_URL
+    require_env ISSUER_HOST
 
     ENV_VARS="ISSUER_DID=did:web:${ISSUER_HOST}"
     ENV_VARS+=";ISSUER_URL=https://${ISSUER_HOST}"
-    ENV_VARS+=";TW_PROVIDER_AUTH_URL=${TW_PROVIDER_AUTH_URL}"
-    # `contract` is the only adapter that issues today; `production` fails closed.
-    ENV_VARS+=";TW_PROVIDER_ADAPTER_MODE=${TW_PROVIDER_ADAPTER_MODE:-contract}"
-    ENV_VARS+=";TW_PROVIDER_AUDIENCE=${TW_PROVIDER_AUDIENCE:-trisaura-issuer}"
     ENV_VARS+=";VC_TTL_DAYS=${VC_TTL_DAYS:-90}"
-    ENV_VARS+=";OTP_TTL_SECONDS=${OTP_TTL_SECONDS:-300}"
-    for OPT in PASSPORT_VERIFIER_URL PASSPORT_VERIFIER_AUDIENCE PASSPORT_DID_RESOLVER_URL; do
-      [ -z "${!OPT:-}" ] || ENV_VARS+=";${OPT}=${!OPT}"
-    done
     # Pepper rotation: previous peppers stay valid for existing commitments.
     [ -z "${SUBJECT_COMMITMENT_PEPPER_PREVIOUS:-}" ] ||
       ENV_VARS+=";SUBJECT_COMMITMENT_PEPPER_PREVIOUS=${SUBJECT_COMMITMENT_PEPPER_PREVIOUS}"
@@ -258,21 +243,6 @@ case "$SERVICE" in
       --set-env-vars="^;^${ENV_VARS}" \
       --set-secrets="DATABASE_URL=issuer-database-url:latest,ISSUER_PRIVATE_KEY_HEX=issuer-priv-key:latest,SUBJECT_COMMITMENT_PEPPER=subject-commitment-pepper:latest,TW_PROVIDER_SHARED_SECRET=tw-provider-shared-secret:latest,ISSUER_ADMIN_TOKEN=issuer-admin-token:latest" \
       --allow-unauthenticated
-    ;;
-
-  verifier)
-    log "deploying ansible-zkpassport-verifier"
-    gcloud run deploy ansible-zkpassport-verifier \
-      --image="$IMAGE" \
-      --region "$REGION" \
-      --project "$PROJECT_ID" \
-      --platform=managed \
-      --port=8080 \
-      --min-instances=1 \
-      --memory=2Gi \
-      --cpu=2 \
-      --timeout=120 \
-      --no-allow-unauthenticated
     ;;
 
   frontend)

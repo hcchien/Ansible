@@ -11,26 +11,17 @@ import (
 )
 
 const (
-	credentialType                   = "TrisAuraHumanityCredential"
-	nationalityCredentialType        = "NationalityCredential"
-	ageOver18CredentialType          = "AgeOver18Credential"
-	emailCredentialType              = "EmailCredential"
-	assuranceLevel                   = "tw_natural_person_certificate"
-	assuranceMethod                  = "tw_fido_or_moica"
-	emailAssuranceLevel              = "email_contact"
-	emailAssuranceMethod             = "email_otp"
-	passportAssuranceLevel           = "passport_document"
-	passportAssuranceMethod          = "passport_nfc"
-	mobileMoicaAssuranceMethod       = "mobilemoica_rp_explicit_disclosure"
-	mobileMoicaDisclosureModel       = "explicit_rp"
-	naturalPersonCardAssuranceMethod = "natural_person_card_nfc_zkp"
-	naturalPersonCardDisclosureModel = "zero_knowledge"
-	humanAssuranceVerified           = "verified"
-	uniquenessAssuranceStrong        = "strong"
-	methodClassGovernmentDocument    = "government_document"
-	methodClassGovernmentEID         = "government_eid"
-	jurisdiction                     = "TW"
-	defaultTTLDays                   = 90
+	credentialType            = "TrisAuraHumanityCredential"
+	emailCredentialType       = "EmailCredential"
+	assuranceLevel            = "tw_natural_person_certificate"
+	assuranceMethod           = "tw_fido_or_moica"
+	emailAssuranceLevel       = "email_contact"
+	emailAssuranceMethod      = "email_otp"
+	humanAssuranceVerified    = "verified"
+	uniquenessAssuranceStrong = "strong"
+	methodClassGovernmentEID  = "government_eid"
+	jurisdiction              = "TW"
+	defaultTTLDays            = 90
 	// credentialStatusType names the issuer's status-endpoint check. The status
 	// URL in each credential's credentialStatus resolves via
 	// GET /api/v1/vc/status/{id}, which returns the live lifecycle state.
@@ -157,211 +148,6 @@ func (iss *Issuer) IssueEmail(holderDID string) (map[string]any, error) {
 	)
 }
 
-// IssuePassport builds independently presentable passport NFC credentials for
-// personhood, nationality, and (when true) the age-over-18 predicate. Passport
-// nationality never gates personhood or age issuance. It does not store source
-// document fields; duplicate detection uses only verifier-produced commitments.
-func (iss *Issuer) IssuePassport(holderDID, nationality, nationalIDHash, passportNumberHash string, ageOver18 bool) ([]map[string]any, error) {
-	if nationalIDHash == "" && passportNumberHash == "" {
-		return nil, ErrMissingPersonhoodCommitment
-	}
-	if err := iss.store.CheckDuplicatePersonhoodBinding(nationalIDHash, passportNumberHash); err != nil {
-		return nil, err
-	}
-
-	humanity, err := iss.issue(
-		credentialType,
-		CredentialSubject{
-			ID:                      holderDID,
-			HumanVerified:           true,
-			HumanAssurance:          humanAssuranceVerified,
-			UniquenessAssurance:     uniquenessAssuranceStrong,
-			VerificationMethodClass: methodClassGovernmentDocument,
-			AssuranceLevel:          passportAssuranceLevel,
-			AssuranceMethod:         passportAssuranceMethod,
-		},
-		"",
-		nationalIDHash,
-		passportNumberHash,
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	nationalityCredential, err := iss.issue(
-		nationalityCredentialType,
-		CredentialSubject{
-			ID:                  holderDID,
-			NationalityVerified: true,
-			AssuranceLevel:      passportAssuranceLevel,
-			AssuranceMethod:     passportAssuranceMethod,
-			Nationality:         nationality,
-		},
-		"",
-		"",
-		"",
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	credentials := []map[string]any{humanity, nationalityCredential}
-	if ageOver18 {
-		age, err := iss.issue(
-			ageOver18CredentialType,
-			CredentialSubject{
-				ID:              holderDID,
-				AgeOver18:       true,
-				AssuranceLevel:  passportAssuranceLevel,
-				AssuranceMethod: passportAssuranceMethod,
-				Jurisdiction:    jurisdiction,
-			},
-			"",
-			"",
-			"",
-		)
-		if err != nil {
-			return nil, err
-		}
-		credentials = append(credentials, age)
-	}
-	return credentials, nil
-}
-
-// IssueSilentPassportCredentials signs minimal-disclosure W3C VCs for V3.1's
-// under-the-hood Silent Self-Custody Wallet AFTER the isolated nullifier.Engine
-// has already enforced duplicate prevention and 90-day transfer cooldowns.
-// Contains zero passport numbers, MRZ fields, or legal names.
-func (iss *Issuer) IssueSilentPassportCredentials(holderDID, nationality string, ageOver18 bool) ([]map[string]any, error) {
-	if holderDID == "" {
-		return nil, fmt.Errorf("holder DID is required")
-	}
-
-	humanity, err := iss.issueWithOrigin(true,
-		credentialType,
-		CredentialSubject{
-			ID:                      holderDID,
-			HumanVerified:           true,
-			HumanAssurance:          humanAssuranceVerified,
-			UniquenessAssurance:     uniquenessAssuranceStrong,
-			VerificationMethodClass: methodClassGovernmentDocument,
-			AssuranceLevel:          passportAssuranceLevel,
-			AssuranceMethod:         passportAssuranceMethod,
-		},
-		"",
-		"",
-		"",
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	credentials := []map[string]any{humanity}
-
-	if nationality != "" {
-		natCred, err := iss.issue(
-			nationalityCredentialType,
-			CredentialSubject{
-				ID:                  holderDID,
-				NationalityVerified: true,
-				AssuranceLevel:      passportAssuranceLevel,
-				AssuranceMethod:     passportAssuranceMethod,
-				Nationality:         nationality,
-			},
-			"",
-			"",
-			"",
-		)
-		if err != nil {
-			return nil, err
-		}
-		credentials = append(credentials, natCred)
-	}
-
-	if ageOver18 {
-		ageCred, err := iss.issue(
-			ageOver18CredentialType,
-			CredentialSubject{
-				ID:              holderDID,
-				AgeOver18:       true,
-				AssuranceLevel:  passportAssuranceLevel,
-				AssuranceMethod: passportAssuranceMethod,
-				Jurisdiction:    jurisdiction,
-			},
-			"",
-			"",
-			"",
-		)
-		if err != nil {
-			return nil, err
-		}
-		credentials = append(credentials, ageCred)
-	}
-
-	return credentials, nil
-}
-
-// IssueMobileMoicaRP builds and signs a MobileMoica relying-party humanity
-// credential. Raw MobileMoica inputs are processed only before this method; the
-// issued VC contains only assurance metadata and the holder DID.
-func (iss *Issuer) IssueMobileMoicaRP(holderDID string, commitments []string) (map[string]any, error) {
-	primary := primaryCommitment(commitments)
-	if primary == "" {
-		return nil, ErrMissingPersonhoodCommitment
-	}
-	if err := iss.store.CheckDuplicateAny(commitments); err != nil {
-		return nil, err
-	}
-
-	return iss.issue(
-		credentialType,
-		CredentialSubject{
-			ID:                      holderDID,
-			HumanVerified:           true,
-			HumanAssurance:          humanAssuranceVerified,
-			UniquenessAssurance:     uniquenessAssuranceStrong,
-			VerificationMethodClass: methodClassGovernmentEID,
-			AssuranceLevel:          assuranceLevel,
-			AssuranceMethod:         mobileMoicaAssuranceMethod,
-			Jurisdiction:            jurisdiction,
-			DisclosureModel:         mobileMoicaDisclosureModel,
-		},
-		primary,
-		primary,
-		"",
-	)
-}
-
-// IssueNaturalPersonCardZKP builds a minimal humanity credential after the
-// caller has verified a device-local TP07 proof. The proof, certificate,
-// national ID and card signature are not credential claims.
-func (iss *Issuer) IssueNaturalPersonCardZKP(holderDID string, commitments []string) (map[string]any, error) {
-	primary := primaryCommitment(commitments)
-	if primary == "" {
-		return nil, ErrMissingPersonhoodCommitment
-	}
-	if err := iss.store.CheckDuplicateAny(commitments); err != nil {
-		return nil, err
-	}
-	return iss.issue(
-		credentialType,
-		CredentialSubject{
-			ID:                      holderDID,
-			HumanVerified:           true,
-			HumanAssurance:          humanAssuranceVerified,
-			UniquenessAssurance:     uniquenessAssuranceStrong,
-			VerificationMethodClass: methodClassGovernmentEID,
-			AssuranceLevel:          assuranceLevel,
-			AssuranceMethod:         naturalPersonCardAssuranceMethod,
-			Jurisdiction:            jurisdiction,
-			DisclosureModel:         naturalPersonCardDisclosureModel,
-		},
-		primary,
-		primary,
-		"",
-	)
-}
-
 // CheckDuplicate reports ErrDuplicateActiveCredential if an active credential
 // already exists under any of the supplied commitments. It lets callers reject
 // a duplicate at verify time (while the raw subject is still available for the
@@ -417,11 +203,7 @@ func (iss *Issuer) DIDDocument() map[string]any {
 	}
 }
 
-func (iss *Issuer) issue(typ string, subject CredentialSubject, commitment, nationalID, passport string) (map[string]any, error) {
-	return iss.issueWithOrigin(false, typ, subject, commitment, nationalID, passport)
-}
-
-func (iss *Issuer) issueWithOrigin(passportHuman bool,
+func (iss *Issuer) issue(
 	credentialType string,
 	subject CredentialSubject,
 	subjectCommitment string,
@@ -469,9 +251,6 @@ func (iss *Issuer) issueWithOrigin(passportHuman bool,
 		nationalIDHash:     nationalIDHash,
 		passportNumberHash: passportNumberHash,
 		status:             StatusActive,
-	}
-	if passportHuman && credentialType == "TrisAuraHumanityCredential" {
-		rec.passportFrom, rec.passportUntil = cred.ValidFrom, cred.ValidUntil
 	}
 	if err := iss.store.add(rec); err != nil {
 		return nil, err

@@ -804,10 +804,7 @@ class _ThreadsListScreenState extends State<ThreadsListScreen> {
                 if (_postingBlocked)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: PostingGateNotice(
-                      localDid: widget.localDid ?? '',
-                      onUpgradeCompleted: _loadThreads,
-                    ),
+                    child: const PostingGateNotice(),
                   ),
                 Expanded(child: _threadsBody(context)),
               ],

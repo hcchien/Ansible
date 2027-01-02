@@ -2,9 +2,7 @@ package main
 
 import (
 	"context"
-	"crypto/x509"
 	"encoding/hex"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"log"
@@ -13,7 +11,6 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -26,9 +23,8 @@ import (
 	"github.com/trisaura/ansible_issuer/internal/hostedissuer"
 	"github.com/trisaura/ansible_issuer/internal/nullifier"
 	"github.com/trisaura/ansible_issuer/internal/oid4vci"
-	"github.com/trisaura/ansible_issuer/internal/otp"
+
 	"github.com/trisaura/ansible_issuer/internal/pgstore"
-	"github.com/trisaura/ansible_issuer/internal/provider"
 	"github.com/trisaura/ansible_issuer/internal/trustedchain"
 	"github.com/trisaura/ansible_issuer/internal/vc"
 )
@@ -44,10 +40,8 @@ func main() {
 	previousPeppers := splitCSV(os.Getenv("SUBJECT_COMMITMENT_PEPPER_PREVIOUS"))
 	mockMode := os.Getenv("MOCK_MODE") == "true"
 	if mockMode && isProdLikeEnvironment(cfg.IssuerURL) {
-		log.Fatal("MOCK_MODE=true refused: this looks like a production deployment " +
-			"(K_SERVICE set or a non-local HTTPS ISSUER_URL). Mock mode disables real " +
-			"identity verification — it issues credentials for any email and returns the " +
-			"OTP in the HTTP response. Unset MOCK_MODE.")
+		log.Fatal("MOCK_MODE=true refused: production requires durable verification state and real providers. Unset MOCK_MODE.")
+
 	}
 
 	// Reject weak/known secrets at boot outside dev. A dev-sentinel pepper or a
@@ -64,14 +58,13 @@ func main() {
 		}
 	}
 	peppers := commitment.NewSet(pepper, previousPeppers)
-	otpTTL := time.Duration(envInt("OTP_TTL_SECONDS", 300)) * time.Second
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "4002"
 	}
 
-	// One shared connection pool for all durable issuer stores (personhood +
-	// provider sessions) when a database is configured outside mock mode.
+	// One shared connection pool for all durable issuer stores (legacy status +
+	// account bindings) when a database is configured outside mock mode.
 	var pgPool *pgxpool.Pool
 	if databaseURL := os.Getenv("DATABASE_URL"); !mockMode && databaseURL != "" {
 		pool, err := pgstore.Connect(context.Background(), databaseURL)
@@ -99,63 +92,15 @@ func main() {
 		log.Fatalf("issuer init: %v", err)
 	}
 
-	var prov provider.TwIdentityProvider
-	if mockMode {
-		log.Println("MOCK_MODE=true — using mock identity provider")
-		prov = provider.Mock{}
-	} else {
-		prov = disabledIdentityProvider{}
-	}
-
 	mux := http.NewServeMux()
-	handler := api.NewHandler(otp.NewStore(otpTTL), prov, issuer, peppers, mockMode)
-	configureTWProvider(handler, mockMode, pgPool)
-	configureMobileMoicaRP(handler, mockMode, pgPool)
-	var passportChallenges api.PassportChallengeStore = api.NewMemoryPassportChallengeStore()
-	if pgPool != nil {
-		passportChallenges = api.NewPostgresPassportChallengeStore(pgPool)
-	}
-	passportConfig := api.PassportConfig{
-		Challenges: passportChallenges,
-		IssuerURL:  cfg.IssuerURL,
-	}
-	if verifierURL := strings.TrimSpace(os.Getenv("PASSPORT_VERIFIER_URL")); verifierURL != "" {
-		verifier, err := api.NewHTTPPassportBindingVerifier(verifierURL, nil)
-		if err != nil {
-			log.Fatalf("passport verifier init: %v", err)
-		}
-		passportConfig.Verifier = verifier
-		resolverURL := strings.TrimSpace(os.Getenv("PASSPORT_DID_RESOLVER_URL"))
-		if resolverURL == "" {
-			log.Fatal("passport DID control init: PASSPORT_DID_RESOLVER_URL is required when PASSPORT_VERIFIER_URL is configured")
-		}
-		didControl, err := api.NewHTTPPassportDIDControlVerifier(resolverURL, nil)
-		if err != nil {
-			log.Fatalf("passport DID control init: %v", err)
-		}
-		passportConfig.DIDControlVerifier = didControl
-		log.Println("passport challenge/replay protection, DID control, and ZKPassport verifier enabled")
-	} else {
-		log.Println("passport challenge/replay protection enabled; issuance disabled until PASSPORT_VERIFIER_URL is configured")
-	}
-	handler.ConfigurePassport(passportConfig)
-	var naturalPersonCardChallenges api.NaturalPersonCardChallengeStore = api.NewMemoryNaturalPersonCardChallengeStore()
-	if pgPool != nil {
-		naturalPersonCardChallenges = api.NewPostgresNaturalPersonCardChallengeStore(pgPool)
-	}
-	configureNaturalPersonCard(handler, cfg.IssuerURL, naturalPersonCardChallenges)
-	var derivedChallenges api.DerivedChallengeStore = api.NewMemoryDerivedChallengeStore()
-	if pgPool != nil {
-		derivedChallenges = api.NewPostgresDerivedChallengeStore(pgPool)
-	}
-	configureDerivedCredential(handler, cfg.IssuerURL, derivedChallenges)
+	handler := api.NewLifecycleHandler(issuer)
 	if adminToken := os.Getenv("ISSUER_ADMIN_TOKEN"); adminToken != "" {
 		handler.ConfigureAdmin(adminToken)
 		log.Println("credential revocation endpoint enabled (bearer-token guarded)")
 	} else {
 		log.Println("credential revocation endpoint disabled: set ISSUER_ADMIN_TOKEN to enable")
 	}
-	handler.Register(mux)
+	handler.RegisterLifecycle(mux)
 	// No platform has completed device acceptance yet. Keep this separate from mock providers.
 	community, private, err := configureTrustedChain(pgPool, mockMode)
 	if err != nil {
@@ -173,7 +118,7 @@ func main() {
 	trustedchain.Register(mux, community)
 	registerTrustedChainConsensus(mux, community)
 	configureHostedIssuer(mux, pgPool)
-	configureV3VerificationEngine(mux, peppers, pgPool, issuer, cfg.IssuerURL, mockMode)
+	configureV3VerificationEngine(mux, peppers, pgPool, mockMode)
 
 	// Bound every phase of a connection's lifetime so a slow or idle client
 	// cannot pin a connection (slowloris). ReadHeaderTimeout is the key
@@ -188,7 +133,7 @@ func main() {
 	}
 
 	// On Cloud Run the platform sends SIGTERM before stopping the instance.
-	// Drain in-flight requests so an issuance whose durable store write is in
+	// Drain in-flight requests so a revocation whose durable store write is in
 	// progress completes before exit, rather than being cut off by SIGKILL.
 	idleClosed := make(chan struct{})
 	go func() {
@@ -209,105 +154,6 @@ func main() {
 		log.Fatal(err)
 	}
 	<-idleClosed
-}
-
-func configureNaturalPersonCard(
-	handler *api.Handler,
-	issuerURL string,
-	challenges api.NaturalPersonCardChallengeStore,
-) {
-	config := api.NaturalPersonCardConfig{
-		Challenges:          challenges,
-		IssuerURL:           issuerURL,
-		CircuitVersion:      strings.TrimSpace(os.Getenv("NATURAL_PERSON_CARD_CIRCUIT_VERSION")),
-		VerificationKeyHash: strings.TrimSpace(os.Getenv("NATURAL_PERSON_CARD_VERIFICATION_KEY_HASH")),
-		RevocationRoot:      strings.TrimSpace(os.Getenv("NATURAL_PERSON_CARD_REVOCATION_ROOT")),
-		RevocationMaxAge:    time.Duration(envInt("NATURAL_PERSON_CARD_REVOCATION_MAX_AGE_SECONDS", 86400)) * time.Second,
-	}
-	verifierURL := strings.TrimSpace(os.Getenv("NATURAL_PERSON_CARD_VERIFIER_URL"))
-	resolverURL := strings.TrimSpace(os.Getenv("NATURAL_PERSON_CARD_DID_RESOLVER_URL"))
-	if verifierURL == "" {
-		handler.ConfigureNaturalPersonCard(config)
-		log.Println("natural-person-card NFC ZK issuance disabled: NATURAL_PERSON_CARD_VERIFIER_URL is not configured")
-		return
-	}
-	missing := make([]string, 0, 4)
-	if resolverURL == "" {
-		missing = append(missing, "NATURAL_PERSON_CARD_DID_RESOLVER_URL")
-	}
-	if config.CircuitVersion == "" {
-		missing = append(missing, "NATURAL_PERSON_CARD_CIRCUIT_VERSION")
-	}
-	if config.VerificationKeyHash == "" {
-		missing = append(missing, "NATURAL_PERSON_CARD_VERIFICATION_KEY_HASH")
-	}
-	if config.RevocationRoot == "" {
-		missing = append(missing, "NATURAL_PERSON_CARD_REVOCATION_ROOT")
-	}
-	if len(missing) != 0 {
-		log.Fatalf("natural-person-card verifier configuration missing: %s", strings.Join(missing, ", "))
-	}
-	verifier, err := api.NewHTTPNaturalPersonCardProofVerifier(
-		verifierURL,
-		strings.TrimSpace(os.Getenv("NATURAL_PERSON_CARD_VERIFIER_AUDIENCE")),
-		nil,
-	)
-	if err != nil {
-		log.Fatalf("natural-person-card verifier init: %v", err)
-	}
-	didControl, err := api.NewHTTPPassportDIDControlVerifier(resolverURL, nil)
-	if err != nil {
-		log.Fatalf("natural-person-card DID control init: %v", err)
-	}
-	config.Verifier = verifier
-	config.DIDControlVerifier = didControl
-	handler.ConfigureNaturalPersonCard(config)
-	log.Println("natural-person-card NFC ZK challenge, DID control, revocation binding, and verifier enabled")
-}
-
-func configureDerivedCredential(handler *api.Handler, issuerURL string, challenges api.DerivedChallengeStore) {
-	config := api.DerivedCredentialConfig{Challenges: challenges, IssuerURL: issuerURL}
-	trustPath := strings.TrimSpace(os.Getenv("MYDATA_TRUST_ANCHORS_PEM"))
-	crlPaths := splitCSV(os.Getenv("MYDATA_CRL_FILES"))
-	resolverURL := strings.TrimSpace(os.Getenv("DERIVED_DID_RESOLVER_URL"))
-	if resolverURL == "" {
-		resolverURL = strings.TrimSpace(os.Getenv("PASSPORT_DID_RESOLVER_URL"))
-	}
-	if trustPath == "" || len(crlPaths) == 0 || resolverURL == "" {
-		handler.ConfigureDerivedCredential(config)
-		log.Println("MyData derived evidence disabled: configure MYDATA_TRUST_ANCHORS_PEM, MYDATA_CRL_FILES, and DERIVED_DID_RESOLVER_URL")
-		return
-	}
-	trustPEM, err := os.ReadFile(filepath.Clean(trustPath))
-	if err != nil {
-		log.Fatalf("MyData trust anchors: %v", err)
-	}
-	roots := x509.NewCertPool()
-	if !roots.AppendCertsFromPEM(trustPEM) {
-		log.Fatal("MyData trust anchors: PEM bundle contains no certificates")
-	}
-	crls := make([][]byte, 0, len(crlPaths))
-	for _, crlPath := range crlPaths {
-		value, err := os.ReadFile(filepath.Clean(crlPath))
-		if err != nil {
-			log.Fatalf("MyData CRL %q: %v", crlPath, err)
-		}
-		crls = append(crls, value)
-	}
-	statusChecker, err := api.NewCRLSetCertificateStatusChecker(crls)
-	if err != nil {
-		log.Fatalf("MyData certificate status checker: %v", err)
-	}
-	config.EnvelopeVerifier, err = api.NewGovernmentMyDataEnvelopeVerifier(roots, statusChecker)
-	if err != nil {
-		log.Fatalf("MyData envelope verifier: %v", err)
-	}
-	config.DIDControlVerifier, err = api.NewHTTPPassportDIDControlVerifier(resolverURL, nil)
-	if err != nil {
-		log.Fatalf("MyData DID control verifier: %v", err)
-	}
-	handler.ConfigureDerivedCredential(config)
-	log.Println("MyData government envelope verifier and bounded evidence session enabled")
 }
 
 func configureHostedIssuer(mux *http.ServeMux, pool *pgxpool.Pool) {
@@ -337,7 +183,7 @@ func configureHostedIssuer(mux *http.ServeMux, pool *pgxpool.Pool) {
 	hostedapi.NewHandler(store, control, governance, webauthnService, capabilities, keys, time.Now).Register(mux)
 	oidState := oid4vci.NewStateService(oid4vci.NewPostgresStateStore(pool), time.Now)
 	oidIssuer := oid4vci.NewIssuer(oidState, store, keys, strings.TrimSuffix(mustEnv("ISSUER_URL"), "/"), time.Now)
-	oid4vci.NewHandler(oidIssuer, capabilities, governance).Register(mux)
+	oid4vci.NewHandler(oidIssuer, capabilities, governance).RegisterLifecycle(mux)
 	log.Printf("hosted issuer control plane enabled (WebAuthn RP %s)", rpID)
 }
 
@@ -501,45 +347,7 @@ func envInt(key string, def int) int {
 	return def
 }
 
-type disabledIdentityProvider struct{}
-
-func (disabledIdentityProvider) ProviderSubject(string, string) (string, error) {
-	return "", errors.New("legacy identity provider disabled")
-}
-
-var errTWProviderConfigMissing = errors.New("TW provider config missing")
-var errMobileMoicaRPConfigMissing = errors.New("MobileMoica RP config missing")
 var errPersonhoodBindingStoreConfigMissing = errors.New("personhood binding store config missing")
-
-func configureTWProvider(handler *api.Handler, mockMode bool, pool *pgxpool.Pool) {
-	config, err := buildTWProviderConfigFromEnv(mockMode, time.Now, pool)
-	if err != nil {
-		log.Fatal(err)
-	}
-	handler.ConfigureTWProvider(config)
-	log.Printf("TW provider flow enabled with auth URL %s", config.BaseAuthURL)
-}
-
-func configureMobileMoicaRP(handler *api.Handler, mockMode bool, pool *pgxpool.Pool) {
-	config, enabled, err := buildMobileMoicaRPConfigFromEnv(mockMode, time.Now, pool)
-	if err != nil {
-		log.Fatal(err)
-	}
-	if !enabled {
-		return
-	}
-	handler.ConfigureMobileMoicaRP(config)
-	log.Printf("MobileMoica RP flow enabled in explicit-disclosure mode")
-}
-
-// providerSessionStore returns a Postgres-backed session store when a pool is
-// configured (horizontal scaling), else a file-backed one.
-func providerSessionStore(pool *pgxpool.Pool, namespace, storePath string, now func() time.Time) (provider.SessionStore, error) {
-	if pool != nil {
-		return provider.NewPostgresSessionStore(pool, namespace, now), nil
-	}
-	return provider.NewFileSessionStore(storePath, now)
-}
 
 func buildCredentialStoreFromEnv(mockMode bool, pool *pgxpool.Pool) (vc.CredentialStore, error) {
 	// PostgreSQL when configured so the issuer can scale horizontally;
@@ -563,258 +371,11 @@ func buildCredentialStoreFromEnv(mockMode bool, pool *pgxpool.Pool) (vc.Credenti
 	return store, nil
 }
 
-func buildTWProviderConfigFromEnv(mockMode bool, now func() time.Time, pool *pgxpool.Pool) (api.TWProviderConfig, error) {
-	required := []string{"TW_PROVIDER_AUTH_URL"}
-	// The session store path is only needed for the file-backed store.
-	if pool == nil {
-		required = append(required, "TW_PROVIDER_SESSION_STORE_PATH")
-	}
-	if !mockMode {
-		required = append(required, "TW_PROVIDER_ADAPTER_MODE")
-	}
-	missing := missingEnv(required)
-	if len(missing) > 0 && !mockMode {
-		return api.TWProviderConfig{}, fmt.Errorf("%w: %s", errTWProviderConfigMissing, strings.Join(missing, ", "))
-	}
-
-	storePath := os.Getenv("TW_PROVIDER_SESSION_STORE_PATH")
-	authURL := os.Getenv("TW_PROVIDER_AUTH_URL")
-	adapterMode := os.Getenv("TW_PROVIDER_ADAPTER_MODE")
-	sharedSecret := os.Getenv("TW_PROVIDER_SHARED_SECRET")
-	audience := os.Getenv("TW_PROVIDER_AUDIENCE")
-	if mockMode {
-		if storePath == "" {
-			storePath = filepath.Join(os.TempDir(), "ansible_issuer_tw_provider_sessions.json")
-		}
-		if authURL == "" {
-			authURL = "https://provider.example/authorize"
-		}
-		if adapterMode == "" {
-			adapterMode = string(provider.VerifierAdapterContract)
-		}
-		if sharedSecret == "" {
-			sharedSecret = "dev-only-tw-provider-secret"
-		}
-		if audience == "" {
-			audience = "trisaura-issuer-dev"
-		}
-	}
-
-	if adapterMode == string(provider.VerifierAdapterContract) && !mockMode {
-		contractMissing := missingEnv([]string{"TW_PROVIDER_SHARED_SECRET", "TW_PROVIDER_AUDIENCE"})
-		if len(contractMissing) > 0 {
-			return api.TWProviderConfig{}, fmt.Errorf("%w: %s", errTWProviderConfigMissing, strings.Join(contractMissing, ", "))
-		}
-	}
-
-	store, err := providerSessionStore(pool, "tw", storePath, now)
-	if err != nil {
-		return api.TWProviderConfig{}, fmt.Errorf("TW provider session store init: %w", err)
-	}
-	retention := time.Duration(envInt("TW_PROVIDER_RETENTION_SECONDS", 86400)) * time.Second
-	if err := store.CleanupExpired(retention); err != nil {
-		return api.TWProviderConfig{}, fmt.Errorf("TW provider session cleanup: %w", err)
-	}
-	verifier, err := provider.NewProofVerifierAdapter(provider.VerifierAdapterConfig{
-		Mode:                   provider.VerifierAdapterMode(adapterMode),
-		SharedSecret:           sharedSecret,
-		Audience:               audience,
-		Now:                    now,
-		ProductionTrustAnchors: splitCSV(os.Getenv("TW_PROVIDER_PRODUCTION_TRUST_ANCHORS")),
-		ProductionAudience:     os.Getenv("TW_PROVIDER_PRODUCTION_AUDIENCE"),
-	})
-	if err != nil {
-		return api.TWProviderConfig{}, err
-	}
-
-	return api.TWProviderConfig{
-		SessionStore: store,
-		Verifier:     verifier,
-		BaseAuthURL:  authURL,
-		TTL:          time.Duration(envInt("TW_PROVIDER_SESSION_TTL_SECONDS", 300)) * time.Second,
-		Retention:    retention,
-	}, nil
-}
-
-func buildMobileMoicaRPConfigFromEnv(mockMode bool, now func() time.Time, pool *pgxpool.Pool) (api.MobileMoicaRPConfig, bool, error) {
-	if os.Getenv("MOBILEMOICA_RP_ENABLED") != "true" {
-		return api.MobileMoicaRPConfig{}, false, nil
-	}
-
-	required := []string{
-		"MOBILEMOICA_RP_ADAPTER_MODE",
-		"MOBILEMOICA_LEGAL_APPROVAL_ID",
-		"MOBILEMOICA_PRIVACY_APPROVAL_ID",
-		"MOBILEMOICA_SECURITY_APPROVAL_ID",
-		"MOBILEMOICA_CONSTITUTION_APPROVAL_ID",
-	}
-	if !mockMode && pool == nil {
-		required = append(required, "MOBILEMOICA_SESSION_STORE_PATH")
-	}
-	missing := missingEnv(required)
-	if len(missing) > 0 {
-		return api.MobileMoicaRPConfig{}, false, fmt.Errorf("%w: %s", errMobileMoicaRPConfigMissing, strings.Join(missing, ", "))
-	}
-
-	storePath := os.Getenv("MOBILEMOICA_SESSION_STORE_PATH")
-	if storePath == "" {
-		storePath = filepath.Join(os.TempDir(), "ansible_issuer_mobilemoica_rp_sessions.json")
-	}
-	store, err := providerSessionStore(pool, "mobilemoica", storePath, now)
-	if err != nil {
-		return api.MobileMoicaRPConfig{}, false, fmt.Errorf("MobileMoica RP session store init: %w", err)
-	}
-	retention := time.Duration(envInt("MOBILEMOICA_RETENTION_SECONDS", 86400)) * time.Second
-	if err := store.CleanupExpired(retention); err != nil {
-		return api.MobileMoicaRPConfig{}, false, fmt.Errorf("MobileMoica RP session cleanup: %w", err)
-	}
-
-	approval := provider.MobileMoicaApprovalConfig{
-		LegalApprovalID:        os.Getenv("MOBILEMOICA_LEGAL_APPROVAL_ID"),
-		PrivacyApprovalID:      os.Getenv("MOBILEMOICA_PRIVACY_APPROVAL_ID"),
-		SecurityApprovalID:     os.Getenv("MOBILEMOICA_SECURITY_APPROVAL_ID"),
-		ConstitutionApprovalID: os.Getenv("MOBILEMOICA_CONSTITUTION_APPROVAL_ID"),
-	}
-	if err := provider.ValidateMobileMoicaApprovalConfig(approval); err != nil {
-		return api.MobileMoicaRPConfig{}, false, fmt.Errorf("%w: approval artifacts", errMobileMoicaRPConfigMissing)
-	}
-
-	returnURL := os.Getenv("MOBILEMOICA_RETURN_URL")
-	if returnURL == "" {
-		returnURL = "trisaura://mobilemoica/callback"
-	}
-	var broker provider.MobileMoicaRPBroker
-	switch os.Getenv("MOBILEMOICA_RP_ADAPTER_MODE") {
-	case "contract":
-		contractAutoVerify := os.Getenv("MOBILEMOICA_RP_CONTRACT_AUTO_VERIFY") == "true"
-		if contractAutoVerify && !mockMode {
-			return api.MobileMoicaRPConfig{}, false, fmt.Errorf("%w: MOBILEMOICA_RP_CONTRACT_AUTO_VERIFY requires MOCK_MODE=true", errMobileMoicaRPConfigMissing)
-		}
-		broker = provider.NewContractMobileMoicaRPBroker(provider.ContractMobileMoicaRPConfig{
-			ReturnURL:  returnURL,
-			Now:        now,
-			AutoVerify: contractAutoVerify,
-		})
-	case "production":
-		productionRequired := []string{
-			"MOBILEMOICA_TICKET_ENDPOINT",
-			"MOBILEMOICA_RESULT_ENDPOINT",
-			"MOBILEMOICA_SERVICE_ID",
-			"MOBILEMOICA_API_KEY_BASE64",
-			"MOBILEMOICA_TRUST_ANCHOR_FILES",
-			"MOBILEMOICA_CRL_FILES",
-		}
-		if missing := missingEnv(productionRequired); len(missing) > 0 {
-			return api.MobileMoicaRPConfig{}, false,
-				fmt.Errorf("%w: %s", errMobileMoicaRPConfigMissing, strings.Join(missing, ", "))
-		}
-		roots, err := loadCertificatePool(splitCSV(os.Getenv("MOBILEMOICA_TRUST_ANCHOR_FILES")))
-		if err != nil {
-			return api.MobileMoicaRPConfig{}, false, fmt.Errorf("MobileMoica trust anchors: %w", err)
-		}
-		crls, err := loadRevocationLists(splitCSV(os.Getenv("MOBILEMOICA_CRL_FILES")))
-		if err != nil {
-			return api.MobileMoicaRPConfig{}, false, fmt.Errorf("MobileMoica CRLs: %w", err)
-		}
-		broker, err = provider.NewProductionMobileMoicaRPBroker(provider.ProductionMobileMoicaRPConfig{
-			TicketEndpoint: os.Getenv("MOBILEMOICA_TICKET_ENDPOINT"),
-			ResultEndpoint: os.Getenv("MOBILEMOICA_RESULT_ENDPOINT"),
-			ServiceID:      os.Getenv("MOBILEMOICA_SERVICE_ID"),
-			EncodedAPIKey:  os.Getenv("MOBILEMOICA_API_KEY_BASE64"),
-			ReturnURL:      returnURL,
-			Hint:           os.Getenv("MOBILEMOICA_HINT"),
-			Now:            now,
-			Verifier: provider.PKCS7MobileMoicaVerifier{
-				Roots: roots,
-				Revocation: provider.StaticCRLMobileMoicaChecker{
-					Lists: crls,
-					Now:   now,
-				},
-				Now: now,
-			},
-		})
-		if err != nil {
-			return api.MobileMoicaRPConfig{}, false, err
-		}
-	default:
-		return api.MobileMoicaRPConfig{}, false, fmt.Errorf("%w: MOBILEMOICA_RP_ADAPTER_MODE", errMobileMoicaRPConfigMissing)
-	}
-
-	return api.MobileMoicaRPConfig{
-		Enabled:   true,
-		Store:     store,
-		Broker:    broker,
-		Approval:  approval,
-		ReturnURL: returnURL,
-		TTL:       time.Duration(envInt("MOBILEMOICA_SESSION_TTL_SECONDS", 300)) * time.Second,
-	}, true, nil
-}
-
-func loadCertificatePool(paths []string) (*x509.CertPool, error) {
-	if len(paths) == 0 {
-		return nil, errors.New("no trust anchors")
-	}
-	pool := x509.NewCertPool()
-	for _, path := range paths {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return nil, err
-		}
-		if !pool.AppendCertsFromPEM(data) {
-			return nil, fmt.Errorf("no certificate in %s", filepath.Base(path))
-		}
-	}
-	return pool, nil
-}
-
-func loadRevocationLists(paths []string) ([]*x509.RevocationList, error) {
-	if len(paths) == 0 {
-		return nil, errors.New("no revocation lists")
-	}
-	var lists []*x509.RevocationList
-	for _, path := range paths {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return nil, err
-		}
-		for len(data) > 0 {
-			block, rest := pem.Decode(data)
-			if block == nil {
-				break
-			}
-			data = rest
-			if block.Type != "X509 CRL" && block.Type != "CRL" {
-				continue
-			}
-			list, err := x509.ParseRevocationList(block.Bytes)
-			if err != nil {
-				return nil, err
-			}
-			lists = append(lists, list)
-		}
-	}
-	if len(lists) == 0 {
-		return nil, errors.New("no parseable revocation lists")
-	}
-	return lists, nil
-}
-
-func missingEnv(keys []string) []string {
-	var missing []string
-	for _, key := range keys {
-		if os.Getenv(key) == "" {
-			missing = append(missing, key)
-		}
-	}
-	return missing
-}
-
 func configureV3VerificationEngine(
 	mux *http.ServeMux,
 	peppers commitment.Set,
 	pgPool *pgxpool.Pool,
-	issuer *vc.Issuer,
-	issuerURL string,
+
 	mockMode bool,
 ) {
 	var store nullifier.Store = nullifier.NewMemoryStore()
@@ -855,27 +416,12 @@ func configureV3VerificationEngine(
 		oauthSvc.WithStateStore(nullifier.NewPostgresOAuthStateStore(pgPool))
 	}
 
-	var passportVerifier nullifier.PassportProofVerifier
-	if verifierURL := strings.TrimSpace(os.Getenv("PASSPORT_VERIFIER_URL")); verifierURL != "" {
-		httpVerifier, err := nullifier.NewHTTPPassportProofVerifier(verifierURL, issuerURL, nil)
-		if err != nil {
-			log.Fatalf("v3 passport verifier init: %v", err)
-		}
-		passportVerifier = httpVerifier
-		log.Println("v3 nullifier passport service wired to PASSPORT_VERIFIER_URL with Silent Wallet VC issuance")
-	}
-	var challengeStore nullifier.PassportChallengeStore = nullifier.NewMemoryPassportChallengeStore()
-	if pgPool != nil {
-		challengeStore = nullifier.NewPostgresPassportChallengeStore(pgPool)
-	}
-	passportSvc := nullifier.NewPassportService(engine, passportVerifier, issuer).WithChallenges(challengeStore, issuerURL)
-
 	serviceToken := os.Getenv("VERIFICATION_SERVICE_TOKEN")
 	if serviceToken == "" && mockMode {
 		serviceToken = "dev-verification-service-token"
 	}
 	adminToken := os.Getenv("ISSUER_ADMIN_TOKEN")
-	h := nullifier.NewHandler(engine, smsSvc, passportSvc, serviceToken, adminToken).WithOAuth(oauthSvc)
+	h := nullifier.NewHandler(engine, smsSvc, serviceToken, adminToken).WithOAuth(oauthSvc)
 	h.WithStatusNotifier(nullifier.NewHTTPStatusNotifier(
 		os.Getenv("ELIX_CORE_API_URL"), os.Getenv("VERIFICATION_EVENTS_TOKEN")))
 	h.Register(mux)

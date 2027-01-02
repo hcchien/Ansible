@@ -128,7 +128,7 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
     assert DidAccountCache.reputation_tier(did) == "sms_verified"
   end
 
-  test "passport transfers eligibility but never publishes a legacy draft" do
+  test "retired passport routes cannot transfer existing qualifications" do
     {old_did, old_token} = register_user("old_human", "sub-old")
     {:ok, _} = HostedCustody.set_trust_tier(old_did, 2)
     assert DidAccountCache.reputation_tier(old_did) == "verified_human"
@@ -152,44 +152,13 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
     assert board_conn.status == 201
     board_id = Jason.decode!(board_conn.resp_body)["board"]["hosted_board_id"]
 
-    # Mock Verification Service returning Lv.2 transfer from old_did -> new_did
-    Application.put_env(:ansible_relay, :verification_service,
-      adapter: fn "/api/v3/verify/passport/complete", %{account_id: ^new_did} ->
-        {:ok,
-         %{
-           "verified" => true,
-           "source" => "passport_nfc",
-           "trust_tier" => 2,
-           "account_id" => new_did,
-           "transferred" => true,
-           "downgraded_account_id" => old_did,
-           "cooldown_until" => "2027-03-09T12:00:00Z"
-         }}
-      end
-    )
-
-    # Mobile completes Lv.2 Passport NFC with handoff_id
-    complete =
-      post_json(
-        "/api/v3/verify/passport/complete",
-        %{
-          "proof_envelope" => %{"zk_proof" => "valid-local-zkp"},
-          "allow_transfer" => true,
-          "handoff_id" => "dh_legacy",
-          "client_integrity" => %{"platform" => "web_recaptcha", "token" => "ok"}
-        },
-        auth
-      )
-
-    assert complete.status == 200
-    c_body = Jason.decode!(complete.resp_body)
-    assert c_body["account"]["trust_tier"] == 2
-    assert c_body["transferred"] == true
-    assert c_body["downgraded_account_id"] == old_did
-    refute Map.has_key?(c_body, "published_draft")
-
-    # Old account was atomically downgraded to Lv.0!
-    assert DidAccountCache.reputation_tier(old_did) == "basic"
+    for action <- ["complete", "challenge"] do
+      response = post_json("/api/v3/verify/passport/#{action}", %{}, auth)
+      assert response.status in [404, 410]
+    end
+    assert DidAccountCache.reputation_tier(old_did) == "verified_human"
+    refute DidAccountCache.reputation_tier(new_did) == "verified_human"
+    auth = [{"authorization", "Bearer #{old_token}"}]
 
     assert Jason.decode!(get_json("/api/v1/board-feed?board_id=#{board_id}").resp_body)["items"] ==
              []
@@ -210,7 +179,7 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
     assert Enum.any?(items, &(&1["payload"]["title"] == "預算案討論" and &1["trust_tier"] == 2))
   end
 
-  test "V3.1 OAuth Lv.1 upgrades account and Passport Lv.2 enforces verified_attributes & passes Silent Wallet VCs" do
+  test "OAuth cannot grant attributes; existing valid qualifications still work" do
     {did, token} = register_user("v31_attr_user", "v31-attr-subject")
     auth = [{"authorization", "Bearer " <> token}]
 
@@ -238,27 +207,6 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
              "cooldown_until" => "2027-01-08T15:00:00Z"
            }}
 
-        "/api/v3/verify/passport/complete", %{account_id: ^did} ->
-          {:ok,
-           %{
-             "verified" => true,
-             "source" => "passport_nfc",
-             "trust_tier" => 2,
-             "account_id" => did,
-             "transferred" => false,
-             "cooldown_until" => "2027-03-09T15:00:00Z",
-             "verified_attributes" => ["twn_citizen", "age_18_plus"],
-             "silent_credentials" => [
-               %{
-                 "type" => ["VerifiableCredential", "HumanityCredential"],
-                 "credentialSubject" => %{"id" => did}
-               },
-               %{
-                 "type" => ["VerifiableCredential", "NationalityCredential"],
-                 "credentialSubject" => %{"id" => did, "nationality" => "TWN"}
-               }
-             ]
-           }}
       end
     )
 
@@ -334,22 +282,9 @@ defmodule AnsibleRelay.Web.V3VerificationHandoffTest do
     assert blk_body["error"] == "posting_requires_attributes"
     assert blk_body["missing_attributes"] == ["twn_citizen"]
 
-    # 4. Complete Passport NFC verification -> persists verified_attributes AND passes silent_credentials!
-    pass_resp =
-      post_json(
-        "/api/v3/verify/passport/complete",
-        %{
-          "proof_envelope" => %{"zk_proof" => "valid-twn-18"},
-          "client_integrity" => %{"platform" => "web_recaptcha", "token" => "ok"}
-        },
-        auth
-      )
-
-    assert pass_resp.status == 200
-    p_body = Jason.decode!(pass_resp.resp_body)
-    assert p_body["account"]["trust_tier"] == 2
-    assert p_body["account"]["verified_attributes"] == ["age_18_plus", "twn_citizen"]
-    assert length(p_body["silent_credentials"]) == 2
+    # Simulate a valid qualification granted before the cutover.
+    {:ok, _} = AnsibleRelay.HostedQualifications.grant(did, "passport_nfc", 2,
+      verified_attributes: ["twn_citizen", "age_18_plus"])
 
     # 5. Now posting on twn_citizen board succeeds!
     allowed =

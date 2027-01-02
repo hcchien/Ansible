@@ -3,8 +3,6 @@ import 'dart:convert';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 import '../config/app_environment.dart';
 import '../services/community_client.dart';
@@ -35,11 +33,10 @@ class _VerificationState extends State<CommunityVerification>
     with WidgetsBindingObserver {
   CommunityClient get client => widget.client;
   WitnessResult? data;
-  String? scanned, message;
+  String? message;
   bool busy = false, foreground = true, online = true, ended = false;
   int generation = 0;
   int? checkedAt;
-  bool scanning = false;
   Timer? timeout;
   StreamSubscription<List<ConnectivityResult>>? network;
   String get storageKey =>
@@ -76,7 +73,6 @@ class _VerificationState extends State<CommunityVerification>
     if (mounted) {
       setState(() {
         data = null;
-        scanned = null;
         message = null;
         busy = false;
       });
@@ -85,9 +81,9 @@ class _VerificationState extends State<CommunityVerification>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Face ID and camera permission prompts briefly interrupt the app.
+    // Face ID prompts briefly interrupt the app.
     // A real background transition still clears the pending operation.
-    if ((busy || scanning) &&
+    if (busy &&
         foreground &&
         (state == AppLifecycleState.inactive ||
             state == AppLifecycleState.resumed)) {
@@ -109,10 +105,7 @@ class _VerificationState extends State<CommunityVerification>
     super.dispose();
   }
 
-  Future<void> run(
-    Future<WitnessResult> Function() action, {
-    String? scan,
-  }) async {
+  Future<void> run(Future<WitnessResult> Function() action) async {
     if (!current || busy) return;
     clear();
     final id = generation;
@@ -148,7 +141,6 @@ class _VerificationState extends State<CommunityVerification>
       setState(() {
         checkedAt = DateTime.now().millisecondsSinceEpoch ~/ 1000;
         data = result;
-        scanned = scan;
       });
     } catch (error) {
       if (current && id == generation) {
@@ -166,36 +158,6 @@ class _VerificationState extends State<CommunityVerification>
       }
     } finally {
       if (mounted && id == generation) setState(() => busy = false);
-    }
-  }
-
-  Future<void> camera() async {
-    final id = generation;
-    var done = false;
-    scanning = true;
-    final token = await Navigator.push<String>(
-      context,
-      MaterialPageRoute(
-        builder: (ctx) => Scaffold(
-          appBar: AppBar(title: const Text('掃描見證 QR')),
-          body: MobileScanner(
-            onDetect: (capture) {
-              if (done || capture.barcodes.isEmpty) return;
-              final value = capture.barcodes.first.rawValue;
-              if (value == null ||
-                  !RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(value)) {
-                return;
-              }
-              done = true;
-              Navigator.pop(ctx, value);
-            },
-          ),
-        ),
-      ),
-    );
-    scanning = false;
-    if (current && token != null && id == generation) {
-      await run(() => client.scan(token), scan: token);
     }
   }
 
@@ -240,7 +202,6 @@ class _VerificationState extends State<CommunityVerification>
   Widget build(BuildContext context) {
     final r = current ? data : null;
     final phase = r?['phase'], version = r?['version'], vc = r?['credential'];
-    final token = scanned ?? r?['challenge'];
     const pilot = bool.fromEnvironment('ELIX_CV_PASSPORT_PILOT');
     const warning = '資格會立即失效，名額與申請裝置將冷卻 30 天。';
     return Scaffold(
@@ -252,13 +213,7 @@ class _VerificationState extends State<CommunityVerification>
             if (AppEnvironment.name == AppEnvironmentName.staging)
               const Text('開發環境 · 此處的操作與憑證只在開發站有效。'),
             Text('社群見證', style: Theme.of(context).textTheme.titleLarge),
-            const Text('兩位有效 Lv.2 使用者確認後自動簽發。社群見證不保證唯一真人，不改變等級、權限或排序。'),
-            if (pilot)
-              Text(
-                widget.witness
-                    ? '限有效的 NFC 護照驗證。若舊驗證無法確認真人憑證，請返回個人頁點「重新驗證護照 NFC」。請用另一支手機掃描申請人的 QR，雙方核對後各自確認。三人須使用三支不同的手機，換帳號也不能重複見證。'
-                    : '請在 24 小時內邀請兩位已通過 NFC 護照驗證的朋友，各自用不同手機掃描不同的 QR。憑證最長有效 180 天，任一人撤回即失效。',
-              ),
+            const Text('已停止新申請與簽發。既有資格仍可查詢、撤銷或撤回。'),
             if (!current) const Text('無法確認目前的帳號或連線。'),
             if (busy) const LinearProgressIndicator(),
             if (message != null) Text(message!),
@@ -277,7 +232,7 @@ class _VerificationState extends State<CommunityVerification>
                       Text('簽發時間\n${date(vc['valid_from'])}'),
                       Text('最晚到期日\n${date(vc['valid_until'])}'),
                       Text('上次線上確認\n${date(checkedAt!)}'),
-                      const Text('任一人撤回見證或真人憑證遭撤銷，社群見證立即失效。社群見證到期後須重新申請。'),
+                      const Text('任一人撤回見證或真人憑證遭撤銷，社群見證立即失效。到期後不再續發。'),
                     ],
                   ),
                 ),
@@ -295,72 +250,21 @@ class _VerificationState extends State<CommunityVerification>
                 () => ask('停用憑證？', warning, () => client.lost(version)),
               ),
             ],
-            if (phase == 'review') const Text('複核中，暫停採計。見證人的真人憑證到期後有 7 天可續驗，逾期社群見證即失效。'),
+            if (phase == 'review') const Text('複核中，暫停採計。'),
             if (phase == 'active' || phase == 'review')
               button(
                 '撤銷資格',
                 () => ask('撤銷社群見證？', warning, () => client.revoke(version)),
               ),
             if (phase == 'cooldown') Text('資格已失效，冷卻至 ${date(r!['until'])}。'),
-            if (phase == 'none' && !widget.witness)
-              button(
-                '申請社群見證',
-                () => ask(
-                  '開始申請？',
-                  pilot
-                      ? '申請會占用這支 iPhone，並以 Apple DeviceCheck 標記裝置。重裝 App 不會清除標記。憑證僅自己可見。'
-                      : '請在 24 小時內分別請兩位認識你的見證人掃碼。完成後預設僅自己可見。',
-                  () => client.apply(accept: true),
-                ),
-              ),
             if (phase == 'pending') ...[
               Text('見證進度 ${r!['progress']}/2 · 截止 ${date(r['until'])}'),
-              if (token != null && r['scanned'] != true) ...[
-                Center(
-                  child: QrImageView(
-                    data: token,
-                    size: 208,
-                    backgroundColor: Colors.white,
-                    semanticsLabel: '單次見證 QR',
-                  ),
-                ),
-                Text('對方掃描後請重新整理，並核對確認碼 ${r['code']}。'),
-              ],
-              button(
-                token == null ? '產生 QR' : '更換 QR',
-                () => run(() => client.challenge(r['application'], version)),
-              ),
               button(
                 '取消申請',
                 () => ask(
                   '取消申請？',
                   '已預留的名額將釋放。',
                   () => client.cancel(r['application'], version),
-                ),
-              ),
-            ],
-            if (widget.witness && phase != null) ...[
-              Text('使用名額 ${r!['used']}/10'),
-              button('掃描見證 QR', camera),
-            ],
-            if (scanned != null || r?['scanned'] == true) ...[
-              if (scanned != null) Text('申請人 @${r!['handle']}'),
-              Text('請雙方核對確認碼 ${r!['code']}'),
-              button(
-                '確認見證',
-                () => ask(
-                  '確認碼相同？',
-                  scanned == null
-                      ? '我同意接受本次見證。'
-                      : '我在現實中認識此人，相信對方是獨立真人，且未收取報酬。',
-                  () => client.confirm(token, r['code'], version, accept: true),
-                ),
-              ),
-              button(
-                '拒絕',
-                () => run(
-                  () =>
-                      client.confirm(token, r['code'], version, accept: false),
                 ),
               ),
             ],

@@ -17,10 +17,6 @@
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		9AE17983F35103C917C10156 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7DCF7C863EC1DC518E53C53A /* Pods_RunnerTests.framework */; };
-		A11CE0012F00000100000001 /* Swoir in Frameworks */ = {isa = PBXBuildFile; productRef = A11CE0022F00000100000001 /* Swoir */; };
-		A11CE0032F00000100000001 /* ZKPassportProver.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE0042F00000100000001 /* ZKPassportProver.swift */; };
-		A11CE0062F00000100000001 /* PassportMRZScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE0072F00000100000001 /* PassportMRZScanner.swift */; };
-		A11CE0082F00000100000001 /* ZKPassportInputRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE0092F00000100000001 /* ZKPassportInputRuntime.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -69,9 +65,6 @@
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		A11CE0042F00000100000001 /* ZKPassportProver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZKPassportProver.swift; sourceTree = "<group>"; };
-		A11CE0072F00000100000001 /* PassportMRZScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PassportMRZScanner.swift; sourceTree = "<group>"; };
-		A11CE0092F00000100000001 /* ZKPassportInputRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZKPassportInputRuntime.swift; sourceTree = "<group>"; };
 		C022FAE5A0CBB73AA8F7A336 /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		D85D69AB6CA2B9A36F69734F /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -83,7 +76,6 @@
 			files = (
 				78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */,
 				949CF35923650BF933292093 /* Pods_Runner.framework in Frameworks */,
-				A11CE0012F00000100000001 /* Swoir in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -150,9 +142,6 @@
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
-				A11CE0042F00000100000001 /* ZKPassportProver.swift */,
-				A11CE0072F00000100000001 /* PassportMRZScanner.swift */,
-				A11CE0092F00000100000001 /* ZKPassportInputRuntime.swift */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -214,7 +203,6 @@
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 				E11C0001F000000100000001 /* Configure local networking */,
 				06B02F430C4BF92550232AEC /* [CP] Embed Pods Frameworks */,
-				A11CE00A2F00000100000001 /* Generate vendor dSYMs */,
 			);
 			buildRules = (
 			);
@@ -223,7 +211,6 @@
 			name = Runner;
 			packageProductDependencies = (
 				78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */,
-				A11CE0022F00000100000001 /* Swoir */,
 			);
 			productName = Runner;
 			productReference = 97C146EE1CF9000F007C117D /* Runner.app */;
@@ -260,7 +247,6 @@
 			mainGroup = 97C146E51CF9000F007C117D;
 			packageReferences = (
 				781AD8BC2B33823900A9FFBB /* XCLocalSwiftPackageReference "FlutterGeneratedPluginSwiftPackage" */,
-				A11CE0052F00000100000001 /* XCRemoteSwiftPackageReference "Swoir" */,
 			);
 			productRefGroup = 97C146EF1CF9000F007C117D /* Products */;
 			projectDirPath = "";
@@ -309,22 +295,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-Runner/Pods-Runner-frameworks.sh\"\n";
-			showEnvVarsInLog = 0;
-		};
-		A11CE00A2F00000100000001 /* Generate vendor dSYMs */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputPaths = (
-			);
-			name = "Generate vendor dSYMs";
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "/bin/sh \"${PROJECT_DIR}/scripts/generate_vendor_dsyms.sh\"";
 			showEnvVarsInLog = 0;
 		};
 		3B06AD1E1E4923F5004D2608 /* Thin Binary */ = {
@@ -436,9 +406,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
-				A11CE0032F00000100000001 /* ZKPassportProver.swift in Sources */,
-				A11CE0062F00000100000001 /* PassportMRZScanner.swift in Sources */,
-				A11CE0082F00000100000001 /* ZKPassportInputRuntime.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -821,26 +788,10 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
-/* Begin XCRemoteSwiftPackageReference section */
-		A11CE0052F00000100000001 /* XCRemoteSwiftPackageReference "Swoir" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/Swoir/Swoir";
-			requirement = {
-				kind = exactVersion;
-				version = "1.0.0-beta.22-1";
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
-
 /* Begin XCSwiftPackageProductDependency section */
 		78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = FlutterGeneratedPluginSwiftPackage;
-		};
-		A11CE0022F00000100000001 /* Swoir */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A11CE0052F00000100000001 /* XCRemoteSwiftPackageReference "Swoir" */;
-			productName = Swoir;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

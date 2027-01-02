@@ -12,8 +12,6 @@ class PlatformCapabilities {
     required this.platform,
     required this.hardwareIdentityKey,
     required this.webAuthn,
-    required this.passportNfc,
-    required this.mobileMoica,
     required this.cameraScanner,
     required this.pushWake,
     required this.localAiAccess,
@@ -24,8 +22,6 @@ class PlatformCapabilities {
   final ElixPlatform platform;
   final bool hardwareIdentityKey;
   final bool webAuthn;
-  final bool passportNfc;
-  final bool mobileMoica;
   final bool cameraScanner;
   final bool pushWake;
   final bool localAiAccess;
@@ -52,8 +48,6 @@ class PlatformCapabilities {
         platform: ElixPlatform.web,
         hardwareIdentityKey: false,
         webAuthn: true,
-        passportNfc: false,
-        mobileMoica: false,
         cameraScanner: false,
         pushWake: false,
         localAiAccess: false,
@@ -67,8 +61,6 @@ class PlatformCapabilities {
         platform: ElixPlatform.ios,
         hardwareIdentityKey: true,
         webAuthn: true,
-        passportNfc: true,
-        mobileMoica: true,
         cameraScanner: true,
         pushWake: true,
         localAiAccess: false,
@@ -81,8 +73,6 @@ class PlatformCapabilities {
         webAuthn: true,
         // Kept off until the native reader and the Android-native ZK prover
         // ship together. Never expose a reader-only personhood flow.
-        passportNfc: false,
-        mobileMoica: true,
         cameraScanner: true,
         pushWake: false,
         localAiAccess: false,
@@ -93,8 +83,6 @@ class PlatformCapabilities {
         platform: ElixPlatform.macos,
         hardwareIdentityKey: true,
         webAuthn: true,
-        passportNfc: false,
-        mobileMoica: false,
         cameraScanner: true,
         pushWake: false,
         localAiAccess: true,
@@ -105,8 +93,6 @@ class PlatformCapabilities {
         platform: ElixPlatform.windows,
         hardwareIdentityKey: false,
         webAuthn: true,
-        passportNfc: false,
-        mobileMoica: false,
         cameraScanner: false,
         pushWake: false,
         localAiAccess: true,
@@ -117,8 +103,6 @@ class PlatformCapabilities {
         platform: ElixPlatform.linux,
         hardwareIdentityKey: false,
         webAuthn: false,
-        passportNfc: false,
-        mobileMoica: false,
         cameraScanner: false,
         pushWake: false,
         localAiAccess: true,
@@ -129,8 +113,6 @@ class PlatformCapabilities {
         platform: ElixPlatform.unknown,
         hardwareIdentityKey: false,
         webAuthn: false,
-        passportNfc: false,
-        mobileMoica: false,
         cameraScanner: false,
         pushWake: false,
         localAiAccess: false,

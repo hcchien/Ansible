@@ -4,19 +4,11 @@ PODS:
   - Flutter (1.0.0)
   - flutter_secure_storage (6.0.0):
     - Flutter
-  - NFCPassportReader (2.3.1):
-    - OpenSSL-Universal (= 3.3.3001)
-  - OpenSSL-Universal (3.3.3001)
 
 DEPENDENCIES:
   - ansible_did (from `.symlinks/plugins/ansible_did/ios`)
   - Flutter (from `Flutter`)
   - flutter_secure_storage (from `.symlinks/plugins/flutter_secure_storage/ios`)
-  - NFCPassportReader (from `https://github.com/AndyQ/NFCPassportReader.git`, tag `2.3.1`)
-
-SPEC REPOS:
-  trunk:
-    - OpenSSL-Universal
 
 EXTERNAL SOURCES:
   ansible_did:
@@ -25,22 +17,12 @@ EXTERNAL SOURCES:
     :path: Flutter
   flutter_secure_storage:
     :path: ".symlinks/plugins/flutter_secure_storage/ios"
-  NFCPassportReader:
-    :git: https://github.com/AndyQ/NFCPassportReader.git
-    :tag: 2.3.1
-
-CHECKOUT OPTIONS:
-  NFCPassportReader:
-    :git: https://github.com/AndyQ/NFCPassportReader.git
-    :tag: 2.3.1
 
 SPEC CHECKSUMS:
   ansible_did: 045b140f1db6dd41a34be778a5a22fade18ae9a2
   Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
   flutter_secure_storage: 1ed9476fba7e7a782b22888f956cce43e2c62f13
-  NFCPassportReader: 8f69841f3436d36b2191d3b5905598bff7d19b36
-  OpenSSL-Universal: 6082b0bf950e5636fe0d78def171184e2b3899c2
 
-PODFILE CHECKSUM: 26e8bc60a659b02e8c3f71ebc857788dda4203ae
+PODFILE CHECKSUM: 527413a1c77d759eb2140f8e01ca2bb6e7b777ce
 
 COCOAPODS: 1.17.0

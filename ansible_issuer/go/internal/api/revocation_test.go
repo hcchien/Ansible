@@ -5,17 +5,15 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/trisaura/ansible_issuer/internal/api"
 )
 
 // callWithAuth issues an HTTP call with an Authorization: Bearer <token> header.
-func callWithAuth(h *api.Handler, method, path, token string) *httptest.ResponseRecorder {
+func callWithAuth(h *fixture, method, path, token string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, path, nil)
 	r.Header.Set("Authorization", "Bearer "+token)
 	w := httptest.NewRecorder()
 	mux := http.NewServeMux()
-	h.Register(mux)
+	h.RegisterLifecycle(mux)
 	mux.ServeHTTP(w, r)
 	return w
 }
@@ -120,26 +118,19 @@ func TestIssuedCredentialCarriesCredentialStatus(t *testing.T) {
 
 // --- helpers ---
 
-// issueEmailVC issues an email credential and returns the decoded vc map.
-func issueEmailVC(t *testing.T, h *api.Handler) map[string]any {
+// Seed the store directly to model a credential issued before retirement.
+func issueEmailVC(t *testing.T, h *fixture) map[string]any {
 	t.Helper()
-	code := getOTP(t, h)
-	resp := call(h, http.MethodPost, "/api/v1/vc/issue", map[string]any{
-		"did": testDID, "email": testEmail, "otp": code,
-	})
-	if resp.Code != http.StatusOK {
-		t.Fatalf("issue failed: %d %s", resp.Code, resp.Body)
+	credential, err := h.issuer.IssueEmail("did:plc:abcdefghijklmnop")
+	if err != nil {
+		t.Fatal(err)
 	}
-	vcMap, ok := bodyJSON(t, resp)["vc"].(map[string]any)
-	if !ok {
-		t.Fatalf("no vc in issue response: %s", resp.Body)
-	}
-	return vcMap
+	return credential
 }
 
 // issueAndExtractSuffix issues an email credential and returns the hex suffix of
 // its credential id (the last path segment), used to key status/revoke.
-func issueAndExtractSuffix(t *testing.T, h *api.Handler) string {
+func issueAndExtractSuffix(t *testing.T, h *fixture) string {
 	t.Helper()
 	vcMap := issueEmailVC(t, h)
 	id, ok := vcMap["id"].(string)

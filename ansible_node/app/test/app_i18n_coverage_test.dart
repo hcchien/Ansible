@@ -5,7 +5,6 @@ import 'package:ansible_node/l10n/app_l10n.dart';
 import 'package:ansible_node/l10n/app_localizations.dart';
 import 'package:ansible_node/l10n/generated_legacy_ui_copy_translations.dart';
 import 'package:ansible_node/screens/credential_admin_screen.dart';
-import 'package:ansible_node/screens/credential_issuance_wizard.dart';
 import 'package:ansible_node/screens/home_shell.dart';
 import 'package:ansible_node/screens/inbox_screen.dart';
 import 'package:ansible_node/screens/murmur_detail_screen.dart';
@@ -21,7 +20,6 @@ import 'package:ansible_node/screens/wallet_verifier_consent_screen.dart';
 import 'package:ansible_node/services/atproto_client.dart';
 import 'package:ansible_node/services/oid4vp_presentation_service.dart';
 import 'package:ansible_node/services/oid4vp_request.dart';
-import 'package:ansible_node/services/platform_capabilities.dart';
 import 'package:ansible_node/widgets/ai_provider_setup_sheet.dart';
 import 'package:ansible_node/widgets/content_visibility_sheet.dart';
 import 'package:ansible_node/widgets/feed_filter_tabs.dart';
@@ -212,37 +210,6 @@ void main() {
 
     expect(_cjkUiStrings(tester), isEmpty);
   });
-
-  testWidgets(
-    'credential issuance flow does not expose Chinese UI in English',
-    (tester) async {
-      await _pumpLocalizedScreen(
-        tester,
-        CredentialIssuanceWizard(
-          holderDid: 'did:plc:abcdefghijklmnop',
-          walletRepository: InMemoryWalletRepository(),
-          platformCapabilities: PlatformCapabilities.forPlatform(
-            ElixPlatform.ios,
-          ),
-        ),
-        locale: const Locale('en'),
-      );
-
-      expect(_cjkUiStrings(tester), isEmpty);
-
-      await tester.tap(find.text('Email OTP / Legacy'));
-      await tester.pumpAndSettle();
-      expect(_cjkUiStrings(tester), isEmpty);
-
-      await tester.tap(find.text('Passport NFC'));
-      await tester.pumpAndSettle();
-      expect(_cjkUiStrings(tester), isEmpty);
-
-      await tester.tap(find.text('TW Identity Verification'));
-      await tester.pumpAndSettle();
-      expect(_cjkUiStrings(tester), isEmpty);
-    },
-  );
 
   testWidgets('identity, profile, and content detail screens stay English', (
     tester,

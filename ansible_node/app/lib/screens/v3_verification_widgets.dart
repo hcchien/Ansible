@@ -1,5 +1,4 @@
 import 'package:ansible_domain/ansible_domain.dart';
-import 'package:ansible_vc/ansible_vc.dart';
 import 'package:flutter/material.dart';
 
 import 'consensus_screen.dart';
@@ -124,8 +123,8 @@ Future<bool?> showV3CreateBoardDialog({
                           ),
                           subtitle: Text(
                             context.uiCopy(
-                              zh: '晶片護照 NFC 一證一號，適用敏感議題',
-                              en: 'Passport NFC 1-doc-1-account for sensitive topics',
+                              zh: '進階驗證暫停受理新申請。',
+                              en: 'New advanced verification is unavailable.',
                             ),
                           ),
                         ),
@@ -188,26 +187,39 @@ Future<bool?> showV3CreateBoardDialog({
   );
 }
 
-/// On-demand account verification or third-level passport human verification.
 Future<bool?> showV3HumanVerificationWizard({
   required BuildContext context,
   required V3ThinClientService service,
   int initialTier = 1,
   bool enableSms = false,
-  bool fixedTier = false,
-  NfcPassportReader? passportReader,
-  PassportMrzScanner? passportMrzScanner,
-  ZkpProver? passportZkpProver,
-  ZkpSrsProvider? passportSrsProvider,
 }) {
+  if (initialTier >= 2) {
+    return showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          context.uiCopy(
+            zh: '進階驗證暫停受理',
+            en: 'Advanced verification unavailable',
+          ),
+        ),
+        content: Text(
+          context.uiCopy(
+            zh: '目前沒有可用的外部憑證驗證服務。你仍可閱讀公開討論。',
+            en: 'No external credential provider is available yet. Public discussions remain open for reading.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+          ),
+        ],
+      ),
+    );
+  }
   final phoneController = TextEditingController();
   final codeController = TextEditingController();
-  final docNumberController = TextEditingController();
-  final dobController = TextEditingController();
-  final expiryController = TextEditingController();
-  final reader = passportReader ?? const PlatformNfcPassportReader();
-  final mrzScanner = passportMrzScanner ?? const PlatformPassportMrzScanner();
-  var targetTier = initialTier;
   String? challengeId;
   String? statusMessage;
   String? errorMessage;
@@ -218,13 +230,7 @@ Future<bool?> showV3HumanVerificationWizard({
     isScrollControlled: true,
     builder: (sheetContext) {
       return _VerificationControllerScope(
-        controllers: [
-          phoneController,
-          codeController,
-          docNumberController,
-          dobController,
-          expiryController,
-        ],
+        controllers: [phoneController, codeController],
         child: ListenableBuilder(
           listenable: service,
           builder: (context, _) => StatefulBuilder(
@@ -251,8 +257,8 @@ Future<bool?> showV3HumanVerificationWizard({
                       const SizedBox(height: 4),
                       Text(
                         context.uiCopy(
-                          zh: 'Lv.1 完成防濫用帳號驗證，不保證一人一號；Lv.2 透過證件完成進階驗證與重複帳號檢查。原始個資不會儲存，僅在隔離驗證服務保存帶有密鑰的去重指紋。',
-                          en: 'Lv.1 provides anti-abuse account verification, not a guarantee of one account per person; Lv.2 adds document verification and duplicate-account checks. Only keyed deduplication fingerprints are retained in the isolated verifier.',
+                          zh: '帳號驗證可降低濫用風險，但無法保證一人一號。',
+                          en: 'Account verification reduces abuse but does not guarantee one account per person.',
                         ),
                         style: const TextStyle(
                           fontSize: 12,
@@ -260,37 +266,7 @@ Future<bool?> showV3HumanVerificationWizard({
                         ),
                       ),
                       const SizedBox(height: 12),
-                      if (!fixedTier)
-                        SegmentedButton<int>(
-                          segments: [
-                            ButtonSegment(
-                              value: 1,
-                              label: Text(
-                                context.uiCopy(
-                                  zh: 'Lv.1 帳號去重',
-                                  en: 'Lv.1 OAuth',
-                                ),
-                              ),
-                            ),
-                            ButtonSegment(
-                              value: 2,
-                              label: Text(
-                                context.uiCopy(
-                                  zh: 'Lv.2 護照 NFC',
-                                  en: 'Lv.2 Passport',
-                                ),
-                              ),
-                            ),
-                          ],
-                          selected: {targetTier},
-                          onSelectionChanged: (set) => setState(() {
-                            targetTier = set.first;
-                            errorMessage = null;
-                            statusMessage = null;
-                          }),
-                        ),
-                      const SizedBox(height: 14),
-                      if (targetTier == 1 && service.trustTier.level >= 1)
+                      if (service.trustTier.level >= 1)
                         Text(
                           context.uiCopy(
                             zh: '已完成帳號驗證，無須再次驗證 Lv.1 資格。',
@@ -298,7 +274,7 @@ Future<bool?> showV3HumanVerificationWizard({
                           ),
                           key: const Key('v3_oauth_verified'),
                         ),
-                      if (targetTier == 1 && service.trustTier.level >= targetTier)
+                      if (service.trustTier.level >= 1)
                         TextButton(
                           key: const Key('v3_verify_return'),
                           onPressed: () => Navigator.of(sheetContext).pop(true),
@@ -306,7 +282,7 @@ Future<bool?> showV3HumanVerificationWizard({
                             context.uiCopy(zh: '完成，返回原畫面', en: 'Done, return'),
                           ),
                         ),
-                      if (targetTier == 1 && service.trustTier.level < 1) ...[
+                      if (service.trustTier.level < 1) ...[
                         Text(
                           context.uiCopy(
                             zh: '前往 Google 或 GitHub 授權確認帳號。已驗證電子郵件會用於跨平台去重（包含 Gmail 別名）；僅保留帶有密鑰的指紋，不保存原始 email 或個人檔案。這不會新增登入方式。',
@@ -447,108 +423,9 @@ Future<bool?> showV3HumanVerificationWizard({
                             ),
                           ),
                         ],
-                      ] else if (targetTier == 2) ...[
-                        Text(
-                          context.uiCopy(
-                            zh: '掃描或輸入護照資料頁資訊後，將手機背面靠近晶片護照完成本地零知識驗證，原始護照資料絕不離機（60 秒完成，支援 90 天冷卻轉移）。',
-                            en: 'Scan or enter your passport MRZ, then hold your phone against the ePassport for local ZK verification (raw chip data never leaves device).',
-                          ),
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                        const SizedBox(height: 10),
-                        OutlinedButton.icon(
-                          key: const Key('v3_passport_scan_mrz_button'),
-                          icon: const Icon(
-                            Icons.document_scanner_outlined,
-                            size: 18,
-                          ),
-                          onPressed: busy
-                              ? null
-                              : () async {
-                                  setState(() {
-                                    busy = true;
-                                    errorMessage = null;
-                                  });
-                                  try {
-                                    final access = await mrzScanner.scan();
-                                    docNumberController.text =
-                                        access.documentNumber;
-                                    dobController.text = access.dateOfBirth;
-                                    expiryController.text = access.dateOfExpiry;
-                                    setState(() {
-                                      statusMessage = context.uiCopy(
-                                        zh: '已辨識護照 MRZ，請點擊下方按鈕感應晶片。',
-                                        en: 'Passport MRZ recognized. Tap below to scan NFC chip.',
-                                      );
-                                      busy = false;
-                                    });
-                                  } on Object {
-                                    setState(() {
-                                      errorMessage = context.uiCopy(
-                                        zh: '無法辨識護照資料頁，請手動輸入或重試掃描。',
-                                        en: 'Could not recognize MRZ. Enter fields manually or retry.',
-                                      );
-                                      busy = false;
-                                    });
-                                  }
-                                },
-                          label: Text(
-                            context.uiCopy(
-                              zh: '相機掃描護照資料頁 (MRZ)',
-                              en: 'Scan Passport MRZ',
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          key: const Key('v3_passport_doc_number_input'),
-                          controller: docNumberController,
-                          textCapitalization: TextCapitalization.characters,
-                          decoration: InputDecoration(
-                            labelText: context.uiCopy(
-                              zh: '護照號碼',
-                              en: 'Passport number',
-                            ),
-                            hintText: '300000000',
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                key: const Key('v3_passport_dob_input'),
-                                controller: dobController,
-                                keyboardType: TextInputType.number,
-                                decoration: InputDecoration(
-                                  labelText: context.uiCopy(
-                                    zh: '出生日期 (YYMMDD)',
-                                    en: 'DOB (YYMMDD)',
-                                  ),
-                                  hintText: '900101',
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: TextField(
-                                key: const Key('v3_passport_expiry_input'),
-                                controller: expiryController,
-                                keyboardType: TextInputType.number,
-                                decoration: InputDecoration(
-                                  labelText: context.uiCopy(
-                                    zh: '有效期限 (YYMMDD)',
-                                    en: 'Expiry (YYMMDD)',
-                                  ),
-                                  hintText: '320101',
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
                       ],
                       if (statusMessage != null &&
-                          (targetTier == 2 || service.trustTier.level < targetTier)) ...[
+                          service.trustTier.level < 1) ...[
                         const SizedBox(height: 8),
                         Text(
                           statusMessage!,
@@ -559,7 +436,7 @@ Future<bool?> showV3HumanVerificationWizard({
                         ),
                       ],
                       if (errorMessage != null &&
-                          (targetTier == 2 || service.trustTier.level < targetTier)) ...[
+                          service.trustTier.level < 1) ...[
                         const SizedBox(height: 8),
                         Text(
                           errorMessage!,
@@ -571,8 +448,7 @@ Future<bool?> showV3HumanVerificationWizard({
                         ),
                       ],
                       const SizedBox(height: 14),
-                      if (targetTier == 1 &&
-                          service.trustTier.level < 1 &&
+                      if (service.trustTier.level < 1 &&
                           enableSms &&
                           challengeId == null)
                         FilledButton(
@@ -623,9 +499,7 @@ Future<bool?> showV3HumanVerificationWizard({
                             context.uiCopy(zh: '發送簡訊驗證碼', en: 'Send SMS Code'),
                           ),
                         )
-                      else if (targetTier == 1 &&
-                          service.trustTier.level < 1 &&
-                          enableSms)
+                      else if (service.trustTier.level < 1 && enableSms)
                         FilledButton(
                           key: const Key('v3_verify_sms_confirm_button'),
                           onPressed: busy
@@ -658,104 +532,6 @@ Future<bool?> showV3HumanVerificationWizard({
                             context.uiCopy(
                               zh: '完成 Lv.1 帳號驗證',
                               en: 'Complete Lv.1',
-                            ),
-                          ),
-                        )
-                      else if (targetTier == 2)
-                        FilledButton(
-                          key: const Key('v3_verify_passport_button'),
-                          onPressed: busy
-                              ? null
-                              : () async {
-                                  final accountDid = service.account?.did;
-                                  if (accountDid == null ||
-                                      accountDid.isEmpty) {
-                                    setState(() {
-                                      errorMessage = context.uiCopy(
-                                        zh: '請先登入帳號再進行護照認證。',
-                                        en: 'Sign in before verifying your passport.',
-                                      );
-                                    });
-                                    return;
-                                  }
-                                  final accessData = PassportAccessData(
-                                    documentNumber: docNumberController.text,
-                                    dateOfBirth: dobController.text,
-                                    dateOfExpiry: expiryController.text,
-                                  );
-                                  try {
-                                    accessData.validate();
-                                  } on FormatException {
-                                    setState(() {
-                                      errorMessage = context.uiCopy(
-                                        zh: '請輸入護照號碼，以及 YYMMDD 格式的出生日期與有效期限。',
-                                        en: 'Enter passport number, DOB, and expiry in YYMMDD format.',
-                                      );
-                                    });
-                                    return;
-                                  }
-                                  setState(() {
-                                    busy = true;
-                                    errorMessage = null;
-                                    statusMessage = context.uiCopy(
-                                      zh: '正在感應護照 NFC 晶片…',
-                                      en: 'Scanning ePassport NFC chip…',
-                                    );
-                                  });
-                                  try {
-                                    await service.verifyPassport(
-                                      accessData: accessData,
-                                      reader: reader,
-                                      prover: passportZkpProver,
-                                      srsProvider: passportSrsProvider,
-                                      isCancelled: () => !context.mounted,
-                                      onStage: (stage) {
-                                        if (!context.mounted) return;
-                                        setState(() {
-                                          statusMessage = switch (stage) {
-                                            V3PassportStage.scanning =>
-                                              context.uiCopy(
-                                                zh: '正在感應護照 NFC 晶片…',
-                                                en: 'Scanning ePassport NFC chip…',
-                                              ),
-                                            V3PassportStage.preparing =>
-                                              context.uiCopy(
-                                                zh: '正在準備本地零知識證明參數…',
-                                                en: 'Preparing local ZK parameters…',
-                                              ),
-                                            V3PassportStage.proving =>
-                                              context.uiCopy(
-                                                zh: '正在於本機產生零知識證明…',
-                                                en: 'Generating local ZK proof…',
-                                              ),
-                                            V3PassportStage.submitting =>
-                                              context.uiCopy(
-                                                zh: '正在提交匿名證明至隔離驗證服務…',
-                                                en: 'Submitting anonymous proof…',
-                                              ),
-                                          };
-                                        });
-                                      },
-                                    );
-                                    if (sheetContext.mounted) {
-                                      Navigator.of(sheetContext).pop(true);
-                                    }
-                                  } catch (error) {
-                                    if (!context.mounted) return;
-                                    setState(() {
-                                      errorMessage = v3VerificationErrorMessage(
-                                        context,
-                                        error,
-                                      );
-                                      statusMessage = null;
-                                      busy = false;
-                                    });
-                                  }
-                                },
-                          child: Text(
-                            context.uiCopy(
-                              zh: '開始 NFC 護照感應認證',
-                              en: 'Scan ePassport NFC',
                             ),
                           ),
                         ),

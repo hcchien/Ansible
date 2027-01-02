@@ -1,10 +1,9 @@
 # Tris-Aura / Elix Engineering Constitution
 
 > Status: Product and engineering base rules
-> Version: 2.0 (Amended 2026-12-09 for V3 Pragmatic Low-Friction Architecture; original V1.0 dated 2026-05-24)
-> Scope: Clients (Web SSR/SPA, Native App), Relay, Forum Host, AppView,
-> Verification & Nullifier Service (Issuer), Wallet (frozen/opt-in), federation
-> adapters, and future identity or moderation features
+> Version: 3.0 (2027-01-02, external credential verification)
+> Scope: Web and Native clients, Verifier, Relay, Forum Host, AppView,
+> legacy Issuer and Wallet components, and federation adapters
 
 ## Purpose
 
@@ -21,7 +20,21 @@ attacks. The system may verify that an account represents a unique human, but
 it must not retain or expose who that person is unless the user explicitly
 chooses to disclose that information.
 
-## Amendment History
+## V3.0 Decision — External Credential Verification (2027-01-02)
+
+Elix verifies evidence issued independently of Elix. Holders choose when to
+present it. Communities define which qualifications matter for a specific
+action. Public participation remains possible under a pseudonym.
+
+Rules 3 and 5 and the transition below supersede earlier permissions for
+first-party document processing, identity issuance, Silent Wallet issuance
+and automatic links between attributes and trust tiers. The decision applies
+regardless of service names or deployment boundaries. It changes the product
+requirements, not the deployment status.
+
+## Earlier Decisions
+
+The following decisions remain in force only where consistent with V3.0.
 
 ### V2.0 (2026-12-09 — V3 Pragmatic Low-Friction Architecture Amendment)
 
@@ -43,15 +56,9 @@ and Credible Exit, V2.0 formally amends V1.0 in five scoped areas:
    drafts for cross-device verification handoff. Private content (private
    notes, private boards, 1:1 E2E messaging) remains fail-closed and MUST NOT
    be silently migrated to unencrypted server storage.
-3. **Verification & Nullifier Boundary (Base Rules 3 & 5):** Authorizes an
-   isolated Verification & Nullifier Service that may verify human/document
-   proofs either via local ZK proofs (preferred where available) or ephemeral
-   in-memory verification (burn-after-verify in RAM, zero persistent raw PII,
-   zero logging), storing only keyed, domain-separated, non-reversible
-   nullifiers in `verified_nullifiers`. Formalizes the 3-tier progressive trust
-   ladder (`Lv.0` guest/basic, `Lv.1` carrier/SMS OTP nullifier, `Lv.2`
-   Passport NFC / TW FidO high-assurance nullifier with a 90-day account
-   transfer cooldown).
+3. **Verification & Nullifier Boundary (superseded by V3.0):** The earlier
+   first-party document verification and tier policy is historical only.
+   Rules 3 and 5 now govern all verification decisions.
 4. **Client Integrity Gates (Base Rule 4):** Authorizes P0 hardware/platform
    attestation and bot gates (Apple App Attest, Google Play Integrity
    `MEETS_DEVICE_INTEGRITY`, Cloudflare Turnstile) on session issuance and
@@ -101,8 +108,8 @@ running a security assessment.
   documented product, security, or legal reason.
 - `MAY` means the behavior is allowed but not required.
 - `First-party systems` means Tris-Aura / Elix-operated Web and Native clients,
-  Verification & Nullifier Service (Issuer), Relay, Forum Host, AppView,
-  Wallet (when active), and first-party federation adapters.
+  isolated Verifier and nullifier store, Relay, Forum Host, AppView, legacy
+  Issuer and Wallet components, and first-party federation adapters.
 - `External hosts` means third-party federation hosts, relays, app views, or
   community servers that interoperate with Tris-Aura / Elix.
 
@@ -160,6 +167,7 @@ Every exception MUST be limited by purpose, time, data scope, and affected
 systems. It MUST leave an audit trail. Affected users or communities SHOULD be
 notified when notification does not create additional legal or safety risk.
 
+Break-glass access MUST NOT create a new document collection path.
 Raw passport numbers, national ID numbers, legal names, birth dates, addresses,
 phone numbers, provider assertions, biometric material, and user-held private
 keys MUST NOT become available through a default break-glass path. Access to
@@ -243,43 +251,83 @@ First-party systems MUST NOT:
   boundary,
 - make backup, sync, or federation opt-out when the data is sensitive.
 
-## Base Rule 3: Minimal-Disclosure Verification
+## Base Rule 3: External Credentials And Minimal Disclosure
 
-Verification MUST reveal and persist only the minimum claim needed for the
-decision being made.
+### Roles and authority
 
-First-party systems MAY verify:
+- An independent issuer establishes facts within its authority, controls its
+  signing keys and manages credential expiry and revocation. Elix MAY provide
+  software for independent operation. A separate endpoint or key controlled
+  by Elix does not establish independence.
+- The holder chooses a compatible wallet and approves each presentation.
+  Elix MUST NOT require its own wallet, custody of external credentials or
+  disclosure of wallet recovery material.
+- Elix acts as Verifier. It MUST NOT issue or reissue identity, personhood,
+  community witness or eligibility credentials, including by converting an
+  external proof into an Elix VC. An internal, expiring authorization decision
+  is permitted. It MUST NOT become a portable attestation. Account login,
+  signed publications and moderation records remain separate.
+- First-party clients and services MUST NOT scan passports, collect document
+  images, read chips or request raw legal identity for qualification, even
+  temporarily. This includes national ID entry for a third-party callback.
+  An independent wallet MAY prove facts derived from a document if the proof
+  satisfies these rules. Simply delegating document capture to an embedded
+  SDK does not qualify.
 
-- client/device integrity (App Attest, Play Integrity, reCAPTCHA Enterprise),
-- anti-bot OAuth account uniqueness (`Lv.1` Google / GitHub OAuth Nullifier, or optional carrier SMS OTP),
-- high-assurance human uniqueness (`Lv.2` Passport NFC / ZKPassport, TW FidO / MobileMoica),
-- minimal boolean eligibility attributes when a community explicitly needs them (such as `twn_citizen` for Taiwan citizenship or `age_18_plus` for age 18+), derived from verified proofs without exposing raw document fields,
-- credential validity, expiry, issuer, holder binding, and revocation status (including Silent Wallet W3C VC issuance retained in the app for portability and Credible Exit).
+### Acceptance policy
 
-First-party systems MUST NOT store raw legal identity in persistent databases
-or put raw legal identity into public credentials, Relay payloads, AppView read
-models, forum posts, logs, analytics, or external federation payloads by
-default. This includes passport number, national ID number, legal name, birth
-date, address, phone number, certificate serial, raw MRZ, passport chip data,
-provider assertions, and biometric images.
+Before requesting a proof, Elix MUST publish the action, precise claim,
+accepted issuers and evidence, reason for the request, retention period and
+consequence of declining. The holder MUST see what leaves the wallet and
+consent before disclosure. Consent to verification does not authorize a
+public badge, demographic analysis or reuse for another purpose.
 
-Verification boundary requirements:
+Holders MUST be able to withdraw an authorization and remove its associated
+private state, subject to disclosed, time-limited duplicate prevention.
 
-- Local proving (such as on-device Passport NFC + ZKPassport proving) SHOULD be
-  preferred whenever practical so raw document fields never leave the device.
-- Where a verification path performs server-side validation (such as SMS OTP,
-  TW FidO / MobileMoica RP callbacks, or ephemeral Passport NFC signature
-  verification), raw inputs MUST stay strictly inside the isolated Verification
-  & Nullifier Service boundary, be processed in memory only ("burn after
-  verify"), never be written to disk or logs, and never cross into Relay or
-  AppView payloads.
-- Opaque commitments or nullifiers used for duplicate prevention MUST be keyed,
-  domain-separated (for example
-  `HMAC-SHA256(Server_Pepper, "elix:nullifier:v1:<source>:" || Normalized_Unique_ID)`),
-  non-reversible, and stored only in the isolated `verified_nullifiers` store
-  required for duplicate enforcement. They MUST NOT be included in public
-  profiles, Relay Ops, AppView tables, issued VC subjects, or ordinary verifier
-  presentations.
+The Verifier MUST maintain a versioned, auditable policy per claim covering
+issuer authority, trusted keys and rotation, credential types and semantics,
+accepted proof formats, assurance, validity, status freshness and removal
+of trust. Multiple issuers and wallets MAY qualify under the same criteria.
+A valid signature alone does not establish authority. No provider is approved
+by being named in a design or by identifying itself in a presentation.
+
+For each presentation the Verifier MUST:
+
+1. Validate the issuer proof, approved schema, requested predicates, validity
+   interval and current status under that policy. Use privacy-preserving
+   status checks that do not reveal the holder's discussion or activity to
+   the issuer.
+2. Verify holder control and bind the presentation to the intended verifier,
+   authenticated account, action and a fresh, expiring single-use challenge.
+   Keep account and discussion context local to the Verifier where possible.
+   Combined proofs MUST concern the same holder without introducing a global
+   identifier.
+3. Reject replay, untrusted sources, excess disclosure, missing evidence or
+   stale status. When assurance cannot be established, deny only the action
+   requiring it and explain how to retry or appeal without exposing claims.
+
+### Data boundary
+
+Request only necessary predicates. Reject integrations requiring names,
+document or certificate numbers, full birth dates, addresses, raw biometrics,
+MRZ, chip contents, or stable cross-service identifiers. Do not accept a
+deterministic digest of a legal identifier as a privacy substitute.
+
+Process presentations, provider assertions and transient verification inputs
+only in memory inside the isolated Verifier. Never persist them or send them
+to Relay, AppView, logs, analytics, crash reporting, AI or federation. The
+same isolation applies to transient phone numbers and OAuth subjects used
+for Lv.1. Encrypt private exchanges in transit.
+
+Retain only the minimum private authorization state needed to enforce scope,
+account binding, policy version, expiry and revocation. Bound retention by
+purpose and evidence validity, then delete it. Keep duplicate prevention
+separate under Rule 5. Other services SHOULD receive only the applicable
+decision and expiry. They MUST NOT receive the underlying evidence or a
+profile of unrelated qualifications. Audit policy changes and reason codes
+without recording presentations, witness relationships or identifiers that
+link participation across topics.
 
 ## Base Rule 4: Botnet And Coordinated-Manipulation Resistance
 
@@ -289,9 +337,9 @@ spam, and coordinated manipulation without requiring real-name public identity.
 First-party systems MUST:
 
 - enforce a P0 Client Integrity Gate (`ClientIntegrityVerifier` using Apple App
-  Attest, Google Play Integrity `MEETS_DEVICE_INTEGRITY`, and Web Cloudflare
-  reCAPTCHA Enterprise) on session issuance and sensitive actions (registration/login,
-  phone binding, document verification, board creation),
+  Attest, Google Play Integrity `MEETS_DEVICE_INTEGRITY`, and Google
+  reCAPTCHA Enterprise on Web) on session issuance and sensitive actions (registration/login,
+  phone binding, credential presentation, board creation),
 - apply stricter posting/action limits to lower-trust identities (`Lv.0` vs
   `Lv.1` vs `Lv.2`),
 - make trust tier upgrades depend on verifiable cryptographic or operational
@@ -318,62 +366,67 @@ First-party systems MUST NOT:
 - use hidden real-name identity or opaque client-side software fingerprinting
   as a general anti-abuse shortcut.
 
-## Base Rule 5: Sybil Resistance And Progressive Trust Ladder
+## Base Rule 5: Account Trust, Eligibility And Scoped Uniqueness
 
-High-assurance privileges MAY require one active personhood binding per real
-person, and medium-assurance discussion surfaces MAY require one active carrier
-binding per phone number. All duplicate-prevention mechanisms MUST preserve
-legal-identity and contact privacy.
+### Independent decisions
 
-Progressive trust tiers (amended V2.1 — 2026-12-09):
+Board and deliberation policies MUST distinguish the following decisions
+and disclose requirements separately for each action (post, participate,
+vote, create or moderate). Keep `min_post_tier` for account trust.
 
-- `Lv.0` (Basic Account — WebAuthn Passkey with native cross-device Hybrid QR Code):
-  full public read access, likes/follows, and posting in open (`min_post_tier = 0`)
-  boards. Email OTP alone MUST NOT be treated as a Sybil-resistant personhood proof.
-- `Lv.1` (Anti-Bot Verified Account — Google / GitHub OAuth Nullifier default,
-  or optional VoIP-filtered SMS OTP Nullifier): enforces one active account per
-  verified OAuth subject (or carrier number) via domain-separated nullifier at
-  zero variable SMS cost. Unlocks standard discussion boards (`min_post_tier = 1`).
-  MUST be explicitly labeled as anti-bot account verification and distinguished
-  from legal-document personhood (`Lv.2`).
-- `Lv.2` (High-Assurance Verified Human — Passport NFC / ZKPassport, or future
-  TW FidO / MobileMoica Nullifier + Silent Self-Custody Wallet): enforces one
-  active account per real person/document via domain-separated nullifier, MAY
-  derive minimal boolean `verified_attributes` (`twn_citizen`, `age_18_plus`),
-  and MAY silently store minimal-disclosure W3C VCs in the app's background
-  wallet for Credible Exit and future external verifier interoperability while
-  keeping everyday UX frictionless. Unlocks high-sensitivity boards
-  (`min_post_tier = 2`), attribute-gated boards, board creation, governance polls,
-  and the verified human badge.
+- `Lv.0` permits public reading, basic interactions and posting on open
+  boards. Passkeys authenticate accounts. Email OTP alone remains Lv.0.
+- `Lv.1` verifies an anti-bot account binding, such as one active account per
+  verified Google or GitHub subject or eligible carrier number. It does not
+  establish a unique person.
+- `Lv.2` requires independently verified, high-assurance personhood and
+  uniqueness across all accepted sources for the account tier. No document,
+  device, OAuth login, attribute or witness count alone grants Lv.2. A
+  topic-only proof MUST NOT upgrade an account. Keep Lv.2 requirements
+  closed to new grants if no approved source meets them.
+- **Eligibility** is a set of independently proven predicates. For example,
+  `twn_citizen` means ROC nationality only. Household registration, current
+  residence, electoral eligibility and self-identification are distinct.
+  Neither language, location, a phone prefix nor a social witness establishes
+  nationality. Request `age_18_plus` instead of a date of birth. No tier
+  implies an attribute and no attribute implies another. Missing proof means
+  unknown, not false.
+- **Community witness** evidence (Trusted Chain) can attest only to the
+  witnessed interaction. Keep relationships private and participation
+  voluntary. Preserve withdrawal and revocation. Witnesses MUST NOT bootstrap
+  personhood, citizenship or voting rights.
+- **Participation uniqueness** applies to the declared scope. A vote may
+  require both an eligibility predicate and one participation per person.
+  A valid credential alone does not establish either uniqueness or that a
+  vote has not already been cast.
 
-First-party systems MUST:
+### Duplicate prevention
 
-- use keyed, domain-separated, irreversible nullifiers for both `Lv.1` and
-  `Lv.2` duplicate prevention inside the isolated Verification Service boundary,
-- block a new binding when an active nullifier already belongs to another
-  active account, unless an explicit transfer/replacement policy is satisfied,
-- keep lower-assurance paths (`Lv.0` reading and open participation) available
-  when higher verification is not required by the board or product surface,
-- define explicit lifecycle rules for expiry, revocation, suspension, and
-  account transfer (for example, `Lv.2` document transfer requires a 90-day
-  cooldown and invalidates that source's qualification on the previous account;
-  unrelated valid qualifications remain effective, falling to `Lv.0` only when
-  no qualifying grants remain).
+Use the narrowest scope that satisfies the stated rule, such as one poll.
+Account-level uniqueness MUST be separately justified and MUST NOT be
+reused as a public or per-poll identifier. Require evidence that remains
+consistent within scope across re-presentation, renewal, device changes and
+all accepted issuers for a person-level claim. Lv.1 only requires consistency
+within its declared provider and subject scope. If cross-source uniqueness
+cannot be established, restrict acceptance to a proven set or disable the unique-person action.
+Never advertise per-account or per-document counts as one person, one vote.
 
-First-party systems MUST NOT:
-
-- use raw phone numbers, passport numbers, national ID numbers, legal names, or
-  provider subjects as duplicate keys,
-- expose nullifiers in public profiles, Relay Ops, AppView models, public
-  credentials, or normal verifier presentations,
-- require `Lv.1` or `Lv.2` verification merely to browse public boards or
-  threads.
+The isolated Verifier MUST store only keyed, domain-separated, irreversible
+nullifiers in `verified_nullifiers` for duplicate detection. Never use raw
+identifiers as duplicate keys. Never expose nullifiers in profiles, ordinary
+presentations, credentials, Relay, AppView, logs or federation. Enforce
+uniqueness atomically, including concurrent attempts. Set explicit retention,
+rotation, expiry, suspension, revocation and replacement rules. A transfer
+MUST NOT reset a consumed vote. Lv.2 account transfers require a 90-day
+cooldown and atomic invalidation of the prior binding. Preserve unrelated
+valid grants.
 
 ### Ordinary Login And Verification Validity (2026-12-09 Clarification)
 
 Ordinary login MUST reuse still-valid verification qualifications bound to the
-same authenticated account. Session expiry, logout, or ordinary re-login MUST
-NOT by themselves require mobile VC/VP presentation or a new NFC ceremony.
+same authenticated account only within their approved scope. Session expiry,
+logout, or ordinary re-login MUST NOT by themselves require a fresh
+credential presentation.
 Session lifetime and qualification lifetime are independent: successful login
 MUST NOT automatically upgrade assurance, extend qualification validity, or
 restore revoked qualifications.
@@ -386,10 +439,21 @@ unaffected qualifications remain subject to their own validity and policy.
 Failures MUST be reason-coded with an appropriate re-verification or recovery
 path. Existing client-integrity gates still apply to login.
 
-Silent Wallet credentials MAY be retained for future external presentations and
-interoperability without making them a prerequisite for ordinary login or
-posting. Publication signing remains a separate concern; this clarification
-does not require a mobile signing ceremony for hosted-custody publication.
+### Transition from first-party issuance
+
+- Retire first-party passport NFC, raw-ID verification and new first-party
+  credential issuance, including renewals and passport-dependent witness
+  issuance. Cover old clients and server endpoints as well as visible UI.
+  Preserve private withdrawal, revocation, deletion and exit paths.
+- Inventory existing grants and evidence before migration. Preserve existing
+  valid authorizations only within their original scope and expiry, subject
+  to ongoing validity checks. Never relabel them as external evidence,
+  silently extend them or import a legacy identifier into a new scope.
+  Notify affected holders of deadlines and alternatives. Do not erase
+  holder-controlled credentials or change account custody.
+- When an external source is unavailable, preserve public reading and open
+  participation. Do not fall back to collecting documents or silently lower
+  a restricted action's requirements.
 
 ## Base Rule 6: Healthy Community Discussion
 
@@ -472,8 +536,14 @@ MUST answer these questions in a `Constitution Review` section:
    export, Credible Exit)?
 8. If the feature surfaces an external host, is that host's compliance level
    represented or discoverable?
+9. Who independently establishes each claim, who controls the issuer keys,
+   and how are wallet choice, consent, holder binding, replay prevention,
+   status checks and withdrawal verified?
+10. Are account trust, each eligibility predicate and uniqueness evaluated
+    separately? What prevents duplicate participation across accepted sources,
+    and what remains available if evidence cannot be established?
 
-## Current Engineering Implications (V3 / Constitution V2.0)
+## Current Engineering Implications (Constitution V3.0)
 
 - Reading public discussions MUST remain zero-login (Web First SSR, no login
   wall).
@@ -486,13 +556,11 @@ MUST answer these questions in a `Constitution Review` section:
 - `ClientIntegrityVerifier` (App Attest / Play Integrity / reCAPTCHA Enterprise) runs on
   session issuance and sensitive actions with explicit reason codes and
   non-attestable fallbacks.
-- `verified_nullifiers` MUST live inside the isolated Verification & Nullifier
-  Service boundary with domain-separated keyed HMACs. Raw phone numbers and raw
-  passport/TW FidO document fields MUST NEVER be persisted or leaked to Relay,
-  AppView, or logs; where Passport NFC local ZK proving is already available,
-  keeping raw chip data on-device remains preferred over server-side raw
-  validation.
-- `Lv.1` (SMS OTP) and `Lv.2` (Passport NFC / TW FidO) are distinct tiers;
-  Email OTP alone remains `Lv.0` and MUST NOT be treated as verified human.
+- Treat the existing Issuer service name as a legacy implementation detail.
+  New qualification paths MUST verify external evidence under Rules 3 and 5.
+  A provider integration requires demonstrated claim semantics, minimal
+  disclosure, lifecycle tests and, where required, scoped uniqueness.
+- Retain the distinction between Lv.1 anti-bot checks, Lv.2 personhood and
+  optional eligibility predicates. Email OTP alone remains Lv.0.
 - Every board MUST expose `min_post_tier` (`0`/`1`/`2`) up front and publish a
   reason-coded moderator Audit Log.

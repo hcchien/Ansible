@@ -75,9 +75,7 @@ void main() {
         environment,
       );
       expect(entitlements['aps-environment'], environment);
-      expect(entitlements['com.apple.developer.nfc.readersession.formats'], [
-        'TAG',
-      ]);
+      expect(entitlements['com.apple.developer.nfc.readersession.formats'], isNull);
 
       final domains =
           entitlements['com.apple.developer.associated-domains']! as List;

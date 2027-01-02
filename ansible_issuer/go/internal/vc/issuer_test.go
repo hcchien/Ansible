@@ -162,9 +162,6 @@ func TestIssuer_StrongAssuranceRequiresPersonhoodCommitment(t *testing.T) {
 	if _, err := iss.Issue("did:plc:holder1abcdefghij", nil); !errors.Is(err, vc.ErrMissingPersonhoodCommitment) {
 		t.Fatalf("expected ErrMissingPersonhoodCommitment, got %v", err)
 	}
-	if _, err := iss.IssuePassport("did:plc:holder1abcdefghij", "TWN", "", "", true); !errors.Is(err, vc.ErrMissingPersonhoodCommitment) {
-		t.Fatalf("expected ErrMissingPersonhoodCommitment, got %v", err)
-	}
 }
 
 func TestIssuer_RefusesDuplicate(t *testing.T) {
@@ -185,150 +182,6 @@ func TestIssuer_DifferentCommitmentsAllowed(t *testing.T) {
 	}
 	if _, err := iss.Issue("did:plc:holder2abcdefghij", []string{"commitment-b"}); err != nil {
 		t.Fatalf("different commitments should be allowed: %v", err)
-	}
-}
-
-func TestIssuer_IssuePassportCredential(t *testing.T) {
-	iss, store := newTestIssuerWithStore(t)
-	raw, err := iss.IssuePassport(
-		"did:plc:holder1abcdefghij",
-		"TWN",
-		"national-id-hash-abc123",
-		"passport-number-hash-abc123",
-		true,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(raw) != 3 {
-		t.Fatalf("expected humanity, nationality, and age credentials, got %d", len(raw))
-	}
-	for _, credential := range raw {
-		if !iss.VerifyProof(credential) {
-			t.Fatal("expected proof to be valid")
-		}
-	}
-
-	humanity, _ := raw[0]["credentialSubject"].(map[string]any)
-	if humanity["humanVerified"] != true {
-		t.Fatalf("expected humanVerified claim, got %v", humanity)
-	}
-	if humanity["humanAssurance"] != "verified" ||
-		humanity["uniquenessAssurance"] != "strong" ||
-		humanity["verificationMethodClass"] != "government_document" {
-		t.Fatalf("expected strong government-document assurance, got %v", humanity)
-	}
-	if _, ok := humanity["nationality"]; ok {
-		t.Fatalf("humanity credential must not disclose nationality: %v", humanity)
-	}
-	cs, _ := raw[1]["credentialSubject"].(map[string]any)
-	if cs["nationality"] != "TWN" || cs["nationalityVerified"] != true {
-		t.Fatalf("expected independently verified nationality claim, got %v", cs)
-	}
-	if cs["assuranceMethod"] != "passport_nfc" {
-		t.Fatalf("expected passport_nfc assurance method, got %v", cs)
-	}
-	for _, prohibited := range []string{"documentNumber", "passportNumber", "passportLocalUniqueId", "passportUid", "passport_uid", "nationalIdHash", "national_id_hash", "passportNumberHash", "passport_number_hash"} {
-		if _, ok := cs[prohibited]; ok {
-			t.Fatalf("credentialSubject must not contain %q", prohibited)
-		}
-	}
-
-	binding, ok := store.PersonhoodBindingByNationalIDHash("national-id-hash-abc123")
-	if !ok {
-		t.Fatal("expected personhood binding to be indexed")
-	}
-	if binding.HolderDID != "did:plc:holder1abcdefghij" {
-		t.Fatalf("expected binding holder DID, got %q", binding.HolderDID)
-	}
-}
-
-func TestIssuer_IssuePassportCredentialsAreNotTaiwanLocked(t *testing.T) {
-	iss := newTestIssuer(t)
-	raw, err := iss.IssuePassport(
-		"did:plc:holder-japan-abcdefghij",
-		"JPN",
-		"national-id-hash-jpn",
-		"passport-number-hash-jpn",
-		true,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(raw) != 3 {
-		t.Fatalf("expected three credentials, got %d", len(raw))
-	}
-	nationality, _ := raw[1]["credentialSubject"].(map[string]any)
-	if nationality["nationality"] != "JPN" {
-		t.Fatalf("expected JPN nationality, got %v", nationality)
-	}
-	age, _ := raw[2]["credentialSubject"].(map[string]any)
-	if age["ageOver18"] != true {
-		t.Fatalf("expected nationality-independent age predicate, got %v", age)
-	}
-}
-
-func TestIssuer_IssueMobileMoicaRPCredential(t *testing.T) {
-	iss := newTestIssuer(t)
-	raw, err := iss.IssueMobileMoicaRP(
-		"did:plc:holder1abcdefghij",
-		[]string{"mobilemoica-commitment-1"},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !iss.VerifyProof(raw) {
-		t.Fatal("expected proof to be valid")
-	}
-
-	types, _ := raw["type"].([]any)
-	found := false
-	for _, v := range types {
-		if v == "TrisAuraHumanityCredential" {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("expected TrisAuraHumanityCredential in type, got %v", types)
-	}
-
-	cs, _ := raw["credentialSubject"].(map[string]any)
-	if cs["humanVerified"] != true {
-		t.Fatalf("expected humanVerified=true, got %v", cs)
-	}
-	if cs["assuranceMethod"] != "mobilemoica_rp_explicit_disclosure" {
-		t.Fatalf("expected mobilemoica assurance method, got %v", cs)
-	}
-	if cs["disclosureModel"] != "explicit_rp" {
-		t.Fatalf("expected explicit_rp disclosure model, got %v", cs)
-	}
-	if cs["jurisdiction"] != "TW" {
-		t.Fatalf("expected TW jurisdiction, got %v", cs)
-	}
-	for _, prohibited := range []string{
-		"nationalId",
-		"legalName",
-		"certificateSerialNumber",
-		"rawProviderAssertion",
-		"nationalIdHash",
-		"national_id_hash",
-		"providerSubject",
-		"signedResponse",
-	} {
-		if _, ok := cs[prohibited]; ok {
-			t.Fatalf("credentialSubject must not contain %q", prohibited)
-		}
-	}
-}
-
-func TestIssuer_RefusesDuplicateMobileMoicaRPCommitment(t *testing.T) {
-	iss := newTestIssuer(t)
-	if _, err := iss.IssueMobileMoicaRP("did:plc:holder1abcdefghij", []string{"mobilemoica-commitment-same"}); err != nil {
-		t.Fatal(err)
-	}
-	_, err := iss.IssueMobileMoicaRP("did:plc:holder2abcdefghij", []string{"mobilemoica-commitment-same"})
-	if !errors.Is(err, vc.ErrDuplicateActiveCredential) {
-		t.Fatalf("expected ErrDuplicateActiveCredential, got %v", err)
 	}
 }
 
@@ -364,46 +217,6 @@ func TestIssuer_IssueEmailCredential(t *testing.T) {
 	}
 }
 
-func TestIssuer_RefusesDuplicateNationalIDBinding(t *testing.T) {
-	iss := newTestIssuer(t)
-	if _, err := iss.Issue("did:plc:holder1abcdefghij", []string{"national-id-hash-abc123"}); err != nil {
-		t.Fatal(err)
-	}
-	_, err := iss.IssuePassport(
-		"did:plc:holder2abcdefghij",
-		"TWN",
-		"national-id-hash-abc123",
-		"passport-number-hash-other",
-		false,
-	)
-	if !errors.Is(err, vc.ErrDuplicatePersonhoodBinding) {
-		t.Fatalf("expected ErrDuplicatePersonhoodBinding, got %v", err)
-	}
-}
-
-func TestIssuer_RefusesDuplicatePassportNumberBinding(t *testing.T) {
-	iss := newTestIssuer(t)
-	if _, err := iss.IssuePassport(
-		"did:plc:holder1abcdefghij",
-		"TWN",
-		"national-id-hash-abc123",
-		"passport-number-hash-abc123",
-		false,
-	); err != nil {
-		t.Fatal(err)
-	}
-	_, err := iss.IssuePassport(
-		"did:plc:holder2abcdefghij",
-		"TWN",
-		"national-id-hash-other",
-		"passport-number-hash-abc123",
-		false,
-	)
-	if !errors.Is(err, vc.ErrDuplicatePersonhoodBinding) {
-		t.Fatalf("expected ErrDuplicatePersonhoodBinding, got %v", err)
-	}
-}
-
 func TestIssuer_FileStorePersistsActivePersonhoodBinding(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "personhood-bindings.json")
 	store, err := vc.NewFileStore(path)
@@ -411,7 +224,7 @@ func TestIssuer_FileStorePersistsActivePersonhoodBinding(t *testing.T) {
 		t.Fatalf("new file store: %v", err)
 	}
 	iss := newTestIssuerUsingStore(t, store)
-	if _, err := iss.IssueMobileMoicaRP(
+	if _, err := iss.Issue(
 		"did:plc:holder1abcdefghij",
 		[]string{"tw-national-id-commitment-abc123"},
 	); err != nil {
@@ -423,14 +236,8 @@ func TestIssuer_FileStorePersistsActivePersonhoodBinding(t *testing.T) {
 		t.Fatalf("reopen file store: %v", err)
 	}
 	restartedIssuer := newTestIssuerUsingStore(t, reopened)
-	_, err = restartedIssuer.IssuePassport(
-		"did:plc:holder2abcdefghij",
-		"TWN",
-		"tw-national-id-commitment-abc123",
-		"passport-number-hash-other",
-		false,
-	)
-	if !errors.Is(err, vc.ErrDuplicatePersonhoodBinding) {
+	_, err = restartedIssuer.Issue("did:plc:holder2abcdefghij", []string{"tw-national-id-commitment-abc123"})
+	if !errors.Is(err, vc.ErrDuplicateActiveCredential) {
 		t.Fatalf("expected persisted duplicate personhood binding, got %v", err)
 	}
 }

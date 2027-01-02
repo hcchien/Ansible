@@ -1,9 +1,7 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:ansible_domain/ansible_domain.dart';
-import 'package:ansible_vc/ansible_vc.dart';
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -13,7 +11,6 @@ import 'community_client.dart';
 import 'community_ios.dart';
 import 'forum_host_client.dart';
 import 'webauthn_platform.dart';
-import 'zkpassport_srs_service.dart';
 
 import '../config/app_environment.dart';
 import 'composer_draft_store.dart';
@@ -383,7 +380,7 @@ class V3ThinClientService extends ChangeNotifier {
   Timer? _expiryTimer;
   Future<void> _storageQueue = Future.value();
   bool qualificationsCurrent = false;
-  String? walletStorageWarning;
+
   ({V3OAuthStartResult start, String redirectUri, String token})? _pendingOAuth;
   static const oauthRedirectUri = 'https://elix.cool/oauth/callback';
   static const oauthAppCallbackUri = 'elix://oauth/callback';
@@ -578,7 +575,7 @@ class V3ThinClientService extends ChangeNotifier {
     _session = next;
     _serverDraftsOptedIn = false;
     qualificationsCurrent = true;
-    walletStorageWarning = null;
+
     try {
       await _persistSession();
     } catch (_) {
@@ -1388,165 +1385,6 @@ class V3ThinClientService extends ChangeNotifier {
     });
   }
 
-  /// Explicit third-level verification. Raw chip/access data stays in memory;
-  /// only the challenge-bound anonymous proof crosses the network boundary.
-  /// The entire scan/prove/submit operation belongs to the initiating session.
-  Future<V3VerificationResult> verifyPassport({
-    required PassportAccessData accessData,
-    NfcPassportReader reader = const PlatformNfcPassportReader(),
-    ZkpProver? prover,
-    ZkpSrsProvider? srsProvider,
-    void Function(V3PassportStage)? onStage,
-    bool Function()? isCancelled,
-  }) async {
-    final token = _requireSessionToken();
-    final did = account!.did;
-    final epoch = _epoch;
-    void check() {
-      _checkEpoch(epoch);
-      _assertCurrent(token);
-      if (isCancelled?.call() == true) {
-        throw const V3RelayException(
-          statusCode: 400,
-          error: 'passport_cancelled',
-        );
-      }
-    }
-
-    accessData.validate();
-    check();
-    if (!await reader.isAvailable()) {
-      throw const V3RelayException(
-        statusCode: 503,
-        error: 'passport_nfc_unavailable',
-      );
-    }
-    check();
-    onStage?.call(V3PassportStage.scanning);
-    PassportData? scanned;
-    bool scanFailed = false;
-    await reader.scan(
-      accessData: accessData,
-      onPassportRead: (value) => scanned = value,
-      onError: (_) => scanFailed = true,
-    );
-    check();
-    final passport = scanned;
-    if (scanFailed || passport == null) {
-      throw const V3RelayException(
-        statusCode: 400,
-        error: 'passport_nfc_read_failed',
-      );
-    }
-    if (!passport.sodSignatureVerified ||
-        !passport.dataGroupHashesVerified ||
-        !passport.countrySigningCertificateVerified) {
-      throw const V3RelayException(
-        statusCode: 400,
-        error: 'passport_chip_untrusted',
-      );
-    }
-    final srs = srsProvider ?? ZkPassportSrsService();
-    final localProver = prover ?? ZkpProverImpl(srsProvider: srs);
-    if (prover == null) {
-      onStage?.call(V3PassportStage.preparing);
-      await srs.acquire();
-      check();
-    }
-    onStage?.call(V3PassportStage.proving);
-    final challenge = await requestPassportChallenge();
-    check();
-    if (challenge.challengeId.isEmpty ||
-        challenge.nonce.isEmpty ||
-        challenge.circuitVersion != ZkpProof.kCircuitVersion ||
-        !DateTime.now().toUtc().isBefore(challenge.expiresAt)) {
-      throw const V3RelayException(
-        statusCode: 400,
-        error: 'invalid_passport_challenge',
-      );
-    }
-    final proof = await localProver.prove(
-      passport: passport,
-      challenge: ZkpChallengeBinding(
-        challengeId: challenge.challengeId,
-        nonce: challenge.nonce,
-        did: did,
-        issuer: challenge.issuer,
-        scope: challenge.scope,
-      ),
-    );
-    check();
-    final envelope = jsonDecode(proof.proofHex);
-    if (envelope is! Map) {
-      throw const V3RelayException(
-        statusCode: 400,
-        error: 'invalid_passport_proof',
-      );
-    }
-    onStage?.call(V3PassportStage.submitting);
-    check();
-    return completePassportVerification(
-      proofEnvelope: {
-        'proof_envelope': envelope,
-        'challenge_id': challenge.challengeId,
-        'challenge_nonce': challenge.nonce,
-        'challenge_issuer': challenge.issuer,
-        'challenge_scope': challenge.scope,
-        'nationality': passport.nationality,
-        'circuit_version': ZkpProof.kCircuitVersion,
-        'verification_key_hash': 'sha256:${proof.vkHash}',
-      },
-    );
-  }
-
-  Future<V3PassportChallenge> requestPassportChallenge() {
-    return _authenticated((token) async {
-      return verificationClient.requestPassportChallenge(sessionToken: token);
-    });
-  }
-
-  Future<V3VerificationResult> completePassportVerification({
-    required Map<String, dynamic> proofEnvelope,
-    bool allowTransfer = false,
-  }) async {
-    return _authenticated((token) async {
-      final proof = await integrityService.obtainProof(
-        action: 'verify_document',
-        fetchChallenge: (platform, action) => relayClient
-            .issueIntegrityChallenge(platform: platform, action: action),
-      );
-      _assertCurrent(token);
-      final res = await verificationClient.completePassportVerification(
-        sessionToken: token,
-        proofEnvelope: proofEnvelope,
-        integrity: proof,
-        allowTransfer: allowTransfer,
-      );
-      if (!res.verified) {
-        throw const V3RelayException(
-          statusCode: 502,
-          error: 'verification_not_accepted',
-        );
-      }
-      await _updateCachedAccount(res.account, expectedToken: token);
-      if (res.verified && res.silentCredentials.isNotEmpty) {
-        try {
-          await silentWalletStore.saveCredentials(
-            res.silentCredentials,
-            coreOrigin: relayClient.baseUrl,
-            accountDid: res.account.did,
-          );
-          walletStorageWarning = null;
-        } catch (_) {
-          // Server qualifications remain effective even if local VC storage fails.
-          walletStorageWarning = 'credential_storage_failed';
-        }
-        _notify();
-      }
-      return res;
-    });
-  }
-
   Future<List<Map<String, dynamic>>> loadSilentCredentials() async {
     if (!isAuthenticated) return const [];
     final did = account!.did;
@@ -1615,5 +1453,3 @@ class V3ThinClientService extends ChangeNotifier {
     super.dispose();
   }
 }
-
-enum V3PassportStage { scanning, preparing, proving, submitting }

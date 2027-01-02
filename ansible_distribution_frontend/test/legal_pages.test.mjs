@@ -64,7 +64,7 @@ try {
     for (const needle of needles) assert.ok(html.includes(needle), `${locale} must contain ${needle}`);
     assert.equal((html.match(/<h2>/g) ?? []).length, 9, `${locale} must contain every policy section`);
     const retentionBody = html.match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1] ?? '';
-    assert.equal((retentionBody.match(/<tr>/g) ?? []).length, 11, `${locale} must contain every retention row`);
+    assert.equal((retentionBody.match(/<tr>/g) ?? []).length, 10, `${locale} must contain every retention row`);
     assert.match(html, new RegExp(`href="/account-deletion\\?lang=${locale}"`));
     for (const availableLocale of Object.keys(privacyExpectations)) {
       assert.match(html, new RegExp(`href="/privacy\\?lang=${availableLocale}"`));

@@ -4,7 +4,6 @@ import 'package:ansible_node/services/terms_acceptance_store.dart';
 import 'dart:convert';
 
 import 'package:ansible_domain/ansible_domain.dart';
-import 'package:ansible_vc/ansible_vc.dart';
 import 'package:ansible_node/screens/v3_verification_widgets.dart';
 import 'package:ansible_node/services/app_view_timeline_client.dart';
 import 'package:ansible_node/services/client_integrity_service.dart';
@@ -46,134 +45,146 @@ void main() {
       TermsAcceptanceStore.preferenceKey: TermsAcceptanceStore.currentVersion,
     }),
   );
-  test('V3ThinClientService completes Lv.1 SMS OTP & Lv.2 Passport NFC and updates session trust_tier', () async {
-    final mockHttp = MockClient((request) async {
-      final path = request.url.path;
-      if (path == '/api/v1/integrity/challenges') {
-        final body = jsonDecode(request.body) as Map<String, dynamic>;
-        return http.Response(
-          jsonEncode({
-            'challenge_id': 'ic_p2',
-            'nonce': 'nonce_p2',
-            'platform': body['platform'],
-            'action': body['action'],
-          }),
-          201,
-        );
-      }
-      if (path == '/api/v3/auth/email/verify') {
-        return http.Response(
-          jsonEncode({
-            'account': {
-              'did': 'did:elix:zp2user',
-              'handle': 'bob',
-              'custody_class': 'hosted_custody',
-              'trust_tier': 0,
-              'reputation_tier': 'basic',
-            },
-            'session': {
-              'session_id': 's1',
-              'session_token': 'tok_p2',
-              'integrity_platform': 'ios_app_attest',
-            },
-          }),
-          201,
-        );
-      }
-      if (path == '/api/v3/verify/sms/start') {
-        final body = jsonDecode(request.body) as Map<String, dynamic>;
-        expect(body['phone'], '0912345678');
-        return http.Response(
-          jsonEncode({
-            'challenge_id': 'sms_ch_1',
-            'expires_at': '2026-12-09T13:00:00Z',
-          }),
-          201,
-        );
-      }
-      if (path == '/api/v3/verify/sms/complete') {
-        return http.Response(
-          jsonEncode({
-            'verified': true,
-            'source': 'sms_otp',
-            'account': {
-              'did': 'did:elix:zp2user',
-              'handle': 'bob',
-              'custody_class': 'hosted_custody',
-              'trust_tier': 1,
-              'reputation_tier': 'sms_verified',
-            },
-          }),
-          200,
-        );
-      }
-      if (path == '/api/v3/verify/passport/complete') {
-        final body = jsonDecode(request.body) as Map<String, dynamic>;
-        expect(body.containsKey('handoff_id'), isFalse);
-        expect(body.containsKey('payload'), isFalse);
-        return http.Response(
-          jsonEncode({
-            'verified': true,
-            'source': 'passport_nfc',
-            'account': {
-              'did': 'did:elix:zp2user',
-              'handle': 'bob',
-              'custody_class': 'hosted_custody',
-              'trust_tier': 2,
-              'reputation_tier': 'verified_human',
-            },
-          }),
-          200,
-        );
-      }
-      return http.Response('{}', 404);
-    });
-
+  testWidgets('Lv.2 handoff never requests a document or calls the network', (
+    tester,
+  ) async {
+    final client = MockClient(
+      (_) async => fail('unexpected verification request'),
+    );
     final service = V3ThinClientService(
       relayClient: V3RelayClient(
         baseUrl: 'https://api.elix.cool',
-        client: mockHttp,
+        client: client,
       ),
       appViewClient: AppViewTimelineClient(
         baseUrl: 'https://api.elix.cool',
-        client: mockHttp,
-      ),
-      forumHostClient: ForumHostClient(
-        baseUrl: 'https://api.elix.cool',
-        client: mockHttp,
-      ),
-      verificationClient: V3VerificationClient(
-        baseUrl: 'https://api.elix.cool',
-        client: mockHttp,
+        client: client,
       ),
       integrityService: ClientIntegrityService(adapter: _FakeIntegrity()),
       sessionStore: V3SessionStore(storage: InMemoryV3Store()),
-      clientTypeOverride: 'ios',
     );
-
-    await service.verifyEmailAuth(
-      email: 'bob@example.test',
-      challengeId: 'email-challenge',
-      code: '123456',
+    await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+    final result = showV3HumanVerificationWizard(
+      context: tester.element(find.byType(Scaffold)),
+      service: service,
+      initialTier: 2,
     );
-    expect(service.trustTier, V3TrustTier.lv0Guest);
-
-    final start = await service.startSmsVerification(phone: '0912345678');
-    expect(start.challengeId, 'sms_ch_1');
-
-    final lv1 = await service.completeSmsVerification(
-      challengeId: start.challengeId,
-      code: '123456',
-    );
-    expect(lv1.verified, isTrue);
-    expect(service.trustTier, V3TrustTier.lv1SmsHuman);
-
-    final lv2 = await service.completePassportVerification(
-      proofEnvelope: {'zk_proof': 'ok'},
-    );
-    expect(lv2.verified, isTrue);
-    expect(service.trustTier, V3TrustTier.lv2StrongHuman);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byKey(const Key('v3_verify_passport_button')), findsNothing);
+    await tester.tap(find.byType(TextButton));
+    await tester.pumpAndSettle();
+    expect(await result, isFalse);
+    service.dispose();
   });
+
+  test(
+    'V3ThinClientService completes Lv.1 SMS OTP and updates session trust_tier',
+    () async {
+      final mockHttp = MockClient((request) async {
+        final path = request.url.path;
+        if (path == '/api/v1/integrity/challenges') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'challenge_id': 'ic_p2',
+              'nonce': 'nonce_p2',
+              'platform': body['platform'],
+              'action': body['action'],
+            }),
+            201,
+          );
+        }
+        if (path == '/api/v3/auth/email/verify') {
+          return http.Response(
+            jsonEncode({
+              'account': {
+                'did': 'did:elix:zp2user',
+                'handle': 'bob',
+                'custody_class': 'hosted_custody',
+                'trust_tier': 0,
+                'reputation_tier': 'basic',
+              },
+              'session': {
+                'session_id': 's1',
+                'session_token': 'tok_p2',
+                'integrity_platform': 'ios_app_attest',
+              },
+            }),
+            201,
+          );
+        }
+        if (path == '/api/v3/verify/sms/start') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          expect(body['phone'], '0912345678');
+          return http.Response(
+            jsonEncode({
+              'challenge_id': 'sms_ch_1',
+              'expires_at': '2026-12-09T13:00:00Z',
+            }),
+            201,
+          );
+        }
+        if (path == '/api/v3/verify/sms/complete') {
+          return http.Response(
+            jsonEncode({
+              'verified': true,
+              'source': 'sms_otp',
+              'account': {
+                'did': 'did:elix:zp2user',
+                'handle': 'bob',
+                'custody_class': 'hosted_custody',
+                'trust_tier': 1,
+                'reputation_tier': 'sms_verified',
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 404);
+      });
+
+      final service = V3ThinClientService(
+        relayClient: V3RelayClient(
+          baseUrl: 'https://api.elix.cool',
+          client: mockHttp,
+        ),
+        appViewClient: AppViewTimelineClient(
+          baseUrl: 'https://api.elix.cool',
+          client: mockHttp,
+        ),
+        forumHostClient: ForumHostClient(
+          baseUrl: 'https://api.elix.cool',
+          client: mockHttp,
+        ),
+        verificationClient: V3VerificationClient(
+          baseUrl: 'https://api.elix.cool',
+          client: mockHttp,
+        ),
+        integrityService: ClientIntegrityService(adapter: _FakeIntegrity()),
+        sessionStore: V3SessionStore(storage: InMemoryV3Store()),
+        clientTypeOverride: 'ios',
+      );
+
+      await service.verifyEmailAuth(
+        email: 'bob@example.test',
+        challengeId: 'email-challenge',
+        code: '123456',
+      );
+      expect(service.trustTier, V3TrustTier.lv0Guest);
+
+      final start = await service.startSmsVerification(phone: '0912345678');
+      expect(start.challengeId, 'sms_ch_1');
+
+      final lv1 = await service.completeSmsVerification(
+        challengeId: start.challengeId,
+        code: '123456',
+      );
+      expect(lv1.verified, isTrue);
+      expect(service.trustTier, V3TrustTier.lv1SmsHuman);
+    },
+  );
 
   testWidgets(
     'V3ThreadDetailScreen filters verified humans and displays distinct Lv.1 / Lv.2 badges',
@@ -341,189 +352,9 @@ void main() {
     },
   );
 
-  test('V3.1 Passkey auth, OAuth Lv.1, and Passport Lv.2 account-scoped Silent Wallet retention', () async {
-    final mockHttp = MockClient((request) async {
-      final path = request.url.path;
-      if (path == '/api/v1/integrity/challenges') {
-        return http.Response(
-          jsonEncode({'challenge_id': 'c1', 'nonce': 'n1'}),
-          201,
-        );
-      }
-      if (path == '/api/v3/auth/passkey/register/options') {
-        return http.Response(
-          jsonEncode({
-            'challenge_id': 'v3pk_reg_1',
-            'publicKey': {
-              'challenge': 'Y2hhbGxlbmdl',
-              'rp': {'id': 'elix.cool', 'name': 'Elix'},
-              'authenticatorSelection': {
-                'residentKey': 'preferred',
-                'userVerification': 'preferred',
-              },
-            },
-          }),
-          200,
-        );
-      }
-      if (path == '/api/v3/auth/passkey/register/verify') {
-        return http.Response(
-          jsonEncode({
-            'account': {
-              'did': 'did:elix:zpk_v31',
-              'handle': 'pk_bob',
-              'custody_class': 'hosted_custody',
-              'trust_tier': 0,
-              'verified_attributes': [],
-            },
-            'session': {
-              'session_id': 's_pk_1',
-              'session_token': 'tok_pk_1',
-              'integrity_platform': 'ios_app_attest',
-            },
-          }),
-          201,
-        );
-      }
-      if (path == '/api/v3/verify/oauth/start') {
-        return http.Response(
-          jsonEncode({
-            'provider': 'google',
-            'state': 'st_g_1',
-            'authorize_url': 'https://accounts.google.com/o/oauth2/v2/auth?state=st_g_1&redirect_uri=https%3A%2F%2Felix.cool%2Foauth%2Fcallback&response_type=code&code_challenge_method=S256',
-            'expires_at': DateTime.now()
-                .toUtc()
-                .add(const Duration(minutes: 10))
-                .toIso8601String(),
-          }),
-          201,
-        );
-      }
-      if (path == '/api/v3/verify/oauth/complete') {
-        return http.Response(
-          jsonEncode({
-            'verified': true,
-            'source': 'oauth_google',
-            'account': {
-              'did': 'did:elix:zpk_v31',
-              'handle': 'pk_bob',
-              'custody_class': 'hosted_custody',
-              'trust_tier': 1,
-              'verified_attributes': [],
-            },
-          }),
-          200,
-        );
-      }
-      if (path == '/api/v3/verify/passport/complete') {
-        return http.Response(
-          jsonEncode({
-            'verified': true,
-            'source': 'passport_nfc',
-            'verified_attributes': ['twn_citizen', 'age_18_plus'],
-            'silent_credentials': [
-              {
-                'type': ['VerifiableCredential', 'HumanityCredential'],
-                'credentialSubject': {
-                  'id': 'did:elix:zpk_v31',
-                  'humanVerified': true,
-                },
-              },
-              {
-                'type': ['VerifiableCredential', 'NationalityCredential'],
-                'credentialSubject': {
-                  'id': 'did:elix:zpk_v31',
-                  'nationality': 'TWN',
-                },
-              },
-            ],
-            'account': {
-              'did': 'did:elix:zpk_v31',
-              'handle': 'pk_bob',
-              'custody_class': 'hosted_custody',
-              'trust_tier': 2,
-              'verified_attributes': ['twn_citizen', 'age_18_plus'],
-            },
-          }),
-          200,
-        );
-      }
-      return http.Response('{}', 200);
-    });
-
-    final silentStore = V3SilentWalletStore(storage: InMemoryV3Store());
-    final service = V3ThinClientService(
-      relayClient: V3RelayClient(
-        baseUrl: 'https://api.elix.cool',
-        client: mockHttp,
-      ),
-      appViewClient: AppViewTimelineClient(
-        baseUrl: 'https://api.elix.cool',
-        client: mockHttp,
-      ),
-      forumHostClient: ForumHostClient(
-        baseUrl: 'https://api.elix.cool',
-        client: mockHttp,
-      ),
-      verificationClient: V3VerificationClient(
-        baseUrl: 'https://api.elix.cool',
-        client: mockHttp,
-      ),
-      integrityService: ClientIntegrityService(adapter: _FakeIntegrity()),
-      sessionStore: V3SessionStore(storage: InMemoryV3Store()),
-      webAuthnPlatform: _FakeWebAuthnPlatform(),
-      silentWalletStore: silentStore,
-      clientTypeOverride: 'ios',
-    );
-
-    // 1. Register via Passkey (FaceID / Hybrid QR)
-    final session = await service.registerWithPasskey(handle: 'pk_bob');
-    expect(session.account.did, 'did:elix:zpk_v31');
-    expect(service.trustTier, V3TrustTier.lv0Guest);
-
-    // 2. Upgrade to Lv.1 via Google OAuth ($0)
-    final oauthStart = await service.startOAuthVerification(
-      provider: 'google',
-      redirectUri: V3ThinClientService.oauthRedirectUri,
-    );
-    expect(oauthStart.state, 'st_g_1');
-    final oauthRes = await service.completeOAuthVerification(
-      provider: 'google',
-      code: 'code-1',
-      state: 'st_g_1',
-    );
-    expect(oauthRes.source, 'oauth_google');
-    expect(service.trustTier, V3TrustTier.lv1SmsHuman);
-
-    // 3. Upgrade to Lv.2 via Passport NFC -> saves Silent Wallet VCs + attributes
-    final passRes = await service.completePassportVerification(
-      proofEnvelope: const {'proof_type': 'zkpassport', 'nationality': 'TWN'},
-    );
-    expect(
-      passRes.verifiedAttributes,
-      containsAll(['twn_citizen', 'age_18_plus']),
-    );
-    expect(service.account?.hasAttribute('twn_citizen'), isTrue);
-    expect(service.account?.hasAttribute('age_18_plus'), isTrue);
-
-    final storedVcs = await service.loadSilentCredentials();
-    expect(storedVcs.length, 2);
-    expect(storedVcs.last['type'], contains('NationalityCredential'));
-    await service.logout();
-    expect(await service.loadSilentCredentials(), isEmpty);
-    expect(
-      await silentStore.loadAll(
-        coreOrigin: 'https://api.elix.cool',
-        accountDid: 'did:elix:zpk_v31',
-      ),
-      hasLength(2),
-    );
-  });
-
-  testWidgets(
-    'Lv.2 Passport NFC wizard executes real MRZ + NFC + single-use challenge + ZkpProver pipeline',
-    (tester) async {
-      Map<String, dynamic>? capturedPassportPayload;
+  test(
+    'V3.1 Passkey auth, OAuth Lv.1 without new wallet credentials',
+    () async {
       final mockHttp = MockClient((request) async {
         final path = request.url.path;
         if (path == '/api/v1/integrity/challenges') {
@@ -535,10 +366,14 @@ void main() {
         if (path == '/api/v3/auth/passkey/register/options') {
           return http.Response(
             jsonEncode({
-              'challenge_id': 'v3pk_1',
+              'challenge_id': 'v3pk_reg_1',
               'publicKey': {
-                'challenge': 'Y2hhbA',
-                'authenticatorSelection': {'residentKey': 'preferred'},
+                'challenge': 'Y2hhbGxlbmdl',
+                'rp': {'id': 'elix.cool', 'name': 'Elix'},
+                'authenticatorSelection': {
+                  'residentKey': 'preferred',
+                  'userVerification': 'preferred',
+                },
               },
             }),
             200,
@@ -548,56 +383,46 @@ void main() {
           return http.Response(
             jsonEncode({
               'account': {
-                'did': 'did:elix:znfc_real',
-                'handle': 'nfc_real',
+                'did': 'did:elix:zpk_v31',
+                'handle': 'pk_bob',
                 'custody_class': 'hosted_custody',
                 'trust_tier': 0,
+                'verified_attributes': [],
               },
-              'session': {'session_id': 's1', 'session_token': 'tok_nfc'},
+              'session': {
+                'session_id': 's_pk_1',
+                'session_token': 'tok_pk_1',
+                'integrity_platform': 'ios_app_attest',
+              },
             }),
             201,
           );
         }
-        if (path == '/api/v3/verify/passport/challenge') {
+        if (path == '/api/v3/verify/oauth/start') {
           return http.Response(
             jsonEncode({
-              'challenge_id': 'pch_99',
-              'nonce': 'nonce_99',
-              'issuer': 'https://issuer.elix.cool',
-              'scope': 'elix-passport-personhood-v1',
-              'circuit_version': '0.20.0',
+              'provider': 'google',
+              'state': 'st_g_1',
+              'authorize_url': 'https://accounts.google.com/o/oauth2/v2/auth?state=st_g_1&redirect_uri=https%3A%2F%2Felix.cool%2Foauth%2Fcallback&response_type=code&code_challenge_method=S256',
               'expires_at': DateTime.now()
                   .toUtc()
-                  .add(const Duration(minutes: 15))
+                  .add(const Duration(minutes: 10))
                   .toIso8601String(),
             }),
             201,
           );
         }
-        if (path == '/api/v3/verify/passport/complete') {
-          capturedPassportPayload = Map<String, dynamic>.from(
-            jsonDecode(request.body) as Map,
-          );
+        if (path == '/api/v3/verify/oauth/complete') {
           return http.Response(
             jsonEncode({
               'verified': true,
-              'source': 'passport_nfc',
-              'verified_attributes': ['twn_citizen', 'age_18_plus'],
-              'silent_credentials': [
-                {
-                  'type': ['VerifiableCredential', 'HumanityCredential'],
-                  'credentialSubject': {
-                    'id': 'did:elix:znfc_real',
-                    'humanVerified': true,
-                  },
-                },
-              ],
+              'source': 'oauth_google',
               'account': {
-                'did': 'did:elix:znfc_real',
-                'handle': 'nfc_real',
+                'did': 'did:elix:zpk_v31',
+                'handle': 'pk_bob',
                 'custody_class': 'hosted_custody',
-                'trust_tier': 2,
-                'verified_attributes': ['twn_citizen', 'age_18_plus'],
+                'trust_tier': 1,
+                'verified_attributes': [],
               },
             }),
             200,
@@ -630,126 +455,29 @@ void main() {
         silentWalletStore: silentStore,
         clientTypeOverride: 'ios',
       );
-      await service.registerWithPasskey(handle: 'nfc_real');
 
-      bool? wizardResult;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: ElevatedButton(
-                onPressed: () async {
-                  wizardResult = await showV3HumanVerificationWizard(
-                    context: context,
-                    service: service,
-                    initialTier: 2,
-                    passportReader: _FakeNfcPassportReader(),
-                    passportZkpProver: _FakeZkpProver(),
-                  );
-                },
-                child: const Text('Verify Lv2'),
-              ),
-            ),
-          ),
-        ),
-      );
+      // 1. Register via Passkey (FaceID / Hybrid QR)
+      final session = await service.registerWithPasskey(handle: 'pk_bob');
+      expect(session.account.did, 'did:elix:zpk_v31');
+      expect(service.trustTier, V3TrustTier.lv0Guest);
 
-      await tester.tap(find.text('Verify Lv2'));
-      await tester.pumpAndSettle();
+      // 2. Upgrade to Lv.1 via Google OAuth ($0)
+      final oauthStart = await service.startOAuthVerification(
+        provider: 'google',
+        redirectUri: V3ThinClientService.oauthRedirectUri,
+      );
+      expect(oauthStart.state, 'st_g_1');
+      final oauthRes = await service.completeOAuthVerification(
+        provider: 'google',
+        code: 'code-1',
+        state: 'st_g_1',
+      );
+      expect(oauthRes.source, 'oauth_google');
+      expect(service.trustTier, V3TrustTier.lv1SmsHuman);
 
-      await tester.enterText(
-        find.byKey(const Key('v3_passport_doc_number_input')),
-        '300012345',
-      );
-      await tester.enterText(
-        find.byKey(const Key('v3_passport_dob_input')),
-        '900101',
-      );
-      await tester.enterText(
-        find.byKey(const Key('v3_passport_expiry_input')),
-        '320101',
-      );
-      await tester.tap(find.byKey(const Key('v3_verify_passport_button')));
-      await tester.pumpAndSettle();
-
-      expect(wizardResult, isTrue);
-      expect(service.trustTier, V3TrustTier.lv2StrongHuman);
-      expect(capturedPassportPayload, isNotNull);
-      final env =
-          capturedPassportPayload!['proof_envelope'] as Map<String, dynamic>;
-      expect(env['challenge_id'], 'pch_99');
-      expect(env['challenge_nonce'], 'nonce_99');
-      expect(env['nationality'], 'TWN');
-      expect(env['circuit_version'], ZkpProof.kCircuitVersion);
-      expect((await service.loadSilentCredentials()).length, 1);
-      // Existing Lv.2 accounts must be able to renew an older passport grant.
-      await tester.tap(find.text('Verify Lv2'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('v3_verify_return')), findsNothing);
-      await tester.tap(find.byKey(const Key('v3_verify_passport_button')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('v3_verify_error')), findsOneWidget);
+      expect(await service.loadSilentCredentials(), isEmpty);
     },
   );
-}
-
-class _FakeNfcPassportReader implements NfcPassportReader {
-  @override
-  Future<bool> isAvailable() async => true;
-
-  @override
-  Future<void> cancel() async {}
-
-  @override
-  Future<void> scan({
-    required PassportAccessData accessData,
-    required void Function(PassportData data) onPassportRead,
-    required void Function(String message) onError,
-  }) async {
-    onPassportRead(
-      const PassportData(
-        documentNumber: '300012345',
-        dateOfBirth: '900101',
-        dateOfExpiry: '320101',
-        nationality: 'TWN',
-        dg1Bytes: [0x61],
-        sodBytes: [0x77],
-        passportSecret: 'local-only',
-        sodSignatureVerified: true,
-        dataGroupHashesVerified: true,
-        countrySigningCertificateVerified: true,
-      ),
-    );
-  }
-}
-
-class _FakeZkpProver implements ZkpProver {
-  @override
-  Future<ZkpProof> prove({
-    required PassportData passport,
-    required ZkpChallengeBinding challenge,
-  }) async {
-    return ZkpProof(
-      backend: 'zkpassport-test',
-      proofHex: jsonEncode({
-        'proofs': [
-          {'name': 'outer', 'proof': '0xabc'},
-        ],
-        'query_result': {
-          'nationality': {
-            'disclose': {'result': passport.nationality},
-          },
-          'age': {
-            'gte': {'expected': 18, 'result': true},
-          },
-        },
-      }),
-      nullifierHex: '00' * 32,
-      vkHash: 'deadbeef',
-      nationalIdHash: '11' * 32,
-      passportNumberHash: '22' * 32,
-    );
-  }
 }
 
 class _FakeWebAuthnPlatform implements WebAuthnPlatform {

@@ -45,15 +45,15 @@ class DeploymentBoundaryTests(unittest.TestCase):
                         self.assertEqual(events, ['/.well-known/did.json', '/health', '/ready',
                                                   'traffic', 'traffic'])
 
-    def test_production_cannot_select_development_verifier(self):
+    def test_retired_passport_service_cannot_deploy(self):
         with self.assertRaises(ValueError):
-            deploy.target('elix-498805', 'prod', 'verifier', 'ansible-zkpassport-verifier-dev')
+            deploy.target('elix-498805', 'prod', 'verifier', '__AUTO__')
 
     def test_candidate_tags_fit_every_existing_service_name(self):
         manifest = json.loads(deploy.MANIFEST.read_text())
         tag = deploy.revision_tag('registry/verifier:8670d818-ab99-445e-b986-468e729df4d0')
         for env in manifest['environments'].values():
-            for component in ('core', 'frontend', 'issuer', 'verifier'):
+            for component in ('core', 'frontend', 'issuer'):
                 self.assertLessEqual(len(tag) + len(env[component]['service']), 46)
 
     def test_provenance_replaces_stale_build_and_commit_labels(self):

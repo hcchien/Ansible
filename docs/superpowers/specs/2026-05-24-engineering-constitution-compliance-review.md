@@ -1,7 +1,11 @@
 # Engineering Constitution Compliance Review
 
+> Latest addendum: 2027-01-02. Constitution V3.0 supersedes the earlier
+> verification requirements. This is a migration checklist, not a deployment
+> attestation. Earlier findings remain open unless separately verified.
+
 > Original Review Date: 2026-05-24 (against Constitution V1.0)
-> Latest Addendum: 2026-12-09 (aligned with Constitution V2.0 & V3 Pragmatic Low-Friction Architecture; see [ARCHITECTURE_AND_ROADMAP_V3.md](../../ARCHITECTURE_AND_ROADMAP_V3.md))
+> Previous Addendum: 2026-12-09 (aligned with Constitution V2.0 & V3 Pragmatic Low-Friction Architecture; see [ARCHITECTURE_AND_ROADMAP_V3.md](../../ARCHITECTURE_AND_ROADMAP_V3.md))
 > Scope reviewed: current specs, Wallet credential flows, Issuer VC issuance,
 > Relay reputation mapping, Forum Host discovery, publication/federation guards,
 > key-storage hotspots, and V3 architecture transition requirements.
@@ -14,6 +18,36 @@
 > 3-tier `Lv.0`/`Lv.1`/`Lv.2` Nullifier verification ladder). See the
 > [2026-12-09 V3 Transition Addendum](#2026-12-09-addendum-constitution-v20--v3-transition)
 > at the bottom of this document for V3 compliance gates.
+
+## 2027-01-02 Addendum — Constitution V3.0
+
+### Constitution Review
+
+[Rules 3 and 5](2026-05-24-tris-aura-engineering-constitution-design.md)
+replace the prior first-party issuance model. Account custody, public reading,
+exit, integrity gates and unrelated moderation rules remain unchanged.
+No external provider or production cutover is certified here.
+
+Before claiming compliance, verify the following with implementation and
+deployment evidence:
+
+- [ ] Retire first-party NFC capture and raw-ID intake, including legacy
+  clients, callbacks and direct API access. Inspect the V3 mobile passport
+  flow and MobileMoica start handler. Verify that declining a presentation
+  leaves open participation available.
+- [ ] Stop new identity, qualification and Trusted Chain issuance and renewal.
+  Inventory existing grants, enforce original scope, expiry and revocation,
+  notify holders and test withdrawal, deletion and exit independently.
+- [ ] For each accepted claim, document independent issuer control, wallet
+  interoperability, consent, status checks and trust removal. Test invalid
+  holder binding, replay, excessive disclosure and unavailable status.
+  Check storage, logs and downstream payloads for evidence leakage.
+- [ ] Test eligibility separately from Lv.2 and scoped uniqueness. Include
+  concurrent votes, multiple issuers, renewal, replacement and account
+  transfer. Verify isolated keyed nullifiers and unlinkability across polls.
+  Keep unsupported restricted actions closed with explicit reasons.
+
+## Historical Reviews
 
 ## Result
 

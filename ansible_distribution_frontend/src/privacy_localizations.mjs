@@ -43,7 +43,6 @@ export function createPrivacyLocalizations({ privacyEmail }) {
         <ul>
           <li>Pendant la vérification, votre e-mail et le code à usage unique (OTP) ne restent en mémoire que quelques minutes, puis sont supprimés.</li>
           <li>Pour empêcher les inscriptions multiples par une même personne (résistance aux attaques Sybil), seul un engagement haché, irréversible et protégé par une clé est conservé ; il ne peut pas être reconverti en votre e-mail ou en données d’identité.</li>
-          <li>Les données de la puce NFC du passeport et celles de MobileMoica à Taïwan (certificat citoyen mobile) sont traitées temporairement pendant la vérification et ne sont <strong>jamais conservées</strong>.</li>
           <li>Les justificatifs vérifiables émis ne sont conservés que dans le portefeuille de votre appareil ; leur révocation est prise en charge.</li>
         </ul>
 
@@ -65,7 +64,6 @@ export function createPrivacyLocalizations({ privacyEmail }) {
               <tr><td>Jetons de notification push</td><td>Relay</td><td>Jusqu’à la déconnexion de l’appareil ou l’expiration du jeton</td></tr>
               <tr><td>E-mail et OTP (pendant la vérification)</td><td>Issuer (mémoire uniquement)</td><td>Quelques minutes ; supprimés à la fin de la vérification</td></tr>
               <tr><td>Engagement haché anti-duplication</td><td>Issuer</td><td>Conservé (irréversible ; ne peut révéler aucune donnée personnelle)</td></tr>
-              <tr><td>Données NFC du passeport / MobileMoica</td><td>Issuer (temporaire)</td><td>Traitées uniquement pendant la vérification ; jamais conservées</td></tr>
               <tr><td>Justificatifs vérifiables (VC)</td><td>Portefeuille de votre appareil</td><td>Conservés par vous ; révocables</td></tr>
               <tr><td>Adresses IP</td><td>—</td><td>Non conservées</td></tr>
               <tr><td>Projection AppView</td><td>AppView</td><td>Suit le contenu public du Relay ; les suppressions sont propagées</td></tr>
@@ -139,7 +137,6 @@ export function createPrivacyLocalizations({ privacyEmail }) {
         <ul>
           <li>Durante la verificación, tu correo electrónico y el código de un solo uso (OTP) permanecen en memoria solo unos minutos y luego se descartan.</li>
           <li>Para impedir registros duplicados de una misma persona (resistencia a ataques Sybil), solo se conserva un compromiso hash irreversible protegido por clave; no puede revertirse para obtener tu correo electrónico ni otros datos de identidad.</li>
-          <li>Los datos del chip NFC del pasaporte y los de MobileMoica de Taiwán (certificado ciudadano móvil) se tratan de forma transitoria durante la verificación y <strong>nunca se almacenan</strong>.</li>
           <li>Las credenciales verificables emitidas solo se guardan en la Wallet de tu dispositivo; se admite la revocación de credenciales.</li>
         </ul>
 
@@ -161,7 +158,6 @@ export function createPrivacyLocalizations({ privacyEmail }) {
               <tr><td>Tokens de notificaciones push</td><td>Relay</td><td>Hasta que cierres sesión en el dispositivo o caduque el token</td></tr>
               <tr><td>Correo electrónico y OTP (durante la verificación)</td><td>Issuer (solo en memoria)</td><td>Unos minutos; se descartan al finalizar la verificación</td></tr>
               <tr><td>Compromiso hash para evitar duplicados</td><td>Issuer</td><td>Se conserva (irreversible; no puede revelar datos personales)</td></tr>
-              <tr><td>Datos NFC del pasaporte / MobileMoica</td><td>Issuer (transitorio)</td><td>Solo se tratan durante la verificación; nunca se almacenan</td></tr>
               <tr><td>Credenciales verificables (VC)</td><td>Wallet de tu dispositivo</td><td>Las conservas tú; son revocables</td></tr>
               <tr><td>Direcciones IP</td><td>—</td><td>No se conservan</td></tr>
               <tr><td>Proyección de AppView</td><td>AppView</td><td>Refleja el contenido público del Relay; las eliminaciones se propagan</td></tr>
@@ -235,7 +231,6 @@ export function createPrivacyLocalizations({ privacyEmail }) {
         <ul>
           <li>確認中のメールアドレスとワンタイムパスコード（OTP）は、数分間だけメモリに保持され、確認完了後に破棄されます。</li>
           <li>同一人物による重複登録を防ぐため（Sybil攻撃への対策）、鍵付きで不可逆なハッシュコミットメントだけを保存します。これをメールアドレスやその他の身元データに戻すことはできません。</li>
-          <li>パスポートのNFCチップデータと台湾のMobileMoica（モバイル自然人証明書）のデータは、確認中に一時的に処理されるだけで、<strong>保存されることはありません</strong>。</li>
           <li>発行された検証可能なクレデンシャルは利用者の端末のWalletにだけ保存され、クレデンシャルの失効にも対応します。</li>
         </ul>
 
@@ -257,7 +252,6 @@ export function createPrivacyLocalizations({ privacyEmail }) {
               <tr><td>端末のプッシュ通知トークン</td><td>Relay</td><td>端末からログアウトするか、トークンが失効するまで</td></tr>
               <tr><td>メールアドレスとOTP（確認中）</td><td>Issuer（メモリのみ）</td><td>数分間。確認完了後に破棄</td></tr>
               <tr><td>重複防止用ハッシュコミットメント</td><td>Issuer</td><td>保持（不可逆で、個人データを復元できない）</td></tr>
-              <tr><td>パスポートNFC／MobileMoicaデータ</td><td>Issuer（一時処理）</td><td>確認中のみ処理し、保存しない</td></tr>
               <tr><td>検証可能なクレデンシャル（VC）</td><td>利用者の端末のWallet</td><td>利用者が保管。失効可能</td></tr>
               <tr><td>IPアドレス</td><td>—</td><td>保持しない</td></tr>
               <tr><td>AppViewの投影コンテンツ</td><td>AppView</td><td>Relayの公開コンテンツに追随し、削除も伝播</td></tr>
@@ -331,7 +325,6 @@ export function createPrivacyLocalizations({ privacyEmail }) {
         <ul>
           <li>확인 과정에서 이메일과 일회용 인증 코드(OTP)는 메모리에 몇 분 동안만 유지된 뒤 폐기됩니다.</li>
           <li>동일인의 중복 가입을 방지하기 위해(Sybil 공격 방지) 키로 보호된 비가역 해시 커밋먼트만 보관합니다. 이 값으로 이메일이나 신원 데이터를 복원할 수 없습니다.</li>
-          <li>여권 NFC 칩 데이터와 대만 MobileMoica(모바일 자연인 인증서) 데이터는 확인 과정에서 일시적으로만 처리되며 <strong>절대로 저장되지 않습니다</strong>.</li>
           <li>발급된 검증 가능한 자격 증명은 사용자 기기의 Wallet에만 저장되며, 자격 증명 철회를 지원합니다.</li>
         </ul>
 
@@ -353,7 +346,6 @@ export function createPrivacyLocalizations({ privacyEmail }) {
               <tr><td>기기 푸시 토큰</td><td>Relay</td><td>기기에서 로그아웃하거나 토큰이 만료될 때까지</td></tr>
               <tr><td>이메일 및 OTP(확인 중)</td><td>Issuer(메모리에만 저장)</td><td>몇 분간 보관 후 확인 완료 시 폐기</td></tr>
               <tr><td>중복 방지 해시 커밋먼트</td><td>Issuer</td><td>보관(비가역적이며 개인정보를 드러낼 수 없음)</td></tr>
-              <tr><td>여권 NFC/MobileMoica 데이터</td><td>Issuer(일시 처리)</td><td>확인 과정에서만 처리하며 저장하지 않음</td></tr>
               <tr><td>검증 가능한 자격 증명(VC)</td><td>사용자 기기의 Wallet</td><td>사용자가 보관하며 철회 가능</td></tr>
               <tr><td>IP 주소</td><td>—</td><td>보관하지 않음</td></tr>
               <tr><td>AppView 투영 콘텐츠</td><td>AppView</td><td>Relay의 공개 콘텐츠를 반영하며 삭제도 전파</td></tr>
@@ -427,7 +419,6 @@ export function createPrivacyLocalizations({ privacyEmail }) {
         <ul>
           <li>Während der Prüfung werden deine E-Mail-Adresse und der Einmalcode (OTP) nur wenige Minuten im Arbeitsspeicher gehalten und anschließend verworfen.</li>
           <li>Um Mehrfachanmeldungen derselben Person zu verhindern (Sybil-Resistenz), wird nur eine schlüsselgebundene, unumkehrbare Hash-Zusage gespeichert; daraus lassen sich weder deine E-Mail-Adresse noch Identitätsdaten wiederherstellen.</li>
-          <li>Daten aus dem NFC-Chip des Reisepasses und Daten des taiwanischen MobileMoica (mobiles Bürgerzertifikat) werden während der Prüfung nur vorübergehend verarbeitet und <strong>niemals gespeichert</strong>.</li>
           <li>Ausgestellte überprüfbare Nachweise werden ausschließlich in der Wallet auf deinem Gerät gespeichert; ein Widerruf der Nachweise wird unterstützt.</li>
         </ul>
 
@@ -449,7 +440,6 @@ export function createPrivacyLocalizations({ privacyEmail }) {
               <tr><td>Push-Token des Geräts</td><td>Relay</td><td>Bis zur Abmeldung des Geräts oder zum Ablauf des Tokens</td></tr>
               <tr><td>E-Mail und OTP (während der Prüfung)</td><td>Issuer (nur Arbeitsspeicher)</td><td>Wenige Minuten; nach Abschluss der Prüfung verworfen</td></tr>
               <tr><td>Hash-Zusage zur Verhinderung von Duplikaten</td><td>Issuer</td><td>Gespeichert (unumkehrbar; legt keine personenbezogenen Daten offen)</td></tr>
-              <tr><td>Reisepass-NFC-/MobileMoica-Daten</td><td>Issuer (vorübergehend)</td><td>Nur während der Prüfung verarbeitet; nie gespeichert</td></tr>
               <tr><td>Überprüfbare Nachweise (VC)</td><td>Wallet auf deinem Gerät</td><td>Von dir verwahrt; widerrufbar</td></tr>
               <tr><td>IP-Adressen</td><td>—</td><td>Nicht gespeichert</td></tr>
               <tr><td>AppView-Projektion</td><td>AppView</td><td>Spiegelt öffentliche Relay-Inhalte; Löschungen werden übernommen</td></tr>
@@ -523,7 +513,6 @@ export function createPrivacyLocalizations({ privacyEmail }) {
         <ul>
           <li>Durante la verifica, l’indirizzo e-mail e il codice monouso (OTP) restano in memoria soltanto per alcuni minuti e vengono poi eliminati.</li>
           <li>Per impedire registrazioni duplicate della stessa persona (resistenza agli attacchi Sybil), viene conservato solo un commitment hash irreversibile protetto da chiave; non può essere riconvertito nell’indirizzo e-mail o in dati di identità.</li>
-          <li>I dati del chip NFC del passaporto e quelli di MobileMoica di Taiwan (certificato cittadino mobile) vengono trattati temporaneamente durante la verifica e <strong>non vengono mai conservati</strong>.</li>
           <li>Le credenziali verificabili emesse sono conservate esclusivamente nel Wallet del tuo dispositivo; è supportata la revoca delle credenziali.</li>
         </ul>
 
@@ -545,7 +534,6 @@ export function createPrivacyLocalizations({ privacyEmail }) {
               <tr><td>Token push del dispositivo</td><td>Relay</td><td>Fino alla disconnessione del dispositivo o alla scadenza del token</td></tr>
               <tr><td>E-mail e OTP (durante la verifica)</td><td>Issuer (solo in memoria)</td><td>Alcuni minuti; eliminati al termine della verifica</td></tr>
               <tr><td>Commitment hash per impedire duplicati</td><td>Issuer</td><td>Conservato (irreversibile; non può rivelare dati personali)</td></tr>
-              <tr><td>Dati NFC del passaporto / MobileMoica</td><td>Issuer (temporanei)</td><td>Trattati solo durante la verifica; mai conservati</td></tr>
               <tr><td>Credenziali verificabili (VC)</td><td>Wallet del tuo dispositivo</td><td>Conservate da te; revocabili</td></tr>
               <tr><td>Indirizzi IP</td><td>—</td><td>Non conservati</td></tr>
               <tr><td>Proiezione AppView</td><td>AppView</td><td>Rispecchia i contenuti pubblici del Relay; le eliminazioni si propagano</td></tr>

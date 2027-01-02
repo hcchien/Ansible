@@ -49,22 +49,6 @@ defmodule AnsibleRelay.VerificationClient do
     )
   end
 
-  def passport_challenge(account_id, opts \\ []) do
-    post("/api/v3/verify/passport/challenge", %{account_id: account_id}, opts)
-  end
-
-  def passport_complete(account_id, proof_envelope, allow_transfer, opts \\ []) do
-    post(
-      "/api/v3/verify/passport/complete",
-      %{
-        account_id: account_id,
-        proof_envelope: proof_envelope,
-        allow_transfer: allow_transfer
-      },
-      opts
-    )
-  end
-
   defp post(path, payload, opts) do
     cfg = config(opts)
 

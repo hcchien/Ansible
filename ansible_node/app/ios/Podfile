@@ -30,12 +30,6 @@ flutter_ios_podfile_setup
 target 'Runner' do
   use_frameworks!
 
-  # Native ICAO 9303 reader: Core NFC ISO-7816, BAC/PACE, DG/SOD,
-  # Passive Authentication, and Active Authentication.
-  pod 'NFCPassportReader',
-      :git => 'https://github.com/AndyQ/NFCPassportReader.git',
-      :tag => '2.3.1'
-
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
   target 'RunnerTests' do
     inherit! :search_paths

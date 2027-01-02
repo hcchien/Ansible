@@ -11,14 +11,12 @@ import '../services/oid4vp_presentation_service.dart';
 import '../services/oid4vci_wallet_client.dart';
 import '../services/twdiw_oid4vci_client.dart';
 import '../services/twdiw_wallet_client_factory.dart';
-import '../services/vc_issuer_client.dart';
 import '../services/platform_capabilities.dart';
 import '../services/public_profile_credential_preferences.dart';
 import '../services/wallet_holder_key_service.dart';
 import '../theme/ansible_design.dart';
 import '../widgets/ansible_screen_chrome.dart';
 import '../widgets/elix_focus_route.dart';
-import 'credential_issuance_wizard.dart';
 import 'credential_detail_screen.dart';
 import 'membership_credential_screen.dart';
 import 'mydata_vault_screen.dart';
@@ -32,7 +30,6 @@ class WalletScreen extends StatefulWidget {
     super.key,
     required this.holderDid,
     required this.repository,
-    this.vcIssuerClient,
     this.urlLauncher,
     this.oid4vpPresentationService,
     this.oid4vciWalletClient,
@@ -50,7 +47,6 @@ class WalletScreen extends StatefulWidget {
 
   final String holderDid;
   final WalletRepository repository;
-  final VcIssuerClient? vcIssuerClient;
   final ExternalUrlLauncher? urlLauncher;
   final Oid4vpPresentationApprover? oid4vpPresentationService;
   final Oid4vciWalletClient? oid4vciWalletClient;
@@ -74,7 +70,6 @@ class _WalletScreenState extends State<WalletScreen> {
   late final PublicProfileCredentialPreferenceStore _profilePreferences;
   late final TwdiwOid4vciClient? _twdiwClient;
   Set<String> _selectedProfileCredentials = const <String>{};
-  var _showWizard = false;
 
   PlatformCapabilities get _capabilities =>
       widget.platformCapabilities ?? PlatformCapabilities.current;
@@ -249,10 +244,6 @@ class _WalletScreenState extends State<WalletScreen> {
     );
   }
 
-  void _openAddCredential() {
-    setState(() => _showWizard = true);
-  }
-
   void _openVerifierScanner() {
     Navigator.of(context).push(
       elixFocusPageRoute<void>(
@@ -293,11 +284,8 @@ class _WalletScreenState extends State<WalletScreen> {
       await Navigator.of(context).push(
         elixFocusPageRoute<void>(
           settings: const RouteSettings(name: '/wallet/mydata-vault'),
-          builder: (_) => MyDataVaultScreen(
-            vault: vault,
-            holderDid: widget.holderDid,
-            vcIssuerClient: widget.vcIssuerClient,
-          ),
+          builder: (_) =>
+              MyDataVaultScreen(vault: vault, holderDid: widget.holderDid),
         ),
       );
     } on Object {
@@ -334,12 +322,6 @@ class _WalletScreenState extends State<WalletScreen> {
               ),
       ),
     );
-  }
-
-  Future<void> _handleCredentialStored() async {
-    if (!mounted) return;
-    setState(() => _showWizard = false);
-    await _reload();
   }
 
   @override
@@ -390,22 +372,6 @@ class _WalletScreenState extends State<WalletScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  OutlinedButton.icon(
-                    onPressed: _openAddCredential,
-                    icon: const Icon(Icons.add, size: 18),
-                    label: Text(text.t('addCredential')),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(
-                        color: AnsibleDesign.rule,
-                        width: 0.5,
-                        style: BorderStyle.solid,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                  ),
                   if (_capabilities.cameraScanner && _twdiwClient != null) ...[
                     const SizedBox(height: 8),
                     OutlinedButton.icon(
@@ -461,14 +427,10 @@ class _WalletScreenState extends State<WalletScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              if (_showWizard) ...[
-                _buildCredentialWizard(),
-                const SizedBox(height: 16),
-              ],
               AnsibleMonoLabel(text.t('credentialsLabel')),
               const SizedBox(height: 8),
               if (credentials.isEmpty)
-                _EmptyWalletState(onAddCredential: _openAddCredential)
+                const _EmptyWalletState()
               else
                 for (final credential in credentials) ...[
                   _CredentialTile(
@@ -512,19 +474,6 @@ class _WalletScreenState extends State<WalletScreen> {
           );
         },
       ),
-    );
-  }
-
-  Widget _buildCredentialWizard() {
-    return CredentialIssuanceWizard(
-      holderDid: widget.holderDid,
-      vcIssuerClient: widget.vcIssuerClient,
-      urlLauncher: widget.urlLauncher,
-      walletRepository: widget.repository,
-      pollInterval: widget.pollInterval,
-      pollTimeout: widget.pollTimeout,
-      platformCapabilities: widget.platformCapabilities,
-      onCredentialStored: _handleCredentialStored,
     );
   }
 
@@ -620,9 +569,7 @@ class _WalletVerifierRequestCard extends StatelessWidget {
 }
 
 class _EmptyWalletState extends StatelessWidget {
-  const _EmptyWalletState({required this.onAddCredential});
-
-  final VoidCallback onAddCredential;
+  const _EmptyWalletState();
 
   @override
   Widget build(BuildContext context) {
@@ -671,11 +618,6 @@ class _EmptyWalletState extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-          IconButton(
-            onPressed: onAddCredential,
-            icon: const Icon(Icons.add),
-            tooltip: text.t('addCredential'),
           ),
         ],
       ),

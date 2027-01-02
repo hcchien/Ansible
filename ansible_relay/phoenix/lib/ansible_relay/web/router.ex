@@ -918,7 +918,7 @@ defmodule AnsibleRelay.Web.Router do
     )
   end
 
-  # V3 Phase 2 / V3.1 — Progressive Verification Funnel (OAuth Lv.1 / SMS / Passport Lv.2)
+  # V3 Phase 2 / V3.1 — Progressive Verification Funnel (OAuth Lv.1 / SMS)
   post "/api/v3/verify/oauth/start" do
     AnsibleRelay.Web.Controllers.V3VerificationController.oauth_start(conn, conn.body_params)
   end
@@ -933,20 +933,6 @@ defmodule AnsibleRelay.Web.Router do
 
   post "/api/v3/verify/sms/complete" do
     AnsibleRelay.Web.Controllers.V3VerificationController.sms_complete(conn, conn.body_params)
-  end
-
-  post "/api/v3/verify/passport/challenge" do
-    AnsibleRelay.Web.Controllers.V3VerificationController.passport_challenge(
-      conn,
-      conn.body_params
-    )
-  end
-
-  post "/api/v3/verify/passport/complete" do
-    AnsibleRelay.Web.Controllers.V3VerificationController.passport_complete(
-      conn,
-      conn.body_params
-    )
   end
 
   # V3 Unified Read Plane (Modular Monolith — replaces standalone AppView polling)

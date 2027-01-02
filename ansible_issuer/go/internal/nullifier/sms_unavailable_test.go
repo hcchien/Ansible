@@ -15,7 +15,7 @@ import (
 
 func smsTestMux(sms *SMSService, eng *Engine) *http.ServeMux {
 	mux := http.NewServeMux()
-	NewHandler(eng, sms, nil, "internal-svc-token", "admin-token").Register(mux)
+	NewHandler(eng, sms, "internal-svc-token", "admin-token").Register(mux)
 	return mux
 }
 

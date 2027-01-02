@@ -45,7 +45,7 @@ enum V3TrustTier {
       case V3TrustTier.lv1SmsHuman:
         return zh ? 'Lv.1 已驗證帳號（OAuth / 門號）' : 'Lv.1 Verified Account';
       case V3TrustTier.lv2StrongHuman:
-        return zh ? 'Lv.2 強驗證真人（護照 NFC）' : 'Lv.2 Verified Human';
+        return zh ? 'Lv.2 強驗證真人' : 'Lv.2 Verified Human';
     }
   }
 

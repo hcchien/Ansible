@@ -39,10 +39,6 @@ func TestPassportPilot(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := vc.NewPostgresStore(pool)
-	issuer, err := vc.NewIssuer(vc.Config{IssuerURL: "https://example.test", IssuerDID: "did:web:example.test", PrivKeyHex: strings.Repeat("ab", 32)}, store)
-	if err != nil {
-		t.Fatal(err)
-	}
 	defer sql("DROP TABLE public.verified_nullifiers")
 	did := func(c string) string { return "did:elix:z" + strings.Repeat(c, 51) + "a" }
 	c := Config{Pool: pool, Issuer: did("i"), IOSApproved: true, Hide: true}
@@ -54,13 +50,13 @@ func TestPassportPilot(t *testing.T) {
 	svc, err := NewService(c)
 	check(t, err == nil)
 	store.OnPassportRevoked = svc.RevokeHumanity
-	grants := map[string][]map[string]any{}
+	// Seed historical records directly. The server no longer issues passport VCs.
+	expires := time.Now().UTC().Truncate(time.Second).Add(90 * 24 * time.Hour)
 	for _, holder := range []string{did("a"), did("b")} {
-		creds, err := issuer.IssueSilentPassportCredentials(holder, "TWN", true)
-		if err != nil || len(creds) != 3 {
-			t.Fatal("failed to issue test credentials", err)
+		sql("INSERT INTO personhood_bindings(credential_id,holder_did,status,passport_human_from,passport_human_until) VALUES ($1,$2,0,now(),$3)", holder+"-human", holder, expires)
+		for _, attr := range []string{"-nationality", "-age"} {
+			sql("INSERT INTO personhood_bindings(credential_id,holder_did,status) VALUES ($1,$2,0)", holder+attr, holder)
 		}
-		grants[holder] = creds
 		defer sql("DELETE FROM personhood_bindings WHERE holder_did=$1", holder)
 	}
 	a.client.Transport = appleTransport(func(r *http.Request) (*http.Response, error) {
@@ -73,7 +69,7 @@ func TestPassportPilot(t *testing.T) {
 			st.Tier = 2
 			st.Passport = true
 			st.Status = "active"
-			st.Expires, _ = time.Parse(time.RFC3339, grants[f[1].(string)][0]["validUntil"].(string))
+			st.Expires = expires
 		}
 		data, _ := json.Marshal(st)
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(string(data)))}, nil
@@ -114,14 +110,14 @@ func TestPassportPilot(t *testing.T) {
 	check(t, l.attest(h, second).Used == 1 && l.get(h).VC != nil)
 	active, err := svc.consensusActive(ctx, []string{did("h")})
 	check(t, err == nil && len(active) == 1)
-	for _, attr := range grants[did("a")][1:] {
-		check(t, issuer.Revoke(attr["id"].(string)) == nil && l.get(h).Phase == "active")
+	for _, attr := range []string{"-nationality", "-age"} {
+		check(t, store.Revoke(did("a")+attr) == nil && l.get(h).Phase == "active")
 	}
-	id := grants[did("a")][0]["id"].(string)
-	check(t, issuer.Revoke(id) == nil)
+	id := did("a") + "-human"
+	check(t, store.Revoke(id) == nil)
 	state, err := a.snapshot(ctx)
 	check(t, err == nil && state.Apps[h].Phase == "cooldown" && state.Apps[h].Seats[0].Human.ID == "")
-	check(t, issuer.Revoke(id) == nil)
+	check(t, store.Revoke(id) == nil)
 	active, err = svc.consensusActive(ctx, []string{did("h")})
 	check(t, err == nil && len(active) == 0)
 	check(t, l.get(h).Phase == "cooldown" && l.get(h).VC == nil)

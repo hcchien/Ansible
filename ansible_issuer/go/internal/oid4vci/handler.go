@@ -26,6 +26,12 @@ func NewHandler(issuer *Issuer, capabilities *hostedissuer.AdminCapabilityServic
 	return &Handler{issuer: issuer, capabilities: capabilities, governance: governance}
 }
 
+// RegisterLifecycle exposes only status and revocation in the Elix deployment.
+func (h *Handler) RegisterLifecycle(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/v1/hosted-issuers/{tenant}/credentials/{credential}/status", h.setCredentialStatus)
+	mux.HandleFunc("GET /tenants/{tenant}/status/{purpose}/1", h.statusList)
+}
+
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /.well-known/openid-credential-issuer/tenants/{tenant}", h.metadata)
 	mux.HandleFunc("GET /.well-known/oauth-authorization-server/tenants/{tenant}", h.authorizationMetadata)

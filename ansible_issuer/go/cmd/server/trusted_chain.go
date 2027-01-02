@@ -36,8 +36,8 @@ func configureTrustedChain(pool *pgxpool.Pool, mock bool) (*trustedchain.Service
 		Issuer:          os.Getenv("ELIX_CV_ISSUER_DID"),
 		IOSApproved:     os.Getenv("ELIX_CV_IOS_APPROVED") == "true",
 		AndroidApproved: os.Getenv("ELIX_CV_ANDROID_APPROVED") == "true",
-		StopApply:       os.Getenv("ELIX_CV_ALLOW_APPLY") != "true",
-		StopIssue:       os.Getenv("ELIX_CV_ALLOW_ISSUE") != "true",
+		StopApply:       true,
+		StopIssue:       true,
 		Hide:            os.Getenv("ELIX_CV_ALLOW_DISPLAY") != "true",
 	}
 	for name, target := range map[string]*[32]byte{

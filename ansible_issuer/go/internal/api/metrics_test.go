@@ -31,26 +31,11 @@ func TestMetricsEndpointExposesDeclaredSeries(t *testing.T) {
 	}
 }
 
-// Exercising an instrumented path (issue an email credential) increments the
-// request and credential counters.
-func TestMetricsCountsRequestsAndIssuance(t *testing.T) {
+func TestMetricsCountLegacyStatusRequests(t *testing.T) {
 	h := newTestHandler(t)
-
-	otpCode := getOTP(t, h)
-	w := call(h, http.MethodPost, "/api/v1/vc/issue", map[string]any{
-		"did": testDID, "email": testEmail, "otp": otpCode,
-	})
-	if w.Code != http.StatusOK {
-		t.Fatalf("issue failed: %d %s", w.Code, w.Body)
-	}
-
-	metrics := call(h, http.MethodGet, "/metrics", nil).Body.String()
-	for _, want := range []string{
-		`issuer_requests_total{endpoint="vc_issue"} 1`,
-		`issuer_credentials_issued_total{type="email"} 1`,
-	} {
-		if !strings.Contains(metrics, want) {
-			t.Fatalf("metrics output missing %q\n%s", want, metrics)
-		}
+	call(h, http.MethodGet, "/api/v1/vc/status/missing", nil)
+	body := call(h, http.MethodGet, "/metrics", nil).Body.String()
+	if !strings.Contains(body, `issuer_requests_total{endpoint="vc_status"} 1`) {
+		t.Fatalf("status metric missing: %s", body)
 	}
 }

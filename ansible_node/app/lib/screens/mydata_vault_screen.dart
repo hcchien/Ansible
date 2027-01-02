@@ -1,23 +1,15 @@
-import 'package:ansible_did/ansible_did.dart';
-import 'package:ansible_vc/ansible_vc.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_l10n.dart';
 import '../services/mydata_download_service.dart';
-import '../services/mydata_derived_credential_request_service.dart';
 import '../services/mydata_vault.dart';
-import '../services/vc_issuer_client.dart';
 import '../theme/ansible_design.dart';
 import '../widgets/ansible_screen_chrome.dart';
 
 typedef MyDataInventoryLoader = Future<List<MyDataVaultEntry>> Function();
-typedef MyDataDownloadRunner =
-    Future<MyDataVaultEntry?> Function(String documentId);
-typedef MyDataDerivedRequestRunner =
-    Future<MyDataDerivedCredentialRequestResult> Function(
-      String documentId,
-      MinimalDerivedClaim claim,
-    );
+typedef MyDataDownloadRunner = Future<MyDataVaultEntry?> Function(
+  String documentId,
+);
 
 class MyDataVaultScreen extends StatefulWidget {
   const MyDataVaultScreen({
@@ -27,8 +19,6 @@ class MyDataVaultScreen extends StatefulWidget {
     this.downloadGateway = const PlatformMyDataDownloadGateway(),
     this.inventoryLoader,
     this.downloadRunner,
-    this.vcIssuerClient,
-    this.derivedRequestRunner,
   });
 
   final MyDataVault vault;
@@ -36,8 +26,6 @@ class MyDataVaultScreen extends StatefulWidget {
   final MyDataDownloadGateway downloadGateway;
   final MyDataInventoryLoader? inventoryLoader;
   final MyDataDownloadRunner? downloadRunner;
-  final VcIssuerClient? vcIssuerClient;
-  final MyDataDerivedRequestRunner? derivedRequestRunner;
 
   @override
   State<MyDataVaultScreen> createState() => _MyDataVaultScreenState();
@@ -165,156 +153,6 @@ class _MyDataVaultScreenState extends State<MyDataVaultScreen> {
     if (mounted) _reload();
   }
 
-  Future<void> _createDerivedRequest(MyDataDocumentType document) async {
-    final options = MyDataDerivedCredentialPolicy.optionsFor(document.id);
-    final selected = await showDialog<MyDataDerivedClaimOption>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          context.uiCopy(
-            zh: '建立哪一項最小化請求？',
-            en: 'Create which minimal request?',
-          ),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.uiCopy(
-                zh: '先選一項要證明的最小化聲明。下一步會清楚列出一次性政府證據驗證所需上傳的資料。',
-                en: 'First choose one minimal claim to prove. The next step lists exactly what the one-time government-evidence verification uploads.',
-              ),
-            ),
-            const SizedBox(height: 16),
-            for (final option in options)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.tonal(
-                    key: Key('mydata_derived_claim_${option.claim.name}'),
-                    onPressed: () => Navigator.of(dialogContext).pop(option),
-                    child: Text(
-                      context.uiCopy(zh: option.labelZh, en: option.labelEn),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(context.uiCopy(zh: '取消', en: 'Cancel')),
-          ),
-        ],
-      ),
-    );
-    if (selected == null || !mounted) return;
-    final uploadApproved = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          context.uiCopy(
-            zh: '同意一次性上傳原始資料包？',
-            en: 'Allow one-time original upload?',
-          ),
-        ),
-        content: Text(
-          context.uiCopy(
-            zh: '為了驗證政府簽章，Elix 會把這份原始 ZIP 一次性送到 ${widget.vcIssuerClient?.expectedDerivedAudience.host ?? 'Issuer'}，並送出你選的聲明、用途、holder DID、SHA-256 與 5 分鐘 challenge。Issuer 只在受限記憶體 session 中驗證憑證鏈、撤銷狀態、manifest 簽章與檔案雜湊；不保存原檔、不寫入 log、不同步或公開。這一步只驗證證據，尚不核發憑證。',
-            en: 'To verify the government signature, Elix uploads this original ZIP once to the Issuer together with your selected claim, purpose, holder DID, SHA-256, and a five-minute challenge. The Issuer verifies the certificate chain, revocation status, manifest signature, and file hashes only in a bounded in-memory session. It does not retain, log, sync, or publish the original. This verifies evidence only; it does not issue a credential.',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(context.uiCopy(zh: '取消', en: 'Cancel')),
-          ),
-          FilledButton(
-            key: const Key('mydata_evidence_upload_confirm'),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(context.uiCopy(zh: '同意上傳並驗證', en: 'Upload and verify')),
-          ),
-        ],
-      ),
-    );
-    if (uploadApproved != true || !mounted) return;
-    setState(() => _busyDocumentId = document.id);
-    try {
-      final result =
-          await (widget.derivedRequestRunner ??
-              (documentId, claim) {
-                final client = widget.vcIssuerClient ?? VcIssuerClient();
-                return MyDataDerivedCredentialRequestService(
-                  vault: widget.vault,
-                  challengeProvider: client,
-                  evidenceProvider: client,
-                  signer: DidSignerImpl(),
-                ).create(
-                  documentId: documentId,
-                  claim: claim,
-                  holderDid: widget.holderDid,
-                );
-              })(document.id, selected.claim);
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(
-            context.uiCopy(zh: '最小化請求已建立', en: 'Minimal request created'),
-          ),
-          content: Text(
-            context.uiCopy(
-              zh: '${selected.labelZh}\n驗證方：${result.request.audience.host}\n政府 envelope：已驗證\n資料檔數：${result.evidenceReceipt.dataFileCount}\n\n本機原檔仍在 vault；Issuer 的一次性驗證 session 已結束且不保留原檔。尚未核發憑證。',
-              en: '${selected.labelEn}\nVerifier: ${result.request.audience.host}\nGovernment envelope: verified\nData files: ${result.evidenceReceipt.dataFileCount}\n\nThe local original remains in the vault. The Issuer one-time verification session has ended without retaining it. No credential has been issued yet.',
-            ),
-          ),
-          actions: [
-            FilledButton(
-              key: const Key('mydata_derived_done'),
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(context.uiCopy(zh: '完成', en: 'Done')),
-            ),
-          ],
-        ),
-      );
-    } on MyDataDerivedCredentialException catch (error) {
-      if (!mounted) return;
-      final sourceNotVerified = error.code == 'source_not_government_verified';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            sourceNotVerified
-                ? context.uiCopy(
-                    zh: '這份檔案沒有完整的政府簽章 envelope，不能用作政府證據。',
-                    en: 'This file has no complete government signature envelope and cannot be used as government evidence.',
-                  )
-                : context.uiCopy(
-                    zh: '政府證據驗證失敗；Issuer 不保留原始文件。',
-                    en: 'Government-evidence verification failed. The Issuer does not retain the original.',
-                  ),
-          ),
-        ),
-      );
-    } on Object {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            context.uiCopy(
-              zh: '政府證據驗證失敗；Issuer 不保留原始文件。',
-              en: 'Government-evidence verification failed. The Issuer does not retain the original.',
-            ),
-          ),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _busyDocumentId = null);
-    }
-  }
-
   @override
   Widget build(BuildContext context) => AnsibleScreenScaffold(
     title: context.uiCopy(zh: 'MyData 資料保險箱', en: 'MyData vault'),
@@ -360,13 +198,6 @@ class _MyDataVaultScreenState extends State<MyDataVaultScreen> {
                 onDelete: byId.containsKey(document.id)
                     ? () => _delete(document)
                     : null,
-                onCreateDerived:
-                    byId.containsKey(document.id) &&
-                        MyDataDerivedCredentialPolicy.optionsFor(
-                          document.id,
-                        ).isNotEmpty
-                    ? () => _createDerivedRequest(document)
-                    : null,
               ),
               const SizedBox(height: 10),
             ],
@@ -385,7 +216,6 @@ class _DocumentCard extends StatelessWidget {
     required this.busy,
     required this.onDownload,
     required this.onDelete,
-    required this.onCreateDerived,
   });
 
   final MyDataDocumentType document;
@@ -394,7 +224,6 @@ class _DocumentCard extends StatelessWidget {
   final bool busy;
   final VoidCallback onDownload;
   final VoidCallback? onDelete;
-  final VoidCallback? onCreateDerived;
 
   @override
   Widget build(BuildContext context) {
@@ -471,37 +300,6 @@ class _DocumentCard extends StatelessWidget {
                 ),
               ),
             ),
-          if (onCreateDerived != null) ...[
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                key: Key('mydata_derived_${document.id}'),
-                onPressed: !busy && _canSubmitEnvelope(stored)
-                    ? onCreateDerived
-                    : null,
-                icon: const Icon(Icons.verified_user_outlined, size: 18),
-                label: Text(
-                  context.uiCopy(
-                    zh: '建立最小化憑證請求',
-                    en: 'Create minimal credential request',
-                  ),
-                ),
-              ),
-            ),
-            if (stored != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  _envelopeAvailabilityCopy(context, stored),
-                  style: const TextStyle(
-                    color: AnsibleDesign.inkMuted,
-                    fontSize: 12,
-                    height: 1.45,
-                  ),
-                ),
-              ),
-          ],
         ],
       ),
     );
@@ -522,33 +320,3 @@ String _size(int bytes) {
   if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
   return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }
-
-bool _canSubmitEnvelope(MyDataVaultEntry? entry) =>
-    entry?.signatureEnvelope == MyDataSignatureEnvelope.presentUnverified ||
-    entry?.signatureEnvelope == MyDataSignatureEnvelope.verified;
-
-String _envelopeAvailabilityCopy(
-  BuildContext context,
-  MyDataVaultEntry entry,
-) => switch (entry.signatureEnvelope) {
-  MyDataSignatureEnvelope.presentUnverified => context.uiCopy(
-    zh: '已找到完整政府 envelope；選擇後會由 Issuer 驗證簽章、憑證鏈、CRL 與檔案雜湊。',
-    en: 'A complete government envelope was found. The Issuer will verify its signature, certificate chain, CRL, and file hashes after consent.',
-  ),
-  MyDataSignatureEnvelope.verified => context.uiCopy(
-    zh: '政府 envelope 曾由 Issuer 驗證；每次新的請求仍會重新驗證目前原檔。',
-    en: 'The government envelope was verified by the Issuer. Each new request still re-verifies the current original.',
-  ),
-  MyDataSignatureEnvelope.malformed => context.uiCopy(
-    zh: '資料包只有部分簽章檔，屬於不完整 envelope，維持不可用。',
-    en: 'The package contains only part of the signature files. The incomplete envelope is unavailable.',
-  ),
-  MyDataSignatureEnvelope.absent => context.uiCopy(
-    zh: '一般「個人下載」沒有可驗證的政府 envelope，不能用作政府背書的衍生憑證。SHA-256 只能證明本機檔案未變更。',
-    en: 'An ordinary personal download has no verifiable government envelope and cannot back a government-derived credential. SHA-256 proves only local file integrity.',
-  ),
-  MyDataSignatureEnvelope.notInspected => context.uiCopy(
-    zh: '尚未辨識政府 envelope，維持不可用。',
-    en: 'The government envelope has not been identified and remains unavailable.',
-  ),
-};

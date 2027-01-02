@@ -2,17 +2,8 @@ import 'dart:convert';
 
 import 'v3_session_store.dart';
 
-/// Under-the-hood Silent Self-Custody Wallet for Ansible / Elix V3.1
-/// (Constitution V2.1 Base Rule 3 & Base Rule 5).
-///
-/// Design invariants:
-///   * Completely invisible during everyday reading, posting, and verification UX.
-///   * Silently persists minimal-disclosure W3C Verifiable Credentials
-///     (`HumanityCredential`, `NationalityCredential`, `AgeOver18Credential`)
-///     issued by the isolated Verification Service on Lv.2 Passport NFC scans.
-///   * Never stores raw passport MRZ, legal names, or document numbers.
-///   * Account-scoped credentials survive logout. Export/presentation UX is
-///     deferred; everyday requests use server qualifications, never these VCs.
+/// Account-scoped legacy credentials survive logout. Read existing data
+/// locally without using it to authorize new actions.
 class V3SilentWalletStore {
   V3SilentWalletStore({V3SecureKeyValueStore? storage})
     : _storage = storage ?? const FlutterSecureV3Store();

@@ -7,11 +7,8 @@ void main() {
     final android = PlatformCapabilities.forPlatform(ElixPlatform.android);
 
     expect(ios.hardwareIdentityKey, isTrue);
-    expect(ios.passportNfc, isTrue);
     expect(ios.pushWake, isTrue);
     expect(android.hardwareIdentityKey, isTrue);
-    expect(android.mobileMoica, isTrue);
-    expect(android.passportNfc, isFalse);
     expect(android.pushWake, isFalse);
   });
 
@@ -23,7 +20,6 @@ void main() {
     expect(macos.webAuthn, isTrue);
     expect(macos.localAiAccess, isTrue);
     expect(macos.bundledLocalAiHelper, isTrue);
-    expect(macos.passportNfc, isFalse);
   });
 
   test('Windows and Linux never pretend software keys are hardware custody', () {

@@ -3,7 +3,7 @@ package nullifier
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -21,19 +21,6 @@ type fakeSMSSender struct {
 func (f *fakeSMSSender) SendOTP(_ context.Context, _ string, code string) error {
 	f.sentCode = code
 	return nil
-}
-
-type fakePassportVerifier struct {
-	scopedID string
-	valid    bool
-}
-
-func (f *fakePassportVerifier) VerifyProof(_ context.Context, _ string, _ map[string]any) (PassportProofResult, error) {
-	return PassportProofResult{
-		Valid:            f.valid,
-		ScopedIdentifier: f.scopedID,
-		Jurisdiction:     "TW",
-	}, nil
 }
 
 func TestDomainSeparationAndPepperRotation(t *testing.T) {
@@ -139,42 +126,16 @@ func TestSMSFlowVoIPBlockingAndZeroRawPII(t *testing.T) {
 	}
 }
 
-func TestHTTPHandlerNeverExposesNullifierHash(t *testing.T) {
-	store := NewMemoryStore()
-	eng := NewEngine(commitment.NewSet("pepper-secret-32-bytes-minimum!!", nil), store)
-	sms := NewSMSService(eng, DefaultCarrierPolicy{}, &fakeSMSSender{}, true)
-	pass := NewPassportService(eng, &fakePassportVerifier{valid: true, scopedID: "zk-scoped-123"})
-	handler := NewHandler(eng, sms, pass, "internal-svc-token", "admin-token")
-
+func TestPassportRoutesRetired(t *testing.T) {
 	mux := http.NewServeMux()
-	handler.Register(mux)
-
-	// Unauthenticated call rejected with 401
-	unauthReq := httptest.NewRequest(http.MethodPost, "/api/v3/verify/passport/complete", bytes.NewBufferString(`{}`))
-	unauthRec := httptest.NewRecorder()
-	mux.ServeHTTP(unauthRec, unauthReq)
-	if unauthRec.Code != http.StatusUnauthorized {
-		t.Fatalf("expected 401 without service token, got %d", unauthRec.Code)
-	}
-
-	// Authenticated Passport Lv.2 verification succeeds and never returns nullifier_hash
-	payload := `{"account_id":"did:elix:zpass1","proof_envelope":{"proof":"zk-ok"}}`
-	req := httptest.NewRequest(http.MethodPost, "/api/v3/verify/passport/complete", bytes.NewBufferString(payload))
-	req.Header.Set("Authorization", "Bearer internal-svc-token")
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
-	}
-	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	if resp["verified"] != true || resp["trust_tier"] != float64(2) {
-		t.Fatalf("unexpected response: %+v", resp)
-	}
-	if _, leaked := resp["nullifier_hash"]; leaked {
-		t.Fatalf("nullifier_hash must never be returned outside the Verification Service boundary")
+	NewHandler(nil, nil, "internal-svc-token", "admin-token").Register(mux)
+	for _, path := range []string{"challenge", "complete"} {
+		req := httptest.NewRequest(http.MethodPost, "/api/v3/verify/passport/"+path, bytes.NewBufferString("{}"))
+		req.Header.Set("Authorization", "Bearer internal-svc-token")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("%s still routed: %d", path, rec.Code)
+		}
 	}
 }

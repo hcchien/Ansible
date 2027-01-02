@@ -16,6 +16,8 @@ def target(project, environment, component, service='__AUTO__'):
     if project != manifest['project']:
         raise ValueError('Project does not match the reviewed deployment manifest')
     env = manifest['environments'][environment]
+    if component not in ('frontend', 'issuer', 'core'):
+        raise ValueError('Unsupported deployment component')
     selected = env[component]
     if service not in ('__AUTO__', selected['service']):
         raise ValueError('Service does not match the selected environment/component')
@@ -88,17 +90,17 @@ def deploy(args):
             raise RuntimeError('Candidate revision is not ready')
         if health_path:
             tagged = next(t for t in state['status']['traffic'] if t.get('tag') == tag)
-            if (args.environment == 'dev' and args.component == 'issuer' and
+            if (args.component == 'issuer' and
                     tagged.get('revisionName') != revision):
                 raise RuntimeError('Candidate tag does not identify the ready revision')
             candidate = tagged['url']
             wait_for(candidate+health_path, expected)
             if args.component == 'core':
                 wait_for(candidate+'/readyz', {'status': 'ready'})
-            if args.component == 'issuer' and args.environment == 'dev':
+            if args.component == 'issuer':
                 # Test the candidate, not the old revision on the public origin.
                 wait_for(candidate+'/health', {'status': 'ok'})
-                wait_for(candidate+'/ready', {'status': 'ready', 'tw_provider': 'configured'})
+                wait_for(candidate+'/ready', {'status': 'ready', 'issuance': 'retired'})
         cloud('run', 'services', 'update-traffic', name, '--to-revisions='+revision+'=100')
         cloud('run', 'services', 'update-traffic', name, '--remove-tags='+tag)
 
@@ -143,13 +145,8 @@ def deploy(args):
         rollout(['--min-instances=1', '--max-instances=1', '--max=1',
                  '--add-cloudsql-instances='+manifest['cloud_sql_instance'],
                  '--update-secrets='+secrets,
-                 '--update-env-vars=MOCK_MODE=false,ELIX_CORE_API_URL='+env['core']['url']+
-                 ',PASSPORT_VERIFIER_URL='+env['verifier']['url']+
-                 ',PASSPORT_VERIFIER_AUDIENCE='+env['verifier']['url']], '/.well-known/did.json')
-    else:
-        # Keep the existing private IAM policy, including the correct issuer invoker.
-        rollout(['--min-instances=0', '--max-instances=3', '--memory=2Gi', '--cpu=2',
-                 '--timeout=120', '--invoker-iam-check'])
+                 '--update-env-vars=MOCK_MODE=false,ELIX_CORE_API_URL='+env['core']['url'],
+                 '--remove-env-vars=PASSPORT_VERIFIER_URL,PASSPORT_VERIFIER_AUDIENCE,PASSPORT_DID_RESOLVER_URL'], '/.well-known/did.json')
     print('Deployed '+args.environment+' '+args.component+' to '+name, flush=True)
 
 
@@ -157,7 +154,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--project', required=True)
     parser.add_argument('--environment', choices=['dev', 'prod'], required=True)
-    parser.add_argument('--component', choices=['core', 'frontend', 'issuer', 'verifier'], required=True)
+    parser.add_argument('--component', choices=['core', 'frontend', 'issuer'], required=True)
     parser.add_argument('--service', default='__AUTO__')
     parser.add_argument('--image', required=True)
     parser.add_argument('--commit', default='')

@@ -1781,10 +1781,7 @@ class _PostsViewScreenState extends State<PostsViewScreen> {
         child: _threadLock != null
             ? _lockedComposerNotice(context, _threadLock!)
             : _postingBlocked
-            ? PostingGateNotice(
-                localDid: _authorDid,
-                onUpgradeCompleted: _loadPosts,
-              )
+            ? const PostingGateNotice()
             : Row(
                 children: [
                   Expanded(

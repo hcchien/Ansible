@@ -1432,12 +1432,7 @@ function renderV3AccountSettings(viewModel, uiState) {
           <button type="button" class="oauth-provider-button" data-action="verify-oauth" data-provider="github"${disabled}><img src="/assets/oauth/github.svg" width="20" height="20" alt="" aria-hidden="true"><span>${escapeHtml(t('account.verifyGitHub'))}</span></button>
           <p>${escapeHtml(t('account.oauthPrivacy'))}</p>`}
           <h3>${escapeHtml(t('account.tier2'))}</h3>
-          <p>${escapeHtml(t('account.nfcDescription'))}</p>
-          <details class="account-verification-guide"><summary>${escapeHtml(t('account.verifyOnPhone'))}</summary>
-            <ol><li>${escapeHtml(t('account.phoneStep1', { handle: identity }))}</li>
-              <li>${escapeHtml(t('account.phoneStep2'))}</li>
-              <li>${escapeHtml(t('account.phoneStep3'))}</li></ol>
-          </details>
+          <p>${escapeHtml(t('account.advancedAvailability'))}</p>
           <button type="button" class="primary-action" data-action="refresh-account"${disabled}>${escapeHtml(t(uiState.accountBusy ? 'account.working' : 'account.refresh'))}</button>
         </section>
         <section class="settings-session-card">

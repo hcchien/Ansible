@@ -38,6 +38,9 @@ void main() {
 
     expect(service.approvedWithHolderDid, 'did:key:z6Mkholder');
     expect(service.approvedAt, DateTime.utc(2026, 5, 30, 10));
+    // The receipt is above the consent button in a lazily built ListView.
+    await tester.drag(find.byType(ListView), const Offset(0, 600));
+    await tester.pumpAndSettle();
     expect(find.text('VP 已送出'), findsOneWidget);
   });
 }

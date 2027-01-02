@@ -3,8 +3,6 @@ import DeviceCheck
 import NaturalLanguage
 import CryptoKit
 import LocalAuthentication
-import CoreNFC
-import NFCPassportReader
 import Security
 import UIKit
 import WebKit
@@ -17,12 +15,6 @@ import WebKit
   /// notification payload ever crosses this channel.
   private var pendingPushTokenResults: [FlutterResult] = []
   private var pushTokenChannel: FlutterMethodChannel?
-  private let zkPassportProver = ZKPassportProver()
-  private let zkPassportInputRuntime = ZKPassportInputRuntime()
-  private var passportMRZScanner: PassportMRZScanner?
-  // Core NFC permits only one reader session. Guard the platform boundary as
-  // well as Flutter so duplicate method calls cannot terminate both sessions.
-  private var passportNfcScanInProgress = false
   // Exists only for the duration of one explicit sync. It is never persisted
   // and is passed only to Secure Enclave key loading for nonce-bound proofs.
   private var syncAuthenticationContext: LAContext?
@@ -43,9 +35,6 @@ import WebKit
     registerEmbeddingChannel(messenger: messenger)
     registerPushTokenChannel(messenger: messenger)
     registerHardwareIdentityKeyChannel(messenger: messenger)
-    registerPassportNfcChannel(messenger: messenger)
-    registerZKPassportProverChannel(messenger: messenger)
-    registerPassportMRZChannel(messenger: messenger)
     registerMyDataDownloadChannel(messenger: messenger)
     registerClientIntegrityChannel(messenger: messenger)
   }
@@ -298,246 +287,6 @@ import WebKit
         result(FlutterMethodNotImplemented)
       }
     }
-  }
-
-  private func registerPassportMRZChannel(messenger: FlutterBinaryMessenger) {
-    let channel = FlutterMethodChannel(
-      name: "elix/passport_mrz",
-      binaryMessenger: messenger
-    )
-    channel.setMethodCallHandler { [weak self] call, result in
-      guard call.method == "scan" else {
-        result(FlutterMethodNotImplemented)
-        return
-      }
-      guard let self, let presenter = self.activeFlutterViewController else {
-        result(FlutterError(code: "unavailable", message: "No active window is available.", details: nil))
-        return
-      }
-      let scanner = self.passportMRZScanner ?? PassportMRZScanner(presenter: presenter)
-      self.passportMRZScanner = scanner
-      scanner.scan(result: result)
-    }
-  }
-
-  private func registerZKPassportProverChannel(messenger: FlutterBinaryMessenger) {
-    let channel = FlutterMethodChannel(
-      name: "elix/zkpassport_prover",
-      binaryMessenger: messenger
-    )
-    channel.setMethodCallHandler { call, result in
-      guard let args = call.arguments as? [String: Any] else {
-        result(FlutterError(code: "invalid_arguments", message: "Missing prover arguments", details: nil))
-        return
-      }
-      let complete: (Result<Any, Error>) -> Void = { outcome in
-        DispatchQueue.main.async {
-          switch outcome {
-          case .success(let value): result(value)
-          case .failure(let error):
-            result(FlutterError(code: "zkpassport_prover_failed", message: error.localizedDescription, details: nil))
-          }
-        }
-      }
-      switch call.method {
-      case "plan":
-        guard #available(iOS 15.0, *),
-              let runtime = args["runtime_javascript"] as? String,
-              let request = args["request"] as? [String: Any] else {
-          result(FlutterError(code: "invalid_arguments", message: "Missing ZKPassport runtime input", details: nil))
-          return
-        }
-        Task { @MainActor in
-          self.zkPassportInputRuntime.createProofPlan(
-            runtimeJavaScript: runtime,
-            request: request,
-            progress: { stage in
-              channel.invokeMethod("plan_progress", arguments: stage)
-            }
-          ) { outcome in complete(outcome.map { $0 as Any }) }
-        }
-      case "initialize_srs":
-        guard let size = args["circuit_size"] as? Int,
-              let srsPath = args["srs_path"] as? String,
-              !srsPath.isEmpty else {
-          result(FlutterError(code: "invalid_arguments", message: "Missing pinned SRS", details: nil))
-          return
-        }
-        self.zkPassportProver.initializeSrs(
-          circuitSize: UInt32(size),
-          srsPath: srsPath
-        ) { outcome in complete(outcome.map { _ in NSNull() as Any }) }
-      case "prepare":
-        guard let manifest = args["manifest_json"] as? String,
-              let size = args["circuit_size"] as? Int else {
-          result(FlutterError(code: "invalid_arguments", message: "Missing pinned circuit artifacts", details: nil))
-          return
-        }
-        self.zkPassportProver.prepare(
-          manifestJSON: manifest,
-          circuitSize: UInt32(size)
-        ) { outcome in complete(outcome.map { $0 as Any }) }
-      case "prove":
-        guard let circuitID = args["circuit_id"] as? String,
-              let inputs = args["inputs"] as? [String: Any],
-              let vkey = args["verification_key"] as? FlutterStandardTypedData else {
-          result(FlutterError(code: "invalid_arguments", message: "Missing proof input", details: nil))
-          return
-        }
-        self.zkPassportProver.prove(
-          circuitID: circuitID,
-          inputs: inputs,
-          verificationKey: vkey.data
-        ) { outcome in complete(outcome.map { FlutterStandardTypedData(bytes: $0) as Any }) }
-      case "verify":
-        guard let circuitID = args["circuit_id"] as? String,
-              let proof = args["proof"] as? FlutterStandardTypedData,
-              let vkey = args["verification_key"] as? FlutterStandardTypedData else {
-          result(FlutterError(code: "invalid_arguments", message: "Missing verification input", details: nil))
-          return
-        }
-        self.zkPassportProver.verify(
-          circuitID: circuitID,
-          proof: proof.data,
-          verificationKey: vkey.data
-        ) { outcome in complete(outcome.map { $0 as Any }) }
-      case "clear":
-        self.zkPassportProver.clear()
-        result(nil)
-      default:
-        result(FlutterMethodNotImplemented)
-      }
-    }
-  }
-
-  private func registerPassportNfcChannel(messenger: FlutterBinaryMessenger) {
-    let channel = FlutterMethodChannel(
-      name: "elix/passport_nfc",
-      binaryMessenger: messenger
-    )
-    channel.setMethodCallHandler { call, result in
-      switch call.method {
-      case "isAvailable":
-        result(NFCTagReaderSession.readingAvailable)
-      case "scan":
-        guard #available(iOS 15.0, *),
-              let args = call.arguments as? [String: Any],
-              let mrzKey = args["mrz_key"] as? String,
-              let trustedCscaPem = args["trusted_csca_pem"] as? String,
-              !mrzKey.isEmpty,
-              !trustedCscaPem.isEmpty else {
-          result(FlutterError(
-            code: "invalid_arguments",
-            message: "Missing MRZ access key or trusted CSCA list.",
-            details: nil
-          ))
-          return
-        }
-        guard !self.passportNfcScanInProgress else {
-          result(FlutterError(
-            code: "passport_scan_in_progress",
-            message: "A passport NFC scan is already in progress.",
-            details: nil
-          ))
-          return
-        }
-        self.passportNfcScanInProgress = true
-        Task { @MainActor in
-          defer { self.passportNfcScanInProgress = false }
-          let trustListUrl = FileManager.default.temporaryDirectory
-            .appendingPathComponent("elix-csca-\(UUID().uuidString).pem")
-          do {
-            try Data(trustedCscaPem.utf8).write(
-              to: trustListUrl,
-              options: [.atomic, .completeFileProtection]
-            )
-            defer { try? FileManager.default.removeItem(at: trustListUrl) }
-
-            let reader = PassportReader(masterListURL: trustListUrl)
-            let passport = try await reader.readPassport(
-              mrzKey: mrzKey,
-              // The credential protocol consumes only DG1 and SOD.  Reading
-              // optional DG14/DG15 adds APDU exchanges without adding any
-              // verified claim, and some otherwise-valid chips do not expose
-              // one of those optional groups.
-              tags: [.COM, .DG1, .SOD],
-              skipSecureElements: true,
-              skipCA: false,
-              skipPACE: false
-            )
-            guard let dg1 = passport.getDataGroup(.DG1),
-                  let sod = passport.getDataGroup(.SOD) else {
-              throw NSError(
-                domain: "ElixPassportNfc",
-                code: 2,
-                userInfo: [NSLocalizedDescriptionKey: "Passport DG1 or SOD was not returned."]
-              )
-            }
-            result([
-              "document_number": passport.documentNumber,
-              "date_of_birth": passport.dateOfBirth,
-              "date_of_expiry": passport.documentExpiryDate,
-              "nationality": passport.nationality,
-              "mrz": passport.passportMRZ,
-              "dg1": FlutterStandardTypedData(bytes: Data(dg1.data)),
-              "sod": FlutterStandardTypedData(bytes: Data(sod.data)),
-              "sod_signature_verified": passport.documentSigningCertificateVerified,
-              "data_group_hashes_verified": passport.passportDataNotTampered,
-              "country_signing_certificate_verified": passport.passportCorrectlySigned,
-              "active_authentication_verified": passport.activeAuthenticationPassed,
-            ])
-          } catch {
-            try? FileManager.default.removeItem(at: trustListUrl)
-            let failure = self.passportNfcFailure(error)
-            result(FlutterError(
-              code: failure.code,
-              message: failure.message,
-              details: nil
-            ))
-          }
-        }
-      case "cancel":
-        // Core NFC presents its own cancel control. The native reader invalidates
-        // the session when the user cancels or the read completes.
-        result(nil)
-      default:
-        result(FlutterMethodNotImplemented)
-      }
-    }
-  }
-
-  private func passportNfcFailure(_ error: Error) -> (code: String, message: String) {
-    let message = error.localizedDescription
-    let normalized = message.lowercased()
-    if normalized.contains("user canceled") || normalized.contains("invalidated by user") {
-      return ("passport_scan_cancelled", "Passport scan cancelled.")
-    }
-    if normalized.contains("tag") && normalized.contains("lost") {
-      return ("passport_tag_lost", "The passport moved away from the phone. Hold it still and try again.")
-    }
-    if normalized.contains("security status") || normalized.contains("mutual authenticate") {
-      return ("passport_access_data_rejected", "The passport details do not match the chip. Check the number and dates.")
-    }
-    if let passportError = error as? NFCPassportReaderError {
-      switch passportError {
-      case .UserCanceled:
-        return ("passport_scan_cancelled", "Passport scan cancelled.")
-      case .TimeOutError:
-        return ("passport_session_timed_out", "The passport NFC session timed out. Keep the passport against the phone and try again.")
-      case .ConnectionError, .NoConnectedTag:
-        return ("passport_tag_lost", "The passport moved away from the phone. Hold it still and try again.")
-      case .InvalidMRZKey:
-        return ("passport_access_data_rejected", "The passport details do not match the chip. Check the number and dates.")
-      case .MoreThanOneTagFound:
-        return ("passport_multiple_tags", "More than one NFC tag was detected. Remove other NFC cards and try again.")
-      default:
-        break
-      }
-    }
-    // NFCPassportReader turns several Core NFC invalidations into
-    // `UnexpectedError`. Do not surface that opaque library token (or raw
-    // platform diagnostics) to the user.
-    return ("passport_nfc_interrupted", "The passport NFC session was interrupted. Keep the passport against the phone and try again.")
   }
 
   private func registerHardwareIdentityKeyChannel(messenger: FlutterBinaryMessenger) {

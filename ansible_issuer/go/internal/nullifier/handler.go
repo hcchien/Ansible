@@ -15,17 +15,15 @@ type Handler struct {
 	engine         *Engine
 	sms            *SMSService
 	oauth          *OAuthService
-	passport       *PassportService
 	serviceToken   string
 	adminToken     string
 	statusNotifier StatusNotifier
 }
 
-func NewHandler(engine *Engine, sms *SMSService, passport *PassportService, serviceToken, adminToken string) *Handler {
+func NewHandler(engine *Engine, sms *SMSService, serviceToken, adminToken string) *Handler {
 	return &Handler{
 		engine:       engine,
 		sms:          sms,
-		passport:     passport,
 		serviceToken: strings.TrimSpace(serviceToken),
 		adminToken:   strings.TrimSpace(adminToken),
 	}
@@ -46,25 +44,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/verify/oauth/complete", h.withServiceAuth(h.handleOAuthComplete))
 	mux.HandleFunc("POST /api/v3/verify/sms/start", h.withServiceAuth(h.handleSMSStart))
 	mux.HandleFunc("POST /api/v3/verify/sms/complete", h.withServiceAuth(h.handleSMSComplete))
-	mux.HandleFunc("POST /api/v3/verify/passport/challenge", h.withServiceAuth(h.handlePassportChallenge))
-	mux.HandleFunc("POST /api/v3/verify/passport/complete", h.withServiceAuth(h.handlePassportComplete))
 	mux.HandleFunc("POST /api/v3/verify/nullifiers/revoke", h.withAdminAuth(h.handleRevoke))
-}
-
-func (h *Handler) handlePassportChallenge(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		AccountID string `json:"account_id"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_json"})
-		return
-	}
-	c, err := h.passport.IssueChallenge(r.Context(), req.AccountID)
-	if err != nil {
-		h.writeError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, c)
 }
 
 func (h *Handler) handleOAuthStart(w http.ResponseWriter, r *http.Request) {
@@ -186,36 +166,6 @@ func (h *Handler) handleSMSComplete(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handler) handlePassportComplete(w http.ResponseWriter, r *http.Request) {
-	var req PassportVerificationRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256*1024)).Decode(&req); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_json"})
-		return
-	}
-	res, err := h.passport.VerifyAndBind(r.Context(), req)
-	if err != nil {
-		h.writeError(w, err)
-		return
-	}
-	resp := map[string]any{
-		"verified":              true,
-		"source":                res.Binding.Source,
-		"trust_tier":            res.Binding.Tier,
-		"account_id":            res.Binding.AccountID,
-		"already_bound":         res.AlreadyBound,
-		"transferred":           res.Transferred,
-		"downgraded_account_id": res.DowngradedAccountID,
-		"cooldown_until":        res.CooldownUntil,
-		"verified_attributes":   res.VerifiedAttributes,
-		"expires_at":            res.ExpiresAt,
-		"attribute_expires_at":  res.AttributeExpiresAt,
-	}
-	if len(res.SilentCredentials) > 0 {
-		resp["silent_credentials"] = res.SilentCredentials
-	}
-	writeJSON(w, http.StatusOK, resp)
-}
-
 func (h *Handler) handleRevoke(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		NullifierHash string `json:"nullifier_hash"`
@@ -323,8 +273,8 @@ func (h *Handler) writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrDuplicateBinding):
 		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error()})
 	case errors.Is(err, ErrSMSChallengeInvalid), errors.Is(err, ErrSMSChallengeExpired),
-		errors.Is(err, ErrSMSCodeMismatch), errors.Is(err, ErrPassportProofInvalid),
-		errors.Is(err, ErrPassportChallengeInvalid),
+		errors.Is(err, ErrSMSCodeMismatch),
+
 		errors.Is(err, ErrOAuthStateInvalid), errors.Is(err, ErrOAuthStateExpired),
 		errors.Is(err, ErrOAuthExchangeFailed):
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": err.Error()})
@@ -332,7 +282,7 @@ func (h *Handler) writeError(w http.ResponseWriter, err error) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]any{"error": err.Error()})
 	case errors.Is(err, ErrNotFound):
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": err.Error()})
-	case errors.Is(err, ErrStatusSyncUnavailable), errors.Is(err, ErrPassportVerifierUnavailable), errors.Is(err, ErrSMSProviderFailed),
+	case errors.Is(err, ErrStatusSyncUnavailable), errors.Is(err, ErrSMSProviderFailed),
 		errors.Is(err, ErrOAuthProviderUnconfigured), errors.Is(err, ErrSMSUnavailable):
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": err.Error()})
 	default:

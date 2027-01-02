@@ -5,7 +5,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ansible_vc/ansible_vc.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:ansible_node/services/app_view_timeline_client.dart';
@@ -103,25 +102,6 @@ class Harness {
             'verified': true,
             'source': 'oauth_google',
             'account': account(did, tier),
-          });
-        case '/api/v3/verify/passport/challenge':
-          return jsonResponse({
-            'challenge_id': 'passport-challenge',
-            'nonce': 'passport-nonce',
-            'issuer': 'https://issuer.elix.cool',
-            'scope': 'personhood',
-            'expires_at': DateTime.now()
-                .toUtc()
-                .add(const Duration(minutes: 10))
-                .toIso8601String(),
-          });
-        case '/api/v3/verify/passport/complete':
-          tier = 2;
-          return jsonResponse({
-            'verified': true,
-            'source': 'passport_nfc',
-            'account': account(did, tier),
-            'silent_credentials': [vc(did)],
           });
         default:
           if (request.url.path.startsWith('/api/v3/content')) {
@@ -245,110 +225,6 @@ void main() {
     expect(h.requests.last.url.queryParameters['min_trust_tier'], '2');
     expect(h.requests.every((r) => r.url.origin == origin), isTrue);
   });
-
-  test(
-    'NFC proof flow sends only anonymous proof and binds it to current account',
-    () async {
-      await h.login();
-      final prover = PassportProver();
-      final stages = <V3PassportStage>[];
-      await h.service.verifyPassport(
-        accessData: accessData,
-        reader: PassportReader(),
-        prover: prover,
-        onStage: stages.add,
-      );
-      expect(prover.binding!.did, alice);
-      expect(prover.binding!.nonce, 'passport-nonce');
-      final request = h.requests.singleWhere(
-        (r) => r.url.path.endsWith('/passport/complete'),
-      );
-      expect(request.body, isNot(contains('300012345')));
-      expect(request.body, isNot(contains('900101')));
-      expect(request.body, isNot(contains('local-secret')));
-      expect(jsonDecode(request.body)['proof_envelope'], isA<Map>());
-      expect(stages, [
-        V3PassportStage.scanning,
-        V3PassportStage.proving,
-        V3PassportStage.submitting,
-      ]);
-      expect(h.service.trustTier.level, 2);
-      expect(await h.service.loadSilentCredentials(), hasLength(1));
-    },
-  );
-
-  test(
-    'switching accounts while NFC proves aborts submission to the new account',
-    () async {
-      await h.login();
-      final prover = PassportProver(blocked: Completer<void>());
-      final result = h.service.verifyPassport(
-        accessData: accessData,
-        reader: PassportReader(),
-        prover: prover,
-      );
-      final rejected = expectLater(
-        result,
-        throwsA(
-          isA<V3RelayException>().having(
-            (e) => e.error,
-            'error',
-            'hosted_session_changed',
-          ),
-        ),
-      );
-      await prover.started.future;
-      await h.service.logout();
-      h.did = bob;
-      await h.login();
-      prover.blocked!.complete();
-      await rejected;
-      expect(
-        h.requests.where((r) => r.url.path.endsWith('/passport/complete')),
-        isEmpty,
-      );
-      expect(h.service.account!.did, bob);
-    },
-  );
-
-  test(
-    'untrusted chip and dismissed verification do not submit a passport proof',
-    () async {
-      await h.login();
-      final prover = PassportProver();
-      await expectLater(
-        h.service.verifyPassport(
-          accessData: accessData,
-          reader: PassportReader(trusted: false),
-          prover: prover,
-        ),
-        throwsA(
-          isA<V3RelayException>().having(
-            (e) => e.error,
-            'error',
-            'passport_chip_untrusted',
-          ),
-        ),
-      );
-      await expectLater(
-        h.service.verifyPassport(
-          accessData: accessData,
-          reader: PassportReader(),
-          prover: prover,
-          isCancelled: () => true,
-        ),
-        throwsA(
-          isA<V3RelayException>().having(
-            (e) => e.error,
-            'error',
-            'passport_cancelled',
-          ),
-        ),
-      );
-      expect(prover.binding, isNull);
-      expect(h.requests.where((r) => r.url.path.contains('/verify/')), isEmpty);
-    },
-  );
 
   test('ordinary re-login and expired session reuse server qualifications without VC or NFC', () async {
     await h.login();
@@ -569,12 +445,13 @@ void main() {
         r.url.path == '/api/v3/auth/me' ? response.future : null;
     final refresh = h.service.refreshAccount();
     await Future<void>.delayed(Duration.zero);
-    await h.service.completePassportVerification(
-      proofEnvelope: {'proof': 'opaque'},
+    await h.service.launchOAuthVerification(provider: 'google');
+    await h.service.handleOAuthCallback(
+      Uri.parse('elix://oauth/callback?code=x&state=state'),
     );
     response.complete(jsonResponse({'account': account(alice, 0)}));
     await refresh;
-    expect(h.service.trustTier.level, 2);
+    expect(h.service.trustTier.level, 1);
   });
 
   test(
@@ -694,64 +571,4 @@ void main() {
     );
     expect(h.service.isAuthenticated, isTrue);
   });
-}
-
-const accessData = PassportAccessData(
-  documentNumber: '300012345',
-  dateOfBirth: '900101',
-  dateOfExpiry: '320101',
-);
-
-class PassportReader implements NfcPassportReader {
-  PassportReader({this.trusted = true});
-  final bool trusted;
-  @override
-  Future<bool> isAvailable() async => true;
-  @override
-  Future<void> cancel() async {}
-  @override
-  Future<void> scan({
-    required PassportAccessData accessData,
-    required void Function(PassportData) onPassportRead,
-    required void Function(String) onError,
-  }) async {
-    onPassportRead(
-      PassportData(
-        documentNumber: accessData.documentNumber,
-        dateOfBirth: accessData.dateOfBirth,
-        dateOfExpiry: accessData.dateOfExpiry,
-        nationality: 'TWN',
-        dg1Bytes: [1],
-        sodBytes: [2],
-        passportSecret: 'local-secret',
-        sodSignatureVerified: trusted,
-        dataGroupHashesVerified: trusted,
-        countrySigningCertificateVerified: trusted,
-      ),
-    );
-  }
-}
-
-class PassportProver implements ZkpProver {
-  PassportProver({this.blocked});
-  final Completer<void>? blocked;
-  final started = Completer<void>();
-  ZkpChallengeBinding? binding;
-  @override
-  Future<ZkpProof> prove({
-    required PassportData passport,
-    required ZkpChallengeBinding challenge,
-  }) async {
-    binding = challenge;
-    started.complete();
-    if (blocked != null) await blocked!.future;
-    return const ZkpProof(
-      backend: 'test',
-      proofHex: '{"proofs":[{"proof":"anonymous-proof"}]}',
-      nullifierHex: '',
-      vkHash: 'hash',
-      nationalIdHash: '',
-      passportNumberHash: '',
-    );
-  }
 }
