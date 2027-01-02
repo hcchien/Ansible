@@ -465,7 +465,10 @@ with tempfile.TemporaryDirectory(prefix='elix-verify-') as tmp:
     except (subprocess.CalledProcessError, OSError, ValueError, plistlib.InvalidFileException):
         raise SystemExit('Cannot decode embedded provisioning profile. Upload stopped.')
     profile_entitlements = profile.get('Entitlements') if isinstance(profile, dict) else None
-    if not isinstance(profile_entitlements, dict) or profile_entitlements.get(attest) != 'production':
+    # A profile lists allowed environments. The signed app above must select
+    # the single value 'production', even if Apple also permits development.
+    allowed = profile_entitlements.get(attest) if isinstance(profile_entitlements, dict) else None
+    if allowed != 'production' and not (isinstance(allowed, list) and 'production' in allowed):
         raise SystemExit('Provisioning profile lacks production App Attest entitlement. Upload stopped.')
     if profile_entitlements.get('application-identifier') != 'K3X2X4CL3H.com.reviz.elix':
         raise SystemExit('Unexpected provisioning profile application. Upload stopped.')
