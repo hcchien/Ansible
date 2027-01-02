@@ -50,17 +50,29 @@ defmodule AnsibleRelay.Push.WakeScheduler do
 
   @doc "Cast an accepted op. Reply/follow inserts targeting a registered DID schedule a wake."
   def op_accepted(op) when is_map(op) do
-    GenServer.cast(__MODULE__, {:op_accepted, op})
+    enqueue({:op_accepted, op})
   end
 
   @doc "Notifies readers after direct V3 content commits; no Op lookup or sync event is produced."
   def publication_accepted(content, action) do
-    GenServer.cast(__MODULE__, {:publication_accepted, content, action})
+    enqueue({:publication_accepted, content, action})
   end
 
   @doc "Cast a stored mailbox message. The recipient's opted-in devices get a wake."
   def mailbox_delivered(sender_did, recipient_did) do
-    GenServer.cast(__MODULE__, {:mailbox_delivered, sender_did, recipient_did})
+    enqueue({:mailbox_delivered, sender_did, recipient_did})
+  end
+
+  defp enqueue(event) do
+    GenServer.cast(__MODULE__, event)
+
+    # A call from the same sender follows its cast. In sandbox tests wait for
+    # the DB lookups only, leaving debounce timers and push sends asynchronous.
+    if Application.get_env(:ansible_relay, :sync_wake_lookups, false) do
+      GenServer.call(__MODULE__, :sync)
+    end
+
+    :ok
   end
 
   @doc false
@@ -164,6 +176,8 @@ defmodule AnsibleRelay.Push.WakeScheduler do
   end
 
   @impl true
+  def handle_call(:sync, _from, state), do: {:reply, :ok, state}
+
   def handle_call(:reset, _from, state) do
     :ets.delete_all_objects(@table)
     {:reply, :ok, state}

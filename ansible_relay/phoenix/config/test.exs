@@ -14,6 +14,8 @@ config :ansible_relay, :port, String.to_integer(System.get_env("RELAY_TEST_PORT"
 
 # Push wakes: capture sends in-process and shrink the debounce window so
 # burst-coalescing tests stay fast.
+# Finish wake lookups before the test process releases its shared SQL sandbox.
+config :ansible_relay, :sync_wake_lookups, true
 config :ansible_relay, :push_sender, AnsibleRelay.Push.TestSender
 config :ansible_relay, :push_wake_debounce_ms, 100
 config :ansible_relay, :persist_did_accounts, false
